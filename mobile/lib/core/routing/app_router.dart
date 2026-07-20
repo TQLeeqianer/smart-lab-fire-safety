@@ -1,31 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/screens/login_screen.dart';
+import '../../features/dashboard/screens/dashboard_screen.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/placeholder_screen.dart';
 
 final appRouter = GoRouter(
   initialLocation: '/login',
   routes: [
-    GoRoute(
-      path: '/login',
-      builder: (context, state) => const PlaceholderScreen(
-        title: 'Login',
-        description: 'Authentication screen based on the Stitch login design.',
-        icon: Icons.local_fire_department_outlined,
-      ),
-    ),
+    GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
     ShellRoute(
       builder: (context, state, child) => AppShell(child: child),
       routes: [
         GoRoute(
           path: '/dashboard',
-          builder: (context, state) => const PlaceholderScreen(
-            title: 'Dashboard',
-            description:
-                'Real-time safety status, sensor readings, and quick actions.',
-            icon: Icons.dashboard_outlined,
-          ),
+          builder: (context, state) => const DashboardScreen(),
         ),
         GoRoute(
           path: '/alerts',
