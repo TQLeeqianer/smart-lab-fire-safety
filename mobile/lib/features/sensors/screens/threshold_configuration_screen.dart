@@ -1,0 +1,273 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/status_badge.dart';
+import '../models/sensor_node.dart';
+
+class ThresholdConfigurationScreen extends StatefulWidget {
+  const ThresholdConfigurationScreen({
+    super.key,
+    required this.node,
+    required this.onSave,
+  });
+
+  final SensorNode node;
+  final ValueChanged<SensorNode> onSave;
+
+  @override
+  State<ThresholdConfigurationScreen> createState() =>
+      _ThresholdConfigurationScreenState();
+}
+
+class _ThresholdConfigurationScreenState
+    extends State<ThresholdConfigurationScreen> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _temperatureController;
+  late final TextEditingController _smokeController;
+  late bool _flameEnabled;
+  late String _nodeStatus;
+
+  @override
+  void initState() {
+    super.initState();
+    _temperatureController = TextEditingController(
+      text: widget.node.temperatureThreshold.toStringAsFixed(0),
+    );
+    _smokeController = TextEditingController(
+      text: widget.node.smokeThreshold.toString(),
+    );
+    _flameEnabled = widget.node.flameThreshold;
+    _nodeStatus = widget.node.nodeStatus;
+  }
+
+  @override
+  void dispose() {
+    _temperatureController.dispose();
+    _smokeController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Sensor Node Settings')),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceLow,
+                border: Border.all(color: AppColors.outlineVariant),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.location_on_outlined,
+                    color: AppColors.secondary,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.node.nodeCode,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Text(
+                          widget.node.location,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  ),
+                  StatusBadge(
+                    label: _nodeStatus,
+                    severity: _nodeStatus == 'Active'
+                        ? StatusSeverity.success
+                        : StatusSeverity.warning,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Alarm Thresholds',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Set the operating limits for this sensor node. Values outside these limits will create an alert.',
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    _ThresholdSection(
+                      icon: Icons.thermostat,
+                      title: 'Temperature',
+                      child: TextFormField(
+                        key: const Key('temperature-threshold'),
+                        controller: _temperatureController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'High alert (C)',
+                        ),
+                        validator: (value) {
+                          final threshold = double.tryParse(value ?? '');
+                          if (threshold == null || threshold <= 0) {
+                            return 'Temperature threshold must be above 0';
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _ThresholdSection(
+                      icon: Icons.cloud_outlined,
+                      title: 'Smoke and particulates',
+                      child: TextFormField(
+                        key: const Key('smoke-threshold'),
+                        controller: _smokeController,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Smoke threshold (ppm)',
+                        ),
+                        validator: (value) {
+                          final threshold = int.tryParse(value ?? '');
+                          if (threshold == null || threshold < 0) {
+                            return 'Smoke threshold must be zero or greater';
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _ThresholdSection(
+                      icon: Icons.local_fire_department_outlined,
+                      title: 'Flame detection',
+                      child: SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Enable flame detection'),
+                        value: _flameEnabled,
+                        onChanged: (value) =>
+                            setState(() => _flameEnabled = value),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<String>(
+                      initialValue: _nodeStatus,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Node status',
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'Active',
+                          child: Text('Active'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Warning',
+                          child: Text('Warning'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Inactive',
+                          child: Text('Inactive'),
+                        ),
+                      ],
+                      onChanged: (value) =>
+                          setState(() => _nodeStatus = value!),
+                    ),
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      height: 56,
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: _save,
+                        icon: const Icon(Icons.save_outlined),
+                        label: const Text('Save thresholds'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _save() {
+    if (!_formKey.currentState!.validate()) return;
+
+    widget.onSave(
+      SensorNode(
+        id: widget.node.id,
+        nodeCode: widget.node.nodeCode,
+        location: widget.node.location,
+        smokeThreshold: int.parse(_smokeController.text),
+        temperatureThreshold: double.parse(_temperatureController.text),
+        flameThreshold: _flameEnabled,
+        nodeStatus: _nodeStatus,
+      ),
+    );
+    Navigator.of(context).pop();
+  }
+}
+
+class _ThresholdSection extends StatelessWidget {
+  const _ThresholdSection({
+    required this.icon,
+    required this.title,
+    required this.child,
+  });
+
+  final IconData icon;
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceLow,
+        border: Border.all(color: AppColors.outlineVariant),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: AppColors.secondary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          child,
+        ],
+      ),
+    );
+  }
+}

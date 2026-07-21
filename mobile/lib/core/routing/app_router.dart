@@ -7,6 +7,7 @@ import '../../features/alerts/screens/alert_detail_screen.dart';
 import '../../features/alerts/screens/alerts_list_screen.dart';
 import '../../features/assets/screens/asset_inventory_screen.dart';
 import '../../features/dashboard/screens/dashboard_screen.dart';
+import '../../features/sensors/screens/sensor_management_screen.dart';
 import '../../mock/mock_data.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/placeholder_screen.dart';
@@ -52,11 +53,7 @@ final appRouter = GoRouter(
         ),
         GoRoute(
           path: '/sensors',
-          builder: (context, state) => const PlaceholderScreen(
-            title: 'Sensors',
-            description: 'Sensor node management and threshold configuration.',
-            icon: Icons.sensors_outlined,
-          ),
+          builder: (context, state) => const SensorManagementScreen(),
         ),
         GoRoute(
           path: '/roster',
