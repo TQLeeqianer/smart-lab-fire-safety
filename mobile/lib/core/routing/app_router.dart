@@ -5,6 +5,7 @@ import '../../features/auth/screens/login_screen.dart';
 import '../../features/alerts/screens/active_fire_alert_screen.dart';
 import '../../features/alerts/screens/alert_detail_screen.dart';
 import '../../features/alerts/screens/alerts_list_screen.dart';
+import '../../features/assets/screens/asset_inventory_screen.dart';
 import '../../features/dashboard/screens/dashboard_screen.dart';
 import '../../mock/mock_data.dart';
 import '../widgets/app_shell.dart';
@@ -47,11 +48,7 @@ final appRouter = GoRouter(
         ),
         GoRoute(
           path: '/assets',
-          builder: (context, state) => const PlaceholderScreen(
-            title: 'Assets',
-            description: 'Asset inventory list and CRUD actions.',
-            icon: Icons.inventory_2_outlined,
-          ),
+          builder: (context, state) => const AssetInventoryScreen(),
         ),
         GoRoute(
           path: '/sensors',
