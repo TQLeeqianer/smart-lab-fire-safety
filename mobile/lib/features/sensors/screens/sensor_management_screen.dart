@@ -5,10 +5,13 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../mock/mock_data.dart';
 import '../models/sensor_node.dart';
+import '../services/sensor_node_service.dart';
 import 'threshold_configuration_screen.dart';
 
 class SensorManagementScreen extends StatefulWidget {
-  const SensorManagementScreen({super.key});
+  const SensorManagementScreen({super.key, this.sensorNodeService});
+
+  final SensorNodeService? sensorNodeService;
 
   @override
   State<SensorManagementScreen> createState() => _SensorManagementScreenState();
@@ -17,12 +20,17 @@ class SensorManagementScreen extends StatefulWidget {
 class _SensorManagementScreenState extends State<SensorManagementScreen> {
   final _searchController = TextEditingController();
   late List<SensorNode> _nodes;
+  late final SensorNodeService _sensorNodeService;
+  bool _isLoading = false;
+  String? _loadError;
 
   @override
   void initState() {
     super.initState();
     _nodes = List.of(mockSensorNodes);
+    _sensorNodeService = widget.sensorNodeService ?? LaravelSensorNodeService();
     _searchController.addListener(() => setState(() {}));
+    _loadNodes();
   }
 
   @override
@@ -39,6 +47,21 @@ class _SensorManagementScreenState extends State<SensorManagementScreen> {
           node.location.toLowerCase().contains(query) ||
           node.nodeStatus.toLowerCase().contains(query);
     }).toList();
+  }
+
+  Future<void> _loadNodes() async {
+    setState(() {
+      _isLoading = true;
+      _loadError = null;
+    });
+    try {
+      final nodes = await _sensorNodeService.fetchNodes();
+      if (mounted) setState(() => _nodes = nodes);
+    } on SensorNodeException catch (error) {
+      if (mounted) setState(() => _loadError = error.message);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -69,6 +92,15 @@ class _SensorManagementScreenState extends State<SensorManagementScreen> {
             ),
           ),
           const SizedBox(height: 18),
+          if (_isLoading) const LinearProgressIndicator(),
+          if (_loadError != null) ...[
+            const SizedBox(height: 12),
+            TextButton.icon(
+              onPressed: _loadNodes,
+              icon: const Icon(Icons.refresh),
+              label: Text(_loadError!),
+            ),
+          ],
           if (_visibleNodes.isEmpty)
             const _EmptySensors()
           else
@@ -91,13 +123,15 @@ class _SensorManagementScreenState extends State<SensorManagementScreen> {
       MaterialPageRoute(
         builder: (_) => ThresholdConfigurationScreen(
           node: node,
-          onSave: (updatedNode) {
-            setState(() {
-              final index = _nodes.indexWhere(
-                (item) => item.id == updatedNode.id,
-              );
-              _nodes[index] = updatedNode;
-            });
+          onSave: (updatedNode) async {
+            final saved = await _sensorNodeService.update(updatedNode);
+            if (mounted) {
+              setState(() {
+                final index = _nodes.indexWhere((item) => item.id == saved.id);
+                _nodes[index] = saved;
+              });
+            }
+            return saved;
           },
         ),
       ),

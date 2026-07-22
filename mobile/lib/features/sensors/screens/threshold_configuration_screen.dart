@@ -12,7 +12,7 @@ class ThresholdConfigurationScreen extends StatefulWidget {
   });
 
   final SensorNode node;
-  final ValueChanged<SensorNode> onSave;
+  final Future<SensorNode> Function(SensorNode node) onSave;
 
   @override
   State<ThresholdConfigurationScreen> createState() =>
@@ -26,6 +26,7 @@ class _ThresholdConfigurationScreenState
   late final TextEditingController _smokeController;
   late bool _flameEnabled;
   late String _nodeStatus;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -195,9 +196,11 @@ class _ThresholdConfigurationScreenState
                       height: 56,
                       width: double.infinity,
                       child: FilledButton.icon(
-                        onPressed: _save,
+                        onPressed: _isSaving ? null : _save,
                         icon: const Icon(Icons.save_outlined),
-                        label: const Text('Save thresholds'),
+                        label: Text(
+                          _isSaving ? 'Saving...' : 'Save thresholds',
+                        ),
                       ),
                     ),
                   ],
@@ -210,21 +213,31 @@ class _ThresholdConfigurationScreenState
     );
   }
 
-  void _save() {
+  Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
-    widget.onSave(
-      SensorNode(
-        id: widget.node.id,
-        nodeCode: widget.node.nodeCode,
-        location: widget.node.location,
-        smokeThreshold: int.parse(_smokeController.text),
-        temperatureThreshold: double.parse(_temperatureController.text),
-        flameThreshold: _flameEnabled,
-        nodeStatus: _nodeStatus,
-      ),
+    setState(() => _isSaving = true);
+    final node = SensorNode(
+      id: widget.node.id,
+      nodeCode: widget.node.nodeCode,
+      location: widget.node.location,
+      smokeThreshold: int.parse(_smokeController.text),
+      temperatureThreshold: double.parse(_temperatureController.text),
+      flameThreshold: _flameEnabled,
+      nodeStatus: _nodeStatus,
     );
-    Navigator.of(context).pop();
+    try {
+      await widget.onSave(node);
+      if (mounted) Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to save sensor thresholds.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 }
 

@@ -1,10 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/features/sensors/models/sensor_node.dart';
 import 'package:mobile/features/sensors/screens/sensor_management_screen.dart';
+import 'package:mobile/features/sensors/services/sensor_node_service.dart';
+import 'package:mobile/mock/mock_data.dart';
+
+class _InMemorySensorNodeService implements SensorNodeService {
+  _InMemorySensorNodeService([List<SensorNode>? nodes]) : _nodes = [...?nodes];
+
+  final List<SensorNode> _nodes;
+
+  @override
+  Future<List<SensorNode>> fetchNodes() async => List.of(_nodes);
+
+  @override
+  Future<SensorNode> update(SensorNode node) async {
+    final index = _nodes.indexWhere((item) => item.id == node.id);
+    _nodes[index] = node;
+    return node;
+  }
+}
 
 void main() {
   testWidgets('filters sensor nodes by location', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: SensorManagementScreen()));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SensorManagementScreen(
+          sensorNodeService: _InMemorySensorNodeService(mockSensorNodes),
+        ),
+      ),
+    );
 
     await tester.enterText(find.byKey(const Key('sensor-search')), 'Chemical');
     await tester.pumpAndSettle();
@@ -17,7 +42,13 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(400, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(const MaterialApp(home: SensorManagementScreen()));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SensorManagementScreen(
+          sensorNodeService: _InMemorySensorNodeService(mockSensorNodes),
+        ),
+      ),
+    );
     await tester.tap(find.text('NODE-001'));
     await tester.pumpAndSettle();
 
@@ -32,7 +63,13 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(400, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(const MaterialApp(home: SensorManagementScreen()));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SensorManagementScreen(
+          sensorNodeService: _InMemorySensorNodeService(mockSensorNodes),
+        ),
+      ),
+    );
     await tester.tap(find.text('NODE-001'));
     await tester.pumpAndSettle();
 
@@ -44,5 +81,28 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Temp threshold: 55 C'), findsOneWidget);
+  });
+
+  testWidgets('loads nodes from the configured API service', (tester) async {
+    const node = SensorNode(
+      id: 9,
+      nodeCode: 'NODE-009',
+      location: 'Network Room',
+      smokeThreshold: 300,
+      temperatureThreshold: 38,
+      flameThreshold: true,
+      nodeStatus: 'Active',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SensorManagementScreen(
+          sensorNodeService: _InMemorySensorNodeService([node]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('NODE-009'), findsOneWidget);
   });
 }
