@@ -4,9 +4,12 @@ import 'package:intl/intl.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../mock/mock_data.dart';
+import '../services/report_service.dart';
 
 class ReportsScreen extends StatefulWidget {
-  const ReportsScreen({super.key});
+  const ReportsScreen({super.key, this.reportService});
+
+  final ReportService? reportService;
   @override
   State<ReportsScreen> createState() => _ReportsScreenState();
 }
@@ -14,6 +17,32 @@ class ReportsScreen extends StatefulWidget {
 class _ReportsScreenState extends State<ReportsScreen> {
   int _tab = 0;
   int? _nodeId;
+  late ReportSummary _summary;
+  late final ReportService _reportService;
+
+  @override
+  void initState() {
+    super.initState();
+    _summary = ReportSummary(
+      totalAlerts: mockAlerts.length,
+      openAlerts: mockAlerts.where((alert) => alert.isOpen).length,
+      mostFrequentAlertType: mockAlerts.first.alertType,
+      assetsAtRisk: mockAssets
+          .where((asset) => asset.assetStatus == 'High Risk')
+          .length,
+    );
+    _reportService = widget.reportService ?? LaravelReportService();
+    _loadSummary();
+  }
+
+  Future<void> _loadSummary() async {
+    try {
+      final summary = await _reportService.fetchSummary();
+      if (mounted) setState(() => _summary = summary);
+    } on ReportException {
+      // Mock data remains visible while the API is unavailable.
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -99,9 +128,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   Widget _analytics(BuildContext context) {
-    final riskAssets = mockAssets
-        .where((asset) => asset.assetStatus == 'High Risk')
-        .length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -116,7 +142,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               child: _metric(
                 context,
                 'Total alerts',
-                '${mockAlerts.length}',
+                '${_summary.totalAlerts}',
                 Icons.warning_amber_outlined,
               ),
             ),
@@ -125,7 +151,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               child: _metric(
                 context,
                 'Assets at risk',
-                '$riskAssets',
+                '${_summary.assetsAtRisk}',
                 Icons.inventory_2_outlined,
               ),
             ),
@@ -143,7 +169,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
-                Text(mockAlerts.first.alertType),
+                Text(_summary.mostFrequentAlertType ?? 'No alerts recorded'),
                 const SizedBox(height: 16),
                 Text(
                   'Sensor reading trend',

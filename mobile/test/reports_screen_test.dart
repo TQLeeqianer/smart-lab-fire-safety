@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/features/reports/screens/reports_screen.dart';
+import 'package:mobile/features/reports/services/report_service.dart';
 
 void main() {
   testWidgets('filters historical readings by sensor node', (tester) async {
@@ -24,4 +25,28 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('shows the analytics summary returned by the API', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: ReportsScreen(reportService: _FakeReportService())),
+    );
+    await tester.tap(find.text('Analytics'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('7'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('Temperature'), findsOneWidget);
+  });
+}
+
+class _FakeReportService implements ReportService {
+  @override
+  Future<ReportSummary> fetchSummary() async => const ReportSummary(
+    totalAlerts: 7,
+    openAlerts: 3,
+    mostFrequentAlertType: 'Temperature',
+    assetsAtRisk: 2,
+  );
 }
