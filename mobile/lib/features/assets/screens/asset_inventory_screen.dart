@@ -5,10 +5,13 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../mock/mock_data.dart';
 import '../models/asset_item.dart';
+import '../services/asset_service.dart';
 import 'asset_form_screen.dart';
 
 class AssetInventoryScreen extends StatefulWidget {
-  const AssetInventoryScreen({super.key});
+  const AssetInventoryScreen({super.key, this.assetService});
+
+  final AssetService? assetService;
 
   @override
   State<AssetInventoryScreen> createState() => _AssetInventoryScreenState();
@@ -17,12 +20,17 @@ class AssetInventoryScreen extends StatefulWidget {
 class _AssetInventoryScreenState extends State<AssetInventoryScreen> {
   final _searchController = TextEditingController();
   late List<AssetItem> _assets;
+  late final AssetService _assetService;
+  bool _isLoading = false;
+  String? _loadError;
 
   @override
   void initState() {
     super.initState();
     _assets = List.of(mockAssets);
+    _assetService = widget.assetService ?? LaravelAssetService();
     _searchController.addListener(() => setState(() {}));
+    _loadAssets();
   }
 
   @override
@@ -39,6 +47,21 @@ class _AssetInventoryScreenState extends State<AssetInventoryScreen> {
           asset.assetType.toLowerCase().contains(query) ||
           asset.location.toLowerCase().contains(query);
     }).toList();
+  }
+
+  Future<void> _loadAssets() async {
+    setState(() {
+      _isLoading = true;
+      _loadError = null;
+    });
+    try {
+      final assets = await _assetService.fetchAssets();
+      if (mounted) setState(() => _assets = assets);
+    } on AssetException catch (error) {
+      if (mounted) setState(() => _loadError = error.message);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -85,6 +108,15 @@ class _AssetInventoryScreenState extends State<AssetInventoryScreen> {
             ),
           ),
           const SizedBox(height: 18),
+          if (_isLoading) const LinearProgressIndicator(),
+          if (_loadError != null) ...[
+            const SizedBox(height: 12),
+            TextButton.icon(
+              onPressed: _loadAssets,
+              icon: const Icon(Icons.refresh),
+              label: Text(_loadError!),
+            ),
+          ],
           if (_visibleAssets.isEmpty)
             const _EmptyAssets()
           else
@@ -106,10 +138,12 @@ class _AssetInventoryScreenState extends State<AssetInventoryScreen> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => AssetFormScreen(
-          onSave: (asset) {
-            setState(() => _assets.add(asset));
+          onSave: (asset) async {
+            final saved = await _assetService.create(asset);
+            if (mounted) setState(() => _assets.add(saved));
+            return saved;
           },
-          onDelete: (_) {},
+          onDelete: (_) async {},
         ),
       ),
     );
@@ -120,16 +154,21 @@ class _AssetInventoryScreenState extends State<AssetInventoryScreen> {
       MaterialPageRoute(
         builder: (_) => AssetFormScreen(
           asset: asset,
-          onSave: (updatedAsset) {
-            setState(() {
-              final index = _assets.indexWhere(
-                (item) => item.id == updatedAsset.id,
-              );
-              _assets[index] = updatedAsset;
-            });
+          onSave: (updatedAsset) async {
+            final saved = await _assetService.update(updatedAsset);
+            if (mounted) {
+              setState(() {
+                final index = _assets.indexWhere((item) => item.id == saved.id);
+                _assets[index] = saved;
+              });
+            }
+            return saved;
           },
-          onDelete: (assetId) {
-            setState(() => _assets.removeWhere((item) => item.id == assetId));
+          onDelete: (assetId) async {
+            await _assetService.delete(assetId);
+            if (mounted) {
+              setState(() => _assets.removeWhere((item) => item.id == assetId));
+            }
           },
         ),
       ),

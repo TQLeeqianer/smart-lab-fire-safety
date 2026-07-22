@@ -14,8 +14,8 @@ class AssetFormScreen extends StatefulWidget {
   });
 
   final AssetItem? asset;
-  final ValueChanged<AssetItem> onSave;
-  final ValueChanged<int> onDelete;
+  final Future<AssetItem> Function(AssetItem asset) onSave;
+  final Future<void> Function(int assetId) onDelete;
 
   @override
   State<AssetFormScreen> createState() => _AssetFormScreenState();
@@ -29,6 +29,7 @@ class _AssetFormScreenState extends State<AssetFormScreen> {
   late String _assetType;
   late String _status;
   late int _nodeId;
+  bool _isSaving = false;
 
   bool get _isEditing => widget.asset != null;
 
@@ -209,10 +210,14 @@ class _AssetFormScreenState extends State<AssetFormScreen> {
                         height: 56,
                         width: double.infinity,
                         child: FilledButton.icon(
-                          onPressed: _save,
+                          onPressed: _isSaving ? null : _save,
                           icon: const Icon(Icons.save_outlined),
                           label: Text(
-                            _isEditing ? 'Save changes' : 'Save asset',
+                            _isSaving
+                                ? 'Saving...'
+                                : _isEditing
+                                ? 'Save changes'
+                                : 'Save asset',
                           ),
                         ),
                       ),
@@ -225,7 +230,7 @@ class _AssetFormScreenState extends State<AssetFormScreen> {
                             style: OutlinedButton.styleFrom(
                               foregroundColor: AppColors.danger,
                             ),
-                            onPressed: _confirmDelete,
+                            onPressed: _isSaving ? null : _confirmDelete,
                             icon: const Icon(Icons.delete_outline),
                             label: const Text('Delete asset'),
                           ),
@@ -242,11 +247,12 @@ class _AssetFormScreenState extends State<AssetFormScreen> {
     );
   }
 
-  void _save() {
+  Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
+    setState(() => _isSaving = true);
     final asset = AssetItem(
-      id: widget.asset?.id ?? _nextAssetId(),
+      id: widget.asset?.id ?? 0,
       nodeId: _nodeId,
       assetName: _nameController.text.trim(),
       assetType: _assetType,
@@ -254,15 +260,12 @@ class _AssetFormScreenState extends State<AssetFormScreen> {
       estimatedValue: double.parse(_valueController.text),
       assetStatus: _status,
     );
-    widget.onSave(asset);
-    Navigator.of(context).pop();
-  }
-
-  int _nextAssetId() {
-    return mockAssets
-            .map((asset) => asset.id)
-            .reduce((first, second) => first > second ? first : second) +
-        1;
+    try {
+      await widget.onSave(asset);
+      if (mounted) Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 
   Future<void> _confirmDelete() async {
@@ -288,8 +291,13 @@ class _AssetFormScreenState extends State<AssetFormScreen> {
       ),
     );
     if (confirmed == true && mounted) {
-      widget.onDelete(widget.asset!.id);
-      Navigator.of(context).pop();
+      setState(() => _isSaving = true);
+      try {
+        await widget.onDelete(widget.asset!.id);
+        if (mounted) Navigator.of(context).pop();
+      } finally {
+        if (mounted) setState(() => _isSaving = false);
+      }
     }
   }
 }
