@@ -22,7 +22,11 @@ class AlertController extends Controller
 
     public function show(AlertEvent $alertEvent): JsonResponse
     {
-        return response()->json($alertEvent->load(['sensorNode', 'acknowledgements.user']));
+        return response()->json($alertEvent->load([
+            'sensorNode.assets',
+            'acknowledgements.user',
+            'notifications',
+        ]));
     }
 
     public function acknowledge(Request $request, AlertEvent $alertEvent): JsonResponse
@@ -41,7 +45,11 @@ class AlertController extends Controller
         });
 
         return response()->json(
-            $alertEvent->fresh(['sensorNode', 'acknowledgements.user']),
+            $alertEvent->fresh([
+                'sensorNode.assets',
+                'acknowledgements.user',
+                'notifications',
+            ]),
         );
     }
 }

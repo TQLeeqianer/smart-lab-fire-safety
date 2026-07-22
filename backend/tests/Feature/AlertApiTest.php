@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AlertEvent;
+use App\Models\Asset;
 use App\Models\SensorNode;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -32,10 +33,22 @@ class AlertApiTest extends TestCase
             'alert_status' => 'New',
             'triggered_at' => now(),
         ]);
+        $asset = Asset::query()->create([
+            'node_id' => $node->id,
+            'asset_name' => 'Solvent Cabinet',
+            'asset_type' => 'Chemical',
+            'location' => 'Chemical Storage',
+            'estimated_value' => 800,
+            'asset_status' => 'High Risk',
+        ]);
 
         $this->getJson('/api/alerts')
             ->assertOk()
             ->assertJsonPath('data.0.alert_type', 'High Temperature');
+
+        $this->getJson("/api/alerts/{$alert->id}")
+            ->assertOk()
+            ->assertJsonPath('sensor_node.assets.0.id', $asset->id);
 
         $this->postJson("/api/alerts/{$alert->id}/acknowledgements", [
             'remarks' => 'Duty personnel inspected the storage area.',
