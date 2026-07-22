@@ -2,19 +2,30 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../services/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.authService});
+
+  final AuthService? authService;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _emailController = TextEditingController(text: 'admin@safelab.test');
+  final _emailController = TextEditingController(text: 'admin@smartlab.test');
   final _passwordController = TextEditingController(text: 'password');
   String? _errorMessage;
   bool _obscurePassword = true;
+  bool _isSubmitting = false;
+  late final AuthService _authService;
+
+  @override
+  void initState() {
+    super.initState();
+    _authService = widget.authService ?? LaravelAuthService();
+  }
 
   @override
   void dispose() {
@@ -23,21 +34,24 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _login() {
+  Future<void> _login() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
-    if ((email == 'admin@safelab.test' || email == 'duty@safelab.test') &&
-        password == 'password') {
-      setState(() => _errorMessage = null);
-      context.go('/dashboard');
-      return;
-    }
-
     setState(() {
-      _errorMessage =
-          'Invalid credentials. Please verify your access details and try again.';
+      _errorMessage = null;
+      _isSubmitting = true;
     });
+
+    try {
+      await _authService.login(email: email, password: password);
+      if (!mounted) return;
+      context.go('/dashboard');
+    } on AuthException catch (error) {
+      if (mounted) setState(() => _errorMessage = error.message);
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   @override
@@ -151,9 +165,17 @@ class _LoginScreenState extends State<LoginScreen> {
                           ],
                           const SizedBox(height: 24),
                           FilledButton.icon(
-                            onPressed: _login,
-                            icon: const Icon(Icons.login),
-                            label: const Text('Log in'),
+                            onPressed: _isSubmitting ? null : _login,
+                            icon: _isSubmitting
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.login),
+                            label: Text(_isSubmitting ? 'Signing in...' : 'Log in'),
                           ),
                         ],
                       ),
