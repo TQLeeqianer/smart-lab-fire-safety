@@ -38,7 +38,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final user = _user;
     return Scaffold(
-      appBar: AppBar(title: const Text('SafeLab Monitor')),
+      appBar: AppBar(
+        title: const Text('SafeLab Monitor'),
+        actions: [
+          IconButton(
+            onPressed: _editProfile,
+            icon: const Icon(Icons.edit_outlined),
+            tooltip: 'Edit profile',
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -128,6 +137,100 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _logout() async {
     await _profileService.logout();
     if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _editProfile() async {
+    final updatedUser = await showDialog<AppUser>(
+      context: context,
+      builder: (_) => _EditProfileDialog(
+        user: _user,
+        profileService: _profileService,
+      ),
+    );
+    if (updatedUser != null && mounted) setState(() => _user = updatedUser);
+  }
+}
+
+class _EditProfileDialog extends StatefulWidget {
+  const _EditProfileDialog({required this.user, required this.profileService});
+
+  final AppUser user;
+  final ProfileService profileService;
+
+  @override
+  State<_EditProfileDialog> createState() => _EditProfileDialogState();
+}
+
+class _EditProfileDialogState extends State<_EditProfileDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _fullNameController;
+  late final TextEditingController _phoneController;
+
+  @override
+  void initState() {
+    super.initState();
+    _fullNameController = TextEditingController(text: widget.user.fullName);
+    _phoneController = TextEditingController(text: widget.user.phoneNumber);
+  }
+
+  @override
+  void dispose() {
+    _fullNameController.dispose();
+    _phoneController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Edit profile'),
+    content: Form(
+      key: _formKey,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextFormField(
+            controller: _fullNameController,
+            decoration: const InputDecoration(labelText: 'Full name'),
+            validator: (value) => value == null || value.trim().isEmpty
+                ? 'Full name is required.'
+                : null,
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _phoneController,
+            decoration: const InputDecoration(labelText: 'Phone number'),
+            keyboardType: TextInputType.phone,
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: _save,
+        child: const Text('Save'),
+      ),
+    ],
+  );
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    try {
+      final user = await widget.profileService.updateProfile(
+        fullName: _fullNameController.text.trim(),
+        phoneNumber: _phoneController.text.trim(),
+      );
+      if (mounted) Navigator.of(context).pop(user);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to update profile.')),
+        );
+      }
+    }
   }
 }
 

@@ -6,6 +6,10 @@ import '../../auth/models/app_user.dart';
 
 abstract class ProfileService {
   Future<AppUser> currentUser();
+  Future<AppUser> updateProfile({
+    required String fullName,
+    required String phoneNumber,
+  });
   Future<void> logout();
 }
 
@@ -21,6 +25,19 @@ class LaravelProfileService implements ProfileService {
   Future<AppUser> currentUser() async {
     final response = await _dio.get<Map<String, dynamic>>(
       '/user',
+      options: await _options(),
+    );
+    return AppUser.fromJson(response.data!);
+  }
+
+  @override
+  Future<AppUser> updateProfile({
+    required String fullName,
+    required String phoneNumber,
+  }) async {
+    final response = await _dio.put<Map<String, dynamic>>(
+      '/user',
+      data: {'full_name': fullName, 'phone_number': phoneNumber},
       options: await _options(),
     );
     return AppUser.fromJson(response.data!);

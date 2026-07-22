@@ -8,6 +8,7 @@ Base URL: `http://<server>:8000/api`. Except for login and device ingestion, sen
 | --- | --- | --- |
 | POST | `/login` | Return a Sanctum token and current user. |
 | GET | `/user` | Return the authenticated user and role. |
+| PUT | `/user` | Update the authenticated user's `full_name` and `phone_number`. |
 | POST | `/logout` | Revoke the current token. |
 
 ## Monitoring and Alerts

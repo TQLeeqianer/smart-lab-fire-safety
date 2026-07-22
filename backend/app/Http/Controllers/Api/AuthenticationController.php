@@ -34,6 +34,23 @@ class AuthenticationController extends Controller
         return $request->user()->load('role');
     }
 
+    public function updateProfile(Request $request): User
+    {
+        $data = $request->validate([
+            'full_name' => ['required', 'string', 'max:255'],
+            'phone_number' => ['nullable', 'string', 'max:30'],
+        ]);
+
+        $user = $request->user();
+        $user->update([
+            'name' => $data['full_name'],
+            'full_name' => $data['full_name'],
+            'phone_number' => $data['phone_number'] ?? null,
+        ]);
+
+        return $user->load('role');
+    }
+
     public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()->delete();

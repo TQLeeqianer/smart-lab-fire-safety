@@ -14,5 +14,6 @@
 | TC-10 | Telegram credentials absent | Notification log remains pending and no network delivery is attempted. |
 | TC-11 | Android release configuration | The release manifest declares network access and uses the Smart Lab application label and package ID. |
 | TC-12 | Debug APK package inspection | The generated APK reports package ID `com.smartlab.firesafety` and label `Smart Lab Fire Safety`. |
+| TC-13 | Authenticated user updates profile | The current user can update their own full name and phone number only. |
 
 Run backend verification with `php artisan test` and Flutter verification with `flutter analyze` plus `flutter test`.

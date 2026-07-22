@@ -17,6 +17,7 @@ Route::post('/device/readings', [DeviceIngestionController::class, 'store']);
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/user', [AuthenticationController::class, 'user']);
     Route::get('/me', [AuthenticationController::class, 'user']);
+    Route::put('/user', [AuthenticationController::class, 'updateProfile']);
     Route::post('/logout', [AuthenticationController::class, 'logout']);
     Route::middleware('admin')->group(function (): void {
         Route::apiResource('assets', AssetController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
