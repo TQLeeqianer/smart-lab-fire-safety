@@ -25,5 +25,6 @@ class DeviceIngestionApiTest extends TestCase
 
         $this->assertDatabaseCount('sensor_readings', 1);
         $this->assertDatabaseHas('alert_events', ['alert_type' => 'High Temperature', 'alert_status' => 'New']);
+        $this->assertDatabaseHas('notification_logs', ['message_status' => 'pending']);
     }
 }
