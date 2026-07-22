@@ -32,4 +32,5 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/sensor-readings', [MonitoringController::class, 'readings']);
     Route::get('/reports/summary', [ReportController::class, 'summary']);
     Route::get('/reports/export/excel', [ReportController::class, 'excel']);
+    Route::get('/reports/export/pdf', [ReportController::class, 'pdf']);
 });

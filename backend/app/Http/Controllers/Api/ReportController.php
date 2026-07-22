@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\AlertEvent;
 use App\Models\Asset;
 use App\Models\SensorReading;
+use Dompdf\Dompdf;
 use Illuminate\Http\JsonResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
@@ -37,5 +39,20 @@ class ReportController extends Controller
             });
             fclose($output);
         }, 'smart-lab-readings.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function pdf(): Response
+    {
+        $totalAlerts = AlertEvent::query()->count();
+        $openAlerts = AlertEvent::query()->whereIn('alert_status', ['New', 'Acknowledged'])->count();
+        $riskAssets = Asset::query()->where('asset_status', 'High Risk')->count();
+        $dompdf = new Dompdf;
+        $dompdf->loadHtml("<h1>Smart Lab Safety Report</h1><p>Total alerts: {$totalAlerts}</p><p>Open alerts: {$openAlerts}</p><p>Assets at risk: {$riskAssets}</p>");
+        $dompdf->render();
+
+        return response($dompdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="smart-lab-summary.pdf"',
+        ]);
     }
 }

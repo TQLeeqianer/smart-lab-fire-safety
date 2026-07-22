@@ -47,4 +47,13 @@ class ReportApiTest extends TestCase
             ->assertOk()
             ->assertHeader('content-type', 'text/csv; charset=UTF-8');
     }
+
+    public function test_an_authenticated_user_can_export_a_pdf_summary(): void
+    {
+        Sanctum::actingAs(User::factory()->create(['user_status' => 'Active']));
+
+        $this->get('/api/reports/export/pdf')
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+    }
 }
