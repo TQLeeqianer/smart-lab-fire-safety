@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AlertController;
 use App\Http\Controllers\Api\AssetController;
 use App\Http\Controllers\Api\AuthenticationController;
+use App\Http\Controllers\Api\DeviceIngestionController;
 use App\Http\Controllers\Api\DutyRosterController;
 use App\Http\Controllers\Api\MonitoringController;
 use App\Http\Controllers\Api\PersonnelController;
@@ -11,6 +12,7 @@ use App\Http\Controllers\Api\SensorNodeController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthenticationController::class, 'login']);
+Route::post('/device/readings', [DeviceIngestionController::class, 'store']);
 
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/user', [AuthenticationController::class, 'user']);
