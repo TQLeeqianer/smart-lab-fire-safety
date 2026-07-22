@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../mock/mock_data.dart';
+import '../../dashboard/models/sensor_reading.dart';
 import '../services/report_service.dart';
 
 class ReportsScreen extends StatefulWidget {
@@ -18,6 +19,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   int _tab = 0;
   int? _nodeId;
   late ReportSummary _summary;
+  late List<SensorReading> _readings;
   late final ReportService _reportService;
 
   @override
@@ -33,6 +35,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
     _reportService = widget.reportService ?? LaravelReportService();
     _loadSummary();
+    _readings = List.of(mockSensorReadings);
+    _loadReadings();
   }
 
   Future<void> _loadSummary() async {
@@ -42,6 +46,41 @@ class _ReportsScreenState extends State<ReportsScreen> {
     } on ReportException {
       // Mock data remains visible while the API is unavailable.
     }
+  }
+
+  Future<void> _loadReadings() async {
+    final requestedNodeId = _nodeId;
+    try {
+      final readings = await _reportService.fetchReadings(
+        nodeId: requestedNodeId,
+      );
+      if (mounted && _nodeId == requestedNodeId) {
+        setState(() => _readings = readings);
+      }
+    } on ReportException {
+      // Mock data remains visible while the API is unavailable.
+      if (mounted && _nodeId == requestedNodeId) {
+        setState(() {
+          _readings = requestedNodeId == null
+              ? List.of(mockSensorReadings)
+              : mockSensorReadings
+                    .where((reading) => reading.nodeId == requestedNodeId)
+                    .toList();
+        });
+      }
+    }
+  }
+
+  void _selectNode(int? nodeId) {
+    setState(() {
+      _nodeId = nodeId;
+      _readings = nodeId == null
+          ? List.of(mockSensorReadings)
+          : mockSensorReadings
+                .where((reading) => reading.nodeId == nodeId)
+                .toList();
+    });
+    _loadReadings();
   }
 
   @override
@@ -67,9 +106,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   );
 
   Widget _logs(BuildContext context) {
-    final readings = _nodeId == null
-        ? mockSensorReadings
-        : mockSensorReadings.where((r) => r.nodeId == _nodeId).toList();
+    final readings = _readings;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -85,7 +122,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ChoiceChip(
                 label: const Text('All nodes'),
                 selected: _nodeId == null,
-                onSelected: (_) => setState(() => _nodeId = null),
+                onSelected: (_) => _selectNode(null),
               ),
               const SizedBox(width: 8),
               for (final node in mockSensorNodes)
@@ -94,7 +131,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   child: ChoiceChip(
                     label: Text(node.nodeCode),
                     selected: _nodeId == node.id,
-                    onSelected: (_) => setState(() => _nodeId = node.id),
+                    onSelected: (_) => _selectNode(node.id),
                   ),
                 ),
             ],

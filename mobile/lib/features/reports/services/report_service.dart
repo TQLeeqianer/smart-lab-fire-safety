@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../../core/network/api_config.dart';
+import '../../dashboard/models/sensor_reading.dart';
 
 class ReportSummary {
   const ReportSummary({
@@ -32,6 +33,7 @@ class ReportException implements Exception {
 
 abstract class ReportService {
   Future<ReportSummary> fetchSummary();
+  Future<List<SensorReading>> fetchReadings({int? nodeId});
 }
 
 class LaravelReportService implements ReportService {
@@ -54,6 +56,23 @@ class LaravelReportService implements ReportService {
       return ReportSummary.fromJson(data);
     } on DioException catch (_) {
       throw const ReportException('Unable to load report summary.');
+    }
+  }
+
+  @override
+  Future<List<SensorReading>> fetchReadings({int? nodeId}) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/sensor-readings',
+        queryParameters: nodeId == null ? null : {'node_id': nodeId},
+        options: await _authenticatedOptions(),
+      );
+      final data = response.data?['data'] as List<dynamic>? ?? [];
+      return data
+          .map((item) => SensorReading.fromJson(item as Map<String, dynamic>))
+          .toList();
+    } on DioException catch (_) {
+      throw const ReportException('Unable to load sensor readings.');
     }
   }
 

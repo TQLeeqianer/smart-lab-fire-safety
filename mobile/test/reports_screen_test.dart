@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/features/reports/screens/reports_screen.dart';
 import 'package:mobile/features/reports/services/report_service.dart';
+import 'package:mobile/features/dashboard/models/sensor_reading.dart';
 
 void main() {
   testWidgets('filters historical readings by sensor node', (tester) async {
@@ -39,6 +40,15 @@ void main() {
     expect(find.text('2'), findsOneWidget);
     expect(find.text('Temperature'), findsOneWidget);
   });
+
+  testWidgets('shows historical readings returned by the API', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(home: ReportsScreen(reportService: _FakeReportService())),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('51.2 C'), findsOneWidget);
+  });
 }
 
 class _FakeReportService implements ReportService {
@@ -49,4 +59,17 @@ class _FakeReportService implements ReportService {
     mostFrequentAlertType: 'Temperature',
     assetsAtRisk: 2,
   );
+
+  @override
+  Future<List<SensorReading>> fetchReadings({int? nodeId}) async => [
+    SensorReading(
+      id: 91,
+      nodeId: nodeId ?? 1,
+      temperature: 51.2,
+      humidity: 50,
+      smokeLevel: 520,
+      flameDetected: false,
+      recordedAt: DateTime(2026, 7, 22),
+    ),
+  ];
 }
