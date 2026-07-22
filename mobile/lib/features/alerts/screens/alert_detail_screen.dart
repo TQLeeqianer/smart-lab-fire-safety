@@ -6,11 +6,13 @@ import '../../../core/widgets/status_badge.dart';
 import '../../../mock/mock_data.dart';
 import '../../assets/models/asset_item.dart';
 import '../models/alert_event.dart';
+import '../services/alert_service.dart';
 
 class AlertDetailScreen extends StatefulWidget {
-  const AlertDetailScreen({super.key, required this.alert});
+  const AlertDetailScreen({super.key, required this.alert, this.alertService});
 
   final AlertEvent alert;
+  final AlertService? alertService;
 
   @override
   State<AlertDetailScreen> createState() => _AlertDetailScreenState();
@@ -20,12 +22,15 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
   final _remarksController = TextEditingController();
   late bool _acknowledged;
   String? _savedRemarks;
+  late final AlertService _alertService;
+  bool _isAcknowledging = false;
 
   @override
   void initState() {
     super.initState();
     _acknowledged = widget.alert.alertStatus == 'Acknowledged';
     _savedRemarks = widget.alert.remarks;
+    _alertService = widget.alertService ?? LaravelAlertService();
   }
 
   @override
@@ -85,9 +90,17 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
           SizedBox(
             height: 56,
             child: FilledButton.icon(
-              onPressed: _acknowledged ? null : _acknowledge,
+              onPressed: _acknowledged || _isAcknowledging
+                  ? null
+                  : _acknowledge,
               icon: const Icon(Icons.verified_user_outlined),
-              label: Text(_acknowledged ? 'Acknowledged' : 'Acknowledge alert'),
+              label: Text(
+                _acknowledged
+                    ? 'Acknowledged'
+                    : _isAcknowledging
+                    ? 'Acknowledging...'
+                    : 'Acknowledge alert',
+              ),
             ),
           ),
           const SizedBox(height: 24),
@@ -119,13 +132,28 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
     );
   }
 
-  void _acknowledge() {
-    setState(() {
-      _acknowledged = true;
-      _savedRemarks = _remarksController.text.trim().isEmpty
-          ? 'Alert reviewed by duty personnel.'
-          : _remarksController.text.trim();
-    });
+  Future<void> _acknowledge() async {
+    final remarks = _remarksController.text.trim().isEmpty
+        ? 'Alert reviewed by duty personnel.'
+        : _remarksController.text.trim();
+    setState(() => _isAcknowledging = true);
+    try {
+      final alert = await _alertService.acknowledge(widget.alert, remarks);
+      if (mounted) {
+        setState(() {
+          _acknowledged = alert.alertStatus == 'Acknowledged';
+          _savedRemarks = alert.remarks ?? remarks;
+        });
+      }
+    } on AlertException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _isAcknowledging = false);
+    }
   }
 }
 

@@ -6,9 +6,13 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../mock/mock_data.dart';
 import '../models/alert_event.dart';
+import '../services/alert_service.dart';
+import 'alert_detail_screen.dart';
 
 class AlertsListScreen extends StatefulWidget {
-  const AlertsListScreen({super.key});
+  const AlertsListScreen({super.key, this.alertService});
+
+  final AlertService? alertService;
 
   @override
   State<AlertsListScreen> createState() => _AlertsListScreenState();
@@ -16,14 +20,30 @@ class AlertsListScreen extends StatefulWidget {
 
 class _AlertsListScreenState extends State<AlertsListScreen> {
   String _selectedFilter = 'All events';
+  late List<AlertEvent> _items;
+  late final AlertService _alertService;
+
+  @override
+  void initState() {
+    super.initState();
+    _items = List.of(mockAlerts);
+    _alertService = widget.alertService ?? LaravelAlertService();
+    _loadAlerts();
+  }
 
   List<AlertEvent> get _alerts => switch (_selectedFilter) {
-    'All events' => mockAlerts,
-    _ =>
-      mockAlerts
-          .where((alert) => alert.alertStatus == _selectedFilter)
-          .toList(),
+    'All events' => _items,
+    _ => _items.where((alert) => alert.alertStatus == _selectedFilter).toList(),
   };
+
+  Future<void> _loadAlerts() async {
+    try {
+      final alerts = await _alertService.fetchAlerts();
+      if (mounted) setState(() => _items = alerts);
+    } on AlertException {
+      // Mock data remains visible while the API is unavailable.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +100,14 @@ class _AlertsListScreenState extends State<AlertsListScreen> {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: _AlertCard(
                   alert: alert,
-                  onTap: () => context.push('/alerts/${alert.id}'),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => AlertDetailScreen(
+                        alert: alert,
+                        alertService: _alertService,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
