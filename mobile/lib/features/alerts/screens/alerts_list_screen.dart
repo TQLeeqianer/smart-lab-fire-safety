@@ -125,7 +125,13 @@ class _AlertCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final node = mockSensorNodes.firstWhere((item) => item.id == alert.nodeId);
+    final matchingNodes = mockSensorNodes
+        .where((item) => item.id == alert.nodeId)
+        .toList();
+    final fallbackNode = matchingNodes.isEmpty ? null : matchingNodes.first;
+    final nodeCode = alert.nodeCode ?? fallbackNode?.nodeCode ?? 'Unknown node';
+    final nodeLocation =
+        alert.nodeLocation ?? fallbackNode?.location ?? 'Unknown location';
     final severity = switch (alert.severityLevel) {
       'Critical' || 'High' => StatusSeverity.danger,
       'Warning' || 'Medium' => StatusSeverity.warning,
@@ -186,7 +192,7 @@ class _AlertCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${node.location} - ${node.nodeCode}',
+                      '$nodeLocation - $nodeCode',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppColors.textMuted,
                       ),

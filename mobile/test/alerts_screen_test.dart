@@ -106,4 +106,26 @@ void main() {
 
     expect(find.text('Backend Smoke Alert'), findsOneWidget);
   });
+
+  testWidgets('uses the alert node details returned by the API', (tester) async {
+    final alert = AlertEvent(
+      id: 10,
+      nodeId: 999,
+      nodeCode: 'API-NODE-99',
+      nodeLocation: 'Remote Lab',
+      alertType: 'Remote API Alert',
+      severityLevel: 'High',
+      alertStatus: 'New',
+      triggeredAt: DateTime(2026, 7, 22),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AlertsListScreen(alertService: _InMemoryAlertService([alert])),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Remote Lab - API-NODE-99'), findsOneWidget);
+  });
 }

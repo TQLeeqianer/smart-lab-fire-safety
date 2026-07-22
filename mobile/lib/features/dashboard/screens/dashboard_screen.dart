@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/metric_card.dart';
@@ -50,7 +51,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       actions: [
         IconButton(
           tooltip: 'Notifications',
-          onPressed: () {},
+          onPressed: () => context.go('/alerts'),
           icon: const Icon(Icons.notifications_outlined),
         ),
       ],
@@ -107,8 +108,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           const SizedBox(height: 16),
           _TrendCard(),
-          const SizedBox(height: 16),
-          _QuickActions(),
           const SizedBox(height: 16),
           _SensorNodeList(nodes: _nodes),
         ],
@@ -232,40 +231,6 @@ class _TrendPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _QuickActions extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Quick Actions',
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () {},
-              icon: const Icon(Icons.science_outlined),
-              label: const Text('Test System'),
-            ),
-            const SizedBox(height: 10),
-            FilledButton.icon(
-              onPressed: () {},
-              icon: const Icon(Icons.emergency_outlined),
-              label: const Text('Emergency Call'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _SensorNodeList extends StatelessWidget {
