@@ -9,6 +9,7 @@ import '../../features/assets/screens/asset_inventory_screen.dart';
 import '../../features/dashboard/screens/dashboard_screen.dart';
 import '../../features/sensors/screens/sensor_management_screen.dart';
 import '../../features/roster/screens/duty_roster_screen.dart';
+import '../../features/reports/screens/reports_screen.dart';
 import '../../mock/mock_data.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/placeholder_screen.dart';
@@ -62,11 +63,7 @@ final appRouter = GoRouter(
         ),
         GoRoute(
           path: '/reports',
-          builder: (context, state) => const PlaceholderScreen(
-            title: 'Reports',
-            description: 'Historical logs, analytics, and export actions.',
-            icon: Icons.assessment_outlined,
-          ),
+          builder: (context, state) => const ReportsScreen(),
         ),
         GoRoute(
           path: '/profile',
