@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AssetController;
 use App\Http\Controllers\Api\AuthenticationController;
+use App\Http\Controllers\Api\SensorNodeController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthenticationController::class, 'login']);
@@ -10,4 +11,5 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/user', [AuthenticationController::class, 'user']);
     Route::post('/logout', [AuthenticationController::class, 'logout']);
     Route::apiResource('assets', AssetController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::apiResource('sensor-nodes', SensorNodeController::class)->only(['index', 'store', 'update', 'destroy']);
 });
