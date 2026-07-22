@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../mock/mock_data.dart';
+import '../../auth/models/app_user.dart';
 import '../models/duty_roster.dart';
 import '../services/duty_roster_service.dart';
 
@@ -163,7 +164,29 @@ class _ShiftFormScreenState extends State<ShiftFormScreen> {
   final _dateController = TextEditingController(text: '2026-07-22');
   final _startController = TextEditingController(text: '08:00');
   final _endController = TextEditingController(text: '16:00');
-  int _userId = mockUsers.last.id;
+  late List<AppUser> _personnel;
+  late int _userId;
+
+  @override
+  void initState() {
+    super.initState();
+    _personnel = List.of(mockUsers);
+    _userId = _personnel.last.id;
+    _loadPersonnel();
+  }
+
+  Future<void> _loadPersonnel() async {
+    try {
+      final personnel = await widget.rosterService.fetchPersonnel();
+      if (!mounted || personnel.isEmpty) return;
+      setState(() {
+        _personnel = personnel;
+        _userId = personnel.first.id;
+      });
+    } on DutyRosterException {
+      // Mock personnel remains available while the API is unavailable.
+    }
+  }
 
   @override
   void dispose() {
@@ -209,7 +232,7 @@ class _ShiftFormScreenState extends State<ShiftFormScreen> {
                       labelText: 'Assigned personnel',
                     ),
                     items: [
-                      for (final user in mockUsers)
+                      for (final user in _personnel)
                         DropdownMenuItem(
                           value: user.id,
                           child: Text(
@@ -270,7 +293,7 @@ class _ShiftFormScreenState extends State<ShiftFormScreen> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    final user = mockUsers.firstWhere((item) => item.id == _userId);
+    final user = _personnel.firstWhere((item) => item.id == _userId);
     try {
       final roster = await widget.rosterService.createRoster(
         DutyRoster(
