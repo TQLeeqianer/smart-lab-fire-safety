@@ -14,6 +14,11 @@ class DeviceIngestionController extends Controller
 {
     public function store(Request $request, TelegramNotificationService $telegram): JsonResponse
     {
+        $deviceKey = config('services.device.api_key');
+        if ($deviceKey && ! hash_equals($deviceKey, (string) $request->header('X-Device-Key'))) {
+            abort(401, 'Invalid device key.');
+        }
+
         $data = $request->validate([
             'node_code' => ['required', 'string', 'exists:sensor_nodes,node_code'],
             'temperature' => ['required', 'numeric'], 'humidity' => ['required', 'numeric'],

@@ -27,4 +27,11 @@ class DeviceIngestionApiTest extends TestCase
         $this->assertDatabaseHas('alert_events', ['alert_type' => 'High Temperature', 'alert_status' => 'New']);
         $this->assertDatabaseHas('notification_logs', ['message_status' => 'pending']);
     }
+
+    public function test_a_configured_device_key_is_required(): void
+    {
+        config(['services.device.api_key' => 'device-secret']);
+
+        $this->postJson('/api/device/readings', [])->assertUnauthorized();
+    }
 }

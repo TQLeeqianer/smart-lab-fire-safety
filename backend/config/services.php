@@ -7,6 +7,10 @@ return [
         'chat_id' => env('TELEGRAM_DEFAULT_CHAT_ID'),
     ],
 
+    'device' => [
+        'api_key' => env('DEVICE_API_KEY'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services

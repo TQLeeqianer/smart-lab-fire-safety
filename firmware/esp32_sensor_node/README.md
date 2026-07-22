@@ -2,6 +2,8 @@
 
 Install the Arduino `DHT sensor library` and `Adafruit Unified Sensor` libraries, then set the WiFi and Laravel server values in `esp32_sensor_node.ino` before uploading.
 
+Set the same `DEVICE_API_KEY` value in Laravel `.env` and `deviceApiKey` in the firmware before a real deployment.
+
 ## Pins
 
 | Device | ESP32 pin |

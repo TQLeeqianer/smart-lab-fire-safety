@@ -5,6 +5,7 @@
 const char* wifiSsid = "YOUR_WIFI_SSID";
 const char* wifiPassword = "YOUR_WIFI_PASSWORD";
 const char* apiUrl = "http://YOUR_SERVER_IP:8000/api/device/readings";
+const char* deviceApiKey = "YOUR_DEVICE_API_KEY";
 const char* nodeCode = "NODE-001";
 
 constexpr int dhtPin = 4;
@@ -40,6 +41,7 @@ void sendReading(float temperature, float humidity, int smokeLevel, bool flameDe
   HTTPClient http;
   http.begin(apiUrl);
   http.addHeader("Content-Type", "application/json");
+  http.addHeader("X-Device-Key", deviceApiKey);
   String payload = "{\"node_code\":\"" + String(nodeCode) +
     "\",\"temperature\":" + String(temperature, 2) +
     ",\"humidity\":" + String(humidity, 2) +
