@@ -12,7 +12,7 @@ php artisan test
 vendor\bin\pint --test
 ```
 
-Result: migrations and seed completed successfully; Laravel feature suite passed with 18 tests and 83 assertions; Pint passed.
+Result: migrations and seed completed successfully; Laravel feature suite passed with 18 tests and 85 assertions; Pint passed.
 
 ## Authenticated API Smoke Test
 
@@ -34,13 +34,13 @@ flutter analyze
 flutter build apk --debug
 ```
 
-Result: Flutter test suite passed with 24 tests, static analysis reported no issues, and the Android debug APK was generated at:
+Result: Flutter test suite passed with 26 tests, static analysis reported no issues, and Android packaging completed successfully. The current debug APK was copied to a unique filename because the default Flutter output filename was locked by another local process:
 
 ```text
-mobile/build/app/outputs/flutter-apk/app-debug.apk
+mobile/build/app/outputs/flutter-apk/smart-lab-fire-safety-debug-20260722.apk
 ```
 
-The APK size at verification time was 155,249,264 bytes.
+The APK size at verification time was 178,860,981 bytes.
 
 ## Remaining Physical Verification
 
