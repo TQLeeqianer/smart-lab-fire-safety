@@ -38,4 +38,13 @@ class ReportApiTest extends TestCase
             ->assertJsonPath('most_frequent_alert_type', 'Smoke Level')
             ->assertJsonPath('assets_at_risk', 1);
     }
+
+    public function test_an_authenticated_user_can_export_readings_for_excel(): void
+    {
+        Sanctum::actingAs(User::factory()->create(['user_status' => 'Active']));
+
+        $this->get('/api/reports/export/excel')
+            ->assertOk()
+            ->assertHeader('content-type', 'text/csv; charset=UTF-8');
+    }
 }
