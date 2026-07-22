@@ -20,6 +20,11 @@ class AlertController extends Controller
         ]);
     }
 
+    public function show(AlertEvent $alertEvent): JsonResponse
+    {
+        return response()->json($alertEvent->load(['sensorNode', 'acknowledgements.user']));
+    }
+
     public function acknowledge(Request $request, AlertEvent $alertEvent): JsonResponse
     {
         $data = $request->validate([

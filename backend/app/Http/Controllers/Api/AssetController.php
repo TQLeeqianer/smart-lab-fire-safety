@@ -16,6 +16,11 @@ class AssetController extends Controller
         ]);
     }
 
+    public function show(Asset $asset): JsonResponse
+    {
+        return response()->json($asset->load('sensorNode'));
+    }
+
     public function store(Request $request): JsonResponse
     {
         $asset = Asset::query()->create($this->validatedData($request));

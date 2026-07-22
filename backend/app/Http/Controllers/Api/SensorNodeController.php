@@ -17,6 +17,18 @@ class SensorNodeController extends Controller
         ]);
     }
 
+    public function show(SensorNode $sensorNode): JsonResponse
+    {
+        return response()->json($sensorNode);
+    }
+
+    public function thresholds(Request $request, SensorNode $sensorNode): JsonResponse
+    {
+        $sensorNode->update($this->validatedData($request, $sensorNode));
+
+        return response()->json($sensorNode);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $node = SensorNode::query()->create($this->validatedData($request));
