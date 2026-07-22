@@ -36,5 +36,6 @@ void main() {
     expect(find.text('Assets'), findsOneWidget);
     expect(find.text('Sensors'), findsOneWidget);
     expect(find.text('Roster'), findsOneWidget);
+    expect(find.text('Incident workspace'), findsOneWidget);
   });
 }

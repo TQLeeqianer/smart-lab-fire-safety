@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/status_badge.dart';
@@ -36,8 +35,7 @@ class _IncidentResponseWorkspaceScreenState
   void initState() {
     super.initState();
     _alertService = widget.alertService ?? LaravelAlertService();
-    _dutyRosterService =
-        widget.dutyRosterService ?? LaravelDutyRosterService();
+    _dutyRosterService = widget.dutyRosterService ?? LaravelDutyRosterService();
     _loadWorkspace();
   }
 
@@ -109,9 +107,9 @@ class _IncidentResponseWorkspaceScreenState
                   const SizedBox(height: 6),
                   Text(
                     'Live incident coordination based on the latest open alert.',
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: AppColors.textMuted,
-                    ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyLarge?.copyWith(color: AppColors.textMuted),
                   ),
                   const SizedBox(height: 20),
                   _WorkflowGrid(alert: _alert!, rosters: _rosters),
@@ -138,15 +136,10 @@ class _WorkflowGrid extends StatelessWidget {
         alert.alertStatus == 'New' ? 'Attention required' : 'Processing',
         ['${alert.alertType} alert', '${alert.severityLevel} severity'],
       ),
-      _WorkflowData(
-        'Sensor Analyst',
-        Icons.sensors_outlined,
-        'Processing',
-        [
-          alert.nodeCode ?? 'Sensor node ${alert.nodeId}',
-          alert.nodeLocation ?? 'Location not available',
-        ],
-      ),
+      _WorkflowData('Sensor Analyst', Icons.sensors_outlined, 'Processing', [
+        alert.nodeCode ?? 'Sensor node ${alert.nodeId}',
+        alert.nodeLocation ?? 'Location not available',
+      ]),
       _WorkflowData(
         'Asset Impact',
         Icons.inventory_2_outlined,
@@ -175,7 +168,9 @@ class _WorkflowGrid extends StatelessWidget {
         alert.notificationStatuses.isEmpty ? 'Waiting' : 'Completed',
         alert.notificationStatuses.isEmpty
             ? const ['No notification delivery record']
-            : alert.notificationStatuses.map((status) => 'Telegram: $status').toList(),
+            : alert.notificationStatuses
+                  .map((status) => 'Telegram: $status')
+                  .toList(),
       ),
       _WorkflowData(
         'Incident Report',
@@ -259,9 +254,9 @@ class _WorkflowCard extends StatelessWidget {
                   detail,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textMuted,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
                 ),
               ),
             ),
@@ -298,9 +293,16 @@ class _WorkspaceEmpty extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.task_alt_outlined, size: 48, color: AppColors.success),
+          const Icon(
+            Icons.task_alt_outlined,
+            size: 48,
+            color: AppColors.success,
+          ),
           const SizedBox(height: 16),
-          Text('No active incident', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            'No active incident',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 6),
           const Text('Open alert coordination will appear here.'),
         ],
@@ -321,7 +323,11 @@ class _WorkspaceFailure extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.cloud_off_outlined, size: 48, color: AppColors.danger),
+          const Icon(
+            Icons.cloud_off_outlined,
+            size: 48,
+            color: AppColors.danger,
+          ),
           const SizedBox(height: 16),
           Text(
             'Unable to load incident workspace.',

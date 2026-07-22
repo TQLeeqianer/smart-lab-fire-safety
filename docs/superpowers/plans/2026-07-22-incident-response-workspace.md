@@ -36,7 +36,7 @@
 - Consumes: `AlertService.fetchAlerts() -> Future<List<AlertEvent>>`, `AlertService.fetchAlert(int) -> Future<AlertEvent>`, `DutyRosterService.fetchRosters() -> Future<List<DutyRoster>>`.
 - Produces: `IncidentResponseWorkspaceScreen({AlertService? alertService, DutyRosterService? dutyRosterService})`.
 
-- [ ] **Step 1: Write the failing active-workflow widget test**
+- [x] **Step 1: Write the failing active-workflow widget test**
 
 ```dart
 testWidgets('shows six live incident workflow cards', (tester) async {
@@ -60,13 +60,13 @@ testWidgets('shows six live incident workflow cards', (tester) async {
 });
 ```
 
-- [ ] **Step 2: Run the test and verify it fails because the screen does not exist**
+- [x] **Step 2: Run the test and verify it fails because the screen does not exist**
 
 Run: `flutter test test/incident_response_workspace_screen_test.dart`
 
 Expected: FAIL with an import or undefined `IncidentResponseWorkspaceScreen` error.
 
-- [ ] **Step 3: Implement the minimal screen and private workflow card**
+- [x] **Step 3: Implement the minimal screen and private workflow card**
 
 ```dart
 class IncidentResponseWorkspaceScreen extends StatefulWidget {
@@ -86,13 +86,13 @@ class _WorkflowCard extends StatelessWidget {
 
 Load the first alert for which `alert.isOpen` is true, fetch its detail, fetch rosters in parallel, and match roster calendar date to `triggeredAt`. Render the six cards using the exact status vocabulary. Use `LayoutBuilder` with one column below 600 pixels, two below 1000 pixels, and three otherwise.
 
-- [ ] **Step 4: Run the focused test and verify it passes**
+- [x] **Step 4: Run the focused test and verify it passes**
 
 Run: `flutter test test/incident_response_workspace_screen_test.dart`
 
 Expected: PASS with the active-workflow test green.
 
-- [ ] **Step 5: Commit the screen and active-workflow test**
+- [x] **Step 5: Commit the screen and active-workflow test**
 
 ```powershell
 git add mobile/lib/features/incidents/screens/incident_response_workspace_screen.dart mobile/test/incident_response_workspace_screen_test.dart
@@ -109,7 +109,7 @@ git commit -m "feat: add incident response workspace"
 - Consumes: `IncidentResponseWorkspaceScreen` from Task 1.
 - Produces: a retryable error state, no-active-alert state, refresh action, and a narrow one-column grid.
 
-- [ ] **Step 1: Write the failing state and mobile tests**
+- [x] **Step 1: Write the failing state and mobile tests**
 
 ```dart
 testWidgets('shows an empty state when no alert is open', (tester) async {
@@ -146,13 +146,13 @@ testWidgets('uses one workflow column on a phone', (tester) async {
 });
 ```
 
-- [ ] **Step 2: Run the focused test and verify it fails for the missing states**
+- [x] **Step 2: Run the focused test and verify it fails for the missing states**
 
 Run: `flutter test test/incident_response_workspace_screen_test.dart`
 
 Expected: FAIL because empty, failure, retry, or phone layout behavior is absent.
 
-- [ ] **Step 3: Implement the minimal states and refresh control**
+- [x] **Step 3: Implement the minimal states and refresh control**
 
 ```dart
 Future<void> _loadWorkspace() async {
@@ -176,13 +176,13 @@ Future<void> _loadWorkspace() async {
 
 Render a `RefreshIndicator` around the scroll view, a `Retry` filled button for request failures, and an empty state headed `No active incident` when the API returns only resolved alerts. Preserve the 600/1000 pixel layout breakpoints from Task 1.
 
-- [ ] **Step 4: Run the focused test and verify it passes**
+- [x] **Step 4: Run the focused test and verify it passes**
 
 Run: `flutter test test/incident_response_workspace_screen_test.dart`
 
 Expected: PASS with active, empty, error, and mobile tests green.
 
-- [ ] **Step 5: Commit the resilient screen behavior**
+- [x] **Step 5: Commit the resilient screen behavior**
 
 ```powershell
 git add mobile/lib/features/incidents/screens/incident_response_workspace_screen.dart mobile/test/incident_response_workspace_screen_test.dart
@@ -200,7 +200,7 @@ git commit -m "feat: handle incident workspace states"
 - Consumes: `IncidentResponseWorkspaceScreen` from Task 1 and existing `AdminAccessGate`.
 - Produces: `GET`-style Flutter route `/incident-workspace` visible only as an administrator menu destination.
 
-- [ ] **Step 1: Write the failing admin-menu assertion**
+- [x] **Step 1: Write the failing admin-menu assertion**
 
 ```dart
 await tester.tap(find.text('Admin'));
@@ -208,13 +208,13 @@ await tester.pumpAndSettle();
 expect(find.text('Incident workspace'), findsOneWidget);
 ```
 
-- [ ] **Step 2: Run the navigation test and verify it fails**
+- [x] **Step 2: Run the navigation test and verify it fails**
 
 Run: `flutter test test/app_shell_test.dart`
 
 Expected: FAIL because `Incident workspace` is not yet present.
 
-- [ ] **Step 3: Add the protected route and menu item**
+- [x] **Step 3: Add the protected route and menu item**
 
 ```dart
 GoRoute(
@@ -227,13 +227,13 @@ GoRoute(
 
 Add `_ShellTab('Incident workspace', Icons.hub_outlined, '/incident-workspace')` to the administrator bottom-sheet entries only. Keep the bottom navigation at five destinations; do not add another navigation tab.
 
-- [ ] **Step 4: Run the navigation test and verify it passes**
+- [x] **Step 4: Run the navigation test and verify it passes**
 
 Run: `flutter test test/app_shell_test.dart`
 
 Expected: PASS with five bottom destinations and the new admin-menu entry.
 
-- [ ] **Step 5: Commit protected navigation**
+- [x] **Step 5: Commit protected navigation**
 
 ```powershell
 git add mobile/lib/core/routing/app_router.dart mobile/lib/core/widgets/app_shell.dart mobile/test/app_shell_test.dart
@@ -249,25 +249,25 @@ git commit -m "feat: route administrators to incident workspace"
 - Consumes: all work from Tasks 1-3.
 - Produces: verified analyzer and test results.
 
-- [ ] **Step 1: Format changed Dart sources**
+- [x] **Step 1: Format changed Dart sources**
 
 Run: `dart format lib/core/routing/app_router.dart lib/core/widgets/app_shell.dart lib/features/incidents/screens/incident_response_workspace_screen.dart test/app_shell_test.dart test/incident_response_workspace_screen_test.dart`
 
 Expected: files are formatted with no syntax error.
 
-- [ ] **Step 2: Run the complete Flutter test suite**
+- [x] **Step 2: Run the complete Flutter test suite**
 
 Run: `flutter test`
 
 Expected: PASS with all existing and new widget tests green.
 
-- [ ] **Step 3: Run Flutter static analysis**
+- [x] **Step 3: Run Flutter static analysis**
 
 Run: `flutter analyze`
 
 Expected: `No issues found!`
 
-- [ ] **Step 4: Review the final change set and commit verification notes**
+- [x] **Step 4: Review the final change set and commit verification notes**
 
 Run: `git diff --check; git status --short`
 

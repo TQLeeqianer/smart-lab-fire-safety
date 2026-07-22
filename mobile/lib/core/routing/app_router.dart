@@ -9,6 +9,7 @@ import '../../features/sensors/screens/sensor_management_screen.dart';
 import '../../features/roster/screens/duty_roster_screen.dart';
 import '../../features/reports/screens/reports_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
+import '../../features/incidents/screens/incident_response_workspace_screen.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/admin_access_gate.dart';
 
@@ -45,6 +46,11 @@ final appRouter = GoRouter(
           path: '/roster',
           builder: (context, state) =>
               const AdminAccessGate(child: DutyRosterScreen()),
+        ),
+        GoRoute(
+          path: '/incident-workspace',
+          builder: (context, state) =>
+              const AdminAccessGate(child: IncidentResponseWorkspaceScreen()),
         ),
         GoRoute(
           path: '/reports',

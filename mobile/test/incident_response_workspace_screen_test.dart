@@ -66,7 +66,8 @@ class _FakeAlertService implements AlertService {
   final AlertEvent? details;
 
   @override
-  Future<AlertEvent> acknowledge(AlertEvent alert, String remarks) async => alert;
+  Future<AlertEvent> acknowledge(AlertEvent alert, String remarks) async =>
+      alert;
 
   @override
   Future<AlertEvent> fetchAlert(int alertId) async => details ?? alerts.first;
@@ -77,13 +78,16 @@ class _FakeAlertService implements AlertService {
 
 class _FailingAlertService implements AlertService {
   @override
-  Future<AlertEvent> acknowledge(AlertEvent alert, String remarks) async => alert;
+  Future<AlertEvent> acknowledge(AlertEvent alert, String remarks) async =>
+      alert;
 
   @override
-  Future<AlertEvent> fetchAlert(int alertId) async => throw const AlertException('Failed');
+  Future<AlertEvent> fetchAlert(int alertId) async =>
+      throw const AlertException('Failed');
 
   @override
-  Future<List<AlertEvent>> fetchAlerts() async => throw const AlertException('Failed');
+  Future<List<AlertEvent>> fetchAlerts() async =>
+      throw const AlertException('Failed');
 }
 
 class _FakeDutyRosterService implements DutyRosterService {

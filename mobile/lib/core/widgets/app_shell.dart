@@ -25,6 +25,7 @@ class _AppShellState extends State<AppShell> {
   ];
 
   static const _managementTabs = [
+    _ShellTab('Incident workspace', Icons.hub_outlined, '/incident-workspace'),
     _ShellTab('Assets', Icons.inventory_2_outlined, '/assets'),
     _ShellTab('Sensors', Icons.sensors_outlined, '/sensors'),
     _ShellTab('Roster', Icons.calendar_month_outlined, '/roster'),
