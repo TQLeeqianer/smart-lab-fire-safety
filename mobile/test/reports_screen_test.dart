@@ -13,16 +13,18 @@ void main() {
     expect(find.textContaining('28.4 C'), findsNothing);
   });
 
-  testWidgets('shows export integration feedback', (tester) async {
+  testWidgets('downloads an export through the report service', (tester) async {
     await tester.binding.setSurfaceSize(const Size(400, 1000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(const MaterialApp(home: ReportsScreen()));
+    await tester.pumpWidget(
+      MaterialApp(home: ReportsScreen(reportService: _FakeReportService())),
+    );
     await tester.tap(find.text('Analytics'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Export PDF'));
     await tester.pumpAndSettle();
     expect(
-      find.text('PDF export will be available after Laravel API integration.'),
+      find.text('PDF saved to /documents/smart-lab-summary.pdf'),
       findsOneWidget,
     );
   });
@@ -72,4 +74,10 @@ class _FakeReportService implements ReportService {
       recordedAt: DateTime(2026, 7, 22),
     ),
   ];
+
+  @override
+  Future<String> downloadExport(ReportExportFormat format) async =>
+      format == ReportExportFormat.pdf
+      ? '/documents/smart-lab-summary.pdf'
+      : '/documents/smart-lab-readings.csv';
 }

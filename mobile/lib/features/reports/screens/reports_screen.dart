@@ -226,7 +226,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           height: 56,
           width: double.infinity,
           child: FilledButton.icon(
-            onPressed: () => _export(context, 'PDF'),
+            onPressed: () => _export(context, ReportExportFormat.pdf),
             icon: const Icon(Icons.picture_as_pdf_outlined),
             label: const Text('Export PDF'),
           ),
@@ -236,7 +236,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           height: 56,
           width: double.infinity,
           child: OutlinedButton.icon(
-            onPressed: () => _export(context, 'Excel'),
+            onPressed: () => _export(context, ReportExportFormat.excel),
             icon: const Icon(Icons.table_chart_outlined),
             label: const Text('Export Excel'),
           ),
@@ -264,14 +264,20 @@ class _ReportsScreenState extends State<ReportsScreen> {
       ),
     ),
   );
-  void _export(BuildContext context, String type) =>
+  Future<void> _export(BuildContext context, ReportExportFormat format) async {
+    try {
+      final path = await _reportService.downloadExport(format);
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '$type export will be available after Laravel API integration.',
-          ),
-        ),
+        SnackBar(content: Text('${format.name.toUpperCase()} saved to $path')),
       );
+    } on ReportException catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
 }
 
 class _TrendPainter extends CustomPainter {

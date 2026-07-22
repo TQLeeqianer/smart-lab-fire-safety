@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../../core/network/api_config.dart';
 import '../../dashboard/models/sensor_reading.dart';
@@ -31,9 +34,19 @@ class ReportException implements Exception {
   final String message;
 }
 
+enum ReportExportFormat {
+  pdf('/reports/export/pdf', 'smart-lab-summary.pdf'),
+  excel('/reports/export/excel', 'smart-lab-readings.csv');
+
+  const ReportExportFormat(this.path, this.fileName);
+  final String path;
+  final String fileName;
+}
+
 abstract class ReportService {
   Future<ReportSummary> fetchSummary();
   Future<List<SensorReading>> fetchReadings({int? nodeId});
+  Future<String> downloadExport(ReportExportFormat format);
 }
 
 class LaravelReportService implements ReportService {
@@ -73,6 +86,28 @@ class LaravelReportService implements ReportService {
           .toList();
     } on DioException catch (_) {
       throw const ReportException('Unable to load sensor readings.');
+    }
+  }
+
+  @override
+  Future<String> downloadExport(ReportExportFormat format) async {
+    try {
+      final response = await _dio.get<List<int>>(
+        format.path,
+        options: (await _authenticatedOptions()).copyWith(
+          responseType: ResponseType.bytes,
+        ),
+      );
+      final bytes = response.data;
+      if (bytes == null) throw const ReportException('Export file is empty.');
+      final directory = await getApplicationDocumentsDirectory();
+      final file = File('${directory.path}/${format.fileName}');
+      await file.writeAsBytes(bytes, flush: true);
+      return file.path;
+    } on DioException catch (_) {
+      throw const ReportException('Unable to download this report.');
+    } on FileSystemException catch (_) {
+      throw const ReportException('Unable to save this report on the device.');
     }
   }
 
