@@ -8,6 +8,7 @@ import '../../features/alerts/screens/alerts_list_screen.dart';
 import '../../features/assets/screens/asset_inventory_screen.dart';
 import '../../features/dashboard/screens/dashboard_screen.dart';
 import '../../features/sensors/screens/sensor_management_screen.dart';
+import '../../features/roster/screens/duty_roster_screen.dart';
 import '../../mock/mock_data.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/placeholder_screen.dart';
@@ -57,11 +58,7 @@ final appRouter = GoRouter(
         ),
         GoRoute(
           path: '/roster',
-          builder: (context, state) => const PlaceholderScreen(
-            title: 'Duty Roster',
-            description: 'Shift schedule and duty personnel assignment.',
-            icon: Icons.calendar_month_outlined,
-          ),
+          builder: (context, state) => const DutyRosterScreen(),
         ),
         GoRoute(
           path: '/reports',
