@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AlertController;
 use App\Http\Controllers\Api\AssetController;
 use App\Http\Controllers\Api\AuthenticationController;
 use App\Http\Controllers\Api\SensorNodeController;
@@ -12,4 +13,6 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('/logout', [AuthenticationController::class, 'logout']);
     Route::apiResource('assets', AssetController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::apiResource('sensor-nodes', SensorNodeController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::get('/alerts', [AlertController::class, 'index']);
+    Route::post('/alerts/{alertEvent}/acknowledgements', [AlertController::class, 'acknowledge']);
 });
