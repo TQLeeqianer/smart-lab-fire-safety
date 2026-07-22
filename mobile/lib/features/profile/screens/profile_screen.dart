@@ -3,13 +3,40 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../mock/mock_data.dart';
+import '../../auth/models/app_user.dart';
+import '../services/profile_service.dart';
 
-class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key});
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key, this.profileService});
+
+  final ProfileService? profileService;
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  late AppUser _user;
+  late final ProfileService _profileService;
+
+  @override
+  void initState() {
+    super.initState();
+    _user = mockUsers.first;
+    _profileService = widget.profileService ?? LaravelProfileService();
+    _loadUser();
+  }
+
+  Future<void> _loadUser() async {
+    try {
+      final user = await _profileService.currentUser();
+      if (mounted) setState(() => _user = user);
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
-    final user = mockUsers.first;
+    final user = _user;
     return Scaffold(
       appBar: AppBar(title: const Text('SafeLab Monitor')),
       body: ListView(
@@ -76,9 +103,9 @@ class ProfileScreen extends StatelessWidget {
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.info_outline),
-                  title: const Text('Mock session'),
+                  title: const Text('Authenticated session'),
                   subtitle: const Text(
-                    'Current profile will be replaced by the authenticated API user.',
+                    'Profile data is loaded from the Laravel API when available.',
                   ),
                 ),
               ],
@@ -88,7 +115,7 @@ class ProfileScreen extends StatelessWidget {
           SizedBox(
             height: 56,
             child: OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).maybePop(),
+              onPressed: _logout,
               icon: const Icon(Icons.logout),
               label: const Text('Log out'),
             ),
@@ -96,6 +123,11 @@ class ProfileScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _logout() async {
+    await _profileService.logout();
+    if (mounted) Navigator.of(context).pop();
   }
 }
 

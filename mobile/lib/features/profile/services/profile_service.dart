@@ -1,0 +1,42 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import '../../../core/network/api_config.dart';
+import '../../auth/models/app_user.dart';
+
+abstract class ProfileService {
+  Future<AppUser> currentUser();
+  Future<void> logout();
+}
+
+class LaravelProfileService implements ProfileService {
+  LaravelProfileService({Dio? dio, FlutterSecureStorage? storage})
+    : _dio = dio ?? Dio(BaseOptions(baseUrl: ApiConfig.baseUrl)),
+      _storage = storage ?? const FlutterSecureStorage();
+
+  final Dio _dio;
+  final FlutterSecureStorage _storage;
+
+  @override
+  Future<AppUser> currentUser() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/user',
+      options: await _options(),
+    );
+    return AppUser.fromJson(response.data!);
+  }
+
+  @override
+  Future<void> logout() async {
+    try {
+      await _dio.post<void>('/logout', options: await _options());
+    } finally {
+      await _storage.delete(key: 'auth_token');
+    }
+  }
+
+  Future<Options> _options() async {
+    final token = await _storage.read(key: 'auth_token');
+    return Options(headers: {'Authorization': 'Bearer $token'});
+  }
+}
