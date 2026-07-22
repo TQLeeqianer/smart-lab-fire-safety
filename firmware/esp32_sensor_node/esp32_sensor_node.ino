@@ -1,6 +1,7 @@
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <DHT.h>
+#include <time.h>
 
 const char* wifiSsid = "YOUR_WIFI_SSID";
 const char* wifiPassword = "YOUR_WIFI_PASSWORD";
@@ -17,15 +18,38 @@ constexpr int ledPin = 2;
 constexpr int localSmokeThreshold = 450;
 constexpr float localTemperatureThreshold = 45.0;
 constexpr unsigned long readingIntervalMs = 15000;
+constexpr unsigned long wifiTimeoutMs = 10000;
+constexpr long utcOffsetSeconds = 8 * 60 * 60;
+const char* ntpServer = "pool.ntp.org";
 
 DHT dht(dhtPin, dhtType);
 unsigned long lastReadingAt = 0;
+bool clockConfigured = false;
 
-void connectWifi() {
+bool connectWifi() {
+  if (WiFi.status() == WL_CONNECTED) return true;
   WiFi.begin(wifiSsid, wifiPassword);
-  while (WiFi.status() != WL_CONNECTED) {
+  unsigned long startedAt = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - startedAt < wifiTimeoutMs) {
     delay(500);
   }
+  return WiFi.status() == WL_CONNECTED;
+}
+
+bool syncClock() {
+  if (clockConfigured) return true;
+  configTime(utcOffsetSeconds, 0, ntpServer);
+  struct tm timeInfo;
+  clockConfigured = getLocalTime(&timeInfo, wifiTimeoutMs);
+  return clockConfigured;
+}
+
+String recordedAt() {
+  struct tm timeInfo;
+  if (!getLocalTime(&timeInfo)) return "";
+  char timestamp[30];
+  strftime(timestamp, sizeof(timestamp), "%Y-%m-%dT%H:%M:%S+08:00", &timeInfo);
+  return String(timestamp);
 }
 
 void setLocalAlarm(bool active) {
@@ -34,9 +58,9 @@ void setLocalAlarm(bool active) {
 }
 
 void sendReading(float temperature, float humidity, int smokeLevel, bool flameDetected) {
-  if (WiFi.status() != WL_CONNECTED) {
-    connectWifi();
-  }
+  if (!connectWifi() || !syncClock()) return;
+  String timestamp = recordedAt();
+  if (timestamp.length() == 0) return;
 
   HTTPClient http;
   http.begin(apiUrl);
@@ -47,7 +71,7 @@ void sendReading(float temperature, float humidity, int smokeLevel, bool flameDe
     ",\"humidity\":" + String(humidity, 2) +
     ",\"smoke_level\":" + String(smokeLevel) +
     ",\"flame_detected\":" + String(flameDetected ? "true" : "false") +
-    ",\"recorded_at\":\"2026-01-01T00:00:00+00:00\"}";
+    ",\"recorded_at\":\"" + timestamp + "\"}";
   http.POST(payload);
   http.end();
 }
@@ -58,7 +82,7 @@ void setup() {
   pinMode(ledPin, OUTPUT);
   setLocalAlarm(false);
   dht.begin();
-  connectWifi();
+  if (connectWifi()) syncClock();
 }
 
 void loop() {
