@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\DutyRoster;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -14,7 +15,7 @@ class DutyRosterApiTest extends TestCase
 
     public function test_an_authenticated_user_can_manage_duty_rosters(): void
     {
-        Sanctum::actingAs(User::factory()->create(['user_status' => 'Active']));
+        Sanctum::actingAs(User::factory()->create(['user_status' => 'Active', 'role_id' => Role::query()->create(['role_name' => 'System Administrator'])->id]));
         $personnel = User::factory()->create(['full_name' => 'Duty Personnel', 'user_status' => 'Active']);
         DutyRoster::query()->create([
             'user_id' => $personnel->id,

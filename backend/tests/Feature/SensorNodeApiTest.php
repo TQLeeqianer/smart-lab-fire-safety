@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Role;
 use App\Models\SensorNode;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -14,7 +15,7 @@ class SensorNodeApiTest extends TestCase
 
     public function test_an_authenticated_user_can_manage_sensor_nodes_and_thresholds(): void
     {
-        Sanctum::actingAs(User::factory()->create(['user_status' => 'Active']));
+        Sanctum::actingAs(User::factory()->create(['user_status' => 'Active', 'role_id' => Role::query()->create(['role_name' => 'System Administrator'])->id]));
         SensorNode::query()->create([
             'node_code' => 'NODE-001',
             'location' => 'Main Laboratory',

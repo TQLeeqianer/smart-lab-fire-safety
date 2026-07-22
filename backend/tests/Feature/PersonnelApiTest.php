@@ -14,7 +14,8 @@ class PersonnelApiTest extends TestCase
 
     public function test_an_authenticated_user_can_view_active_personnel(): void
     {
-        Sanctum::actingAs(User::factory()->create(['user_status' => 'Active']));
+        $administratorRole = Role::query()->create(['role_name' => 'System Administrator']);
+        Sanctum::actingAs(User::factory()->create(['user_status' => 'Active', 'role_id' => $administratorRole->id]));
         $role = Role::query()->create(['role_name' => 'Duty Personnel']);
         User::factory()->create([
             'role_id' => $role->id,
