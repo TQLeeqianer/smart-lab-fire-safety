@@ -16,4 +16,20 @@ class DutyRoster {
   final String startTime;
   final String endTime;
   final String rosterStatus;
+
+  factory DutyRoster.fromJson(Map<String, dynamic> json) {
+    final user = json['user'] as Map<String, dynamic>?;
+    final startTime = json['start_time'] as String;
+    final endTime = json['end_time'] as String;
+
+    return DutyRoster(
+      id: json['id'] as int,
+      userId: json['user_id'] as int,
+      fullName: user?['full_name'] as String? ?? 'Assigned personnel',
+      shiftDate: DateTime.parse(json['shift_date'] as String),
+      startTime: startTime.substring(0, 5),
+      endTime: endTime.substring(0, 5),
+      rosterStatus: json['roster_status'] as String,
+    );
+  }
 }

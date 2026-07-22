@@ -5,9 +5,12 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../mock/mock_data.dart';
 import '../models/duty_roster.dart';
+import '../services/duty_roster_service.dart';
 
 class DutyRosterScreen extends StatefulWidget {
-  const DutyRosterScreen({super.key});
+  const DutyRosterScreen({super.key, this.rosterService});
+
+  final DutyRosterService? rosterService;
 
   @override
   State<DutyRosterScreen> createState() => _DutyRosterScreenState();
@@ -15,11 +18,23 @@ class DutyRosterScreen extends StatefulWidget {
 
 class _DutyRosterScreenState extends State<DutyRosterScreen> {
   late List<DutyRoster> _rosters;
+  late final DutyRosterService _rosterService;
 
   @override
   void initState() {
     super.initState();
     _rosters = List.of(mockDutyRosters);
+    _rosterService = widget.rosterService ?? LaravelDutyRosterService();
+    _loadRosters();
+  }
+
+  Future<void> _loadRosters() async {
+    try {
+      final rosters = await _rosterService.fetchRosters();
+      if (mounted) setState(() => _rosters = rosters);
+    } on DutyRosterException {
+      // Mock data remains visible while the API is unavailable.
+    }
   }
 
   @override
@@ -71,6 +86,7 @@ class _DutyRosterScreenState extends State<DutyRosterScreen> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => ShiftFormScreen(
+          rosterService: _rosterService,
           onSave: (roster) => setState(() => _rosters.add(roster)),
         ),
       ),
@@ -129,8 +145,14 @@ class _RosterCard extends StatelessWidget {
 }
 
 class ShiftFormScreen extends StatefulWidget {
-  const ShiftFormScreen({super.key, required this.onSave});
+  const ShiftFormScreen({
+    super.key,
+    required this.onSave,
+    required this.rosterService,
+  });
+
   final ValueChanged<DutyRoster> onSave;
+  final DutyRosterService rosterService;
 
   @override
   State<ShiftFormScreen> createState() => _ShiftFormScreenState();
@@ -246,20 +268,29 @@ class _ShiftFormScreenState extends State<ShiftFormScreen> {
       ? null
       : 'Use HH:MM time';
 
-  void _save() {
+  Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     final user = mockUsers.firstWhere((item) => item.id == _userId);
-    widget.onSave(
-      DutyRoster(
-        id: DateTime.now().millisecondsSinceEpoch,
-        userId: user.id,
-        fullName: user.fullName,
-        shiftDate: DateTime.parse(_dateController.text),
-        startTime: _startController.text,
-        endTime: _endController.text,
-        rosterStatus: 'Active',
-      ),
-    );
-    Navigator.of(context).pop();
+    try {
+      final roster = await widget.rosterService.createRoster(
+        DutyRoster(
+          id: DateTime.now().millisecondsSinceEpoch,
+          userId: user.id,
+          fullName: user.fullName,
+          shiftDate: DateTime.parse(_dateController.text),
+          startTime: _startController.text,
+          endTime: _endController.text,
+          rosterStatus: 'Active',
+        ),
+      );
+      if (!mounted) return;
+      widget.onSave(roster);
+      Navigator.of(context).pop();
+    } on DutyRosterException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
+    }
   }
 }
