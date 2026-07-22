@@ -34,13 +34,13 @@ flutter analyze
 flutter build apk --debug
 ```
 
-Result: Flutter test suite passed with 26 tests, static analysis reported no issues, and Android packaging completed successfully. The current debug APK was copied to a unique filename because the default Flutter output filename was locked by another local process:
+Result: Flutter test suite passed with 28 tests and static analysis reported no issues. The Android release manifest was verified to include `android.permission.INTERNET`, the app label is `Smart Lab Fire Safety`, and the project-specific package ID is `com.smartlab.firesafety`. Android packaging completed successfully. The current debug APK was copied to a unique filename because the default Flutter output filename was locked by another local process:
 
 ```text
-mobile/build/app/outputs/flutter-apk/smart-lab-fire-safety-debug-20260722.apk
+mobile/build/app/outputs/flutter-apk/smart-lab-fire-safety-debug-package-fix-20260722.apk
 ```
 
-The APK size at verification time was 178,860,981 bytes.
+`aapt dump badging` confirmed the packaged application ID and label. The APK size at verification time was 155,257,936 bytes.
 
 ## Remaining Physical Verification
 

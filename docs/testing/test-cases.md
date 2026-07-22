@@ -12,5 +12,7 @@
 | TC-08 | Device high temperature, smoke or flame reading | Reading and alert are stored; notification log is created. |
 | TC-09 | Duty personnel acknowledges an alert | Acknowledgement and remarks are stored; alert status becomes Acknowledged. |
 | TC-10 | Telegram credentials absent | Notification log remains pending and no network delivery is attempted. |
+| TC-11 | Android release configuration | The release manifest declares network access and uses the Smart Lab application label and package ID. |
+| TC-12 | Debug APK package inspection | The generated APK reports package ID `com.smartlab.firesafety` and label `Smart Lab Fire Safety`. |
 
 Run backend verification with `php artisan test` and Flutter verification with `flutter analyze` plus `flutter test`.
