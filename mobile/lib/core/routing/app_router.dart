@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/screens/login_screen.dart';
@@ -10,9 +9,9 @@ import '../../features/dashboard/screens/dashboard_screen.dart';
 import '../../features/sensors/screens/sensor_management_screen.dart';
 import '../../features/roster/screens/duty_roster_screen.dart';
 import '../../features/reports/screens/reports_screen.dart';
+import '../../features/profile/screens/profile_screen.dart';
 import '../../mock/mock_data.dart';
 import '../widgets/app_shell.dart';
-import '../widgets/placeholder_screen.dart';
 
 final appRouter = GoRouter(
   initialLocation: '/login',
@@ -67,11 +66,7 @@ final appRouter = GoRouter(
         ),
         GoRoute(
           path: '/profile',
-          builder: (context, state) => const PlaceholderScreen(
-            title: 'Profile',
-            description: 'Current user profile, account status, and logout.',
-            icon: Icons.person_outline,
-          ),
+          builder: (context, state) => const ProfileScreen(),
         ),
       ],
     ),
