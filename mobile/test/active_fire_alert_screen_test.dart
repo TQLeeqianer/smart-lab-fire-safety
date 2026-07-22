@@ -19,6 +19,10 @@ void main() {
 
 class _FakeAlertService implements AlertService {
   @override
+  Future<AlertEvent> fetchAlert(int alertId) async =>
+      (await fetchAlerts()).first;
+
+  @override
   Future<List<AlertEvent>> fetchAlerts() async => [
     AlertEvent(
       id: 8,

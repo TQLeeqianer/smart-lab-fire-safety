@@ -12,6 +12,10 @@ class _InMemoryAlertService implements AlertService {
   final List<AlertEvent> _alerts;
 
   @override
+  Future<AlertEvent> fetchAlert(int alertId) async =>
+      _alerts.firstWhere((alert) => alert.id == alertId);
+
+  @override
   Future<List<AlertEvent>> fetchAlerts() async => List.of(_alerts);
 
   @override

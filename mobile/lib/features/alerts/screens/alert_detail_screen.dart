@@ -3,7 +3,6 @@ import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/status_badge.dart';
-import '../../../mock/mock_data.dart';
 import '../../assets/models/asset_item.dart';
 import '../models/alert_event.dart';
 import '../services/alert_service.dart';
@@ -21,6 +20,7 @@ class AlertDetailScreen extends StatefulWidget {
 class _AlertDetailScreenState extends State<AlertDetailScreen> {
   final _remarksController = TextEditingController();
   late bool _acknowledged;
+  late AlertEvent _alert;
   String? _savedRemarks;
   late final AlertService _alertService;
   bool _isAcknowledging = false;
@@ -30,7 +30,9 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
     super.initState();
     _acknowledged = widget.alert.alertStatus == 'Acknowledged';
     _savedRemarks = widget.alert.remarks;
+    _alert = widget.alert;
     _alertService = widget.alertService ?? LaravelAlertService();
+    _loadAlert();
   }
 
   @override
@@ -39,14 +41,24 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
     super.dispose();
   }
 
+  Future<void> _loadAlert() async {
+    try {
+      final alert = await _alertService.fetchAlert(widget.alert.id);
+      if (mounted) {
+        setState(() {
+          _alert = alert;
+          _acknowledged = alert.alertStatus == 'Acknowledged';
+          _savedRemarks = alert.remarks;
+        });
+      }
+    } on AlertException {
+      // The list response remains visible if the detail API is unavailable.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final node = mockSensorNodes.firstWhere(
-      (item) => item.id == widget.alert.nodeId,
-    );
-    final affectedAssets = mockAssets
-        .where((asset) => asset.nodeId == widget.alert.nodeId)
-        .toList();
+    final affectedAssets = _alert.affectedAssets;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Alert details')),
@@ -54,9 +66,9 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
           _AlertOverview(
-            alert: widget.alert,
-            nodeCode: node.nodeCode,
-            location: node.location,
+            alert: _alert,
+            nodeCode: _alert.nodeCode ?? 'Unknown node',
+            location: _alert.nodeLocation ?? 'Unknown location',
             acknowledged: _acknowledged,
           ),
           const SizedBox(height: 24),
@@ -65,7 +77,10 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 10),
-          ...affectedAssets.map((asset) => _AffectedAssetTile(asset: asset)),
+          if (affectedAssets.isEmpty)
+            const Text('No assets are associated with this sensor node.')
+          else
+            ...affectedAssets.map((asset) => _AffectedAssetTile(asset: asset)),
           const SizedBox(height: 24),
           Text(
             'Incident remarks',
@@ -114,12 +129,14 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
             title: 'Alert triggered',
             subtitle: DateFormat(
               'd MMM yyyy, HH:mm',
-            ).format(widget.alert.triggeredAt),
+            ).format(_alert.triggeredAt),
           ),
           _TimelineItem(
             icon: Icons.notifications_active_outlined,
             title: 'Notification queued',
-            subtitle: 'Telegram delivery will be connected to the Laravel API.',
+            subtitle: _alert.notificationStatuses.isEmpty
+                ? 'No notification attempts recorded.'
+                : 'Telegram status: ${_alert.notificationStatuses.join(', ')}',
           ),
           if (_acknowledged)
             const _TimelineItem(
@@ -138,11 +155,12 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
         : _remarksController.text.trim();
     setState(() => _isAcknowledging = true);
     try {
-      final alert = await _alertService.acknowledge(widget.alert, remarks);
+      final alert = await _alertService.acknowledge(_alert, remarks);
       if (mounted) {
         setState(() {
           _acknowledged = alert.alertStatus == 'Acknowledged';
           _savedRemarks = alert.remarks ?? remarks;
+          _alert = alert;
         });
       }
     } on AlertException catch (error) {

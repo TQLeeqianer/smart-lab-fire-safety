@@ -12,6 +12,7 @@ class AlertException implements Exception {
 
 abstract class AlertService {
   Future<List<AlertEvent>> fetchAlerts();
+  Future<AlertEvent> fetchAlert(int alertId);
   Future<AlertEvent> acknowledge(AlertEvent alert, String remarks);
 }
 
@@ -36,6 +37,21 @@ class LaravelAlertService implements AlertService {
           .toList();
     } on DioException catch (_) {
       throw const AlertException('Unable to load alert events.');
+    }
+  }
+
+  @override
+  Future<AlertEvent> fetchAlert(int alertId) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/alerts/$alertId',
+        options: await _authenticatedOptions(),
+      );
+      final data = response.data;
+      if (data == null) throw const AlertException('Invalid alert response.');
+      return AlertEvent.fromJson(data);
+    } on DioException catch (_) {
+      throw const AlertException('Unable to load alert details.');
     }
   }
 
