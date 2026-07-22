@@ -32,6 +32,7 @@ class LaravelProfileService implements ProfileService {
       await _dio.post<void>('/logout', options: await _options());
     } finally {
       await _storage.delete(key: 'auth_token');
+      await _storage.delete(key: 'auth_role_name');
     }
   }
 

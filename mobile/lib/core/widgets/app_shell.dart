@@ -1,38 +1,65 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:go_router/go_router.dart';
 
 import '../theme/app_colors.dart';
 
-class AppShell extends StatelessWidget {
-  const AppShell({super.key, required this.child});
+class AppShell extends StatefulWidget {
+  const AppShell({super.key, required this.child, this.roleName});
 
   final Widget child;
+  final String? roleName;
 
-  static const _tabs = [
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  String? _roleName;
+
+  static const _baseTabs = [
     _ShellTab('Dashboard', Icons.dashboard_outlined, '/dashboard'),
     _ShellTab('Alerts', Icons.warning_amber_outlined, '/alerts'),
-    _ShellTab('Assets', Icons.inventory_2_outlined, '/assets'),
-    _ShellTab('Sensors', Icons.sensors_outlined, '/sensors'),
     _ShellTab('Reports', Icons.assessment_outlined, '/reports'),
     _ShellTab('Profile', Icons.person_outline, '/profile'),
   ];
 
+  static const _managementTabs = [
+    _ShellTab('Assets', Icons.inventory_2_outlined, '/assets'),
+    _ShellTab('Sensors', Icons.sensors_outlined, '/sensors'),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _roleName = widget.roleName;
+    if (_roleName == null) _loadRole();
+  }
+
+  Future<void> _loadRole() async {
+    final role = await const FlutterSecureStorage().read(key: 'auth_role_name');
+    if (mounted) setState(() => _roleName = role);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final tabs = _roleName == 'System Administrator'
+        ? [..._baseTabs.take(2), ..._managementTabs, ..._baseTabs.skip(2)]
+        : _baseTabs;
     final location = GoRouterState.of(context).uri.toString();
-    final selectedIndex = _tabs.indexWhere(
+    final selectedIndex = tabs.indexWhere(
       (tab) => location.startsWith(tab.path),
     );
 
     return Scaffold(
-      body: child,
+      body: widget.child,
       bottomNavigationBar: NavigationBar(
         selectedIndex: selectedIndex < 0 ? 0 : selectedIndex,
         backgroundColor: AppColors.surface,
         indicatorColor: AppColors.secondarySoft,
-        onDestinationSelected: (index) => context.go(_tabs[index].path),
+        onDestinationSelected: (index) => context.go(tabs[index].path),
         destinations: [
-          for (final tab in _tabs)
+          for (final tab in tabs)
             NavigationDestination(icon: Icon(tab.icon), label: tab.label),
         ],
       ),

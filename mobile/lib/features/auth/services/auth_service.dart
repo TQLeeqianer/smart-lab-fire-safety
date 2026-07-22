@@ -8,11 +8,13 @@ class AuthSession {
     required this.token,
     required this.email,
     required this.fullName,
+    required this.roleName,
   });
 
   final String token;
   final String email;
   final String fullName;
+  final String roleName;
 }
 
 class AuthException implements Exception {
@@ -48,20 +50,28 @@ class LaravelAuthService implements AuthService {
       final token = data?['token'] as String?;
 
       if (token == null || user == null) {
-        throw const AuthException('The server returned an invalid login response.');
+        throw const AuthException(
+          'The server returned an invalid login response.',
+        );
       }
 
       final session = AuthSession(
         token: token,
         email: user['email'] as String? ?? email,
         fullName: user['full_name'] as String? ?? user['name'] as String? ?? '',
+        roleName:
+            (user['role'] as Map<String, dynamic>?)?['role_name'] as String? ??
+            'Unassigned',
       );
       await _storage.write(key: 'auth_token', value: session.token);
+      await _storage.write(key: 'auth_role_name', value: session.roleName);
 
       return session;
     } on DioException catch (error) {
       final data = error.response?.data;
-      final message = data is Map<String, dynamic> ? data['message'] as String? : null;
+      final message = data is Map<String, dynamic>
+          ? data['message'] as String?
+          : null;
       throw AuthException(message ?? 'Unable to connect to the safety system.');
     }
   }
