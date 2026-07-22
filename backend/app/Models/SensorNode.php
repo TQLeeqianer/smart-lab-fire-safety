@@ -16,16 +16,16 @@ class SensorNode extends Model
 
     public function assets(): HasMany
     {
-        return $this->hasMany(Asset::class);
+        return $this->hasMany(Asset::class, 'node_id');
     }
 
     public function readings(): HasMany
     {
-        return $this->hasMany(SensorReading::class);
+        return $this->hasMany(SensorReading::class, 'node_id');
     }
 
     public function alerts(): HasMany
     {
-        return $this->hasMany(AlertEvent::class);
+        return $this->hasMany(AlertEvent::class, 'node_id');
     }
 }
