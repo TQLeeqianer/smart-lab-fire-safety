@@ -2,7 +2,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/screens/login_screen.dart';
 import '../../features/alerts/screens/active_fire_alert_screen.dart';
-import '../../features/alerts/screens/alert_detail_screen.dart';
 import '../../features/alerts/screens/alerts_list_screen.dart';
 import '../../features/assets/screens/asset_inventory_screen.dart';
 import '../../features/dashboard/screens/dashboard_screen.dart';
@@ -10,7 +9,6 @@ import '../../features/sensors/screens/sensor_management_screen.dart';
 import '../../features/roster/screens/duty_roster_screen.dart';
 import '../../features/reports/screens/reports_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
-import '../../mock/mock_data.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/admin_access_gate.dart';
 
@@ -20,8 +18,7 @@ final appRouter = GoRouter(
     GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
     GoRoute(
       path: '/active-alert',
-      builder: (context, state) =>
-          ActiveFireAlertScreen(alert: mockAlerts.first),
+      builder: (context, state) => const ActiveFireAlertScreen(),
     ),
     ShellRoute(
       builder: (context, state, child) => AppShell(child: child),
@@ -33,21 +30,6 @@ final appRouter = GoRouter(
         GoRoute(
           path: '/alerts',
           builder: (context, state) => const AlertsListScreen(),
-          routes: [
-            GoRoute(
-              path: ':alertId',
-              builder: (context, state) {
-                final alertId = int.tryParse(
-                  state.pathParameters['alertId'] ?? '',
-                );
-                final alert = mockAlerts.firstWhere(
-                  (item) => item.id == alertId,
-                  orElse: () => mockAlerts.first,
-                );
-                return AlertDetailScreen(alert: alert);
-              },
-            ),
-          ],
         ),
         GoRoute(
           path: '/assets',
