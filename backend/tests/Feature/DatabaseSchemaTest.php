@@ -2,13 +2,14 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class DatabaseSchemaTest extends TestCase
 {
     use RefreshDatabase;
+
     public function test_the_smart_lab_erd_tables_are_available(): void
     {
         foreach ([
