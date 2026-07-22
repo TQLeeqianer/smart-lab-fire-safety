@@ -12,6 +12,7 @@ import '../../features/reports/screens/reports_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../mock/mock_data.dart';
 import '../widgets/app_shell.dart';
+import '../widgets/admin_access_gate.dart';
 
 final appRouter = GoRouter(
   initialLocation: '/login',
@@ -50,15 +51,18 @@ final appRouter = GoRouter(
         ),
         GoRoute(
           path: '/assets',
-          builder: (context, state) => const AssetInventoryScreen(),
+          builder: (context, state) =>
+              const AdminAccessGate(child: AssetInventoryScreen()),
         ),
         GoRoute(
           path: '/sensors',
-          builder: (context, state) => const SensorManagementScreen(),
+          builder: (context, state) =>
+              const AdminAccessGate(child: SensorManagementScreen()),
         ),
         GoRoute(
           path: '/roster',
-          builder: (context, state) => const DutyRosterScreen(),
+          builder: (context, state) =>
+              const AdminAccessGate(child: DutyRosterScreen()),
         ),
         GoRoute(
           path: '/reports',
