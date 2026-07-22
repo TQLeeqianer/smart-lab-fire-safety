@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/status_badge.dart';
-import '../../../mock/mock_data.dart';
 import '../../auth/models/app_user.dart';
 import '../services/profile_service.dart';
 
@@ -16,13 +15,13 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  late AppUser _user;
+  AppUser? _user;
+  bool _isLoading = true;
   late final ProfileService _profileService;
 
   @override
   void initState() {
     super.initState();
-    _user = mockUsers.first;
     _profileService = widget.profileService ?? LaravelProfileService();
     _loadUser();
   }
@@ -31,23 +30,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final user = await _profileService.currentUser();
       if (mounted) setState(() => _user = user);
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) setState(() => _user = null);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = _user;
+    if (_isLoading) {
+      return Scaffold(
+        appBar: _appBar(),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_user == null) {
+      return Scaffold(
+        appBar: _appBar(),
+        body: _ProfileLoadFailure(onRetry: () {
+          setState(() => _isLoading = true);
+          _loadUser();
+        }),
+      );
+    }
+    final user = _user!;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('SafeLab Monitor'),
-        actions: [
-          IconButton(
-            onPressed: _editProfile,
-            icon: const Icon(Icons.edit_outlined),
-            tooltip: 'Edit profile',
-          ),
-        ],
-      ),
+      appBar: _appBar(),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -143,12 +152,53 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final updatedUser = await showDialog<AppUser>(
       context: context,
       builder: (_) => _EditProfileDialog(
-        user: _user,
+        user: _user!,
         profileService: _profileService,
       ),
     );
     if (updatedUser != null && mounted) setState(() => _user = updatedUser);
   }
+
+  AppBar _appBar() => AppBar(
+    title: const Text('SafeLab Monitor'),
+    actions: [
+      IconButton(
+        onPressed: _user == null ? null : _editProfile,
+        icon: const Icon(Icons.edit_outlined),
+        tooltip: 'Edit profile',
+      ),
+    ],
+  );
+}
+
+class _ProfileLoadFailure extends StatelessWidget {
+  const _ProfileLoadFailure({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.cloud_off_outlined, size: 40),
+          const SizedBox(height: 12),
+          Text(
+            'Unable to load profile.',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Retry'),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _EditProfileDialog extends StatefulWidget {

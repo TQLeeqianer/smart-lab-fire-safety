@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/features/auth/models/app_user.dart';
@@ -6,9 +8,18 @@ import 'package:mobile/features/profile/services/profile_service.dart';
 
 void main() {
   testWidgets('shows the current administrator profile', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: ProfileScreen()));
+    final completer = Completer<AppUser>();
+    final service = _FakeProfileService(currentUserFuture: completer.future);
+
+    await tester.pumpWidget(MaterialApp(home: ProfileScreen(profileService: service)));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('admin@safelab.test'), findsNothing);
+
+    completer.complete(_FakeProfileService.user);
+    await tester.pumpAndSettle();
+
     expect(find.text('System Administrator'), findsWidgets);
-    expect(find.text('admin@safelab.test'), findsOneWidget);
+    expect(find.text('api@smartlab.test'), findsOneWidget);
     expect(find.byTooltip('Edit profile'), findsOneWidget);
   });
 
@@ -31,11 +42,15 @@ void main() {
 }
 
 class _FakeProfileService implements ProfileService {
+  _FakeProfileService({Future<AppUser>? currentUserFuture})
+    : _currentUserFuture = currentUserFuture ?? Future.value(user);
+
+  final Future<AppUser> _currentUserFuture;
   String? fullName;
   String? phoneNumber;
 
   @override
-  Future<AppUser> currentUser() async => _user;
+  Future<AppUser> currentUser() => _currentUserFuture;
 
   @override
   Future<void> logout() async {}
@@ -48,21 +63,21 @@ class _FakeProfileService implements ProfileService {
     this.fullName = fullName;
     this.phoneNumber = phoneNumber;
     return AppUser(
-      id: _user.id,
-      roleId: _user.roleId,
+      id: user.id,
+      roleId: user.roleId,
       fullName: fullName,
-      email: _user.email,
+      email: user.email,
       phoneNumber: phoneNumber,
-      roleName: _user.roleName,
-      userStatus: _user.userStatus,
+      roleName: user.roleName,
+      userStatus: user.userStatus,
     );
   }
 
-  static const _user = AppUser(
+  static const user = AppUser(
     id: 1,
     roleId: 1,
     fullName: 'System Administrator',
-    email: 'admin@safelab.test',
+    email: 'api@smartlab.test',
     phoneNumber: '+60111111111',
     roleName: 'System Administrator',
     userStatus: 'Active',
