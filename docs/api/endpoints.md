@@ -36,6 +36,8 @@ The following routes require the `System Administrator` role.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/reports/summary` | Total alerts, open alerts, most frequent alert type and risk asset count. |
+| GET | `/reports/export/pdf` | Download the analytics summary as a PDF. |
+| GET | `/reports/export/excel` | Download sensor readings as an Excel-compatible CSV. |
 
 ## Device Reading Payload
 
