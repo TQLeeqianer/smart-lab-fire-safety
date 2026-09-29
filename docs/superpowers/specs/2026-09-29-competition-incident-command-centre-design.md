@@ -4,7 +4,7 @@
 
 **Project:** Smart Lab Fire Safety & Asset Protection System
 
-**Status:** Draft for user review
+**Status:** Approved by user on 2026-09-29
 **Approved direction:** A+B — JARVIS-style Incident Command Centre with a simplified physical Mini Lab
 
 ## 1. Purpose
