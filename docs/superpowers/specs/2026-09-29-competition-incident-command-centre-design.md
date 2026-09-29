@@ -298,3 +298,11 @@ This order produces a complete software demonstration before the physical model 
 - **AC-06:** Sections 3 and 7 bind every display fact to existing system data.
 - **AC-07:** Sections 10 and 12 preserve simulator support and the current ingestion contract.
 - **AC-08:** Section 11 defines a synchronized but restrained Flutter companion.
+
+## 19. Review Artifacts
+
+The interactive design concept is stored at:
+
+- `design_references/competition_command_centre/concept.html`
+
+It uses the seeded Main Laboratory floor-plan image and allows the reviewer to switch among Normal, Warning, Critical, Response, and Resolved states. Static desktop and mobile renders in the same directory are visual-review evidence only; they are not claimed as implemented application screens.

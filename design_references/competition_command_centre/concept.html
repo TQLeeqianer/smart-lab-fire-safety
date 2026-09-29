@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SmartLab Incident Command Centre Concept</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #f4f8fb;
+      --muted: #92a6b5;
+      --line: #29414f;
+      --panel: #111c23;
+      --panel-2: #172730;
+      --base: #071016;
+      --cyan: #38c7d4;
+      --green: #48d29b;
+      --amber: #f6b847;
+      --red: #ff5b61;
+      --blue: #5ea8ff;
+      font-family: "Segoe UI Variable", "Segoe UI", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      overflow-x: hidden;
+      color: var(--ink);
+      background: #03080c;
+    }
+
+    button { font: inherit; }
+
+    .command-centre {
+      width: min(100%, 1920px);
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: 18px;
+      background:
+        linear-gradient(90deg, transparent 49.9%, rgb(56 199 212 / 4%) 50%, transparent 50.1%),
+        var(--base);
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: minmax(280px, 1fr) auto minmax(280px, 1fr);
+      align-items: center;
+      min-height: 66px;
+      padding: 0 18px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #0d171d;
+    }
+
+    .brand { display: flex; align-items: center; gap: 14px; }
+
+    .brand-mark {
+      display: grid;
+      width: 36px;
+      height: 36px;
+      place-items: center;
+      border: 1px solid var(--cyan);
+      color: var(--cyan);
+      clip-path: polygon(50% 0, 92% 22%, 92% 72%, 50% 100%, 8% 72%, 8% 22%);
+      background: rgb(56 199 212 / 8%);
+      font-weight: 800;
+    }
+
+    .brand strong { display: block; font-size: 16px; }
+    .brand span { color: var(--muted); font-size: 12px; }
+
+    .live-clock { text-align: center; }
+    .live-clock strong { display: block; font-variant-numeric: tabular-nums; font-size: 22px; }
+    .live-clock span { color: var(--green); font-size: 11px; }
+
+    .mode-switcher { display: flex; justify-content: flex-end; gap: 6px; }
+    .mode-switcher button {
+      min-height: 36px;
+      padding: 0 12px;
+      border: 1px solid #365261;
+      border-radius: 5px;
+      color: #c9d7df;
+      background: #13222a;
+      cursor: pointer;
+    }
+    .mode-switcher button[aria-pressed="true"] { color: #041014; border-color: var(--cyan); background: var(--cyan); }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      height: calc(100vh - 208px);
+      min-height: 540px;
+      margin-top: 12px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--panel);
+    }
+
+    .stage {
+      position: relative;
+      min-height: 0;
+      overflow: hidden;
+      isolation: isolate;
+      background: #071117;
+    }
+
+    .stage::before {
+      position: absolute;
+      z-index: 1;
+      inset: 0;
+      content: "";
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgb(56 199 212 / 6%) 1px, transparent 1px),
+        linear-gradient(90deg, rgb(56 199 212 / 6%) 1px, transparent 1px);
+      background-size: 34px 34px;
+      mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
+    }
+
+    .stage-heading {
+      position: absolute;
+      z-index: 8;
+      top: 28px;
+      left: 32px;
+    }
+    .stage-heading p { margin: 0 0 4px; color: var(--cyan); font-size: 12px; }
+    .stage-heading h1 { margin: 0; font-size: clamp(27px, 2.4vw, 42px); font-weight: 620; letter-spacing: 0; }
+    .stage-heading small { display: block; margin-top: 6px; color: var(--muted); }
+
+    .floor-shell {
+      position: absolute;
+      z-index: 3;
+      inset: 15% 5% 8%;
+      filter: drop-shadow(0 34px 35px rgb(0 0 0 / 55%));
+      transform: perspective(1100px) rotateX(8deg);
+      transform-origin: 50% 70%;
+    }
+
+    .floor-shell img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      opacity: .78;
+      filter: grayscale(.25) brightness(.72) contrast(1.18) saturate(.75);
+    }
+
+    .floor-shell svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+
+    .zone {
+      fill: rgb(56 199 212 / 8%);
+      stroke: var(--cyan);
+      stroke-width: .55;
+      vector-effect: non-scaling-stroke;
+      transition: fill 280ms ease, stroke 280ms ease, filter 280ms ease;
+    }
+    .zone-label { fill: #d9f9fc; font-size: 2.6px; font-weight: 750; text-anchor: middle; }
+
+    .command-centre[data-state="warning"] .zone-chemical { fill: rgb(246 184 71 / 20%); stroke: var(--amber); }
+    .command-centre[data-state="critical"] .zone-chemical,
+    .command-centre[data-state="response"] .zone-chemical { fill: rgb(255 91 97 / 28%); stroke: var(--red); filter: drop-shadow(0 0 5px rgb(255 91 97 / 75%)); animation: zonePulse 2.2s ease-in-out infinite; }
+    .command-centre[data-state="resolved"] .zone-chemical { fill: rgb(72 210 155 / 22%); stroke: var(--green); }
+
+    .risk-field {
+      position: absolute;
+      z-index: 4;
+      left: 29%;
+      top: 44%;
+      width: 180px;
+      aspect-ratio: 1;
+      border: 1px solid var(--red);
+      border-radius: 50%;
+      opacity: 0;
+      pointer-events: none;
+      background: radial-gradient(circle, rgb(255 91 97 / 26%), rgb(255 91 97 / 4%) 58%, transparent 70%);
+      transform: translate(-50%, -50%) scale(.5);
+    }
+    .command-centre[data-state="critical"] .risk-field,
+    .command-centre[data-state="response"] .risk-field { opacity: 1; transform: translate(-50%, -50%) scale(1); transition: opacity 400ms ease, transform 600ms ease; }
+
+    .risk-caption {
+      position: absolute;
+      z-index: 6;
+      left: 29%;
+      top: 58%;
+      padding: 7px 10px;
+      border: 1px solid rgb(255 91 97 / 55%);
+      border-radius: 4px;
+      opacity: 0;
+      color: #ffe3e4;
+      background: rgb(42 10 14 / 86%);
+      font-size: 11px;
+      transform: translateX(-50%);
+    }
+    .command-centre[data-state="critical"] .risk-caption,
+    .command-centre[data-state="response"] .risk-caption { opacity: 1; }
+
+    .route {
+      fill: none;
+      stroke: var(--green);
+      stroke-width: .8;
+      stroke-dasharray: 3 2;
+      vector-effect: non-scaling-stroke;
+      opacity: 0;
+      stroke-dashoffset: 20;
+    }
+    .command-centre[data-state="critical"] .route,
+    .command-centre[data-state="response"] .route { opacity: 1; animation: routeDraw 1.6s ease-out forwards; }
+
+    .marker {
+      position: absolute;
+      z-index: 7;
+      display: grid;
+      min-width: 32px;
+      height: 32px;
+      place-items: center;
+      padding: 0 8px;
+      border: 1px solid rgb(255 255 255 / 38%);
+      border-radius: 4px;
+      color: #fff;
+      background: #0d6572;
+      box-shadow: 0 0 0 5px rgb(56 199 212 / 14%);
+      font-size: 10px;
+      font-weight: 750;
+    }
+    .node { left: 28%; top: 43%; }
+    .asset-one { left: 20%; top: 53%; background: #735a18; }
+    .asset-two { left: 67%; top: 43%; background: #735a18; }
+    .exit { left: 80%; top: 87%; background: #1b7e60; }
+    .command-centre[data-state="critical"] .node,
+    .command-centre[data-state="response"] .node { background: #c92d39; box-shadow: 0 0 0 7px rgb(255 91 97 / 24%); }
+    .command-centre[data-state="critical"] .asset-one,
+    .command-centre[data-state="response"] .asset-one { border-color: var(--red); }
+
+    .scan-line {
+      position: absolute;
+      z-index: 9;
+      top: 0;
+      right: 0;
+      left: 0;
+      height: 2px;
+      pointer-events: none;
+      background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+      box-shadow: 0 0 18px var(--cyan);
+      animation: scanOnce 1.1s ease-out both;
+    }
+
+    .rail {
+      display: flex;
+      min-width: 0;
+      flex-direction: column;
+      border-left: 1px solid var(--line);
+      background: #111d24;
+    }
+
+    .incident-head { padding: 28px 26px 22px; border-bottom: 1px solid var(--line); }
+    .status-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .status-line span:first-child { color: var(--red); font-weight: 760; }
+    .source-badge { padding: 5px 7px; border: 1px solid #59616a; border-radius: 4px; color: #d7dde2; font-size: 10px; }
+    .incident-head h2 { margin: 18px 0 4px; font-size: 29px; font-weight: 620; }
+    .incident-head p { margin: 0; color: var(--muted); }
+
+    .state-normal, .state-warning, .state-critical, .state-response, .state-resolved { display: none; }
+    .command-centre[data-state="normal"] .state-normal,
+    .command-centre[data-state="warning"] .state-warning,
+    .command-centre[data-state="critical"] .state-critical,
+    .command-centre[data-state="response"] .state-response,
+    .command-centre[data-state="resolved"] .state-resolved { display: inline; }
+    .command-centre[data-state="normal"] .status-line span:first-child { color: var(--green); }
+    .command-centre[data-state="warning"] .status-line span:first-child { color: var(--amber); }
+    .command-centre[data-state="response"] .status-line span:first-child { color: var(--amber); }
+    .command-centre[data-state="resolved"] .status-line span:first-child { color: var(--green); }
+
+    .evidence { display: grid; gap: 0; padding: 0 26px; }
+    .evidence-row { display: grid; grid-template-columns: 1fr auto; gap: 14px; padding: 15px 0; border-bottom: 1px solid #263944; }
+    .evidence-row span { color: var(--muted); font-size: 12px; }
+    .evidence-row strong { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
+    .command-centre[data-state="warning"] .evidence-row.danger strong { color: var(--amber); }
+    .command-centre[data-state="critical"] .evidence-row.danger strong,
+    .command-centre[data-state="response"] .evidence-row.danger strong { color: #ff9296; }
+    .command-centre[data-state="resolved"] .evidence-row.danger strong { color: var(--green); }
+
+    .asset-context { padding: 22px 26px; }
+    .asset-context h3 { margin: 0 0 14px; font-size: 14px; }
+    .asset-item { display: grid; grid-template-columns: 7px 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid #263944; }
+    .asset-item i { width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
+    .asset-item span { color: #dce6eb; font-size: 12px; }
+    .asset-item small { color: var(--muted); font-size: 11px; }
+
+    .response-action { margin: auto 26px 26px; }
+    .response-action button { width: 100%; min-height: 48px; border: 0; border-radius: 5px; color: #fff; background: #c92d39; font-weight: 750; }
+    .command-centre[data-state="response"] .response-action button { color: #1b1303; background: var(--amber); }
+    .command-centre[data-state="resolved"] .response-action button,
+    .command-centre[data-state="normal"] .response-action button { color: #03140e; background: var(--green); }
+    .command-centre[data-state="normal"] .asset-item i,
+    .command-centre[data-state="resolved"] .asset-item i { background: var(--green); }
+    .command-centre[data-state="warning"] .asset-item i { background: var(--amber); }
+
+    .telemetry {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr)) 1.35fr;
+      gap: 1px;
+      margin-top: 12px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--line);
+    }
+    .metric, .physical { min-height: 80px; padding: 13px 16px; background: #0d171d; }
+    .metric span, .physical>span { display: block; color: var(--muted); font-size: 10px; }
+    .metric strong { display: block; margin-top: 9px; font-size: 20px; font-weight: 620; font-variant-numeric: tabular-nums; }
+    .physical { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; }
+    .physical strong { display: block; margin-top: 7px; color: var(--green); font-size: 13px; }
+    .mini-lab { display: flex; gap: 6px; }
+    .mini-lab i { width: 24px; height: 24px; border: 1px solid #42606d; border-radius: 3px; background: #183028; box-shadow: inset 0 0 12px rgb(72 210 155 / 35%); }
+    .command-centre[data-state="warning"] .mini-lab i:first-child { background: #5f4613; box-shadow: inset 0 0 13px rgb(246 184 71 / 55%); }
+    .command-centre[data-state="critical"] .mini-lab i:first-child { background: #651c22; box-shadow: 0 0 14px rgb(255 91 97 / 55%); animation: ledPulse 1.5s ease-in-out infinite; }
+    .command-centre[data-state="response"] .mini-lab i:first-child { background: #7b2429; box-shadow: inset 0 0 14px rgb(255 91 97 / 50%); }
+
+    @keyframes scanOnce { from { transform: translateY(0); opacity: 0; } 12% { opacity: 1; } to { transform: translateY(700px); opacity: 0; } }
+    @keyframes zonePulse { 50% { fill: rgb(255 91 97 / 40%); } }
+    @keyframes routeDraw { to { stroke-dashoffset: 0; } }
+    @keyframes ledPulse { 50% { opacity: .55; } }
+
+    @media (max-width: 1100px) {
+      .topbar { grid-template-columns: 1fr auto; }
+      .live-clock { display: none; }
+      .workspace { grid-template-columns: 1fr 300px; }
+      .telemetry { grid-template-columns: repeat(3, 1fr); }
+      .physical { grid-column: span 3; }
+    }
+
+    @media (max-width: 760px) {
+      .command-centre { padding: 10px; }
+      .topbar { grid-template-columns: 1fr; gap: 12px; padding: 12px; }
+      .mode-switcher { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .mode-switcher button { min-width: 0; padding-inline: 8px; }
+      .workspace { grid-template-columns: 1fr; }
+      .workspace { height: auto; min-height: 0; }
+      .stage { min-height: 480px; }
+      .floor-shell { inset: 23% 2% 8%; transform: none; }
+      .rail { border-top: 1px solid var(--line); border-left: 0; }
+      .telemetry { grid-template-columns: repeat(2, 1fr); }
+      .telemetry .metric:nth-child(5) { grid-column: span 2; }
+      .physical { grid-column: span 2; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="command-centre" data-command-centre data-state="critical">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">S</div>
+        <div><strong>SafeLab Incident Command</strong><span>Main Laboratory / LAB-01</span></div>
+      </div>
+      <div class="live-clock"><strong data-clock>12:42:08</strong><span>Live system link</span></div>
+      <nav class="mode-switcher" aria-label="Preview state">
+        <button type="button" data-set-state="normal" aria-pressed="false">Normal</button>
+        <button type="button" data-set-state="warning" aria-pressed="false">Warning</button>
+        <button type="button" data-set-state="critical" aria-pressed="true">Critical</button>
+        <button type="button" data-set-state="response" aria-pressed="false">Response</button>
+        <button type="button" data-set-state="resolved" aria-pressed="false">Resolved</button>
+      </nav>
+    </header>
+
+    <section class="workspace">
+      <div class="stage">
+        <div class="scan-line"></div>
+        <div class="stage-heading">
+          <p>Operational area</p>
+          <h1>Main Laboratory</h1>
+          <small>2.5D situational view / Updated now</small>
+        </div>
+
+        <div class="floor-shell">
+          <img src="../../backend/public/images/main-laboratory-floor-plan.png" alt="Main Laboratory floor plan">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Main Laboratory configured zones">
+            <polygon class="zone zone-chemical" points="4,5 49,5 49,75 4,75"></polygon>
+            <polygon class="zone" points="51,5 96,5 96,75 51,75"></polygon>
+            <polygon class="zone" points="4,77 96,77 96,96 4,96"></polygon>
+            <text class="zone-label" x="26" y="12">Chemical Workbench</text>
+            <text class="zone-label" x="74" y="12">Equipment Area</text>
+            <text class="zone-label" x="50" y="91">Safety / Exit Area</text>
+            <path class="route" d="M 28 43 C 43 57, 60 68, 80 87"></path>
+          </svg>
+          <div class="risk-field"></div>
+          <div class="risk-caption">Detected risk area</div>
+          <div class="marker node">NODE-001</div>
+          <div class="marker asset-one">Acetone</div>
+          <div class="marker asset-two">Centrifuge</div>
+          <div class="marker exit">EXIT</div>
+        </div>
+      </div>
+
+      <aside class="rail">
+        <div class="incident-head">
+          <div class="status-line">
+            <span><span class="state-normal">System normal</span><span class="state-warning">Approaching threshold</span><span class="state-critical">Critical incident</span><span class="state-response">Response in progress</span><span class="state-resolved">Incident resolved</span></span>
+            <span class="source-badge" data-source>SIMULATION</span>
+          </div>
+          <h2><span class="state-normal">No active alert</span><span class="state-warning">Elevated heat</span><span class="state-critical">Flame detected</span><span class="state-response">Team responding</span><span class="state-resolved">Area under review</span></h2>
+          <p>Chemical Workbench / NODE-001</p>
+        </div>
+
+        <div class="evidence">
+          <div class="evidence-row"><span data-time-label>Triggered</span><strong data-time>12:41:26</strong></div>
+          <div class="evidence-row danger"><span>Temperature</span><strong data-temp-evidence>60.0 C / 45.0 C</strong></div>
+          <div class="evidence-row danger"><span>Smoke level</span><strong data-smoke-evidence>700 / 450</strong></div>
+          <div class="evidence-row danger"><span>Flame sensor</span><strong data-flame-evidence>Detected</strong></div>
+          <div class="evidence-row"><span data-progress-label>Response elapsed</span><strong data-elapsed>00:42</strong></div>
+        </div>
+
+        <div class="asset-context">
+          <h3 data-context-title>Affected inventory context</h3>
+          <div class="asset-item"><i></i><span>Acetone Stock</span><small>Critical risk</small></div>
+          <div class="asset-item"><i></i><span>Workstation equipment</span><small>RM 8,500</small></div>
+        </div>
+
+        <div class="response-action">
+          <button type="button"><span class="state-normal">Open live monitoring</span><span class="state-warning">Inspect sensor evidence</span><span class="state-critical">Acknowledge incident</span><span class="state-response">Open response workspace</span><span class="state-resolved">Review incident record</span></button>
+        </div>
+      </aside>
+    </section>
+
+    <footer class="telemetry">
+      <div class="metric"><span>Sensor</span><strong>NODE-001</strong></div>
+      <div class="metric"><span>Temperature</span><strong data-temp-metric>60.0 C</strong></div>
+      <div class="metric"><span>Smoke</span><strong data-smoke-metric>700</strong></div>
+      <div class="metric"><span>Flame</span><strong data-flame-metric>Detected</strong></div>
+      <div class="metric"><span>Network</span><strong>Online</strong></div>
+      <div class="physical"><div><span>Physical Mini Lab</span><strong>Linked / 3 zones</strong></div><div class="mini-lab" aria-label="Three physical zone lights"><i></i><i></i><i></i></div></div>
+    </footer>
+  </main>
+
+  <script>
+    const root = document.querySelector('[data-command-centre]');
+    const buttons = [...document.querySelectorAll('[data-set-state]')];
+    const clock = document.querySelector('[data-clock]');
+    const elapsed = document.querySelector('[data-elapsed]');
+    let elapsedSeconds = 42;
+
+    const stateData = {
+      normal: { source: 'PHYSICAL LINK', timeLabel: 'Last reading', time: '12:42:08', temp: '27.0 C / 45.0 C', tempMetric: '27.0 C', smoke: '120 / 450', smokeMetric: '120', flame: 'Not detected', progressLabel: 'System state', progress: 'Stable', context: 'Protected inventory' },
+      warning: { source: 'PHYSICAL LINK', timeLabel: 'Last reading', time: '12:42:08', temp: '38.0 C / 45.0 C', tempMetric: '38.0 C', smoke: '330 / 450', smokeMetric: '330', flame: 'Not detected', progressLabel: 'System state', progress: 'Monitoring', context: 'At-risk inventory' },
+      critical: { source: 'SIMULATION', timeLabel: 'Triggered', time: '12:41:26', temp: '60.0 C / 45.0 C', tempMetric: '60.0 C', smoke: '700 / 450', smokeMetric: '700', flame: 'Detected', progressLabel: 'Response elapsed', progress: '00:42', context: 'Affected inventory context' },
+      response: { source: 'SIMULATION', timeLabel: 'Triggered', time: '12:41:26', temp: '60.0 C / 45.0 C', tempMetric: '60.0 C', smoke: '700 / 450', smokeMetric: '700', flame: 'Detected', progressLabel: 'Response elapsed', progress: '01:18', context: 'Affected inventory context' },
+      resolved: { source: 'SIMULATION', timeLabel: 'Resolved', time: '12:43:14', temp: '29.0 C / 45.0 C', tempMetric: '29.0 C', smoke: '180 / 450', smokeMetric: '180', flame: 'Not detected', progressLabel: 'Total response', progress: '01:48', context: 'Incident inventory record' }
+    };
+
+    function selectState(state) {
+      root.dataset.state = state;
+      buttons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.setState === state)));
+      const data = stateData[state];
+      document.querySelector('[data-source]').textContent = data.source;
+      document.querySelector('[data-time-label]').textContent = data.timeLabel;
+      document.querySelector('[data-time]').textContent = data.time;
+      document.querySelector('[data-temp-evidence]').textContent = data.temp;
+      document.querySelector('[data-temp-metric]').textContent = data.tempMetric;
+      document.querySelector('[data-smoke-evidence]').textContent = data.smoke;
+      document.querySelector('[data-smoke-metric]').textContent = data.smokeMetric;
+      document.querySelector('[data-flame-evidence]').textContent = data.flame;
+      document.querySelector('[data-flame-metric]').textContent = data.flame;
+      document.querySelector('[data-progress-label]').textContent = data.progressLabel;
+      elapsed.textContent = data.progress;
+      document.querySelector('[data-context-title]').textContent = data.context;
+      elapsedSeconds = state === 'critical' ? 42 : state === 'response' ? 78 : elapsedSeconds;
+    }
+
+    buttons.forEach((button) => button.addEventListener('click', () => selectState(button.dataset.setState)));
+    setInterval(() => {
+      clock.textContent = new Date().toLocaleTimeString('en-GB', { hour12: false });
+      if (['critical', 'response'].includes(root.dataset.state)) {
+        elapsedSeconds += 1;
+        elapsed.textContent = `${String(Math.floor(elapsedSeconds / 60)).padStart(2, '0')}:${String(elapsedSeconds % 60).padStart(2, '0')}`;
+      }
+    }, 1000);
+  </script>
+</body>
+</html>
