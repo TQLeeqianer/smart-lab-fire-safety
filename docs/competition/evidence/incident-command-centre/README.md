@@ -12,7 +12,7 @@ Generated on 30 September 2026 from branch `codex/competition-command-centre`.
 | Flutter analyzer | `flutter analyze` | No issues found |
 | Android | `flutter build apk --debug` | Debug APK built successfully |
 | Browser matrix | `node tests/browser/incident-command-centre.mjs` | Five states passed at four viewports; one alert ID passed API, web, and lifecycle workspace checks |
-| Browser video | same script with `SAFELAB_RECORD_VIDEO=1` | 1440x900, 25 fps, 29.6 seconds |
+| Browser video | same script with `SAFELAB_RECORD_VIDEO=1` | 1440x900, 25 fps, 24.56 seconds |
 
 ## Artifacts
 
@@ -26,7 +26,7 @@ Generated on 30 September 2026 from branch `codex/competition-command-centre`.
 
 Video SHA-256:
 
-`DF6AD13B52B05A81A4BB16CD406DCB8DC2DD12D9681DF8AF7150690D0ECF65FF`
+`36E27DDD5DAA0CDA9632E9988C5C3E602146FB625A4A8ECB9BCB6E85478AA7C0`
 
 APK SHA-256:
 

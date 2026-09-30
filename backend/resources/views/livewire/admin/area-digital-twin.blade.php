@@ -1,7 +1,7 @@
+<div class="{{ $presentationMode ? 'cc-livewire-root' : 'digital-twin-page' }}" @if(! $presentationMode) data-twin-root @endif>
 @if($presentationMode)
     @include('livewire.admin.partials.incident-command-centre')
 @else
-<div class="digital-twin-page" data-twin-root>
     <header class="digital-twin-header">
         <div><a wire:navigate href="{{ $canManage ? route('admin.operations') : route('admin.dashboard') }}">{{ $canManage ? 'Labs & Areas' : 'Dashboard' }}</a><h1>{{ $area->name }} Digital Twin</h1><p>{{ $area->code }} &bull; {{ $area->area_type }} &bull; {{ $area->building ?: 'Building not set' }}</p></div>
         <div class="digital-twin-actions">@if($canManage)<button type="button" wire:click="toggleEditMode"><i data-lucide="scan-line"></i>{{ $editMode ? 'Finish Layout' : 'Edit Layout' }}</button>@endif<button type="button" data-reset-view aria-label="Reset view"><i data-lucide="focus"></i></button><button type="button" data-fullscreen aria-label="Fullscreen"><i data-lucide="maximize-2"></i></button></div>
@@ -61,8 +61,8 @@
             </aside>
         </div>
     @endif
-</div>
 @endif
+</div>
 
 @script
 <script>

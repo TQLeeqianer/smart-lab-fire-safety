@@ -140,13 +140,7 @@ try {
     const apiAlert = await apiResponse.json();
     if (String(apiAlert.data?.id ?? apiAlert.id) !== alertId) throw new Error('API returned a different alert ID');
 
-    const componentId = await page.locator('[wire\\:id]').first().getAttribute('wire:id');
-    if (!componentId) throw new Error('Presentation Livewire component ID was not found');
-    await page.evaluate(({ id, incidentId }) => window.Livewire.find(id).call('acknowledgeIncident', Number(incidentId)), {
-        id: componentId,
-        incidentId: alertId,
-    });
-    await page.reload({ waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Acknowledge incident' }).click();
     await page.getByRole('heading', { name: 'Response in Progress', exact: true }).waitFor({ timeout: 10_000 });
     await page.getByText(`Incident #${alertId}`, { exact: true }).waitFor();
     if (recordVideo) await page.waitForTimeout(1800);
