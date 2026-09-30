@@ -67,7 +67,74 @@ try {
         .filter((name) => name && name !== 'none'));
     if (animated.length) throw new Error(`Reduced motion still animates: ${[...new Set(animated)].join(', ')}`);
 
-    console.log(`Incident Command Centre visual checks passed for ${viewports.map((item) => item.name).join(', ')}.`);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const apiLogin = await page.request.post(`${baseUrl}/api/login`, {
+        data: { email, password },
+        headers: { Accept: 'application/json' },
+    });
+    if (!apiLogin.ok()) throw new Error(`API login failed (${apiLogin.status()})`);
+    const apiToken = (await apiLogin.json()).token;
+    const simulatorPage = await context.newPage();
+    await simulatorPage.goto(`${baseUrl}/admin/demo-simulator`, { waitUntil: 'networkidle' });
+    await simulatorPage.getByLabel('Target sensor node').selectOption({ index: 1 });
+    await simulatorPage.getByRole('button', { name: 'Flame Detected' }).click();
+    await simulatorPage.getByRole('link', { name: 'Open Presentation Mode' }).waitFor();
+    const simulatorMessage = await simulatorPage.locator('.apple-simulator-result > p').first().textContent();
+    const alertId = simulatorMessage?.match(/#(\d+)/)?.[1];
+    if (!alertId) throw new Error(`Simulator did not report an alert ID: ${simulatorMessage}`);
+
+    await page.goto(presentationUrl, { waitUntil: 'networkidle' });
+    await page.getByRole('heading', { name: 'Critical', exact: true }).waitFor({ timeout: 10_000 });
+    await page.getByText('SIMULATION', { exact: true }).waitFor();
+    await page.getByText(`Incident #${alertId}`, { exact: true }).waitFor();
+    await page.screenshot({ path: path.join(outputDir, 'story-critical.png') });
+
+    const apiResponse = await page.request.get(`${baseUrl}/api/alerts/${alertId}`, {
+        headers: { Accept: 'application/json', Authorization: `Bearer ${apiToken}` },
+    });
+    if (!apiResponse.ok()) throw new Error(`Alert #${alertId} was not visible through the API (${apiResponse.status()})`);
+    const apiAlert = await apiResponse.json();
+    if (String(apiAlert.data?.id ?? apiAlert.id) !== alertId) throw new Error('API returned a different alert ID');
+
+    const componentId = await page.locator('[wire\\:id]').first().getAttribute('wire:id');
+    if (!componentId) throw new Error('Presentation Livewire component ID was not found');
+    await page.evaluate(({ id, incidentId }) => window.Livewire.find(id).call('acknowledgeIncident', Number(incidentId)), {
+        id: componentId,
+        incidentId: alertId,
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.getByRole('heading', { name: 'Response in Progress', exact: true }).waitFor({ timeout: 10_000 });
+    await page.getByText(`Incident #${alertId}`, { exact: true }).waitFor();
+    await page.screenshot({ path: path.join(outputDir, 'story-response.png') });
+
+    const workspacePage = await context.newPage();
+    await workspacePage.goto(`${baseUrl}/admin/alerts`, { waitUntil: 'networkidle' });
+    await workspacePage.locator('.apple-alert-card').filter({ hasText: 'Flame Detected' }).first().click();
+    await workspacePage.getByText(`ID: AL-${alertId.padStart(4, '0')}`, { exact: true }).waitFor();
+    await workspacePage.getByLabel('Incident remarks').fill('Competition demo response verified.');
+    await workspacePage.getByRole('button', { name: 'Save Remarks' }).click();
+    workspacePage.once('dialog', (dialog) => dialog.accept());
+    await workspacePage.getByRole('button', { name: 'Resolve', exact: true }).click();
+    await workspacePage.getByText('Alert marked as Resolved.').waitFor();
+
+    await page.bringToFront();
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.getByRole('heading', { name: 'Resolved', exact: true }).waitFor({ timeout: 10_000 });
+    await page.getByText(`Incident #${alertId}`, { exact: true }).waitFor();
+    await page.screenshot({ path: path.join(outputDir, 'story-resolved.png') });
+
+    simulatorPage.once('dialog', (dialog) => dialog.accept());
+    await simulatorPage.getByRole('button', { name: 'Clear Demo Data' }).click();
+    await simulatorPage.getByText('Simulation data cleared. Real device data was not changed.').waitFor();
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.getByRole('heading', { name: 'Normal', exact: true }).waitFor({ timeout: 10_000 });
+    await page.getByText('Monitoring normal', { exact: true }).waitFor();
+    await page.screenshot({ path: path.join(outputDir, 'story-normal.png') });
+
+    await workspacePage.close();
+    await simulatorPage.close();
+    console.log(`Incident Command Centre visual checks and alert #${alertId} lifecycle story passed.`);
 } finally {
     await browser.close();
 }
