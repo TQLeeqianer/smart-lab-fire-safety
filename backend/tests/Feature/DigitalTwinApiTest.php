@@ -1,0 +1,148 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AlertEvent;
+use App\Models\Area;
+use App\Models\Asset;
+use App\Models\AssetType;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\SensorNode;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class DigitalTwinApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_viewer_receives_only_published_production_twin_data(): void
+    {
+        $viewer = $this->userWithPermission('dashboard.view');
+        [$area, $plan, $zone, $node, $asset] = $this->scenario('Published');
+        $reading = $node->readings()->create(['temperature' => 48, 'humidity' => 62, 'smoke_level' => 520, 'flame_detected' => false, 'recorded_at' => now()]);
+        $alert = AlertEvent::query()->create(['node_id' => $node->id, 'sensor_reading_id' => $reading->id, 'threshold_snapshot' => ['temperature_threshold' => 45], 'alert_type' => 'High Temperature', 'severity_level' => 'High', 'alert_status' => 'New', 'source' => 'simulation', 'triggered_at' => now()]);
+        $alert->assetSnapshots()->create($asset->only(['asset_name', 'asset_type', 'location', 'estimated_value', 'asset_status']) + ['asset_id' => $asset->id]);
+        Sanctum::actingAs($viewer);
+
+        $this->getJson('/api/areas')->assertOk()->assertJsonPath('data.0.id', $area->id);
+        $this->getJson("/api/areas/{$area->id}/digital-twin")
+            ->assertOk()
+            ->assertJsonPath('data.plan.status', 'Published')
+            ->assertJsonPath('data.plan.zones.0.name', 'Chemical Workbench')
+            ->assertJsonPath('data.sensors.0.health_status', 'Online')
+            ->assertJsonPath('data.assets.0.asset_type.category', 'Chemical')
+            ->assertJsonPath('data.incident.zone_id', $zone->id)
+            ->assertJsonPath('data.incident.source', 'simulation')
+            ->assertJsonPath('data.incident.affected_assets_source', 'alert_snapshot')
+            ->assertJsonPath('data.incident.affected_assets.0.asset_name', 'Acetone Stock')
+            ->assertJsonPath('data.presentation.state', 'critical')
+            ->assertJsonPath('data.presentation.incident_id', $alert->id)
+            ->assertJsonPath('data.presentation.source', 'simulation');
+
+        $this->getJson("/api/areas/{$area->id}/digital-twin")
+            ->assertOk()
+            ->assertJsonPath('data.presentation.incident_id', $alert->id);
+    }
+
+    public function test_viewer_cannot_open_draft_but_manager_can_preview_it(): void
+    {
+        [$area] = $this->scenario('Ready');
+        Sanctum::actingAs($this->userWithPermission('dashboard.view'));
+        $this->getJson("/api/areas/{$area->id}/digital-twin")->assertForbidden();
+
+        Sanctum::actingAs($this->userWithPermission('settings.manage'));
+        $this->getJson("/api/areas/{$area->id}/digital-twin")->assertOk()->assertJsonPath('data.plan.status', 'Ready');
+    }
+
+    public function test_legacy_alert_fallback_is_labelled_as_current_placement(): void
+    {
+        [$area, , $zone, $node] = $this->scenario('Published');
+        AlertEvent::query()->create(['node_id' => $node->id, 'alert_type' => 'Flame Detected', 'severity_level' => 'Critical', 'alert_status' => 'New', 'triggered_at' => now()]);
+        Sanctum::actingAs($this->userWithPermission('dashboard.view'));
+
+        $this->getJson("/api/areas/{$area->id}/digital-twin")
+            ->assertOk()
+            ->assertJsonPath('data.incident.zone_id', $zone->id)
+            ->assertJsonPath('data.incident.affected_assets_source', 'current_placement');
+    }
+
+    public function test_acknowledged_incident_exposes_actor_and_shared_lifecycle_state(): void
+    {
+        [$area, , , $node] = $this->scenario('Published');
+        $actor = User::factory()->create(['full_name' => 'Duty Officer']);
+        $alert = AlertEvent::query()->create([
+            'node_id' => $node->id,
+            'alert_type' => 'Flame Detected',
+            'severity_level' => 'Critical',
+            'alert_status' => 'Acknowledged',
+            'source' => 'physical',
+            'triggered_at' => now()->subMinute(),
+        ]);
+        $acknowledgedAt = now()->subSeconds(30);
+        $alert->acknowledgements()->create([
+            'user_id' => $actor->id,
+            'remarks' => 'Checking the lab',
+            'acknowledged_at' => $acknowledgedAt,
+        ]);
+        Sanctum::actingAs($this->userWithPermission('dashboard.view'));
+
+        $this->getJson("/api/areas/{$area->id}/digital-twin")
+            ->assertOk()
+            ->assertJsonPath('data.incident.status', 'Acknowledged')
+            ->assertJsonPath('data.incident.source', 'physical')
+            ->assertJsonPath('data.incident.acknowledged_by', 'Duty Officer')
+            ->assertJsonPath('data.incident.acknowledged_at', $acknowledgedAt->toIso8601String())
+            ->assertJsonPath('data.presentation.state', 'response');
+    }
+
+    public function test_recently_resolved_state_expires_after_two_minutes(): void
+    {
+        [$area, , , $node] = $this->scenario('Published');
+        $alert = AlertEvent::query()->create([
+            'node_id' => $node->id,
+            'alert_type' => 'Flame Detected',
+            'severity_level' => 'Critical',
+            'alert_status' => 'Resolved',
+            'source' => 'physical',
+            'triggered_at' => now()->subMinutes(5),
+            'resolved_at' => now()->subSeconds(119),
+        ]);
+        Sanctum::actingAs($this->userWithPermission('dashboard.view'));
+
+        $this->getJson("/api/areas/{$area->id}/digital-twin")
+            ->assertOk()
+            ->assertJsonPath('data.presentation.state', 'resolved')
+            ->assertJsonPath('data.presentation.incident_id', $alert->id);
+
+        $alert->update(['resolved_at' => now()->subSeconds(121)]);
+
+        $this->getJson("/api/areas/{$area->id}/digital-twin")
+            ->assertOk()
+            ->assertJsonPath('data.presentation.state', 'normal')
+            ->assertJsonPath('data.presentation.incident_id', null);
+    }
+
+    private function scenario(string $status): array
+    {
+        $area = Area::query()->create(['code' => 'LAB-01', 'name' => 'Main Laboratory', 'area_type' => 'Laboratory', 'status' => 'Active']);
+        $plan = $area->floorPlans()->create(['name' => 'Main Plan', 'location' => $area->name, 'scan_source' => 'manual', 'status' => $status]);
+        $zone = $plan->zones()->create(['name' => 'Chemical Workbench', 'baseline_risk_level' => 'High', 'polygon' => [[.1, .1], [.5, .1], [.5, .6], [.1, .6]]]);
+        $node = SensorNode::query()->create(['area_id' => $area->id, 'floor_plan_zone_id' => $zone->id, 'map_x' => .3, 'map_y' => .3, 'node_code' => 'NODE-001', 'location' => $area->name, 'smoke_threshold' => 450, 'temperature_threshold' => 45, 'flame_threshold' => true, 'node_status' => 'Active']);
+        $type = AssetType::query()->create(['name' => 'Flammable Chemical', 'category' => 'Chemical', 'default_risk_level' => 'High', 'is_active' => true]);
+        $asset = Asset::query()->create(['node_id' => $node->id, 'area_id' => $area->id, 'asset_type_id' => $type->id, 'floor_plan_zone_id' => $zone->id, 'map_x' => .2, 'map_y' => .25, 'asset_name' => 'Acetone Stock', 'asset_type' => $type->name, 'location' => $area->name, 'estimated_value' => 120, 'asset_status' => 'Active']);
+
+        return [$area, $plan, $zone, $node, $asset];
+    }
+
+    private function userWithPermission(string $name): User
+    {
+        $permission = Permission::query()->firstOrCreate(['name' => $name], ['description' => $name]);
+        $role = Role::query()->create(['role_name' => 'Role '.$name]);
+        $role->permissions()->attach($permission);
+
+        return User::factory()->create(['role_id' => $role->id, 'user_status' => 'Active']);
+    }
+}
