@@ -1,0 +1,223 @@
+<?php
+
+namespace App\Livewire\Admin;
+
+use App\Models\AlertEvent;
+use App\Models\Area;
+use App\Models\Asset;
+use App\Models\FloorPlanZone;
+use App\Models\SensorNode;
+use App\Services\ActivityLogger;
+use App\Services\AlertLifecycleService;
+use App\Services\DigitalTwinPresentationService;
+use App\Services\SensorHealthService;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+use Livewire\Component;
+
+class AreaDigitalTwin extends Component
+{
+    public Area $area;
+
+    public string $mode = 'live';
+
+    public bool $editMode = false;
+
+    public bool $canManage = false;
+
+    public bool $presentationMode = false;
+
+    public ?string $selectedKind = null;
+
+    public ?int $selectedId = null;
+
+    public array $zoneNames = [];
+
+    public array $zoneRisks = [];
+
+    public function mount(Area $area, bool $presentationMode = false): void
+    {
+        $user = auth()->user();
+        abort_unless($user?->hasPermission('dashboard.view') || $user?->hasPermission('settings.manage'), 403);
+        $this->canManage = $user->hasPermission('settings.manage');
+        abort_unless($this->canManage || $area->floorPlans()->where('status', 'Published')->exists(), 403, 'No published digital twin is available for this area.');
+        $this->area = $area;
+        $this->presentationMode = $presentationMode;
+        $this->syncZoneFields();
+    }
+
+    public function acknowledgeIncident(int $alertId, AlertLifecycleService $lifecycle): void
+    {
+        abort_unless(auth()->user()?->hasPermission('alert.acknowledge'), 403);
+        $alert = AlertEvent::query()
+            ->whereIn('node_id', $this->area->sensorNodes()->select('id'))
+            ->find($alertId);
+        abort_unless($alert, 404);
+
+        $lifecycle->acknowledge($alert, auth()->user(), 'Acknowledged from Incident Command Centre');
+    }
+
+    public function toggleEditMode(): void
+    {
+        $this->authorizeManagement();
+        $this->editMode = ! $this->editMode;
+    }
+
+    public function setMode(string $mode): void
+    {
+        $this->mode = in_array($mode, ['live', 'assets', 'risk'], true) ? $mode : 'live';
+    }
+
+    /** @param array<int, array<int, float|int>> $points */
+    public function saveZone(string $name, array $points, ActivityLogger $logger, string $risk = 'Low'): void
+    {
+        $this->authorizeManagement();
+        $valid = count($points) >= 3 && collect($points)->every(fn ($point) => is_array($point)
+            && count($point) === 2 && is_numeric($point[0]) && is_numeric($point[1])
+            && $point[0] >= 0 && $point[0] <= 1 && $point[1] >= 0 && $point[1] <= 1);
+        if (! $valid) {
+            throw ValidationException::withMessages(['zonePoints' => 'Use at least three points inside the floor plan.']);
+        }
+        $plan = $this->area->floorPlans()->latest()->firstOrFail();
+        $zone = $plan->zones()->create([
+            'name' => trim($name) ?: 'New Zone',
+            'baseline_risk_level' => in_array($risk, ['Low', 'Medium', 'High', 'Critical'], true) ? $risk : 'Low',
+            'polygon' => array_map(fn ($point) => [(float) $point[0], (float) $point[1]], $points),
+        ]);
+        $logger->record('digital_twin.zone_created', $zone, ['area_id' => $this->area->id]);
+        $this->syncZoneFields();
+    }
+
+    public function positionEntity(string $kind, int $id, float $x, float $y, ?int $zoneId, ActivityLogger $logger): void
+    {
+        $this->authorizeManagement();
+        if ($x < 0 || $x > 1 || $y < 0 || $y > 1) {
+            throw ValidationException::withMessages(['placement' => 'Position must be inside the floor plan.']);
+        }
+        $entity = $kind === 'sensor' ? SensorNode::query()->findOrFail($id) : Asset::query()->findOrFail($id);
+        if ($entity->area_id !== $this->area->id) {
+            throw ValidationException::withMessages(['placement' => 'The selected item belongs to another area.']);
+        }
+        $zone = $zoneId ? FloorPlanZone::query()->findOrFail($zoneId) : $this->zoneAt($x, $y);
+        if ($zone && $zone->floorPlan?->area_id !== $this->area->id) {
+            throw ValidationException::withMessages(['placement' => 'The selected zone belongs to another area.']);
+        }
+        $before = $entity->only(['floor_plan_zone_id', 'map_x', 'map_y']);
+        $entity->update(['map_x' => $x, 'map_y' => $y, 'floor_plan_zone_id' => $zone?->id]);
+        $logger->record("digital_twin.{$kind}_positioned", $entity, ['area_id' => $this->area->id, 'before' => $before, 'after' => $entity->only(['floor_plan_zone_id', 'map_x', 'map_y'])]);
+    }
+
+    public function selectEntity(string $kind, int $id): void
+    {
+        $this->selectedKind = $kind;
+        $this->selectedId = $id;
+    }
+
+    public function updateZone(int $id, string $name, string $risk, ActivityLogger $logger): void
+    {
+        $this->authorizeManagement();
+        $zone = $this->zoneForArea($id);
+        $data = validator(['name' => $name, 'risk' => $risk], ['name' => ['required', 'string', 'max:255'], 'risk' => ['required', 'in:Low,Medium,High,Critical']])->validate();
+        $before = $zone->only(['name', 'baseline_risk_level']);
+        $zone->update(['name' => $data['name'], 'baseline_risk_level' => $data['risk']]);
+        $logger->record('digital_twin.zone_updated', $zone, ['area_id' => $this->area->id, 'before' => $before, 'after' => $zone->only(['name', 'baseline_risk_level'])]);
+    }
+
+    public function deleteZone(int $id, ActivityLogger $logger): void
+    {
+        $this->authorizeManagement();
+        $zone = $this->zoneForArea($id);
+        $zone->assets()->update(['floor_plan_zone_id' => null, 'map_x' => null, 'map_y' => null]);
+        $zone->sensorNodes()->update(['floor_plan_zone_id' => null, 'map_x' => null, 'map_y' => null]);
+        $logger->record('digital_twin.zone_deleted', $zone, ['area_id' => $this->area->id, 'before' => $zone->only(['name', 'baseline_risk_level', 'polygon'])]);
+        $zone->delete();
+        $this->syncZoneFields();
+    }
+
+    public function saveZoneDetails(int $id, ActivityLogger $logger): void
+    {
+        $this->updateZone($id, $this->zoneNames[$id] ?? '', $this->zoneRisks[$id] ?? '', $logger);
+    }
+
+    public function render(): View
+    {
+        $plan = $this->area->floorPlans()->with('zones')->when(! $this->canManage, fn ($query) => $query->where('status', 'Published'))->latest()->first();
+        $assets = $this->area->assets()->with(['assetType', 'floorPlanZone'])->get();
+        $nodes = $this->area->sensorNodes()->with(['latestReading', 'floorPlanZone'])->get();
+        $health = app(SensorHealthService::class);
+        $nodes->each(fn (SensorNode $node) => $node->setAttribute('health_status', $health->status($node)));
+        $alerts = AlertEvent::query()->with(['sensorNode', 'triggerReading', 'assetSnapshots'])->whereIn('node_id', $nodes->pluck('id'))->whereIn('alert_status', ['New', 'Acknowledged'])->latest('triggered_at')->get();
+        $alertZoneIds = $alerts->pluck('sensorNode.floor_plan_zone_id')->filter()->unique();
+        $alert = $alerts->first();
+        $triggerDescription = $alert ? $this->triggerDescription($alert) : null;
+        $usesSnapshot = (bool) $alert?->assetSnapshots->isNotEmpty();
+        $affected = ! $alert ? collect() : ($usesSnapshot ? $alert->assetSnapshots : $assets->where('floor_plan_zone_id', $alert->sensorNode?->floor_plan_zone_id));
+        $affectedSource = $alert ? ($usesSnapshot ? 'Alert-time snapshot' : 'Current placement fallback') : null;
+        $selected = $this->selectedKind === 'asset' ? $assets->firstWhere('id', $this->selectedId) : ($this->selectedKind === 'sensor' ? $nodes->firstWhere('id', $this->selectedId) : null);
+        $presentation = $plan ? app(DigitalTwinPresentationService::class)->forArea($this->area, $plan) : null;
+        $canAcknowledge = (bool) auth()->user()?->hasPermission('alert.acknowledge');
+
+        $allAreas = Area::query()->where('status', '!=', 'Inactive')
+            ->when(! $this->canManage, fn ($query) => $query->whereHas('floorPlans', fn ($plans) => $plans->where('status', 'Published')))
+            ->orderBy('name')->get();
+
+        return view('livewire.admin.area-digital-twin', compact('plan', 'assets', 'nodes', 'alerts', 'alertZoneIds', 'alert', 'triggerDescription', 'affected', 'affectedSource', 'selected', 'allAreas', 'presentation', 'canAcknowledge'));
+    }
+
+    private function zoneAt(float $x, float $y): ?FloorPlanZone
+    {
+        $zones = $this->area->floorPlans()->latest()->first()?->zones ?? collect();
+
+        return $zones->first(fn (FloorPlanZone $zone) => $this->pointInPolygon($x, $y, $zone->polygon));
+    }
+
+    private function zoneForArea(int $id): FloorPlanZone
+    {
+        return FloorPlanZone::query()->whereHas('floorPlan', fn ($query) => $query->where('area_id', $this->area->id))->findOrFail($id);
+    }
+
+    private function syncZoneFields(): void
+    {
+        $zones = $this->area->floorPlans()->when(! $this->canManage, fn ($query) => $query->where('status', 'Published'))->latest()->first()?->zones ?? collect();
+        $this->zoneNames = $zones->pluck('name', 'id')->all();
+        $this->zoneRisks = $zones->pluck('baseline_risk_level', 'id')->all();
+    }
+
+    private function authorizeManagement(): void
+    {
+        abort_unless($this->canManage && auth()->user()?->hasPermission('settings.manage'), 403);
+    }
+
+    private function triggerDescription(AlertEvent $alert): ?string
+    {
+        $reading = $alert->triggerReading;
+        $thresholds = $alert->threshold_snapshot ?? [];
+        if (! $reading) {
+            return null;
+        }
+
+        return match ($alert->alert_type) {
+            'High Temperature' => isset($thresholds['temperature_threshold'])
+                ? sprintf('%.1f C exceeds the %.1f C threshold', $reading->temperature, $thresholds['temperature_threshold']) : null,
+            'High Smoke Level' => isset($thresholds['smoke_threshold'])
+                ? sprintf('Smoke level %d exceeds the %d threshold', $reading->smoke_level, $thresholds['smoke_threshold']) : null,
+            'Flame Detected' => $reading->flame_detected ? 'Flame was detected by the sensor.' : null,
+            default => null,
+        };
+    }
+
+    /** @param array<int, array<int, float|int>> $polygon */
+    private function pointInPolygon(float $x, float $y, array $polygon): bool
+    {
+        $inside = false;
+        for ($i = 0, $j = count($polygon) - 1; $i < count($polygon); $j = $i++) {
+            [$xi, $yi] = $polygon[$i];
+            [$xj, $yj] = $polygon[$j];
+            if (($yi > $y) !== ($yj > $y) && $x < ($xj - $xi) * ($y - $yi) / (($yj - $yi) ?: 0.000001) + $xi) {
+                $inside = ! $inside;
+            }
+        }
+
+        return $inside;
+    }
+}
