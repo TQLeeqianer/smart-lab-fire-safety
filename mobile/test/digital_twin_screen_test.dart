@@ -1,0 +1,304 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/features/digital_twin/models/digital_twin.dart';
+import 'package:mobile/features/digital_twin/screens/digital_twin_screen.dart';
+import 'package:mobile/features/digital_twin/services/digital_twin_service.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('parses shared incident presentation contract', () {
+    final data = DigitalTwinData.fromJson(twinJson);
+
+    expect(data.presentation.state, 'response');
+    expect(data.presentation.exitGuidanceStatus, 'available');
+    expect(data.presentation.evidence.first.message, '48.0 C exceeds 45.0 C');
+    expect(data.incident!.status, 'Acknowledged');
+    expect(data.incident!.source, 'simulation');
+    expect(data.incident!.triggeredAt, isNotNull);
+    expect(data.incident!.acknowledgedAt, isNotNull);
+    expect(data.incident!.triggerReading?.temperature, 48);
+    expect(data.incident!.thresholdSnapshot['temperature_threshold'], 45);
+  });
+
+  test('missing presentation and exit guidance use safe fallbacks', () {
+    final fixture = Map<String, dynamic>.from(twinJson)..remove('presentation');
+    fixture['incident'] = {
+      ...Map<String, dynamic>.from(twinJson['incident'] as Map),
+      'affected_assets_source': 'current_placement',
+    };
+    final data = DigitalTwinData.fromJson(fixture);
+
+    expect(data.presentation.state, 'normal');
+    expect(data.presentation.exitGuidance, isNull);
+    expect(data.presentation.exitGuidanceStatus, 'not_required');
+    expect(data.incident!.affectedAssetsSource, 'current_placement');
+  });
+
+  test(
+    'production service uses authenticated area and twin endpoints',
+    () async {
+      FlutterSecureStorage.setMockInitialValues({'auth_token': 'twin-token'});
+      final requests = <RequestOptions>[];
+      final dio = Dio(BaseOptions(baseUrl: 'http://safelab.test/api'));
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            requests.add(options);
+            if (options.path == '/areas') {
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: {
+                    'data': [areaJson],
+                  },
+                ),
+              );
+            } else {
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: {'data': twinJson},
+                ),
+              );
+            }
+          },
+        ),
+      );
+      final service = LaravelDigitalTwinService(
+        dio: dio,
+        storage: const FlutterSecureStorage(),
+      );
+
+      final areas = await service.fetchAreas();
+      final twin = await service.fetchTwin(areas.first.id);
+
+      expect(requests.map((item) => item.path), [
+        '/areas',
+        '/areas/1/digital-twin',
+      ]);
+      expect(
+        requests.every(
+          (item) => item.headers['Authorization'] == 'Bearer twin-token',
+        ),
+        isTrue,
+      );
+      expect(twin.plan.status, 'Published');
+      expect(
+        twin.plan.imageUrl,
+        'http://safelab.test/storage/floor-plans/main-laboratory.png',
+      );
+      expect(twin.sensors.single.health, 'Online');
+      expect(twin.incident?.affectedAssetsSource, 'alert_snapshot');
+    },
+  );
+
+  testWidgets(
+    'renders a stable read-only twin at 390x844 with distinct modes and details',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(home: DigitalTwinScreen(service: _FakeTwinService())),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Main Laboratory · LAB-01'), findsOneWidget);
+      expect(find.text('Response in Progress'), findsOneWidget);
+      expect(find.text('SIMULATION'), findsOneWidget);
+      expect(find.text('Incident #40'), findsOneWidget);
+      expect(find.text('48.0 C exceeds 45.0 C'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Chemical Workbench zone Response in Progress'),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('NODE-001'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.scrollUntilVisible(find.text('Sensor health'), 200);
+      expect(find.text('Sensor health'), findsOneWidget);
+
+      await tester.drag(find.byType(ListView), const Offset(0, 1200));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Assets'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Protected inventory'), 200);
+      expect(find.text('Protected inventory'), findsOneWidget);
+      await tester.drag(find.byType(ListView), const Offset(0, 1200));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Acetone Stock'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Acetone Stock'));
+      await tester.pumpAndSettle();
+      expect(find.text('Flammable Chemical · At Risk'), findsOneWidget);
+      expect(find.text('Estimated value'), findsWidgets);
+      Navigator.of(tester.element(find.text('Acetone Stock').last)).pop();
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Risk'));
+      await tester.tap(find.text('Risk'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Zone risk profile'), 200);
+      expect(find.text('Zone risk profile'), findsOneWidget);
+      expect(find.text('Active incident'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('missing zone and physical source remain accurate on mobile', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final fixture = Map<String, dynamic>.from(twinJson);
+    fixture['incident'] = {
+      ...Map<String, dynamic>.from(twinJson['incident'] as Map),
+      'source': 'physical',
+      'zone_id': null,
+      'affected_assets': [
+        {
+          'asset_name':
+              'Very Long Laboratory Asset Name That Must Never Overflow',
+        },
+      ],
+    };
+    fixture['presentation'] = {
+      ...Map<String, dynamic>.from(twinJson['presentation'] as Map),
+      'incident_zone_id': null,
+      'source': 'physical',
+      'exit_guidance': null,
+      'exit_guidance_status': 'no_incident_zone',
+    };
+
+    await tester.pumpWidget(
+      MaterialApp(home: DigitalTwinScreen(service: _FakeTwinService(fixture))),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Zone not configured'), findsOneWidget);
+    expect(find.text('SIMULATION'), findsNothing);
+    expect(
+      find.textContaining('Very Long Laboratory Asset Name'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+}
+
+class _FakeTwinService implements DigitalTwinService {
+  _FakeTwinService([Map<String, dynamic>? fixture])
+    : fixture = fixture ?? twinJson;
+
+  final Map<String, dynamic> fixture;
+
+  @override
+  Future<List<DigitalTwinArea>> fetchAreas() async => [
+    DigitalTwinArea.fromJson(areaJson),
+  ];
+
+  @override
+  Future<DigitalTwinData> fetchTwin(int areaId) async =>
+      DigitalTwinData.fromJson(fixture);
+}
+
+const areaJson = {'id': 1, 'name': 'Main Laboratory', 'code': 'LAB-01'};
+
+final twinJson = <String, dynamic>{
+  'area': areaJson,
+  'plan': {
+    'name': 'Main Laboratory Plan',
+    'status': 'Published',
+    'image_url': 'http://localhost/storage/floor-plans/main-laboratory.png',
+    'zones': [
+      {
+        'id': 10,
+        'name': 'Chemical Workbench',
+        'baseline_risk_level': 'High',
+        'polygon': [
+          [0.08, 0.12],
+          [0.48, 0.12],
+          [0.48, 0.72],
+          [0.08, 0.72],
+        ],
+      },
+    ],
+  },
+  'sensors': [
+    {
+      'id': 20,
+      'node_code': 'NODE-001',
+      'health_status': 'Online',
+      'floor_plan_zone_id': 10,
+      'map_x': '0.28',
+      'map_y': '0.36',
+      'latest_reading': {
+        'temperature': '48.00',
+        'smoke_level': 520,
+        'flame_detected': false,
+      },
+    },
+  ],
+  'assets': [
+    {
+      'id': 30,
+      'asset_name': 'Acetone Stock',
+      'floor_plan_zone_id': 10,
+      'map_x': '0.22',
+      'map_y': '0.42',
+      'estimated_value': '500.00',
+      'status': 'At Risk',
+      'asset_type': {
+        'name': 'Flammable Chemical',
+        'category': 'Chemical',
+        'default_risk_level': 'High',
+      },
+    },
+  ],
+  'incident': {
+    'id': 40,
+    'alert_type': 'High Temperature',
+    'severity_level': 'High',
+    'status': 'Acknowledged',
+    'source': 'simulation',
+    'zone_id': 10,
+    'triggered_at': '2026-09-30T07:00:00Z',
+    'acknowledged_at': '2026-09-30T07:01:00Z',
+    'resolved_at': null,
+    'trigger_reading': {
+      'temperature': 48,
+      'smoke_level': 520,
+      'flame_detected': false,
+    },
+    'threshold_snapshot': {'temperature_threshold': 45, 'smoke_threshold': 450},
+    'affected_assets_source': 'alert_snapshot',
+    'affected_assets': [
+      {'asset_name': 'Acetone Stock'},
+    ],
+  },
+  'presentation': {
+    'state': 'response',
+    'updated_at': '2026-09-30T07:01:00Z',
+    'incident_id': 40,
+    'incident_zone_id': 10,
+    'source': 'simulation',
+    'evidence': [
+      {
+        'metric': 'temperature',
+        'value': 48,
+        'threshold': 45,
+        'message': '48.0 C exceeds 45.0 C',
+      },
+    ],
+    'exit_guidance_status': 'available',
+    'exit_guidance': {
+      'label': 'Configured exit guidance',
+      'from': {'x': 0.28, 'y': 0.36},
+      'to': {'x': 0.5, 'y': 0.85},
+      'exit_zone_id': 11,
+    },
+  },
+};
