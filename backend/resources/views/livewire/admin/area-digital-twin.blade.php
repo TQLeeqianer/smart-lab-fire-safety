@@ -1,24 +1,5 @@
 @if($presentationMode)
-<div class="incident-command-shell" data-command-centre wire:poll.5s>
-    <header>
-        <p>SAFELAB / {{ strtoupper($area->name) }}</p>
-        <h1>Incident Command Centre</h1>
-        <a href="{{ route('admin.areas.twin', $area) }}">Exit presentation</a>
-    </header>
-    @if($plan)
-        <p>{{ ucfirst($presentation['state']) }} &bull; Physical Link Preview</p>
-        @if($alert)
-            <h2>{{ $alert->alert_type }}</h2>
-            @if($canAcknowledge && $alert->alert_status === 'New')
-                <button type="button" wire:click="acknowledgeIncident({{ $alert->id }})">Acknowledge incident</button>
-            @endif
-        @else
-            <h2>Live monitoring</h2>
-        @endif
-    @else
-        <h2>No floor plan uploaded</h2>
-    @endif
-</div>
+    @include('livewire.admin.partials.incident-command-centre')
 @else
 <div class="digital-twin-page" data-twin-root>
     <header class="digital-twin-header">

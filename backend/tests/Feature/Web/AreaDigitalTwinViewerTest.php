@@ -214,6 +214,106 @@ class AreaDigitalTwinViewerTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_presentation_renders_normal_and_warning_semantics_from_live_readings(): void
+    {
+        [$admin, $area, , $node] = $this->scenario('Published');
+        $this->actingAs($admin);
+
+        Livewire::test('admin.area-digital-twin', ['area' => $area, 'presentationMode' => true])
+            ->assertSee('Normal')
+            ->assertSee('Physical Link Preview');
+
+        $node->update(['last_seen_at' => now()]);
+        $node->readings()->create([
+            'temperature' => 36,
+            'humidity' => 55,
+            'smoke_level' => 120,
+            'flame_detected' => false,
+            'recorded_at' => now(),
+            'source' => 'simulation',
+        ]);
+
+        Livewire::test('admin.area-digital-twin', ['area' => $area, 'presentationMode' => true])
+            ->assertSee('Warning')
+            ->assertSee('Approaching threshold');
+    }
+
+    public function test_presentation_renders_critical_simulation_evidence_and_exit_guidance(): void
+    {
+        [$admin, $area, $zone, $node] = $this->scenario('Published');
+        $zone->floorPlan->zones()->create([
+            'name' => 'Safety / Exit Area',
+            'baseline_risk_level' => 'Low',
+            'polygon' => [[0.7, 0.72], [0.92, 0.72], [0.92, 0.92], [0.7, 0.92]],
+        ]);
+        $reading = $node->readings()->create([
+            'temperature' => 60,
+            'humidity' => 55,
+            'smoke_level' => 700,
+            'flame_detected' => true,
+            'recorded_at' => now(),
+            'source' => 'simulation',
+        ]);
+        AlertEvent::query()->create([
+            'node_id' => $node->id,
+            'sensor_reading_id' => $reading->id,
+            'threshold_snapshot' => ['temperature_threshold' => 45, 'smoke_threshold' => 400, 'flame_threshold' => true],
+            'alert_type' => 'Flame Detected',
+            'severity_level' => 'Critical',
+            'alert_status' => 'New',
+            'source' => 'simulation',
+            'triggered_at' => now(),
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test('admin.area-digital-twin', ['area' => $area, 'presentationMode' => true])
+            ->assertSee('Critical')
+            ->assertSee('SIMULATION')
+            ->assertSee('Detected risk area')
+            ->assertSee('Configured exit guidance')
+            ->assertSee('Current placement fallback');
+    }
+
+    public function test_presentation_renders_response_and_resolved_lifecycle_states(): void
+    {
+        [$admin, $area, , $node] = $this->scenario('Published');
+        $alert = AlertEvent::query()->create([
+            'node_id' => $node->id,
+            'alert_type' => 'Flame Detected',
+            'severity_level' => 'Critical',
+            'alert_status' => 'Acknowledged',
+            'source' => 'physical',
+            'triggered_at' => now()->subMinute(),
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test('admin.area-digital-twin', ['area' => $area, 'presentationMode' => true])
+            ->assertSee('Response in Progress');
+
+        $alert->update(['alert_status' => 'Resolved', 'resolved_at' => now()]);
+
+        Livewire::actingAs($admin)
+            ->test('admin.area-digital-twin', ['area' => $area, 'presentationMode' => true])
+            ->assertSee('Resolved');
+    }
+
+    public function test_presentation_reports_missing_exit_instead_of_drawing_a_route(): void
+    {
+        [$admin, $area, , $node] = $this->scenario('Published');
+        AlertEvent::query()->create([
+            'node_id' => $node->id,
+            'alert_type' => 'Flame Detected',
+            'severity_level' => 'Critical',
+            'alert_status' => 'New',
+            'triggered_at' => now(),
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test('admin.area-digital-twin', ['area' => $area, 'presentationMode' => true])
+            ->assertSee('No exit zone configured')
+            ->assertDontSee('Configured exit guidance');
+    }
+
     private function scenario(string $planStatus = 'Ready'): array
     {
         $role = Role::query()->create(['role_name' => 'System Administrator']);
