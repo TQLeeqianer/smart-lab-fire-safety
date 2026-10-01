@@ -140,6 +140,96 @@ class AreaDigitalTwinViewerTest extends TestCase
             ->assertDontSee('Admin navigation');
     }
 
+    public function test_replay_links_open_the_matching_incident_without_live_polling(): void
+    {
+        [$admin, $area, , $node] = $this->scenario('Published');
+        $reading = $node->readings()->create([
+            'temperature' => 48,
+            'humidity' => 55,
+            'smoke_level' => 510,
+            'flame_detected' => true,
+            'recorded_at' => now(),
+            'source' => 'simulation',
+        ]);
+        $alert = AlertEvent::query()->create([
+            'node_id' => $node->id,
+            'sensor_reading_id' => $reading->id,
+            'threshold_snapshot' => ['temperature_threshold' => 45, 'smoke_threshold' => 400],
+            'alert_type' => 'Flame Detected',
+            'severity_level' => 'Critical',
+            'alert_status' => 'New',
+            'source' => 'simulation',
+            'triggered_at' => now(),
+        ]);
+        $replayUrl = route('admin.areas.twin', $area).'?presentation=1&replay='.$alert->id;
+
+        Livewire::actingAs($admin)
+            ->test('admin.alerts')
+            ->call('selectAlert', $alert->id)
+            ->assertSee('Replay incident')
+            ->assertSee($replayUrl);
+
+        $response = $this->actingAs($admin)->get($replayUrl)
+            ->assertOk()
+            ->assertSee('REPLAY')
+            ->assertSee('ALT-'.str_pad((string) $alert->id, 4, '0', STR_PAD_LEFT))
+            ->assertSee('data-replay-root', false)
+            ->assertDontSee('wire:poll.5s', false);
+
+        $this->assertSame(0, substr_count($response->getContent(), 'wire:poll.5s'));
+    }
+
+    public function test_replay_rejects_an_alert_from_another_area(): void
+    {
+        [$admin, $area] = $this->scenario('Published');
+        $otherArea = Area::query()->create(['code' => 'LAB-02', 'name' => 'Other Laboratory', 'area_type' => 'Laboratory']);
+        $otherNode = SensorNode::query()->create([
+            'area_id' => $otherArea->id,
+            'node_code' => 'NODE-OTHER',
+            'location' => $otherArea->name,
+            'smoke_threshold' => 400,
+            'temperature_threshold' => 45,
+            'flame_threshold' => true,
+            'node_status' => 'Active',
+        ]);
+        $alert = AlertEvent::query()->create([
+            'node_id' => $otherNode->id,
+            'alert_type' => 'Flame Detected',
+            'severity_level' => 'Critical',
+            'alert_status' => 'New',
+            'triggered_at' => now(),
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test('admin.area-digital-twin', [
+                'area' => $area,
+                'presentationMode' => true,
+                'replayAlertId' => $alert->id,
+            ])
+            ->assertNotFound();
+    }
+
+    public function test_replay_requires_alert_view_permission(): void
+    {
+        [, $area, , $node] = $this->scenario('Published');
+        $viewer = $this->userWithPermissions(['admin.access', 'dashboard.view']);
+        $alert = AlertEvent::query()->create([
+            'node_id' => $node->id,
+            'alert_type' => 'High Temperature',
+            'severity_level' => 'High',
+            'alert_status' => 'New',
+            'triggered_at' => now(),
+        ]);
+
+        Livewire::actingAs($viewer)
+            ->test('admin.area-digital-twin', [
+                'area' => $area,
+                'presentationMode' => true,
+                'replayAlertId' => $alert->id,
+            ])
+            ->assertForbidden();
+    }
+
     public function test_user_without_acknowledge_permission_cannot_call_command(): void
     {
         [, $area, , $node] = $this->scenario('Published');

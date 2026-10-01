@@ -1,6 +1,13 @@
 <div class="{{ $presentationMode ? 'cc-livewire-root' : 'digital-twin-page' }}" @if(! $presentationMode) data-twin-root @endif>
 @if($presentationMode)
-    @include('livewire.admin.partials.incident-command-centre')
+    @if($replay)
+        <div class="cc-root cc-replay-root" data-command-centre data-replay-root data-command-state="normal">
+            <header class="cc-topbar"><div class="cc-brand"><span class="cc-brand-mark" aria-hidden="true">S</span><span><strong>SafeLab Sentinel</strong><small>{{ $area->name }} incident replay</small></span></div><strong>REPLAY</strong></header>
+            <section class="cc-empty"><h1>Incident Replay Theatre</h1><p>{{ $replay['alert']['reference'] }}</p></section>
+        </div>
+    @else
+        @include('livewire.admin.partials.incident-command-centre')
+    @endif
 @else
     <header class="digital-twin-header">
         <div><a wire:navigate href="{{ $canManage ? route('admin.operations') : route('admin.dashboard') }}">{{ $canManage ? 'Labs & Areas' : 'Dashboard' }}</a><h1>{{ $area->name }} Digital Twin</h1><p>{{ $area->code }} &bull; {{ $area->area_type }} &bull; {{ $area->building ?: 'Building not set' }}</p></div>
@@ -47,7 +54,7 @@
                     <section class="twin-mode-summary"><span class="twin-eyebrow">Zone risk profile</span><h2>{{ $plan->zones->whereIn('baseline_risk_level', ['High', 'Critical'])->count() }} elevated</h2><dl><dt>Critical zones</dt><dd>{{ $plan->zones->where('baseline_risk_level', 'Critical')->count() }}</dd><dt>Active incidents</dt><dd>{{ $alerts->count() }}</dd></dl></section>
                 @endif
                 @if($alerts->isNotEmpty())
-                    <div class="twin-incident"><span>ACTIVE INCIDENT</span><h2>{{ $alert->alert_type }}</h2><p>{{ $alert->sensorNode?->node_code }} in {{ $alert->sensorNode?->floorPlanZone?->name ?? $area->name }}</p>@if($triggerDescription)<p class="twin-trigger-detail">{{ $triggerDescription }}</p>@endif<strong>Affected assets: {{ $affected->count() }}</strong><small>{{ $affectedSource }}</small>@foreach($affected as $item)<small>{{ $item->asset_name }} &bull; RM {{ number_format($item->estimated_value, 2) }}</small>@endforeach<a wire:navigate href="{{ route('admin.alerts') }}">View alert</a></div>
+                    <div class="twin-incident"><span>ACTIVE INCIDENT</span><h2>{{ $alert->alert_type }}</h2><p>{{ $alert->sensorNode?->node_code }} in {{ $alert->sensorNode?->floorPlanZone?->name ?? $area->name }}</p>@if($triggerDescription)<p class="twin-trigger-detail">{{ $triggerDescription }}</p>@endif<strong>Affected assets: {{ $affected->count() }}</strong><small>{{ $affectedSource }}</small>@foreach($affected as $item)<small>{{ $item->asset_name }} &bull; RM {{ number_format($item->estimated_value, 2) }}</small>@endforeach<a wire:navigate href="{{ route('admin.alerts') }}">View alert</a><a href="{{ route('admin.areas.twin', $area).'?presentation=1&replay='.$alert->id }}">Replay incident</a></div>
                 @elseif($selected)
                     <span class="twin-eyebrow">{{ strtoupper($selectedKind) }}</span><h2>{{ $selectedKind === 'asset' ? $selected->asset_name : $selected->node_code }}</h2><p>{{ $selected->floorPlanZone?->name ?? 'Not assigned to a zone' }}</p>
                     @if($selectedKind === 'sensor')<dl><dt>Status</dt><dd>{{ $selected->health_status ?? $selected->node_status }}</dd><dt>Temperature</dt><dd>{{ $selected->latestReading?->temperature ?? 'No recent data' }}</dd><dt>Smoke</dt><dd>{{ $selected->latestReading?->smoke_level ?? 'No recent data' }}</dd></dl>@else<dl><dt>Type</dt><dd>{{ $selected->assetType?->name ?? $selected->asset_type }}</dd><dt>Status</dt><dd>{{ $selected->asset_status }}</dd><dt>Value</dt><dd>RM {{ number_format($selected->estimated_value, 2) }}</dd></dl>@endif

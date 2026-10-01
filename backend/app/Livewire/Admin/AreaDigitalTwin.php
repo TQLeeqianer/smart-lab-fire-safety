@@ -10,6 +10,7 @@ use App\Models\SensorNode;
 use App\Services\ActivityLogger;
 use App\Services\AlertLifecycleService;
 use App\Services\DigitalTwinPresentationService;
+use App\Services\IncidentReplayService;
 use App\Services\SensorHealthService;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -27,6 +28,10 @@ class AreaDigitalTwin extends Component
 
     public bool $presentationMode = false;
 
+    public ?int $replayAlertId = null;
+
+    public ?array $replay = null;
+
     public ?string $selectedKind = null;
 
     public ?int $selectedId = null;
@@ -35,14 +40,31 @@ class AreaDigitalTwin extends Component
 
     public array $zoneRisks = [];
 
-    public function mount(Area $area, bool $presentationMode = false): void
+    public function mount(Area $area, bool $presentationMode = false, ?int $replayAlertId = null): void
     {
         $user = auth()->user();
         abort_unless($user?->hasPermission('dashboard.view') || $user?->hasPermission('settings.manage'), 403);
         $this->canManage = $user->hasPermission('settings.manage');
         abort_unless($this->canManage || $area->floorPlans()->where('status', 'Published')->exists(), 403, 'No published digital twin is available for this area.');
         $this->area = $area;
-        $this->presentationMode = $presentationMode;
+        $this->replayAlertId = $replayAlertId;
+        $this->presentationMode = $presentationMode || $replayAlertId !== null;
+
+        if ($replayAlertId !== null) {
+            abort_unless($user->hasPermission('alert.view'), 403);
+            $alert = AlertEvent::query()
+                ->whereIn('node_id', $area->sensorNodes()->select('id'))
+                ->find($replayAlertId);
+            abort_unless($alert, 404);
+
+            $plan = $area->floorPlans()
+                ->when(! $this->canManage, fn ($query) => $query->where('status', 'Published'))
+                ->latest()
+                ->first();
+            abort_if(! $plan && ! $this->canManage, 403, 'No published digital twin is available for this incident.');
+            $this->replay = app(IncidentReplayService::class)->forAlert($area, $plan, $alert);
+        }
+
         $this->syncZoneFields();
     }
 
@@ -155,13 +177,29 @@ class AreaDigitalTwin extends Component
         $affectedSource = $alert ? ($usesSnapshot ? 'Alert-time snapshot' : 'Current placement fallback') : null;
         $selected = $this->selectedKind === 'asset' ? $assets->firstWhere('id', $this->selectedId) : ($this->selectedKind === 'sensor' ? $nodes->firstWhere('id', $this->selectedId) : null);
         $presentation = $plan ? app(DigitalTwinPresentationService::class)->forArea($this->area, $plan) : null;
+        $presentationAlert = $presentation && $presentation['incident_id']
+            ? AlertEvent::query()->with(['sensorNode.floorPlanZone', 'triggerReading', 'assetSnapshots', 'acknowledgements.user', 'resolver'])
+                ->whereIn('node_id', $nodes->pluck('id'))
+                ->find($presentation['incident_id'])
+            : null;
+        $presentationUsesSnapshot = (bool) $presentationAlert?->assetSnapshots->isNotEmpty();
+        $presentationAffected = ! $presentationAlert
+            ? collect()
+            : ($presentationUsesSnapshot
+                ? $presentationAlert->assetSnapshots
+                : $assets->where('floor_plan_zone_id', $presentationAlert->sensorNode?->floor_plan_zone_id));
+        $presentationAffectedSource = $presentationAlert
+            ? ($presentationUsesSnapshot ? 'Alert-time snapshot' : 'Current placement fallback')
+            : null;
+        $presentationNode = $presentationAlert?->sensorNode ?? $nodes->first();
+        $presentationReading = $presentationAlert?->triggerReading ?? $presentationNode?->latestReading;
         $canAcknowledge = (bool) auth()->user()?->hasPermission('alert.acknowledge');
 
         $allAreas = Area::query()->where('status', '!=', 'Inactive')
             ->when(! $this->canManage, fn ($query) => $query->whereHas('floorPlans', fn ($plans) => $plans->where('status', 'Published')))
             ->orderBy('name')->get();
 
-        return view('livewire.admin.area-digital-twin', compact('plan', 'assets', 'nodes', 'alerts', 'alertZoneIds', 'alert', 'triggerDescription', 'affected', 'affectedSource', 'selected', 'allAreas', 'presentation', 'canAcknowledge'));
+        return view('livewire.admin.area-digital-twin', compact('plan', 'assets', 'nodes', 'alerts', 'alertZoneIds', 'alert', 'triggerDescription', 'affected', 'affectedSource', 'selected', 'allAreas', 'presentation', 'presentationAlert', 'presentationAffected', 'presentationAffectedSource', 'presentationNode', 'presentationReading', 'canAcknowledge'));
     }
 
     private function zoneAt(float $x, float $y): ?FloorPlanZone

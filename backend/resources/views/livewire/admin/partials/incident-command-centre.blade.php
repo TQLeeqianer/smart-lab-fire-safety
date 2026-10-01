@@ -118,6 +118,7 @@
                     </section>
 
                     <div class="cc-response-command">
+                        <a href="{{ route('admin.areas.twin', $area).'?presentation=1&replay='.$presentationAlert->id }}"><i data-lucide="history"></i>Replay incident</a>
                         @if($canAcknowledge && $presentationAlert->alert_status === 'New')
                             <button type="button" wire:click="acknowledgeIncident({{ $presentationAlert->id }})" wire:loading.attr="disabled" wire:target="acknowledgeIncident"><i data-lucide="siren"></i>Acknowledge incident</button>
                         @elseif($presentationAlert->alert_status === 'Acknowledged')
