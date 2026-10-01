@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AssetController;
 use App\Http\Controllers\Api\AuthenticationController;
 use App\Http\Controllers\Api\DeviceIngestionController;
 use App\Http\Controllers\Api\DutyRosterController;
+use App\Http\Controllers\Api\IncidentReplayController;
 use App\Http\Controllers\Api\MonitoringController;
 use App\Http\Controllers\Api\PersonnelController;
 use App\Http\Controllers\Api\ReportController;
@@ -26,6 +27,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
         Route::apiResource('duty-rosters', DutyRosterController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::get('/personnel', [PersonnelController::class, 'index']);
     });
+    Route::get('/alerts/{alertEvent}/replay', [IncidentReplayController::class, 'show'])->middleware('permission:alert.view');
     Route::get('/alerts', [AlertController::class, 'index']);
     Route::get('/alerts/{alertEvent}', [AlertController::class, 'show']);
     Route::post('/alerts/{alertEvent}/acknowledgements', [AlertController::class, 'acknowledge']);
