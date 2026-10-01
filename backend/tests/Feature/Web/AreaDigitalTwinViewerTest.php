@@ -171,9 +171,16 @@ class AreaDigitalTwinViewerTest extends TestCase
 
         $response = $this->actingAs($admin)->get($replayUrl)
             ->assertOk()
+            ->assertSee('Incident Replay Theatre')
             ->assertSee('REPLAY')
+            ->assertSee('SIMULATION')
             ->assertSee('ALT-'.str_pad((string) $alert->id, 4, '0', STR_PAD_LEFT))
             ->assertSee('data-replay-root', false)
+            ->assertSee('data-replay-payload', false)
+            ->assertSee('data-replay-scrubber', false)
+            ->assertSee('aria-label="Play incident replay"', false)
+            ->assertSee('Why was this alert triggered?')
+            ->assertSee('No retained delivery evidence')
             ->assertDontSee('wire:poll.5s', false);
 
         $this->assertSame(0, substr_count($response->getContent(), 'wire:poll.5s'));

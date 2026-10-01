@@ -1,10 +1,7 @@
 <div class="{{ $presentationMode ? 'cc-livewire-root' : 'digital-twin-page' }}" @if(! $presentationMode) data-twin-root @endif>
 @if($presentationMode)
     @if($replay)
-        <div class="cc-root cc-replay-root" data-command-centre data-replay-root data-command-state="normal">
-            <header class="cc-topbar"><div class="cc-brand"><span class="cc-brand-mark" aria-hidden="true">S</span><span><strong>SafeLab Sentinel</strong><small>{{ $area->name }} incident replay</small></span></div><strong>REPLAY</strong></header>
-            <section class="cc-empty"><h1>Incident Replay Theatre</h1><p>{{ $replay['alert']['reference'] }}</p></section>
-        </div>
+        @include('livewire.admin.partials.incident-replay-theatre')
     @else
         @include('livewire.admin.partials.incident-command-centre')
     @endif

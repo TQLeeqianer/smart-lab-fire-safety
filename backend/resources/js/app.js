@@ -6,9 +6,9 @@ import {
     CircleUserRound, Cloud, ContactRound, Download, EllipsisVertical, Eye, EyeOff,
     Flame, FlaskConical, Focus, History, KeyRound, LayoutDashboard, Link, ListChecks,
     LockKeyhole, LogOut, Mail, Map, MapPin, Maximize2, Menu, Monitor, Package, PackageSearch,
-    PanelsTopLeft, Pencil, PlugZap, Plus, Radio, RadioTower, RefreshCw, RotateCw, Save, Search,
+    PanelsTopLeft, Pause, Pencil, Play, PlugZap, Plus, Radio, RadioTower, RefreshCw, RotateCcw, RotateCw, Save, Search,
     Send, Settings, Settings2, Sheet, ShieldCheck, Signal, Siren, SlidersHorizontal, Smartphone,
-    ScanLine, Tags, Thermometer, Timer, Trash2, TriangleAlert, Upload, UserCheck, UsersRound, Webhook,
+    ScanLine, SkipBack, SkipForward, Tags, Thermometer, Timer, Trash2, TriangleAlert, Upload, UserCheck, UsersRound, Webhook,
     WifiOff, X, createIcons,
 } from 'lucide';
 
@@ -18,10 +18,10 @@ const icons = {
     CircleUserRound, Cloud, ContactRound, Download, EllipsisVertical, Eye, EyeOff,
     Flame, FlaskConical, Focus, History, KeyRound, LayoutDashboard, Link, ListChecks,
     LockKeyhole, LogOut, Mail, Map, MapPin, Maximize2, Menu, Monitor, Package, PackageSearch,
-    PanelsTopLeft, Password: KeyRound, Pencil, PlugZap, Plus, RadioTower, RefreshCw,
-    Radio, RotateCw, Save, Search,
+    PanelsTopLeft, Password: KeyRound, Pause, Pencil, Play, PlugZap, Plus, RadioTower, RefreshCw,
+    Radio, RotateCcw, RotateCw, Save, Search,
     Send, Settings, Settings2, Sheet, ShieldCheck, Signal, Siren, SlidersHorizontal, Smartphone,
-    ScanLine, Tags, Thermometer, Timer, Trash2, TriangleAlert, Upload, UserCheck, UsersRound, Webhook,
+    ScanLine, SkipBack, SkipForward, Tags, Thermometer, Timer, Trash2, TriangleAlert, Upload, UserCheck, UsersRound, Webhook,
     WifiOff, X,
 };
 
