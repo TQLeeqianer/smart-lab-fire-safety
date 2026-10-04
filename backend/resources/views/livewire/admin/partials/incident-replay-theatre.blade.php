@@ -15,6 +15,7 @@
 <div class="cc-root cc-replay-root"
      data-command-centre
      data-replay-root
+     tabindex="0"
      data-command-state="normal"
      data-replay-payload="{!! $payload !!}">
     <header class="cc-topbar">

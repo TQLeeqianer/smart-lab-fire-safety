@@ -1,5 +1,6 @@
 import './bootstrap';
 import { initializeIncidentCommandCentre, startIncidentCommandClock } from './incident-command-centre';
+import { initializeIncidentReplayTheatre } from './incident-replay-theatre';
 import {
     Activity, ArrowRight, Badge, BadgeCheck, Bell, BellRing, Building2, CalendarX,
     ChartNoAxesColumn, ChevronLeft, ChevronRight, CircleCheck, CircleCheckBig,
@@ -57,6 +58,7 @@ document.addEventListener('DOMContentLoaded', () => {
     refreshIcons();
     initializeSidebarToggle();
     initializeIncidentCommandCentre();
+    initializeIncidentReplayTheatre();
     startIncidentCommandClock();
 });
 
@@ -64,11 +66,13 @@ document.addEventListener('livewire:navigated', () => {
     scheduleIconRefresh();
     initializeSidebarToggle();
     initializeIncidentCommandCentre();
+    initializeIncidentReplayTheatre();
 });
 
 document.addEventListener('livewire:initialized', () => {
     window.Livewire.hook('morph.updated', () => {
         scheduleIconRefresh();
         initializeIncidentCommandCentre();
+        initializeIncidentReplayTheatre();
     });
 });
