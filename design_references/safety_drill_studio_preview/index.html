@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SmartLab Safety Drill Studio - Design Simulation</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="preview-shell" aria-label="SmartLab Safety Drill Studio design simulation">
+    <section class="scene scene-cover" data-scene="0" aria-label="Design simulation introduction">
+      <div class="cover-grid" aria-hidden="true"></div>
+      <header class="cover-brand">
+        <span class="brand-mark">SL</span>
+        <div><strong>SafeLab Sentinel</strong><small>Smart laboratory safety operations</small></div>
+      </header>
+      <div class="cover-copy">
+        <span class="simulation-flag">DESIGN SIMULATION</span>
+        <h1>SmartLab<br>Safety Drill Studio</h1>
+        <p>Configure the Digital Twin. Run a controlled drill. Coordinate responders. Score evidence. Replay the same incident.</p>
+        <strong class="not-live">Feature not implemented yet</strong>
+      </div>
+      <ol class="flow-line" aria-label="Proposed workflow">
+        <li><b>01</b><span>Configure Twin</span></li>
+        <li><b>02</b><span>Run Drill</span></li>
+        <li><b>03</b><span>Respond</span></li>
+        <li><b>04</b><span>Score</span></li>
+        <li><b>05</b><span>Replay</span></li>
+      </ol>
+    </section>
+
+    <section class="scene" data-scene="1" aria-label="Guided Twin Builder">
+      <header class="app-topbar">
+        <div class="brand-lockup"><span class="brand-mark small">SL</span><span><b>SafeLab Sentinel</b><small>Main Laboratory / Twin Builder</small></span></div>
+        <div class="design-label">DESIGN SIMULATION</div>
+        <div class="top-meta"><span>Draft plan v3</span><strong>STEP 2 OF 5</strong></div>
+      </header>
+      <div class="builder-layout">
+        <nav class="step-rail" aria-label="Builder steps">
+          <div class="step complete"><b>1</b><span>Floor Plan<small>Plan uploaded</small></span></div>
+          <div class="step active"><b>2</b><span>Zones &amp; Exit<small>Mark safe boundaries</small></span></div>
+          <div class="step"><b>3</b><span>Sensors<small>Position monitoring nodes</small></span></div>
+          <div class="step"><b>4</b><span>Assets<small>Map protected equipment</small></span></div>
+          <div class="step"><b>5</b><span>Readiness<small>Verify before publish</small></span></div>
+          <button class="camera-future" type="button" disabled><span>Camera Scan</span><small>Future Enhancement / Not implemented</small></button>
+        </nav>
+        <section class="builder-stage">
+          <div class="stage-heading"><span>FLOOR PLAN WORKSPACE</span><h2>Main Laboratory</h2><p>Draw monitored zones and identify at least one emergency exit.</p></div>
+          <div class="floor-map floor-builder">
+            <div class="room zone-lab"><span>Electronics Lab</span></div>
+            <div class="room zone-storage"><span>Chemical Storage</span></div>
+            <div class="room zone-prep"><span>Preparation Area</span></div>
+            <div class="corridor"><span>Central access</span></div>
+            <div class="exit-marker"><b>EXIT</b><small>Safe route</small></div>
+            <div class="draw-handle one"></div><div class="draw-handle two"></div><div class="draw-handle three"></div><div class="draw-handle four"></div>
+          </div>
+        </section>
+        <aside class="builder-inspector">
+          <span class="section-label">ZONE INSPECTOR</span>
+          <h2>Chemical Storage</h2>
+          <label>Zone type<strong>Hazard</strong></label>
+          <label>Baseline risk<strong>High</strong></label>
+          <label>Monitoring<strong>Sensor required</strong></label>
+          <div class="builder-guidance"><b>Next action</b><p>Close the polygon, then mark the emergency exit before continuing.</p></div>
+          <button type="button">Save zone</button>
+        </aside>
+      </div>
+    </section>
+
+    <section class="scene" data-scene="2" aria-label="Readiness Check">
+      <header class="app-topbar">
+        <div class="brand-lockup"><span class="brand-mark small">SL</span><span><b>Twin Readiness Check</b><small>Main Laboratory / Draft plan v3</small></span></div>
+        <div class="design-label">DESIGN SIMULATION</div>
+        <div class="top-meta"><span>4 blockers found</span><strong class="status-danger">NOT READY</strong></div>
+      </header>
+      <div class="readiness-layout">
+        <section class="readiness-summary">
+          <span class="section-label">PUBLICATION GATE</span>
+          <h1>Resolve four items before this Twin can run a drill.</h1>
+          <p>The same server-side readiness rules protect Publish and Start Drill, so a green screen can never disagree with the backend.</p>
+          <div class="readiness-meter"><span style="width:62%"></span></div>
+          <div class="readiness-score"><strong>62%</strong><span>Configuration complete</span></div>
+          <button type="button" disabled>Publish Twin</button>
+        </section>
+        <section class="issue-list" aria-label="Readiness blockers">
+          <article><span class="issue-code">EXIT</span><div><h2>No exit zone</h2><p>Mark at least one zone as Exit.</p></div><b>Step 2</b></article>
+          <article><span class="issue-code">S-02</span><div><h2>Unzoned sensor</h2><p>NODE-SMOKE-02 has no assigned zone.</p></div><b>Step 3</b></article>
+          <article><span class="issue-code">A-14</span><div><h2>Unpositioned asset</h2><p>Solvent Cabinet is active but has no map position.</p></div><b>Step 4</b></article>
+          <article><span class="issue-code">ZONE</span><div><h2>Monitored zone without sensor</h2><p>Chemical Storage requires one positioned sensor.</p></div><b>Step 3</b></article>
+        </section>
+      </div>
+    </section>
+
+    <section class="scene" data-scene="3" aria-label="Stable Digital Twin reveal">
+      <header class="app-topbar">
+        <div class="brand-lockup"><span class="brand-mark small">SL</span><span><b>Main Laboratory Digital Twin</b><small>Published plan v3</small></span></div>
+        <div class="design-label">DESIGN SIMULATION</div>
+        <div class="top-meta"><span>One-shot reveal complete</span><strong class="status-ready">READY</strong></div>
+      </header>
+      <div class="reveal-stage">
+        <div class="scan-note"><b>Stable staged reveal</b><span>Plan -> Zones -> Sensors -> Assets</span><small>900 ms max / reduced-motion supported</small></div>
+        <div class="floor-map floor-reveal">
+          <div class="room zone-lab"><span>Electronics Lab</span></div>
+          <div class="room zone-storage"><span>Chemical Storage</span></div>
+          <div class="room zone-prep"><span>Preparation Area</span></div>
+          <div class="corridor"><span>Central access</span></div>
+          <div class="exit-marker"><b>EXIT</b><small>Safe route</small></div>
+          <span class="sensor sensor-one"><b>S1</b><small>DHT22</small></span>
+          <span class="sensor sensor-two"><b>S2</b><small>MQ-2</small></span>
+          <span class="sensor sensor-three"><b>S3</b><small>Flame</small></span>
+          <span class="asset asset-one"><b>A1</b><small>Server rack</small></span>
+          <span class="asset asset-two"><b>A2</b><small>Solvent cabinet</small></span>
+        </div>
+        <aside class="reveal-legend">
+          <div><span class="legend-dot operational"></span><b>Operational zone</b><small>Monitored and ready</small></div>
+          <div><span class="legend-dot hazard"></span><b>Hazard zone</b><small>Higher baseline risk</small></div>
+          <div><span class="legend-dot exit"></span><b>Exit zone</b><small>Verified safe route</small></div>
+          <hr>
+          <p>This reveal is a presentation effect. It is not Camera Scan or computer vision.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="scene" data-scene="4" aria-label="High Smoke Drill Director">
+      <header class="command-topbar">
+        <div class="brand-lockup"><span class="brand-mark small">SL</span><span><b>SafeLab Sentinel</b><small>Emergency Drill Director</small></span></div>
+        <div class="command-identifiers"><strong>DRILL</strong><strong>SIMULATION</strong><span>DRL-0001</span><span>ALT-0001</span></div>
+        <div class="command-timer"><small>ELAPSED</small><b>00:01:24</b></div>
+      </header>
+      <div class="command-layout">
+        <section class="command-stage">
+          <div class="stage-heading"><span>HIGH SMOKE / MAIN LABORATORY</span><h1>Chemical Storage</h1><p>NODE-SMOKE-02 / 780 ppm / threshold 500 ppm</p></div>
+          <div class="floor-map floor-command">
+            <div class="room zone-lab"><span>Electronics Lab</span></div>
+            <div class="room zone-storage critical"><span>Chemical Storage</span><strong>DETECTED RISK AREA</strong></div>
+            <div class="room zone-prep"><span>Preparation Area</span></div>
+            <div class="corridor"><span>Exit route verified</span></div>
+            <div class="exit-marker"><b>EXIT</b><small>Safe route</small></div>
+            <span class="sensor sensor-two alert"><b>S2</b><small>780 ppm</small></span>
+          </div>
+          <div class="evidence-strip"><span><small>Acknowledgement</small><b>00:00:38 / 60s</b></span><span><small>Response started</small><b>00:01:10 / 120s</b></span><span><small>Delivery</small><b>Telegram sent</b></span><span><small>Unresolved</small><b>3 tasks</b></span></div>
+        </section>
+        <aside class="mission-rail">
+          <header><span>MISSION BOARD</span><h2>Responder tasks</h2><p>Assigned to Nur Shamilla</p></header>
+          <ol>
+            <li class="done"><b>1</b><div><strong>Acknowledge alert</strong><small>Completed at 10:31:18</small></div><em>DONE</em></li>
+            <li class="active"><b>2</b><div><strong>Confirm duty responder</strong><small>In progress since 10:31:50</small></div><em>ACTIVE</em></li>
+            <li><b>3</b><div><strong>Confirm evacuation status</strong><small>Assigned</small></div><em>WAITING</em></li>
+            <li><b>4</b><div><strong>Review zone evidence</strong><small>Assigned</small></div><em>WAITING</em></li>
+            <li><b>5</b><div><strong>Record training outcome</strong><small>Assigned</small></div><em>WAITING</em></li>
+          </ol>
+          <footer><span><b>2 / 5</b> tasks active or complete</span><div class="progress-track"><span style="width:40%"></span></div></footer>
+        </aside>
+      </div>
+    </section>
+
+    <section class="scene mobile-scene" data-scene="5" aria-label="Flutter responder experience">
+      <div class="mobile-copy">
+        <span class="simulation-flag">DESIGN SIMULATION</span>
+        <h1>The responder sees the same incident.</h1>
+        <p>Server-controlled tasks, references and timestamps stay aligned with Command Centre. Mobile does not contain the Twin Builder and does not calculate the score.</p>
+        <dl><div><dt>Drill</dt><dd>DRL-0001</dd></div><div><dt>Alert</dt><dd>ALT-0001</dd></div><div><dt>Responder</dt><dd>Nur Shamilla</dd></div></dl>
+      </div>
+      <div class="phone" aria-label="Proposed Flutter Safety Drills screen">
+        <div class="phone-status"><span>9:41</span><span>SAFE LAB</span><span>ONLINE</span></div>
+        <div class="phone-header"><span>Operations</span><h2>Safety Drills</h2></div>
+        <div class="phone-alert"><b>SIMULATION / HIGH SMOKE</b><strong>Chemical Storage</strong><span>DRL-0001 / ALT-0001</span></div>
+        <div class="phone-progress"><span>2 of 5 progressed</span><b>00:01:24</b></div>
+        <div class="phone-task complete"><i>1</i><span><b>Acknowledge alert</b><small>Completed 10:31:18</small></span><em>Completed</em></div>
+        <div class="phone-task selected"><i>2</i><span><b>Confirm duty responder</b><small>Assigned to you</small></span><em>In Progress</em></div>
+        <div class="phone-actions"><button>Complete task</button><button>Unable to Complete</button><small>Skipped or unable tasks require a note.</small></div>
+        <div class="phone-nav"><span>Overview</span><strong>Operations</strong><span>Alerts</span></div>
+      </div>
+    </section>
+
+    <section class="scene" data-scene="6" aria-label="Evidence Scorecard and Replay">
+      <header class="app-topbar">
+        <div class="brand-lockup"><span class="brand-mark small">SL</span><span><b>Drill Evidence Review</b><small>DRL-0001 / ALT-0001 / SIMULATION</small></span></div>
+        <div class="design-label">DESIGN SIMULATION</div>
+        <div class="top-meta"><span>Completed 10:36:42</span><strong class="status-ready">REPLAY READY</strong></div>
+      </header>
+      <div class="evidence-layout">
+        <section class="score-panel">
+          <div class="score-ring"><strong>86</strong><span>/ 100</span></div>
+          <div class="score-title"><span>DEMO RATING</span><h1>Evidence-backed result</h1><p>Training metric — not a safety certification</p></div>
+          <div class="score-row"><span>Acknowledgement</span><b>25 / 25</b><small>38s / target 60s</small></div>
+          <div class="score-row"><span>Response started</span><b>20 / 20</b><small>70s / target 120s</small></div>
+          <div class="score-row"><span>Required tasks</span><b>21 / 35</b><small>3 of 5 completed</small></div>
+          <div class="score-row"><span>Delivery evidence</span><b>10 / 10</b><small>Telegram LOG-0042</small></div>
+          <div class="score-row"><span>Resolution evidence</span><b>10 / 10</b><small>Outcome and remarks saved</small></div>
+        </section>
+        <section class="replay-panel">
+          <header><span>INCIDENT REPLAY</span><h2>Same Alert ID. Same evidence.</h2><p>ALT-0001 remains the authoritative incident record.</p></header>
+          <div class="replay-timeline">
+            <div class="timeline-line"></div>
+            <article class="selected"><i></i><span>10:30:40</span><b>High smoke trigger</b><small>780 ppm / NODE-SMOKE-02</small></article>
+            <article><i></i><span>10:31:18</span><b>Alert acknowledged</b><small>Nur Shamilla / server time</small></article>
+            <article><i></i><span>10:31:50</span><b>Response started</b><small>Task 2 / In Progress</small></article>
+            <article><i></i><span>10:36:42</span><b>Drill completed</b><small>Outcome and score snapshot retained</small></article>
+          </div>
+          <div class="replay-controls"><button>Restart</button><button>Previous</button><button class="primary">Play replay</button><button>Next</button><span>1x</span></div>
+        </section>
+      </div>
+      <footer class="final-disclaimer"><strong>DESIGN SIMULATION</strong><span>Feature not implemented yet</span><small>Proposed flow: Builder -> Drill -> Mobile -> Scorecard -> Replay</small></footer>
+    </section>
+  </main>
+  <script src="preview.js"></script>
+</body>
+</html>
