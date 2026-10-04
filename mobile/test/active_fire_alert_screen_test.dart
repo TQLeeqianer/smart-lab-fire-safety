@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/features/alerts/models/alert_event.dart';
+import 'package:mobile/features/alerts/models/incident_replay.dart';
 import 'package:mobile/features/alerts/screens/active_fire_alert_screen.dart';
 import 'package:mobile/features/alerts/services/alert_service.dart';
 
@@ -14,6 +15,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Backend Flame Alert'), findsOneWidget);
+    expect(find.text('Active incident - high'), findsOneWidget);
+    expect(find.text('Temperature'), findsOneWidget);
   });
 }
 
@@ -35,6 +38,14 @@ class _FakeAlertService implements AlertService {
   ];
 
   @override
+  Future<IncidentReplay> fetchReplay(int alertId) async =>
+      throw const AlertException('Replay not used.');
+
+  @override
   Future<AlertEvent> acknowledge(AlertEvent alert, String remarks) async =>
+      alert;
+
+  @override
+  Future<AlertEvent> updateRemarks(AlertEvent alert, String remarks) async =>
       alert;
 }

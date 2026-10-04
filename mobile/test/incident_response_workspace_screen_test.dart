@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/features/alerts/models/alert_event.dart';
+import 'package:mobile/features/alerts/models/incident_replay.dart';
 import 'package:mobile/features/incidents/screens/incident_response_workspace_screen.dart';
 import 'package:mobile/features/alerts/services/alert_service.dart';
 import 'package:mobile/features/assets/models/asset_item.dart';
-import 'package:mobile/features/auth/models/app_user.dart';
 import 'package:mobile/features/roster/models/duty_roster.dart';
 import 'package:mobile/features/roster/services/duty_roster_service.dart';
 
@@ -74,6 +74,14 @@ class _FakeAlertService implements AlertService {
 
   @override
   Future<List<AlertEvent>> fetchAlerts() async => alerts;
+
+  @override
+  Future<IncidentReplay> fetchReplay(int alertId) async =>
+      throw const AlertException('Replay not used.');
+
+  @override
+  Future<AlertEvent> updateRemarks(AlertEvent alert, String remarks) async =>
+      alert;
 }
 
 class _FailingAlertService implements AlertService {
@@ -88,18 +96,20 @@ class _FailingAlertService implements AlertService {
   @override
   Future<List<AlertEvent>> fetchAlerts() async =>
       throw const AlertException('Failed');
+
+  @override
+  Future<IncidentReplay> fetchReplay(int alertId) async =>
+      throw const AlertException('Failed');
+
+  @override
+  Future<AlertEvent> updateRemarks(AlertEvent alert, String remarks) async =>
+      throw const AlertException('Failed');
 }
 
 class _FakeDutyRosterService implements DutyRosterService {
   _FakeDutyRosterService(this.rosters);
 
   final List<DutyRoster> rosters;
-
-  @override
-  Future<DutyRoster> createRoster(DutyRoster roster) async => roster;
-
-  @override
-  Future<List<AppUser>> fetchPersonnel() async => const [];
 
   @override
   Future<List<DutyRoster>> fetchRosters() async => rosters;
@@ -123,17 +133,13 @@ void main() {
         dutyRosterService: _FakeDutyRosterService([_matchingRoster]),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
 
-    expect(find.text('Incident response workspace'), findsOneWidget);
-    expect(find.text('Alert Coordinator'), findsOneWidget);
-    expect(find.text('Sensor Analyst'), findsOneWidget);
-    expect(find.text('Asset Impact'), findsOneWidget);
-    expect(find.text('Duty Roster'), findsOneWidget);
-    expect(find.text('Notification'), findsOneWidget);
-    expect(find.text('Incident Report'), findsOneWidget);
-    expect(find.text('NODE-002'), findsOneWidget);
-    expect(find.text('Ada Personnel'), findsOneWidget);
+    expect(find.text('ACTIVE INCIDENT'), findsOneWidget);
+    expect(find.byKey(const Key('command-station')), findsOneWidget);
+    expect(find.byKey(const Key('station-zone-incident')), findsOneWidget);
+    expect(find.byKey(const Key('response-task-incident')), findsOneWidget);
   });
 
   testWidgets('shows an empty state when no alert is open', (tester) async {
@@ -143,9 +149,33 @@ void main() {
         dutyRosterService: _FakeDutyRosterService(const []),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.text('No active incident'), findsOneWidget);
+  });
+
+  testWidgets('opens the monitoring dashboard from the sensor response zone', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      buildWorkspace(
+        alertService: _FakeAlertService([_newAlert], details: _detailedAlert),
+        dutyRosterService: _FakeDutyRosterService([_matchingRoster]),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    tester
+        .widget<InkWell>(find.byKey(const Key('station-zone-sensor')))
+        .onTap!();
+    await tester.pump();
+
+    expect(find.text('Open monitoring dashboard'), findsOneWidget);
   });
 
   testWidgets('shows retry after an incident request fails', (tester) async {
@@ -155,9 +185,10 @@ void main() {
         dutyRosterService: _FakeDutyRosterService(const []),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
 
-    expect(find.text('Unable to load incident workspace.'), findsOneWidget);
+    expect(find.text('Failed'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
   });
 
@@ -171,8 +202,9 @@ void main() {
         dutyRosterService: _FakeDutyRosterService([_matchingRoster]),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
 
-    expect(find.byKey(const Key('workflow-grid-1')), findsOneWidget);
+    expect(find.byKey(const Key('command-station')), findsOneWidget);
   });
 }

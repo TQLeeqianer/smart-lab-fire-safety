@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../../core/network/api_config.dart';
 import '../models/alert_event.dart';
+import '../models/incident_replay.dart';
 
 class AlertException implements Exception {
   const AlertException(this.message);
@@ -10,15 +11,42 @@ class AlertException implements Exception {
   final String message;
 }
 
+class AlertPage {
+  const AlertPage({
+    required this.items,
+    required this.total,
+    required this.hasMore,
+    this.nextCursor,
+  });
+  final List<AlertEvent> items;
+  final int total;
+  final bool hasMore;
+  final String? nextCursor;
+}
+
 abstract class AlertService {
   Future<List<AlertEvent>> fetchAlerts();
   Future<AlertEvent> fetchAlert(int alertId);
+  Future<IncidentReplay> fetchReplay(int alertId);
   Future<AlertEvent> acknowledge(AlertEvent alert, String remarks);
+  Future<AlertEvent> updateRemarks(AlertEvent alert, String remarks);
 }
 
-class LaravelAlertService implements AlertService {
+abstract class PaginatedAlertService {
+  Future<AlertPage> fetchAlertPage({int page = 1, int perPage = 50});
+}
+
+abstract class CursorPaginatedAlertService {
+  Future<AlertPage> fetchAlertCursor({String? cursor, int perPage = 20});
+}
+
+class LaravelAlertService
+    implements
+        AlertService,
+        PaginatedAlertService,
+        CursorPaginatedAlertService {
   LaravelAlertService({Dio? dio, FlutterSecureStorage? storage})
-    : _dio = dio ?? Dio(BaseOptions(baseUrl: ApiConfig.baseUrl)),
+    : _dio = dio ?? ApiConfig.createClient(),
       _storage = storage ?? const FlutterSecureStorage();
 
   final Dio _dio;
@@ -26,15 +54,56 @@ class LaravelAlertService implements AlertService {
 
   @override
   Future<List<AlertEvent>> fetchAlerts() async {
+    return (await fetchAlertPage()).items;
+  }
+
+  @override
+  Future<AlertPage> fetchAlertPage({int page = 1, int perPage = 50}) async {
     try {
       final response = await _dio.get<Map<String, dynamic>>(
         '/alerts',
+        queryParameters: {'page': page, 'per_page': perPage},
         options: await _authenticatedOptions(),
       );
       final data = response.data?['data'] as List<dynamic>? ?? [];
-      return data
+      final items = data
           .map((item) => AlertEvent.fromJson(item as Map<String, dynamic>))
           .toList();
+      final meta = response.data?['meta'] as Map<String, dynamic>? ?? const {};
+      return AlertPage(
+        items: items,
+        total: meta['total'] as int? ?? items.length,
+        hasMore: meta['has_more'] as bool? ?? false,
+      );
+    } on DioException catch (_) {
+      throw const AlertException('Unable to load alert events.');
+    }
+  }
+
+  @override
+  Future<AlertPage> fetchAlertCursor({String? cursor, int perPage = 20}) async {
+    try {
+      final queryParameters = <String, dynamic>{
+        'pagination': 'cursor',
+        'per_page': perPage,
+        'cursor': cursor,
+      }..removeWhere((_, value) => value == null);
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/alerts',
+        queryParameters: queryParameters,
+        options: await _authenticatedOptions(),
+      );
+      final data = response.data?['data'] as List<dynamic>? ?? [];
+      final items = data
+          .map((item) => AlertEvent.fromJson(item as Map<String, dynamic>))
+          .toList();
+      final meta = response.data?['meta'] as Map<String, dynamic>? ?? const {};
+      return AlertPage(
+        items: items,
+        total: items.length,
+        hasMore: meta['has_more'] as bool? ?? false,
+        nextCursor: meta['next_cursor'] as String?,
+      );
     } on DioException catch (_) {
       throw const AlertException('Unable to load alert events.');
     }
@@ -56,6 +125,21 @@ class LaravelAlertService implements AlertService {
   }
 
   @override
+  Future<IncidentReplay> fetchReplay(int alertId) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/alerts/$alertId/replay',
+        options: await _authenticatedOptions(),
+      );
+      final data = response.data?['data'] as Map<String, dynamic>?;
+      if (data == null) throw const AlertException('Invalid replay response.');
+      return IncidentReplay.fromJson(data);
+    } on DioException catch (_) {
+      throw const AlertException('Unable to load incident timeline.');
+    }
+  }
+
+  @override
   Future<AlertEvent> acknowledge(AlertEvent alert, String remarks) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
@@ -68,6 +152,22 @@ class LaravelAlertService implements AlertService {
       return AlertEvent.fromJson(data);
     } on DioException catch (_) {
       throw const AlertException('Unable to acknowledge this alert.');
+    }
+  }
+
+  @override
+  Future<AlertEvent> updateRemarks(AlertEvent alert, String remarks) async {
+    try {
+      final response = await _dio.patch<Map<String, dynamic>>(
+        '/alerts/${alert.id}/remarks',
+        data: {'remarks': remarks},
+        options: await _authenticatedOptions(),
+      );
+      final data = response.data;
+      if (data == null) throw const AlertException('Invalid alert response.');
+      return AlertEvent.fromJson(data);
+    } on DioException catch (_) {
+      throw const AlertException('Unable to save incident remarks.');
     }
   }
 

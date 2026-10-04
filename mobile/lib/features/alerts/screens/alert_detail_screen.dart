@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../assets/models/asset_item.dart';
+import '../../dashboard/models/sensor_reading.dart';
 import '../models/alert_event.dart';
+import '../models/incident_replay.dart';
 import '../services/alert_service.dart';
 
 class AlertDetailScreen extends StatefulWidget {
@@ -19,20 +23,22 @@ class AlertDetailScreen extends StatefulWidget {
 
 class _AlertDetailScreenState extends State<AlertDetailScreen> {
   final _remarksController = TextEditingController();
-  late bool _acknowledged;
   late AlertEvent _alert;
   String? _savedRemarks;
   late final AlertService _alertService;
   bool _isAcknowledging = false;
+  bool _isSavingRemarks = false;
+  IncidentReplay? _replay;
+  bool _isLoadingReplay = true;
 
   @override
   void initState() {
     super.initState();
-    _acknowledged = widget.alert.alertStatus == 'Acknowledged';
     _savedRemarks = widget.alert.remarks;
     _alert = widget.alert;
     _alertService = widget.alertService ?? LaravelAlertService();
     _loadAlert();
+    _loadReplay();
   }
 
   @override
@@ -47,7 +53,6 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
       if (mounted) {
         setState(() {
           _alert = alert;
-          _acknowledged = alert.alertStatus == 'Acknowledged';
           _savedRemarks = alert.remarks;
         });
       }
@@ -56,9 +61,21 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
     }
   }
 
+  Future<void> _loadReplay() async {
+    try {
+      final replay = await _alertService.fetchReplay(widget.alert.id);
+      if (mounted) setState(() => _replay = replay);
+    } on AlertException {
+      // Alert details remain usable when replay evidence is unavailable.
+    } finally {
+      if (mounted) setState(() => _isLoadingReplay = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final affectedAssets = _alert.affectedAssets;
+    final canAcknowledge = _alert.alertStatus == 'New';
 
     return Scaffold(
       appBar: AppBar(title: const Text('Alert details')),
@@ -69,9 +86,17 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
             alert: _alert,
             nodeCode: _alert.nodeCode ?? 'Unknown node',
             location: _alert.nodeLocation ?? 'Unknown location',
-            acknowledged: _acknowledged,
           ),
           const SizedBox(height: 24),
+          if (_alert.triggerReading != null) ...[
+            Text(
+              'Trigger Reading',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 10),
+            _TriggerReadingCard(reading: _alert.triggerReading!),
+            const SizedBox(height: 24),
+          ],
           Text(
             'Affected Assets',
             style: Theme.of(context).textTheme.titleLarge,
@@ -105,16 +130,28 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
           SizedBox(
             height: 56,
             child: FilledButton.icon(
-              onPressed: _acknowledged || _isAcknowledging
+              onPressed: _isAcknowledging || _isSavingRemarks
                   ? null
-                  : _acknowledge,
-              icon: const Icon(Icons.verified_user_outlined),
+                  : canAcknowledge
+                  ? _acknowledge
+                  : _alert.alertStatus == 'Acknowledged'
+                  ? _saveRemarks
+                  : null,
+              icon: Icon(
+                canAcknowledge
+                    ? Icons.verified_user_outlined
+                    : Icons.save_outlined,
+              ),
               label: Text(
-                _acknowledged
-                    ? 'Acknowledged'
-                    : _isAcknowledging
+                _isAcknowledging
                     ? 'Acknowledging...'
-                    : 'Acknowledge alert',
+                    : _isSavingRemarks
+                    ? 'Saving remarks...'
+                    : canAcknowledge
+                    ? 'Acknowledge alert'
+                    : _alert.alertStatus == 'Acknowledged'
+                    ? 'Save incident remarks'
+                    : _alert.alertStatus,
               ),
             ),
           ),
@@ -124,26 +161,14 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 10),
-          _TimelineItem(
-            icon: Icons.sensors,
-            title: 'Alert triggered',
-            subtitle: DateFormat(
-              'd MMM yyyy, HH:mm',
-            ).format(_alert.triggeredAt),
-          ),
-          _TimelineItem(
-            icon: Icons.notifications_active_outlined,
-            title: 'Notification queued',
-            subtitle: _alert.notificationStatuses.isEmpty
-                ? 'No notification attempts recorded.'
-                : 'Telegram status: ${_alert.notificationStatuses.join(', ')}',
-          ),
-          if (_acknowledged)
-            const _TimelineItem(
-              icon: Icons.verified_user,
-              title: 'Acknowledged',
-              subtitle: 'Duty personnel response recorded in this session.',
-            ),
+          if (_isLoadingReplay)
+            const LinearProgressIndicator(minHeight: 2)
+          else if (_replay == null)
+            const Text(
+              'Incident timeline is unavailable. Alert details remain current.',
+            )
+          else
+            _IncidentTimeline(replay: _replay!),
         ],
       ),
     );
@@ -158,7 +183,6 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
       final alert = await _alertService.acknowledge(_alert, remarks);
       if (mounted) {
         setState(() {
-          _acknowledged = alert.alertStatus == 'Acknowledged';
           _savedRemarks = alert.remarks ?? remarks;
           _alert = alert;
         });
@@ -173,6 +197,166 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
       if (mounted) setState(() => _isAcknowledging = false);
     }
   }
+
+  Future<void> _saveRemarks() async {
+    final remarks = _remarksController.text.trim();
+    if (remarks.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter incident remarks before saving.')),
+      );
+      return;
+    }
+    setState(() => _isSavingRemarks = true);
+    try {
+      final alert = await _alertService.updateRemarks(_alert, remarks);
+      if (mounted) {
+        setState(() {
+          _savedRemarks = alert.remarks ?? remarks;
+          _alert = alert;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Incident remarks saved.')),
+        );
+      }
+    } on AlertException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _isSavingRemarks = false);
+    }
+  }
+}
+
+class _IncidentTimeline extends StatelessWidget {
+  const _IncidentTimeline({required this.replay});
+
+  final IncidentReplay replay;
+
+  @override
+  Widget build(BuildContext context) {
+    final events = replay.events
+        .where(
+          (event) => const {
+            'trigger',
+            'notification',
+            'acknowledgement',
+            'resolution',
+          }.contains(event.type),
+        )
+        .toList(growable: false);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Alert ${replay.reference}',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            StatusBadge(
+              label: replay.source.toUpperCase(),
+              severity: replay.source == 'simulation'
+                  ? StatusSeverity.warning
+                  : StatusSeverity.neutral,
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        for (final event in events)
+          _TimelineItem(
+            icon: _eventIcon(event.type),
+            title: _eventTitle(event),
+            subtitle:
+                '${DateFormat('d MMM yyyy, HH:mm:ss').format(event.occurredAt)}\n${_eventDetail(event)}',
+          ),
+        if (events.isEmpty)
+          const Text('No retained lifecycle events are available.'),
+        if (replay.missingEvidence.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          for (final message in replay.missingEvidence)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.info_outline,
+                    size: 17,
+                    color: AppColors.warning,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(message)),
+                ],
+              ),
+            ),
+        ],
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () => _openDigitalTwin(replay),
+          icon: const Icon(Icons.view_in_ar_outlined),
+          label: const Text('View Digital Twin replay'),
+        ),
+      ],
+    );
+  }
+
+  static IconData _eventIcon(String type) => switch (type) {
+    'notification' => Icons.notifications_active_outlined,
+    'acknowledgement' => Icons.verified_user_outlined,
+    'resolution' => Icons.task_alt,
+    _ => Icons.sensors,
+  };
+
+  static String _eventTitle(ReplayEvent event) => switch (event.type) {
+    'trigger' => 'Triggered',
+    'notification' =>
+      '${event.channel ?? 'Notification'} ${event.deliveryStatus ?? 'status unavailable'}',
+    'acknowledgement' =>
+      'Acknowledged by ${event.actor ?? 'Former or unavailable user'}',
+    'resolution' =>
+      'Resolved by ${event.actor ?? 'Former or unavailable user'}',
+    _ => event.label,
+  };
+
+  static String _eventDetail(ReplayEvent event) {
+    if (event.remarks?.isNotEmpty == true) return event.remarks!;
+    if (event.type == 'notification') return event.label;
+    return event.state == 'critical'
+        ? 'Retained incident evidence'
+        : event.label;
+  }
+
+  static Future<void> _openDigitalTwin(IncidentReplay replay) async {
+    final webBase = ApiConfig.baseUrl.replaceFirst(RegExp(r'/api/?$'), '');
+    final uri = Uri.parse(
+      '$webBase/admin/areas/${replay.areaId}/twin?presentation=1&replay=${replay.alertId}',
+    );
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+}
+
+class _TriggerReadingCard extends StatelessWidget {
+  const _TriggerReadingCard({required this.reading});
+
+  final SensorReading reading;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Text(
+        'Temperature ${reading.temperature.toStringAsFixed(1)} C | '
+        'Smoke ${reading.smokeLevel} ppm | '
+        'Humidity ${reading.humidity.toStringAsFixed(1)}%',
+      ),
+    ),
+  );
 }
 
 class _AlertOverview extends StatelessWidget {
@@ -180,13 +364,11 @@ class _AlertOverview extends StatelessWidget {
     required this.alert,
     required this.nodeCode,
     required this.location,
-    required this.acknowledged,
   });
 
   final AlertEvent alert;
   final String nodeCode;
   final String location;
-  final bool acknowledged;
 
   @override
   Widget build(BuildContext context) {
@@ -229,10 +411,13 @@ class _AlertOverview extends StatelessWidget {
                   severity: StatusSeverity.danger,
                 ),
                 StatusBadge(
-                  label: acknowledged ? 'Acknowledged' : alert.alertStatus,
-                  severity: acknowledged
-                      ? StatusSeverity.warning
-                      : StatusSeverity.danger,
+                  label: alert.alertStatus,
+                  severity: switch (alert.alertStatus) {
+                    'Resolved' => StatusSeverity.success,
+                    'False Alarm' => StatusSeverity.neutral,
+                    'Acknowledged' => StatusSeverity.warning,
+                    _ => StatusSeverity.danger,
+                  },
                 ),
               ],
             ),
