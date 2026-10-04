@@ -2,7 +2,7 @@
 
 Verification date: 4 October 2026
 
-Final browser lifecycle: simulation Alert `#31`.
+Final browser lifecycle: simulation Alert `#32`.
 
 ## Regression Receipt
 
@@ -13,7 +13,7 @@ Final browser lifecycle: simulation Alert `#31`.
 | Complete Flutter suite | PASS: 72 tests |
 | Flutter static analysis | PASS: no issues found |
 | Vite production build | PASS: 1814 modules transformed |
-| Browser lifecycle and interaction story | PASS: Alert `#31` |
+| Browser lifecycle and interaction story | PASS: Alert `#32` |
 
 ## Acceptance Criteria
 
@@ -22,7 +22,7 @@ Final browser lifecycle: simulation Alert `#31`.
 | AC-01 correct entry and identity | PASS | `AreaDigitalTwinViewerTest::test_replay_links_open_the_matching_incident_without_live_polling`; browser verifies page/API Alert ID and area URL |
 | AC-02 complete retained sequence | PASS | `IncidentReplayServiceTest::test_builds_complete_ordered_replay_from_retained_evidence`; browser requires trigger, notification, acknowledgement, resolution in order |
 | AC-03 playback controls | PASS | Browser exercises play, pause, restart, previous, next, scrubber, and each of `0.5x`, `1x`, and `2x` |
-| AC-04 synchronized evidence | PASS | Service/API tests bind samples, zone, health, assets, delivery and lifecycle to one envelope; browser selects final marker and verifies Resolution |
+| AC-04 synchronized evidence | PASS | Browser compares every event marker and retained sample with the API, including zone state, readings, health, delivery, lifecycle state, and affected-asset markers |
 | AC-05 Command Centre visual consistency | PASS | Visual inspection of the three desktop screenshots below confirms existing dark `cc-*` surface, typography, icons, colors, floor plan and compact controls |
 | AC-06 replay/source labels | PASS | Browser requires exact `REPLAY`, `SIMULATION`, and `ALT-xxxx` labels; screenshots show all three |
 | AC-07 factual explanation and gaps | PASS | Incident replay unit tests verify retained threshold comparisons and unavailable-trigger explanation |

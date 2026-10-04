@@ -54,9 +54,12 @@ try {
 
     const beforeLifecycle = await page.request.get(`${baseUrl}/api/alerts/${alertId}/replay`, { headers: headers(token) });
     if (!beforeLifecycle.ok()) throw new Error(`Initial replay API failed (${beforeLifecycle.status()})`);
-    const originalTriggeredAt = (await beforeLifecycle.json()).data.alert.triggered_at;
+    const initialReplay = (await beforeLifecycle.json()).data;
+    const originalTriggeredAt = initialReplay.alert.triggered_at;
     await page.waitForTimeout(1100);
     await artisan(`App\\Models\\NotificationLog::query()->create(['alert_id'=>${Number(alertId)},'message_status'=>'sent','sent_at'=>now()]);`);
+    await page.waitForTimeout(1100);
+    await artisan(`App\\Models\\SensorHealthEvent::query()->create(['node_id'=>${Number(initialReplay.alert.node_id)},'from_status'=>'Online','to_status'=>'Delayed','reason'=>'Replay verification heartbeat','observed_at'=>now()]);`);
     await page.waitForTimeout(1100);
 
     const acknowledge = await page.request.post(`${baseUrl}/api/alerts/${alertId}/acknowledgements`, {
@@ -97,12 +100,55 @@ try {
     }));
     if (controllerState.initialized !== 'true') throw new Error(`Replay controller was not initialized: ${JSON.stringify(controllerState)}`);
 
+    const markers = page.locator('[data-replay-event]');
+    if (await markers.count() !== replay.events.length) throw new Error('Replay marker count does not match API events');
+    for (let index = 0; index < replay.events.length; index++) {
+        const event = replay.events[index];
+        await markers.nth(index).click();
+        const railLabel = (await page.locator('[data-replay-event-label]').textContent())?.trim();
+        if (railLabel !== event.label) throw new Error(`Event rail mismatch for ${event.type}: ${railLabel}`);
+        const expectedState = event.type === 'acknowledgement'
+            ? 'Response in Progress'
+            : event.type.split('_').map((word) => word[0].toUpperCase() + word.slice(1)).join(' ');
+        const stateLabel = (await page.locator('[data-replay-state-label]').textContent())?.trim();
+        if (stateLabel !== expectedState) throw new Error(`State mismatch for ${event.type}: ${stateLabel}`);
+        if (event.type === 'notification') {
+            const detail = (await page.locator('[data-replay-event-detail]').textContent())?.trim();
+            if (detail !== `${event.payload.channel}: ${event.payload.status}`) throw new Error(`Delivery evidence mismatch: ${detail}`);
+        }
+        if (event.type === 'health') {
+            const detail = (await page.locator('[data-replay-event-detail]').textContent())?.trim();
+            if (!detail?.includes(`${event.payload.from_status} to ${event.payload.to_status}`)) throw new Error(`Health evidence mismatch: ${detail}`);
+        }
+        const activeZone = await page.locator(`[data-replay-zone="${replay.alert.zone_id}"]`).evaluate((zone) => zone.classList.contains('is-active'));
+        if ((event.type !== 'pre_trigger') !== activeZone) throw new Error(`Zone state mismatch for ${event.type}`);
+    }
+
+    for (const sample of replay.samples) {
+        const offset = Date.parse(sample.recorded_at) - Date.parse(replay.window.starts_at);
+        await page.locator('[data-replay-root]').evaluate((root, value) => root.replayController.seek(value), offset);
+        const reading = await page.locator('[data-replay-root]').evaluate((root) => ({
+            temperature: root.querySelector('[data-replay-temperature]')?.textContent?.trim(),
+            smoke: root.querySelector('[data-replay-smoke]')?.textContent?.trim(),
+            flame: root.querySelector('[data-replay-flame]')?.textContent?.trim(),
+        }));
+        if (reading.temperature !== `${Number(sample.temperature).toFixed(1)} C`
+            || reading.smoke !== `${sample.smoke_level} ppm`
+            || reading.flame !== (sample.flame_detected ? 'Detected' : 'Not detected')) {
+            throw new Error(`Reading evidence mismatch: ${JSON.stringify({ sample, reading })}`);
+        }
+    }
+    const affectedOnPage = await page.locator('[data-replay-asset].is-affected').evaluateAll((assets) => assets.map((asset) => Number(asset.dataset.replayAsset)).sort((a, b) => a - b));
+    const affectedInApi = replay.affected_assets.items.map((asset) => Number(asset.asset_id)).sort((a, b) => a - b);
+    if (JSON.stringify(affectedOnPage) !== JSON.stringify(affectedInApi)) throw new Error('Affected asset markers do not match API evidence');
+
     await context.setOffline(true);
     await page.locator('[data-replay-offline]').waitFor({ state: 'visible' });
     await context.setOffline(false);
     await page.locator('[data-replay-offline]').waitFor({ state: 'hidden' });
 
     const scrubber = page.locator('[data-replay-scrubber]');
+    await page.getByRole('button', { name: 'Restart incident replay' }).click();
     if (await scrubber.inputValue() !== '0') throw new Error('Replay did not start at the beginning');
     await page.getByRole('button', { name: 'Next replay event' }).click();
     const nextValue = Number(await scrubber.inputValue());

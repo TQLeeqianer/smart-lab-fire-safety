@@ -69,4 +69,4 @@ The recording is only a competition fallback. The working replay remains the aut
 
 ## Verified Result
 
-On 4 October 2026, the complete browser story passed with demo Alert `#31`, including lifecycle order, API identity, every playback control, keyboard controls, offline label, reduced motion, read-only database comparison, stable canvas, and screenshots at 1920x1080, 1440x900, and 1024x768.
+On 4 October 2026, the complete browser story passed with demo Alert `#32`, including lifecycle order, API identity, event/sample synchronization, affected assets, every playback control, keyboard controls, offline label, reduced motion, read-only database comparison, stable canvas, and screenshots at 1920x1080, 1440x900, and 1024x768.
