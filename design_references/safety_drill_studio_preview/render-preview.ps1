@@ -79,7 +79,11 @@ $concatLines = foreach ($frame in $frames) {
 }
 $lastPath = $frames[-1].FullName.Replace('\', '/')
 $concatLines += "file '$lastPath'"
-Set-Content -LiteralPath $concatPath -Value $concatLines -Encoding utf8
+[System.IO.File]::WriteAllLines(
+    $concatPath,
+    $concatLines,
+    [System.Text.UTF8Encoding]::new($false)
+)
 
 & $ffmpeg -y -f concat -safe 0 -i $concatPath -vf 'fps=30,format=yuv420p' -c:v libx264 -movflags +faststart $outputPath
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $outputPath)) {
