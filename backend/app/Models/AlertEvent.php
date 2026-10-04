@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class AlertEvent extends Model
 {
@@ -28,5 +29,10 @@ class AlertEvent extends Model
     public function notifications(): HasMany
     {
         return $this->hasMany(NotificationLog::class, 'alert_id');
+    }
+
+    public function safetyDrill(): HasOne
+    {
+        return $this->hasOne(SafetyDrill::class);
     }
 }
