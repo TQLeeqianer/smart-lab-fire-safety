@@ -14,6 +14,11 @@
 | View analytics and export reports | `/api/reports/summary`, PDF and CSV exports, Reports screen | `ReportApiTest`, `reports_screen_test.dart` |
 | Receive device readings and create alerts | `POST /api/device/readings`, ESP32 firmware template | `DeviceIngestionApiTest` |
 | Send Telegram notification | `TelegramNotificationService`, `notification_logs` status | `DeviceIngestionApiTest`, TC-10 |
+| Replay retained incident evidence | `GET /api/alerts/{id}/replay`, Incident Replay Theatre, Flutter compact timeline | `IncidentReplayServiceTest`, `IncidentReplayApiTest`, `AreaDigitalTwinViewerTest`, `incident_replay_model_test.dart`, `alerts_screen_test.dart`, browser evidence manifest |
+
+## Incident Replay Theatre
+
+The complete AC-01 through AC-13 verification matrix, regression totals, database read-only scope, and viewport evidence are recorded in `docs/competition/evidence/incident-replay-theatre/README.md`. Replay derives one bounded timeline from retained alert records; it does not create a second incident authority, fabricate missing evidence, or represent CCTV footage or fire-spread prediction.
 
 ## Physical Acceptance Still Required
 
