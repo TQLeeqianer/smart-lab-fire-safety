@@ -8,7 +8,7 @@
 @else
     <header class="digital-twin-header">
         <div><a wire:navigate href="{{ $canManage ? route('admin.operations') : route('admin.dashboard') }}">{{ $canManage ? 'Labs & Areas' : 'Dashboard' }}</a><h1>{{ $area->name }} Digital Twin</h1><p>{{ $area->code }} &bull; {{ $area->area_type }} &bull; {{ $area->building ?: 'Building not set' }}</p></div>
-        <div class="digital-twin-actions">@if($canManage)<button type="button" wire:click="toggleEditMode"><i data-lucide="scan-line"></i>{{ $editMode ? 'Finish Layout' : 'Edit Layout' }}</button>@endif<button type="button" data-reset-view aria-label="Reset view"><i data-lucide="focus"></i></button><button type="button" data-fullscreen aria-label="Fullscreen"><i data-lucide="maximize-2"></i></button></div>
+        <div class="digital-twin-actions">@if($canManage)<a wire:navigate href="{{ route('admin.areas.twin.builder', $area) }}" style="display:inline-flex;min-height:40px;align-items:center;gap:8px;padding:0 14px;border:1px solid #d8dee9;border-radius:8px;color:#172033;background:#fff;font-weight:700"><i data-lucide="waypoints"></i>Build Twin</a><button type="button" wire:click="toggleEditMode"><i data-lucide="scan-line"></i>{{ $editMode ? 'Finish Layout' : 'Edit Layout' }}</button>@endif<button type="button" data-reset-view aria-label="Reset view"><i data-lucide="focus"></i></button><button type="button" data-fullscreen aria-label="Fullscreen"><i data-lucide="maximize-2"></i></button></div>
     </header>
 
     <div class="digital-twin-toolbar" role="tablist" aria-label="Digital twin view">
