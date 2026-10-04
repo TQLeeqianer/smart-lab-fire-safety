@@ -105,16 +105,31 @@ try {
     const scrubber = page.locator('[data-replay-scrubber]');
     if (await scrubber.inputValue() !== '0') throw new Error('Replay did not start at the beginning');
     await page.getByRole('button', { name: 'Next replay event' }).click();
-    if (Number(await scrubber.inputValue()) <= 0) throw new Error('Next event did not advance the replay');
+    const nextValue = Number(await scrubber.inputValue());
+    if (nextValue <= 0) throw new Error('Next event did not advance the replay');
+    await page.getByRole('button', { name: 'Previous replay event' }).click();
+    if (Number(await scrubber.inputValue()) >= nextValue) throw new Error('Previous event did not move back');
+    await page.getByRole('button', { name: 'Next replay event' }).click();
     await page.getByRole('button', { name: 'Play incident replay' }).click();
     const playingValue = Number(await scrubber.inputValue());
     await page.waitForTimeout(350);
     if (Number(await scrubber.inputValue()) <= playingValue) throw new Error('Play did not advance the replay clock');
     await page.getByRole('button', { name: 'Pause incident replay' }).click();
-    await page.locator('[data-replay-speed]').selectOption('2');
-    if (await page.locator('[data-replay-speed]').inputValue() !== '2') throw new Error('Replay speed did not change');
+    for (const value of ['0.5', '1', '2']) {
+        await page.locator('[data-replay-speed]').selectOption(value);
+        if (await page.locator('[data-replay-speed]').inputValue() !== value) throw new Error(`Replay speed did not change to ${value}x`);
+    }
     await page.getByRole('button', { name: 'Restart incident replay' }).click();
     if (await scrubber.inputValue() !== '0') throw new Error('Restart did not return to the beginning');
+
+    await page.keyboard.press('ArrowRight');
+    if (Number(await scrubber.inputValue()) <= 0) throw new Error('Right Arrow did not move to the next event');
+    await page.keyboard.press('ArrowLeft');
+    if (await scrubber.inputValue() !== '0') throw new Error('Left Arrow did not move to the previous event');
+    await page.keyboard.press('Space');
+    await page.getByRole('button', { name: 'Pause incident replay' }).waitFor();
+    await page.keyboard.press('Space');
+    await page.getByRole('button', { name: 'Play incident replay' }).waitFor();
 
     const max = await scrubber.getAttribute('max');
     await scrubber.fill(max);
