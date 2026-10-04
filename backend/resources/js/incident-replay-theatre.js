@@ -68,6 +68,7 @@ export function initializeIncidentReplayTheatre(root = document.querySelector('[
         temperature: root.querySelector('[data-replay-temperature]'),
         smoke: root.querySelector('[data-replay-smoke]'),
         flame: root.querySelector('[data-replay-flame]'),
+        offline: root.querySelector('[data-replay-offline]'),
     };
 
     let position = 0;
@@ -145,6 +146,9 @@ export function initializeIncidentReplayTheatre(root = document.querySelector('[
         seek(target ?? (direction > 0 ? duration : 0));
     };
     const setSpeed = (multiplier) => { speed = [0.5, 1, 2].includes(Number(multiplier)) ? Number(multiplier) : 1; };
+    const updateConnectivity = () => {
+        if (elements.offline) elements.offline.hidden = navigator.onLine;
+    };
 
     elements.play?.addEventListener('click', () => (playing ? pause() : play()));
     elements.restart?.addEventListener('click', restart);
@@ -161,12 +165,15 @@ export function initializeIncidentReplayTheatre(root = document.querySelector('[
         if (event.key === 'ArrowRight') { event.preventDefault(); step(1); }
     });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') pause(); });
+    window.addEventListener('online', updateConnectivity);
+    window.addEventListener('offline', updateConnectivity);
 
     const controller = { play, pause, restart, step, seek, setSpeed, get position() { return position; }, get playing() { return playing; } };
     root.replayController = controller;
     root.dataset.replayInitialized = 'true';
     render();
     updatePlayButton();
+    updateConnectivity();
 
     return controller;
 }

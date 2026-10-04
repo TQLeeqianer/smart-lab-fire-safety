@@ -178,6 +178,8 @@ class AreaDigitalTwinViewerTest extends TestCase
             ->assertSee('data-replay-root', false)
             ->assertSee('data-replay-payload', false)
             ->assertSee('data-replay-scrubber', false)
+            ->assertSee('data-replay-offline', false)
+            ->assertSee('OFFLINE REPLAY COPY')
             ->assertSee('aria-label="Play incident replay"', false)
             ->assertSee('Why was this alert triggered?')
             ->assertSee('No retained delivery evidence')

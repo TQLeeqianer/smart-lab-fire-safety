@@ -97,6 +97,11 @@ try {
     }));
     if (controllerState.initialized !== 'true') throw new Error(`Replay controller was not initialized: ${JSON.stringify(controllerState)}`);
 
+    await context.setOffline(true);
+    await page.locator('[data-replay-offline]').waitFor({ state: 'visible' });
+    await context.setOffline(false);
+    await page.locator('[data-replay-offline]').waitFor({ state: 'hidden' });
+
     const scrubber = page.locator('[data-replay-scrubber]');
     if (await scrubber.inputValue() !== '0') throw new Error('Replay did not start at the beginning');
     await page.getByRole('button', { name: 'Next replay event' }).click();

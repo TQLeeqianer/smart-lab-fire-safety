@@ -27,6 +27,7 @@
             <span>REPLAY</span>
             <strong>{{ $replayAlert['reference'] }}</strong>
             @if($replayAlert['source'] === 'simulation')<em>SIMULATION</em>@endif
+            <em data-replay-offline hidden>OFFLINE REPLAY COPY</em>
         </div>
         <div class="cc-topbar-actions">
             <span class="cc-replay-clock"><strong data-replay-current-time>00:00</strong><small>/ {{ gmdate('i:s', $duration) }}</small></span>
