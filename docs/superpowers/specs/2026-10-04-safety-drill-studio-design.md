@@ -1,5 +1,7 @@
 # SmartLab Safety Drill Studio Design
 
+> 中文审阅主版本：[`2026-10-04-safety-drill-studio-design-zh-CN.md`](./2026-10-04-safety-drill-studio-design-zh-CN.md)
+
 **Date:** 2026-10-04
 
 **Status:** Proposed for implementation planning
