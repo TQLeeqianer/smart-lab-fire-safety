@@ -19,10 +19,19 @@
             <span class="cc-brand-mark" aria-hidden="true">S</span>
             <span><strong>SafeLab Sentinel</strong><small>{{ $area->name }} incident command</small></span>
         </div>
-        <div class="cc-live-clock" aria-label="Current operational time">
-            <strong data-command-clock>{{ now(config('app.operational_timezone'))->format('H:i:s') }}</strong>
-            <span><i data-lucide="radio"></i> Live operations</span>
-        </div>
+        @if($drillPresentation)
+            <div class="cc-drill-identity" data-drill-identity>
+                <span>{{ $drillPresentation['kind_label'] }}</span>
+                <span>{{ $drillPresentation['source_label'] }}</span>
+                <strong>{{ $drillPresentation['reference'] }}</strong>
+                <em>{{ $drillPresentation['alert_reference'] ?? 'Alert pending' }}</em>
+            </div>
+        @else
+            <div class="cc-live-clock" aria-label="Current operational time">
+                <strong data-command-clock>{{ now(config('app.operational_timezone'))->format('H:i:s') }}</strong>
+                <span><i data-lucide="radio"></i> Live operations</span>
+            </div>
+        @endif
         <div class="cc-topbar-actions">
             <label class="cc-area-select"><span>Area</span><select onchange="window.location.href=this.value">@foreach($allAreas as $option)<option value="{{ route('admin.areas.twin', $option).'?presentation=1' }}" @selected($option->is($area))>{{ $option->name }}</option>@endforeach</select></label>
             <button type="button" data-command-fullscreen aria-label="Open fullscreen" title="Open fullscreen"><i data-lucide="maximize-2"></i></button>
@@ -84,6 +93,10 @@
                     @if(($presentation['source'] ?? null) === 'simulation')<strong>SIMULATION</strong>@endif
                 </div>
 
+                @if($drillPresentation)
+                    @include('livewire.admin.partials.safety-drill-mission-rail')
+                @endif
+
                 @if($presentationAlert)
                     <section class="cc-incident-summary">
                         <div><span>Incident #{{ $presentationAlert->id }}</span><strong>{{ $presentationAlert->severity_level }}</strong></div>
@@ -138,6 +151,16 @@
             </aside>
         </div>
 
+        @if($drillPresentation)
+        <footer class="cc-sensor-strip cc-drill-strip" data-drill-status-strip>
+            <div><i data-lucide="milestone"></i><span>Stage</span><strong>{{ $drillPresentation['stage'] }}</strong></div>
+            <div><i data-lucide="timer"></i><span>Elapsed</span><strong>{{ $drillPresentation['elapsed_label'] }}</strong></div>
+            <div><i data-lucide="list-checks"></i><span>Required tasks</span><strong>{{ $drillPresentation['progress']['terminal'] }} / {{ $drillPresentation['progress']['required'] }}</strong></div>
+            <div><i data-lucide="circle-dashed"></i><span>Unresolved</span><strong>{{ $drillPresentation['unresolved_count'] }}</strong></div>
+            <div><i data-lucide="send"></i><span>Delivery</span><strong>Delivery {{ strtolower($drillPresentation['delivery']['status']) }}</strong></div>
+            <div><i data-lucide="users"></i><span>Responders</span><strong>{{ $drillPresentation['responders'] ? implode(', ', $drillPresentation['responders']) : 'Unassigned' }}</strong></div>
+        </footer>
+        @else
         <footer class="cc-sensor-strip">
             <div><span>Node</span><strong>{{ $presentationNode?->node_code ?? 'No node' }}</strong></div>
             <div><i data-lucide="thermometer"></i><span>Temperature</span><strong>{{ $presentationReading ? number_format((float) $presentationReading->temperature, 1).' C' : 'No data' }}</strong></div>
@@ -146,5 +169,6 @@
             <div><i data-lucide="signal"></i><span>Network</span><strong>{{ $presentationNode?->health_status ?? 'No Data' }}</strong></div>
             <div><i data-lucide="plug-zap"></i><span>Physical Link</span><span class="cc-visually-hidden">Physical Link Preview</span><strong>Preview</strong></div>
         </footer>
+        @endif
     @endif
 </div>

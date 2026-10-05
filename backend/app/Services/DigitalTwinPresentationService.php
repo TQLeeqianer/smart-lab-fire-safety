@@ -21,15 +21,16 @@ final class DigitalTwinPresentationService
     ) {}
 
     /** @return array<string, mixed> */
-    public function forArea(Area $area, FloorPlan $plan): array
+    public function forArea(Area $area, FloorPlan $plan, ?AlertEvent $selectedAlert = null): array
     {
         $plan->load('zones');
         $nodes = $area->sensorNodes()->with('latestReading')->orderBy('node_code')->get();
-        $activeAlert = $this->alertQuery($nodes)
+        $selectedAlert?->loadMissing(['sensorNode', 'triggerReading', 'acknowledgements.user']);
+        $activeAlert = $selectedAlert ?? $this->alertQuery($nodes)
             ->whereIn('alert_status', ['New', 'Acknowledged'])
             ->latest('triggered_at')
             ->first();
-        $resolvedAlert = $activeAlert ? null : $this->alertQuery($nodes)
+        $resolvedAlert = ($activeAlert || $selectedAlert) ? null : $this->alertQuery($nodes)
             ->where('alert_status', 'Resolved')
             ->where('resolved_at', '>=', now()->subSeconds(self::RESOLVED_WINDOW_SECONDS))
             ->latest('resolved_at')

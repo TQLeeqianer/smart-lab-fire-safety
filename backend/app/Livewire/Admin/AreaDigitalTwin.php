@@ -6,11 +6,13 @@ use App\Models\AlertEvent;
 use App\Models\Area;
 use App\Models\Asset;
 use App\Models\FloorPlanZone;
+use App\Models\SafetyDrill;
 use App\Models\SensorNode;
 use App\Services\ActivityLogger;
 use App\Services\AlertLifecycleService;
 use App\Services\DigitalTwinPresentationService;
 use App\Services\IncidentReplayService;
+use App\Services\SafetyDrillPresentationService;
 use App\Services\SensorHealthService;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -32,6 +34,8 @@ class AreaDigitalTwin extends Component
 
     public ?array $replay = null;
 
+    public ?int $drillId = null;
+
     public ?string $selectedKind = null;
 
     public ?int $selectedId = null;
@@ -40,7 +44,7 @@ class AreaDigitalTwin extends Component
 
     public array $zoneRisks = [];
 
-    public function mount(Area $area, bool $presentationMode = false, ?int $replayAlertId = null): void
+    public function mount(Area $area, bool $presentationMode = false, ?int $replayAlertId = null, ?int $drillId = null): void
     {
         $user = auth()->user();
         abort_unless($user?->hasPermission('dashboard.view') || $user?->hasPermission('settings.manage'), 403);
@@ -48,7 +52,13 @@ class AreaDigitalTwin extends Component
         abort_unless($this->canManage || $area->floorPlans()->where('status', 'Published')->exists(), 403, 'No published digital twin is available for this area.');
         $this->area = $area;
         $this->replayAlertId = $replayAlertId;
-        $this->presentationMode = $presentationMode || $replayAlertId !== null;
+        $this->drillId = $drillId;
+        $this->presentationMode = $presentationMode || $replayAlertId !== null || $drillId !== null;
+
+        if ($drillId !== null) {
+            abort_unless($user->hasPermission('drill.view'), 403);
+            abort_unless(SafetyDrill::query()->where('area_id', $area->id)->find($drillId), 404);
+        }
 
         if ($replayAlertId !== null) {
             abort_unless($user->hasPermission('alert.view'), 403);
@@ -163,7 +173,13 @@ class AreaDigitalTwin extends Component
 
     public function render(): View
     {
-        $plan = $this->area->floorPlans()->with('zones')->when(! $this->canManage, fn ($query) => $query->where('status', 'Published'))->latest()->first();
+        $drill = $this->drillId
+            ? SafetyDrill::query()
+                ->with(['floorPlan.zones', 'alertEvent.notifications', 'tasks.assignee'])
+                ->where('area_id', $this->area->id)
+                ->findOrFail($this->drillId)
+            : null;
+        $plan = $drill?->floorPlan ?? $this->area->floorPlans()->with('zones')->when(! $this->canManage, fn ($query) => $query->where('status', 'Published'))->latest()->first();
         $assets = $this->area->assets()->with(['assetType', 'floorPlanZone'])->get();
         $nodes = $this->area->sensorNodes()->with(['latestReading', 'floorPlanZone'])->get();
         $health = app(SensorHealthService::class);
@@ -176,7 +192,8 @@ class AreaDigitalTwin extends Component
         $affected = ! $alert ? collect() : ($usesSnapshot ? $alert->assetSnapshots : $assets->where('floor_plan_zone_id', $alert->sensorNode?->floor_plan_zone_id));
         $affectedSource = $alert ? ($usesSnapshot ? 'Alert-time snapshot' : 'Current placement fallback') : null;
         $selected = $this->selectedKind === 'asset' ? $assets->firstWhere('id', $this->selectedId) : ($this->selectedKind === 'sensor' ? $nodes->firstWhere('id', $this->selectedId) : null);
-        $presentation = $plan ? app(DigitalTwinPresentationService::class)->forArea($this->area, $plan) : null;
+        $presentation = $plan ? app(DigitalTwinPresentationService::class)->forArea($this->area, $plan, $drill?->alertEvent) : null;
+        $drillPresentation = $drill ? app(SafetyDrillPresentationService::class)->forDrill($drill) : null;
         $presentationAlert = $presentation && $presentation['incident_id']
             ? AlertEvent::query()->with(['sensorNode.floorPlanZone', 'triggerReading', 'assetSnapshots', 'acknowledgements.user', 'resolver'])
                 ->whereIn('node_id', $nodes->pluck('id'))
@@ -199,7 +216,7 @@ class AreaDigitalTwin extends Component
             ->when(! $this->canManage, fn ($query) => $query->whereHas('floorPlans', fn ($plans) => $plans->where('status', 'Published')))
             ->orderBy('name')->get();
 
-        return view('livewire.admin.area-digital-twin', compact('plan', 'assets', 'nodes', 'alerts', 'alertZoneIds', 'alert', 'triggerDescription', 'affected', 'affectedSource', 'selected', 'allAreas', 'presentation', 'presentationAlert', 'presentationAffected', 'presentationAffectedSource', 'presentationNode', 'presentationReading', 'canAcknowledge'));
+        return view('livewire.admin.area-digital-twin', compact('plan', 'assets', 'nodes', 'alerts', 'alertZoneIds', 'alert', 'triggerDescription', 'affected', 'affectedSource', 'selected', 'allAreas', 'presentation', 'drillPresentation', 'presentationAlert', 'presentationAffected', 'presentationAffectedSource', 'presentationNode', 'presentationReading', 'canAcknowledge'));
     }
 
     private function zoneAt(float $x, float $y): ?FloorPlanZone

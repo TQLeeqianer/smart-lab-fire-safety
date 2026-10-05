@@ -3,27 +3,27 @@ import { initializeIncidentCommandCentre, startIncidentCommandClock } from './in
 import { initializeIncidentReplayTheatre } from './incident-replay-theatre';
 import {
     Activity, ArrowRight, Badge, BadgeCheck, Bell, BellRing, Building2, CalendarX,
-    ChartNoAxesColumn, ChevronLeft, ChevronRight, CircleCheck, CircleCheckBig,
+    ChartNoAxesColumn, ChevronLeft, ChevronRight, CircleCheck, CircleCheckBig, CircleDashed,
     CircleUserRound, Cloud, ContactRound, Download, EllipsisVertical, Eye, EyeOff,
     Flame, FlaskConical, Focus, History, KeyRound, LayoutDashboard, Link, ListChecks,
-    LockKeyhole, LogOut, Mail, Map, MapPin, Maximize2, Menu, Monitor, Package, PackageSearch,
+    LockKeyhole, LogOut, Mail, Map, MapPin, Maximize2, Menu, Milestone, Monitor, Package, PackageSearch,
     PanelsTopLeft, Pause, Pencil, Play, PlugZap, Plus, Radio, RadioTower, RefreshCw, RotateCcw, RotateCw, Save, Search,
     Send, Settings, Settings2, Sheet, ShieldCheck, Signal, Siren, SlidersHorizontal, Smartphone,
     ScanLine, SkipBack, SkipForward, Tags, Thermometer, Timer, Trash2, TriangleAlert, Upload, UserCheck, UsersRound, Webhook,
-    Waypoints, WifiOff, X, createIcons,
+    Users, Waypoints, WifiOff, X, createIcons,
 } from 'lucide';
 
 const icons = {
     Activity, ArrowRight, Badge, BadgeCheck, Bell, BellRing, Building2, CalendarX,
-    ChartNoAxesColumn, ChevronLeft, ChevronRight, CircleCheck, CircleCheckBig,
+    ChartNoAxesColumn, ChevronLeft, ChevronRight, CircleCheck, CircleCheckBig, CircleDashed,
     CircleUserRound, Cloud, ContactRound, Download, EllipsisVertical, Eye, EyeOff,
     Flame, FlaskConical, Focus, History, KeyRound, LayoutDashboard, Link, ListChecks,
-    LockKeyhole, LogOut, Mail, Map, MapPin, Maximize2, Menu, Monitor, Package, PackageSearch,
+    LockKeyhole, LogOut, Mail, Map, MapPin, Maximize2, Menu, Milestone, Monitor, Package, PackageSearch,
     PanelsTopLeft, Password: KeyRound, Pause, Pencil, Play, PlugZap, Plus, RadioTower, RefreshCw,
     Radio, RotateCcw, RotateCw, Save, Search,
     Send, Settings, Settings2, Sheet, ShieldCheck, Signal, Siren, SlidersHorizontal, Smartphone,
     ScanLine, SkipBack, SkipForward, Tags, Thermometer, Timer, Trash2, TriangleAlert, Upload, UserCheck, UsersRound, Webhook,
-    Waypoints, WifiOff, X,
+    Users, Waypoints, WifiOff, X,
 };
 
 const refreshIcons = () => createIcons({ icons });
