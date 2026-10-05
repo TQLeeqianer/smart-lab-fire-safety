@@ -7,6 +7,7 @@ use App\Models\FloorPlan;
 use App\Models\SafetyDrill;
 use App\Models\SafetyDrillTask;
 use App\Models\SensorNode;
+use App\Models\SystemSetting;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -20,6 +21,7 @@ class SafetyDrillService
         private readonly TwinReadinessService $readiness,
         private readonly ActivityLogger $activityLogger,
         private readonly DemoSimulationService $simulator,
+        private readonly SafetyDrillScoreService $score,
     ) {}
 
     /** @param array<string, mixed> $data */
@@ -170,6 +172,11 @@ class SafetyDrillService
                 ])
                 ->all();
             $snapshot = $locked->scenario_snapshot;
+            $profile = SystemSetting::settingValue('safety_drill_training_profile', [
+                'version' => 1,
+                'acknowledgement_target_seconds' => 60,
+                'response_start_target_seconds' => 120,
+            ]);
             $snapshot['drill_reference'] = $locked->reference;
             $snapshot['floor_plan'] = [
                 'id' => $plan->id,
@@ -183,7 +190,7 @@ class SafetyDrillService
                 'floor_plan_zone_id' => $node->floor_plan_zone_id,
             ];
             $snapshot['assignments'] = $assignments;
-            $locked->update(['scenario_snapshot' => $snapshot]);
+            $locked->update(['scenario_snapshot' => $snapshot, 'training_profile_snapshot' => $profile]);
 
             $alert = $this->simulator->runDrillScenario($locked, $node, $sendTelegram);
             $snapshot['thresholds'] = collect($alert->threshold_snapshot)
@@ -235,12 +242,17 @@ class SafetyDrillService
                 'completed_by' => $actor->id,
                 'completed_at' => now(config('app.operational_timezone')),
             ]);
+            $scorecard = $this->score->calculate($locked->fresh());
+            $locked->update([
+                'scorecard_snapshot' => $scorecard,
+                'demo_rating' => $scorecard['total'],
+            ]);
             $this->activityLogger->record('safety_drill.completed', $locked, [
                 'area_id' => $locked->area_id,
                 'resolution_outcome' => $locked->resolution_outcome,
             ], $actor);
 
-            return $locked->fresh(['tasks']);
+            return $locked->fresh(['tasks', 'taskEvents', 'alertEvent.acknowledgements', 'alertEvent.notifications']);
         });
     }
 

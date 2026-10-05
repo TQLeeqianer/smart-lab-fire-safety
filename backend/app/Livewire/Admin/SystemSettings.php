@@ -1,0 +1,224 @@
+<?php
+
+namespace App\Livewire\Admin;
+
+use App\Models\SystemSetting;
+use App\Models\TelegramBotSetting;
+use App\Services\ActivityLogger;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+use Livewire\Component;
+
+class SystemSettings extends Component
+{
+    public int|float $temperatureThreshold = 45;
+
+    public int $smokeThreshold = 450;
+
+    public bool $flameThreshold = true;
+
+    public int $acknowledgementTargetSeconds = 60;
+
+    public int $responseStartTargetSeconds = 120;
+
+    public string $telegramName = 'Ason';
+
+    public string $telegramDefaultChatId = '';
+
+    public string $telegramBotToken = '';
+
+    public string $geminiApiKey = '';
+
+    public string $telegramConnectionMessage = '';
+
+    public function mount(): void
+    {
+        $thresholds = SystemSetting::settingValue('sensor_thresholds', []);
+        $this->temperatureThreshold = $thresholds['temperature_threshold'] ?? 45;
+        $this->smokeThreshold = $thresholds['smoke_threshold'] ?? 450;
+        $this->flameThreshold = $thresholds['flame_threshold'] ?? true;
+        $trainingProfile = SystemSetting::settingValue('safety_drill_training_profile', []);
+        $this->acknowledgementTargetSeconds = $trainingProfile['acknowledgement_target_seconds'] ?? 60;
+        $this->responseStartTargetSeconds = $trainingProfile['response_start_target_seconds'] ?? 120;
+        $telegram = TelegramBotSetting::query()->active()->latest('id')->first();
+        $this->telegramName = $telegram?->name ?? 'Ason';
+        $this->telegramDefaultChatId = $telegram?->default_chat_id ?? '';
+    }
+
+    public function saveTelegramSettings(ActivityLogger $activityLogger): void
+    {
+        $data = $this->validate([
+            'telegramName' => ['required', 'string', 'max:100'],
+            'telegramDefaultChatId' => ['required', 'string', 'max:100'],
+            'telegramBotToken' => ['nullable', 'string', 'min:10'],
+            'geminiApiKey' => ['nullable', 'string', 'min:10'],
+        ]);
+        $existing = TelegramBotSetting::query()->active()->latest('id')->first();
+        if (! $existing && ($data['telegramBotToken'] === '' || $data['geminiApiKey'] === '')) {
+            $this->addError('telegramBotToken', 'Bot token and Gemini API key are required for the first setup.');
+
+            return;
+        }
+
+        $setting = DB::transaction(function () use ($data, $existing): TelegramBotSetting {
+            TelegramBotSetting::query()
+                ->when($existing, fn ($query) => $query->whereKeyNot($existing->id))
+                ->update(['is_active' => false]);
+            $setting = $existing ?? new TelegramBotSetting;
+            $setting->fill([
+                'name' => $data['telegramName'],
+                'default_chat_id' => $data['telegramDefaultChatId'],
+                'gemini_model' => 'gemini-3.1-pro-preview',
+                'is_active' => true,
+                'updated_by' => auth()->id(),
+            ]);
+            if ($data['telegramBotToken'] !== '') {
+                $setting->bot_token = $data['telegramBotToken'];
+            }
+            if ($data['geminiApiKey'] !== '') {
+                $setting->gemini_api_key = $data['geminiApiKey'];
+            }
+            if (! $setting->webhook_secret) {
+                $setting->webhook_secret = Str::random(64);
+            }
+            $setting->save();
+
+            return $setting;
+        });
+        $activityLogger->record('settings.telegram_bot_updated', $setting, [
+            'name' => $setting->name,
+            'model' => $setting->gemini_model,
+            'bot_token_rotated' => $data['telegramBotToken'] !== '',
+            'gemini_key_rotated' => $data['geminiApiKey'] !== '',
+        ]);
+        $this->telegramBotToken = '';
+        $this->geminiApiKey = '';
+        $this->telegramConnectionMessage = 'Settings saved. Run Test Connection before using this bot.';
+        $this->dispatch('settings-saved');
+    }
+
+    public function testTelegramConnection(ActivityLogger $activityLogger): void
+    {
+        $setting = TelegramBotSetting::query()->active()->latest('id')->first();
+        if (! $setting) {
+            $this->addError('telegramConnection', 'Save the Telegram configuration first.');
+
+            return;
+        }
+
+        try {
+            $response = Http::timeout(8)
+                ->get("https://api.telegram.org/bot{$setting->bot_token}/getMe")
+                ->throw();
+        } catch (\Throwable $exception) {
+            report($exception);
+            $activityLogger->record('settings.telegram_connection_tested', $setting, ['success' => false]);
+            $this->addError('telegramConnection', 'Connection failed. Check the bot token and internet connection.');
+
+            return;
+        }
+        $username = (string) data_get($response->json(), 'result.username', 'Telegram bot');
+        $setting->update(['tested_at' => now()]);
+        $activityLogger->record('settings.telegram_connection_tested', $setting, [
+            'success' => true,
+            'bot_username' => $username,
+        ]);
+        $this->telegramConnectionMessage = "Connected to @{$username}.";
+    }
+
+    public function rotateTelegramWebhookSecret(ActivityLogger $activityLogger): void
+    {
+        $setting = TelegramBotSetting::query()->active()->latest('id')->first();
+        if (! $setting) {
+            $this->addError('telegramConnection', 'Save the Telegram configuration first.');
+
+            return;
+        }
+
+        $setting->update(['webhook_secret' => Str::random(64), 'updated_by' => auth()->id()]);
+        $activityLogger->record('settings.telegram_webhook_secret_rotated', $setting);
+        $this->telegramConnectionMessage = 'Webhook secret rotated. Register the webhook again before receiving commands.';
+    }
+
+    public function registerTelegramWebhook(ActivityLogger $activityLogger): void
+    {
+        $setting = TelegramBotSetting::query()->active()->latest('id')->first();
+        if (! $setting) {
+            $this->addError('telegramConnection', 'Save the Telegram configuration first.');
+
+            return;
+        }
+        $baseUrl = rtrim((string) config('app.url'), '/');
+        if (! str_starts_with($baseUrl, 'https://')) {
+            $this->addError('telegramConnection', 'Telegram requires a publicly reachable HTTPS APP_URL for webhooks.');
+
+            return;
+        }
+
+        $webhookUrl = "{$baseUrl}/api/telegram/webhook/{$setting->id}";
+        try {
+            Http::timeout(8)->post("https://api.telegram.org/bot{$setting->bot_token}/setWebhook", [
+                'url' => $webhookUrl,
+                'secret_token' => $setting->webhook_secret,
+                'allowed_updates' => ['message'],
+            ])->throw();
+        } catch (\Throwable $exception) {
+            report($exception);
+            $this->addError('telegramConnection', 'Webhook registration failed. Check the bot token and public HTTPS URL.');
+
+            return;
+        }
+        $activityLogger->record('settings.telegram_webhook_registered', $setting, [
+            'webhook_host' => parse_url($baseUrl, PHP_URL_HOST),
+        ]);
+        $this->telegramConnectionMessage = 'Telegram AI webhook registered successfully.';
+    }
+
+    public function saveSensorThresholds(ActivityLogger $activityLogger): void
+    {
+        $data = $this->validate([
+            'temperatureThreshold' => ['required', 'numeric', 'gt:0', 'lte:125'],
+            'smokeThreshold' => ['required', 'integer', 'min:0', 'max:4095'],
+            'flameThreshold' => ['required', 'boolean'],
+        ]);
+        $setting = SystemSetting::putValue('sensor_thresholds', [
+            'temperature_threshold' => (float) $data['temperatureThreshold'],
+            'smoke_threshold' => (int) $data['smokeThreshold'],
+            'flame_threshold' => (bool) $data['flameThreshold'],
+        ], updatedBy: auth()->id());
+        $activityLogger->record('settings.sensor_thresholds_updated', $setting);
+        $this->dispatch('settings-saved');
+    }
+
+    public function saveTrainingTargets(ActivityLogger $activityLogger): void
+    {
+        $data = $this->validate([
+            'acknowledgementTargetSeconds' => ['required', 'integer', 'min:1', 'max:3600'],
+            'responseStartTargetSeconds' => ['required', 'integer', 'min:1', 'max:7200'],
+        ]);
+        $current = SystemSetting::settingValue('safety_drill_training_profile', ['version' => 0]);
+        $setting = SystemSetting::putValue('safety_drill_training_profile', [
+            'version' => ((int) ($current['version'] ?? 0)) + 1,
+            'acknowledgement_target_seconds' => (int) $data['acknowledgementTargetSeconds'],
+            'response_start_target_seconds' => (int) $data['responseStartTargetSeconds'],
+        ], updatedBy: auth()->id());
+        $activityLogger->record('settings.safety_drill_training_profile_updated', $setting);
+        $this->dispatch('settings-saved');
+    }
+
+    public function render(): View
+    {
+        $telegram = TelegramBotSetting::query()->active()->latest('id')->first();
+
+        return view('livewire.admin.system-settings', [
+            'telegramConfigured' => $telegram
+                ? (bool) $telegram->bot_token && (bool) $telegram->default_chat_id
+                : (bool) config('services.telegram.bot_token') && (bool) config('services.telegram.chat_id'),
+            'geminiConfigured' => (bool) $telegram?->gemini_api_key,
+            'telegramTestedAt' => $telegram?->tested_at,
+            'deviceKeyConfigured' => (bool) config('services.device.api_key'),
+        ]);
+    }
+}
