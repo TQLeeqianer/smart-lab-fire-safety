@@ -12,10 +12,11 @@ final class IncidentReplayController extends Controller
 {
     public function show(Request $request, AlertEvent $alertEvent, IncidentReplayService $service): JsonResponse
     {
-        $alertEvent->load('sensorNode.area');
+        $alertEvent->load(['sensorNode.area', 'safetyDrill']);
         $area = $alertEvent->sensorNode?->area;
 
         abort_unless($area && $area->status !== 'Inactive', 404);
+        abort_if($alertEvent->safetyDrill && ! $request->user()->hasPermission('drill.view'), 403);
 
         $canManage = $request->user()->hasPermission('settings.manage');
         $plan = $area->floorPlans()

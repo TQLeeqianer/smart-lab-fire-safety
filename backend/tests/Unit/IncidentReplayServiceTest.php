@@ -5,6 +5,9 @@ namespace Tests\Unit;
 use App\Models\AlertEvent;
 use App\Models\Area;
 use App\Models\Asset;
+use App\Models\SafetyDrill;
+use App\Models\SafetyDrillTask;
+use App\Models\SafetyDrillTaskEvent;
 use App\Models\SensorHealthEvent;
 use App\Models\SensorNode;
 use App\Models\User;
@@ -200,6 +203,62 @@ class IncidentReplayServiceTest extends TestCase
         $this->assertSame(
             'Former or unavailable user',
             collect($replay['events'])->firstWhere('type', 'resolution')['payload']['actor'],
+        );
+    }
+
+    public function test_merges_linked_drill_identity_task_events_resolution_and_stored_score(): void
+    {
+        Carbon::setTestNow('2026-10-01 10:10:00');
+        [$area, $plan, , $node] = $this->scenario();
+        $triggeredAt = Carbon::parse('2026-10-01 10:00:00');
+        $alert = AlertEvent::query()->create([
+            'node_id' => $node->id,
+            'alert_type' => 'High Temperature',
+            'severity_level' => 'High',
+            'alert_status' => 'Resolved',
+            'source' => 'simulation',
+            'triggered_at' => $triggeredAt,
+            'resolved_at' => $triggeredAt->copy()->addSeconds(80),
+        ]);
+        $drill = SafetyDrill::factory()->create([
+            'area_id' => $area->id,
+            'floor_plan_id' => $plan->id,
+            'alert_event_id' => $alert->id,
+            'reference' => 'DRL-0042',
+            'status' => SafetyDrill::STATUS_COMPLETED,
+            'source' => SafetyDrill::SOURCE_SIMULATION,
+            'started_at' => $triggeredAt,
+            'completed_at' => $triggeredAt->copy()->addSeconds(75),
+            'resolution_outcome' => 'Scenario contained',
+            'resolution_remarks' => 'Evidence reviewed.',
+            'demo_rating' => 87,
+            'scorecard_snapshot' => ['total' => 87, 'label' => 'Stored score'],
+        ]);
+        $task = SafetyDrillTask::factory()->for($drill, 'drill')->create(['title' => 'Inspect simulated sensor']);
+        foreach ([
+            [SafetyDrillTask::STATUS_ASSIGNED, 5],
+            [SafetyDrillTask::STATUS_IN_PROGRESS, 20],
+            [SafetyDrillTask::STATUS_COMPLETED, 50],
+        ] as [$status, $seconds]) {
+            SafetyDrillTaskEvent::factory()->create([
+                'safety_drill_id' => $drill->id,
+                'safety_drill_task_id' => $task->id,
+                'new_status' => $status,
+                'occurred_at' => $triggeredAt->copy()->addSeconds($seconds),
+            ]);
+        }
+
+        $replay = app(IncidentReplayService::class)->forAlert($area, $plan, $alert->fresh());
+
+        $this->assertSame($alert->id, $replay['alert']['id']);
+        $this->assertSame('ALT-'.str_pad((string) $alert->id, 4, '0', STR_PAD_LEFT), $replay['alert']['reference']);
+        $this->assertSame('DRL-0042', $replay['drill']['reference']);
+        $this->assertSame('simulation', $replay['drill']['source']);
+        $this->assertSame(87, $replay['drill']['scorecard_snapshot']['total']);
+        $this->assertSame('Scenario contained', $replay['drill']['resolution_outcome']);
+        $this->assertSame(
+            ['drill_started', 'trigger', 'task_assigned', 'task_started', 'task_completed', 'drill_completed', 'demo_rating_generated', 'resolution'],
+            array_column($replay['events'], 'type'),
         );
     }
 

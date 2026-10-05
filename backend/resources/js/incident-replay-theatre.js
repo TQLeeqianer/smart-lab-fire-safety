@@ -1,4 +1,4 @@
-import { createIcons, Pause, Play } from 'lucide';
+import { createElement, Pause, Play } from 'lucide';
 
 const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
 const asTime = (value) => {
@@ -84,10 +84,8 @@ export function initializeIncidentReplayTheatre(root = document.querySelector('[
         elements.play.title = playing ? 'Pause' : 'Play';
         const icon = elements.play.querySelector('i, svg');
         if (icon) {
-            const replacement = document.createElement('i');
-            replacement.dataset.lucide = playing ? 'pause' : 'play';
+            const replacement = createElement(playing ? Pause : Play, { 'aria-hidden': 'true' });
             icon.replaceWith(replacement);
-            createIcons({ icons: { Pause, Play }, attrs: { 'aria-hidden': 'true' } });
         }
     };
     const render = () => {

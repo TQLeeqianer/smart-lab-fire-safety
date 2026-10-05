@@ -6,6 +6,7 @@ use App\Models\AlertEvent;
 use App\Models\Area;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\SafetyDrill;
 use App\Models\SensorHealthEvent;
 use App\Models\SensorNode;
 use App\Models\User;
@@ -74,6 +75,31 @@ class IncidentReplayApiTest extends TestCase
         Sanctum::actingAs($this->userWithPermissions(['alert.view', 'settings.manage']));
 
         $this->getJson("/api/alerts/{$alert->id}/replay")->assertNotFound();
+    }
+
+    public function test_linked_drill_replay_requires_drill_view_and_returns_same_identity_without_mutation(): void
+    {
+        [$area, $plan, , $alert] = $this->scenario('Published');
+        $drill = SafetyDrill::factory()->create([
+            'area_id' => $area->id,
+            'floor_plan_id' => $plan->id,
+            'alert_event_id' => $alert->id,
+            'reference' => 'DRL-0099',
+            'scorecard_snapshot' => ['total' => 73],
+            'demo_rating' => 73,
+        ]);
+        Sanctum::actingAs($this->userWithPermissions(['alert.view']));
+        $this->getJson("/api/alerts/{$alert->id}/replay")->assertForbidden();
+
+        Sanctum::actingAs($this->userWithPermissions(['alert.view', 'drill.view']));
+        $before = $this->operationalSnapshot();
+        $this->getJson("/api/alerts/{$alert->id}/replay")
+            ->assertOk()
+            ->assertJsonPath('data.alert.id', $alert->id)
+            ->assertJsonPath('data.drill.id', $drill->id)
+            ->assertJsonPath('data.drill.reference', 'DRL-0099')
+            ->assertJsonPath('data.drill.scorecard_snapshot.total', 73);
+        $this->assertSame($before, $this->operationalSnapshot());
     }
 
     private function scenario(string $planStatus): array
@@ -147,6 +173,9 @@ class IncidentReplayApiTest extends TestCase
             'sensor_health_events',
             'alert_acknowledgements',
             'activity_logs',
+            'safety_drills',
+            'safety_drill_tasks',
+            'safety_drill_task_events',
         ])->mapWithKeys(fn (string $table) => [
             $table => DB::table($table)->orderBy('id')->get()->map(fn ($row) => (array) $row)->all(),
         ])->all();

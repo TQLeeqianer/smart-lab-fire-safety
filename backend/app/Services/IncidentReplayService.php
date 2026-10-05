@@ -8,7 +8,6 @@ use App\Models\Asset;
 use App\Models\FloorPlan;
 use App\Models\SensorHealthEvent;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 final class IncidentReplayService
@@ -19,11 +18,17 @@ final class IncidentReplayService
 
     private const EVENT_PRIORITY = [
         'pre_trigger' => 0,
-        'trigger' => 1,
-        'notification' => 2,
-        'health' => 3,
-        'acknowledgement' => 4,
-        'resolution' => 5,
+        'drill_started' => 1,
+        'trigger' => 2,
+        'notification' => 3,
+        'task_assigned' => 4,
+        'task_started' => 5,
+        'health' => 6,
+        'acknowledgement' => 7,
+        'task_completed' => 8,
+        'drill_completed' => 9,
+        'demo_rating_generated' => 10,
+        'resolution' => 11,
     ];
 
     /** @return array<string, mixed> */
@@ -36,6 +41,8 @@ final class IncidentReplayService
             'acknowledgements.user',
             'resolver',
             'assetSnapshots',
+            'safetyDrill.tasks.assignee',
+            'safetyDrill.taskEvents.task',
         ]);
         abort_unless($alert->sensorNode?->area_id === $area->id, 404);
 
@@ -70,6 +77,7 @@ final class IncidentReplayService
             ->get();
 
         $events = collect();
+        $drill = $alert->safetyDrill;
         if ($preTrigger) {
             $events->push($this->event(
                 'pre-'.$preTrigger['id'],
@@ -78,6 +86,17 @@ final class IncidentReplayService
                 'Pre-trigger evidence',
                 'normal',
                 ['reading' => $preTrigger],
+            ));
+        }
+
+        if ($drill?->started_at) {
+            $events->push($this->event(
+                'drill-started-'.$drill->id,
+                'drill_started',
+                $drill->started_at,
+                'Safety drill started',
+                'critical',
+                ['drill_reference' => $drill->reference, 'scenario' => $drill->scenario],
             ));
         }
 
@@ -142,6 +161,52 @@ final class IncidentReplayService
                     'remarks' => $acknowledgement->remarks,
                 ],
             ));
+        }
+
+        foreach ($drill?->taskEvents ?? collect() as $taskEvent) {
+            $type = match ($taskEvent->new_status) {
+                'Assigned' => 'task_assigned',
+                'In Progress' => 'task_started',
+                'Completed', 'Skipped', 'Unable to Complete' => 'task_completed',
+                default => null,
+            };
+            if (! $type) {
+                continue;
+            }
+            $events->push($this->event(
+                'drill-task-event-'.$taskEvent->id,
+                $type,
+                $taskEvent->occurred_at,
+                $taskEvent->task?->title ?? 'Drill task updated',
+                $type === 'task_completed' ? 'resolved' : 'response',
+                [
+                    'task_id' => $taskEvent->safety_drill_task_id,
+                    'task_code' => $taskEvent->task?->code,
+                    'status' => $taskEvent->new_status,
+                    'note' => $taskEvent->note_snapshot,
+                ],
+            ));
+        }
+
+        if ($drill?->completed_at) {
+            $events->push($this->event(
+                'drill-completed-'.$drill->id,
+                'drill_completed',
+                $drill->completed_at,
+                'Safety drill completed',
+                'resolved',
+                ['outcome' => $drill->resolution_outcome, 'remarks' => $drill->resolution_remarks],
+            ));
+            if ($drill->scorecard_snapshot !== null) {
+                $events->push($this->event(
+                    'demo-rating-'.$drill->id,
+                    'demo_rating_generated',
+                    $drill->completed_at,
+                    'Demo Rating generated',
+                    'resolved',
+                    ['total' => $drill->demo_rating, 'label' => data_get($drill->scorecard_snapshot, 'label')],
+                ));
+            }
         }
 
         if ($alert->resolved_at) {
@@ -209,6 +274,17 @@ final class IncidentReplayService
             'affected_assets' => $affectedAssets,
             'explanation' => $this->explanation($alert),
             'missing_evidence' => $missing,
+            'drill' => $drill ? [
+                'id' => $drill->id,
+                'reference' => $drill->reference,
+                'source' => $drill->source,
+                'scenario' => $drill->scenario,
+                'status' => $drill->status,
+                'resolution_outcome' => $drill->resolution_outcome,
+                'resolution_remarks' => $drill->resolution_remarks,
+                'demo_rating' => $drill->demo_rating,
+                'scorecard_snapshot' => $drill->scorecard_snapshot,
+            ] : null,
         ];
     }
 
@@ -219,6 +295,8 @@ final class IncidentReplayService
             $alert->resolved_at,
             $alert->notifications->map(fn ($item) => $item->sent_at ?? $item->created_at)->filter()->max(),
             $alert->acknowledgements->max('acknowledged_at'),
+            $alert->safetyDrill?->completed_at,
+            $alert->safetyDrill?->taskEvents->max('occurred_at'),
         ])->flatten()->filter()->map(fn ($time) => Carbon::parse($time))->sortDesc()->first() ?? $sampleEnd;
     }
 

@@ -26,7 +26,10 @@ const icons = {
     Users, Waypoints, WifiOff, X,
 };
 
-const refreshIcons = () => createIcons({ icons });
+const refreshIcons = () => {
+    document.querySelectorAll('svg[data-lucide]').forEach((icon) => icon.removeAttribute('data-lucide'));
+    createIcons({ icons });
+};
 
 let iconRefreshQueued = false;
 

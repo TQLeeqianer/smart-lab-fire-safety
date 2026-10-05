@@ -63,9 +63,11 @@ class AreaDigitalTwin extends Component
         if ($replayAlertId !== null) {
             abort_unless($user->hasPermission('alert.view'), 403);
             $alert = AlertEvent::query()
+                ->with('safetyDrill')
                 ->whereIn('node_id', $area->sensorNodes()->select('id'))
                 ->find($replayAlertId);
             abort_unless($alert, 404);
+            abort_if($alert->safetyDrill && ! $user->hasPermission('drill.view'), 403);
 
             $plan = $area->floorPlans()
                 ->when(! $this->canManage, fn ($query) => $query->where('status', 'Published'))

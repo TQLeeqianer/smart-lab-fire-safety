@@ -10,6 +10,7 @@
     $endsAt = \Illuminate\Support\Carbon::parse($replay['window']['ends_at']);
     $duration = max(0, $startsAt->diffInSeconds($endsAt));
     $payload = e(json_encode($replay, JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_HEX_TAG));
+    $replayDrill = $replay['drill'] ?? null;
 @endphp
 
 <div class="cc-root cc-replay-root"
@@ -80,6 +81,15 @@
                 <h3>{{ $replayAlert['type'] }}</h3>
                 <dl><dt>Area</dt><dd>{{ $replayAlert['area_name'] }}</dd><dt>Zone</dt><dd>{{ $replayAlert['zone_name'] ?? 'Not configured' }}</dd><dt>Sensor</dt><dd>{{ $replayAlert['node_code'] ?? 'Unknown' }}</dd><dt>Selected time</dt><dd data-replay-evidence-time>{{ $firstEvent ? \Illuminate\Support\Carbon::parse($firstEvent['occurred_at'])->timezone(config('app.operational_timezone'))->format('H:i:s') : 'Unavailable' }}</dd></dl>
             </section>
+
+            @if($replayDrill)
+            <section class="cc-incident-summary" data-replay-drill-evidence>
+                <div><span>DRILL</span><strong>{{ strtoupper($replayDrill['source']) }}</strong></div>
+                <h3>{{ $replayDrill['reference'] }}</h3>
+                <dl><dt>Status</dt><dd>{{ $replayDrill['status'] }}</dd><dt>Outcome</dt><dd>{{ $replayDrill['resolution_outcome'] ?: 'Unavailable' }}</dd><dt>Demo Rating</dt><dd>{{ $replayDrill['demo_rating'] !== null ? $replayDrill['demo_rating'].' / 100' : 'Unavailable' }}</dd></dl>
+                @if($replayDrill['scorecard_snapshot'])<a class="cc-replay-scorecard-link" href="{{ route('admin.safety-drills.scorecard', $replayDrill['id']) }}"><i data-lucide="badge-check"></i>Open stored Scorecard</a>@endif
+            </section>
+            @endif
 
             <section class="cc-replay-reading" aria-label="Retained sensor reading">
                 <h3>Retained sensor evidence</h3>
