@@ -1,0 +1,43 @@
+.twin-management-forms { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1px; border-block:1px solid #e4e7ec; background:#e4e7ec; }
+.twin-management-form { display:grid; align-content:start; gap:12px; padding:24px; background:#fff; }
+.twin-management-form h3 { margin:0 0 4px; font-size:17px; }
+.twin-management-form label { display:grid; gap:6px; color:#475467; font-size:12px; font-weight:650; }
+.twin-management-form input,.twin-management-form select { width:100%; min-width:0; height:42px; padding:0 11px; border:1px solid #d0d5dd; border-radius:7px; background:#f9fafb; }
+.twin-management-form input[type=file] { height:auto; padding:9px; }
+.twin-management-form small { color:#667085; }
+.area-directory { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; padding:24px; }
+.area-directory article { display:grid; gap:18px; padding:20px; border:1px solid #dfe4ec; border-radius:8px; background:#fff; }
+.area-directory article>header { display:flex; align-items:start; justify-content:space-between; gap:16px; }
+.area-directory h3 { margin:4px 0; font-size:19px; }
+.area-directory p { margin:0; color:#667085; font-size:13px; }
+.area-directory header div>span { color:#0067c5; font-size:11px; font-weight:800; }
+.area-plan-status { padding:5px 8px; border-radius:6px; color:#006b54; background:#e7f8f2; font-size:11px; font-weight:800; }
+.area-directory dl { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:0; }
+.area-directory dl div { padding:10px; border-radius:6px; background:#f7f8fa; }
+.area-directory dt { color:#667085; font-size:10px; text-transform:uppercase; }
+.area-directory dd { margin:4px 0 0; font-size:20px; font-weight:750; }
+.area-card-actions { display:flex; align-items:center; gap:8px; }
+.area-card-actions a { justify-self:start; }
+.area-card-actions button,.controlled-type-list button { display:grid; width:38px; height:38px; place-items:center; border:1px solid #d0d5dd; border-radius:7px; color:#475467; background:#fff; }
+.area-card-actions button:hover,.controlled-type-list button:hover { color:#005eb8; border-color:#84b6eb; background:#f2f8ff; }
+.area-card-actions button:last-child:hover,.controlled-type-list button:last-child:hover { color:#b42318; border-color:#f4aaa4; background:#fff5f4; }
+.area-card-actions svg,.controlled-type-list svg { width:17px; height:17px; }
+.controlled-type-list { display:grid; margin:0 24px 24px; border:1px solid #e4e7ec; border-radius:8px; background:#fff; overflow:hidden; }
+.controlled-type-list>h3 { margin:0; padding:16px 18px; border-bottom:1px solid #e4e7ec; font-size:15px; }
+.controlled-type-list>div { display:grid; grid-template-columns:minmax(0,1fr) 38px 38px; align-items:center; gap:8px; padding:11px 14px 11px 18px; border-bottom:1px solid #eef0f3; }
+.controlled-type-list>div:last-child { border-bottom:0; }
+.controlled-type-list span { display:grid; gap:3px; }
+.controlled-type-list small { color:#667085; }
+.twin-area-selector { display:flex; align-items:center; gap:8px; margin-right:auto; color:#667085; font-size:12px; font-weight:700; }
+.twin-area-selector select { min-width:180px; height:36px; padding:0 32px 0 10px; border:1px solid #344054; border-radius:6px; color:#e6f7ff; background:#161f2d; }
+.twin-zone-row { display:grid; grid-template-columns:minmax(0,1fr) 92px 34px 34px; gap:6px; align-items:center; }
+.twin-zone-row input,.twin-zone-row select { min-width:0; height:34px; padding:0 8px; border:1px solid #344054; border-radius:5px; color:#e6f7ff; background:#121a27; }
+.twin-zone-row button { display:grid; width:34px; height:34px; place-items:center; padding:0; }
+.twin-zone-row svg { width:15px; height:15px; }
+.builder-map.twin-builder-stage { min-height:520px; contain:layout paint; }
+.builder-map.twin-builder-stage>img { min-height:520px; }
+.twin-reveal-layer { opacity:0; transition:opacity 180ms ease; }
+.twin-reveal-layer.is-revealed { opacity:1; }
+@media (prefers-reduced-motion:reduce) { .twin-reveal-layer { opacity:1; transition:none; } }
+@media (max-width:1000px) { .twin-management-forms { grid-template-columns:1fr; }.area-directory { grid-template-columns:1fr; } }
+@media (max-width:640px) { .area-directory { padding:16px; }.area-directory article>header { flex-direction:column; }.controlled-type-list { margin:0 16px 16px; }.twin-area-selector span { display:none; }.twin-area-selector select { min-width:130px; max-width:42vw; } }

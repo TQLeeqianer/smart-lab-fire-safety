@@ -10,7 +10,7 @@ import {
     PanelsTopLeft, Pause, Pencil, Play, PlugZap, Plus, Radio, RadioTower, RefreshCw, RotateCcw, RotateCw, Save, Search,
     Send, Settings, Settings2, Sheet, ShieldCheck, Signal, Siren, SlidersHorizontal, Smartphone,
     ScanLine, SkipBack, SkipForward, Tags, Thermometer, Timer, Trash2, TriangleAlert, Upload, UserCheck, UsersRound, Webhook,
-    WifiOff, X, createIcons,
+    Waypoints, WifiOff, X, createIcons,
 } from 'lucide';
 
 const icons = {
@@ -23,7 +23,7 @@ const icons = {
     Radio, RotateCcw, RotateCw, Save, Search,
     Send, Settings, Settings2, Sheet, ShieldCheck, Signal, Siren, SlidersHorizontal, Smartphone,
     ScanLine, SkipBack, SkipForward, Tags, Thermometer, Timer, Trash2, TriangleAlert, Upload, UserCheck, UsersRound, Webhook,
-    WifiOff, X,
+    Waypoints, WifiOff, X,
 };
 
 const refreshIcons = () => createIcons({ icons });
@@ -54,12 +54,39 @@ const initializeSidebarToggle = () => {
     });
 };
 
+const twinRevealTimers = new WeakMap();
+
+const initializeTwinBuilderReveal = (scope = document) => {
+    scope.querySelectorAll('[data-twin-reveal-root]').forEach((stage) => {
+        const layers = [...stage.querySelectorAll('[data-twin-reveal]')];
+        if (stage.dataset.revealComplete === 'true' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            layers.forEach((layer) => layer.classList.add('is-revealed'));
+            stage.dataset.revealComplete = 'true';
+            return;
+        }
+        if (stage.dataset.revealInitialized === 'true') return;
+
+        stage.dataset.revealInitialized = 'true';
+        const order = ['plan', 'zones', 'sensors', 'assets'];
+        const timers = order.map((name, index) => window.setTimeout(() => {
+            stage.querySelectorAll(`[data-twin-reveal="${name}"]`).forEach((layer) => layer.classList.add('is-revealed'));
+        }, 80 + (index * 160)));
+        timers.push(window.setTimeout(() => {
+            timers.forEach((timer) => window.clearTimeout(timer));
+            twinRevealTimers.delete(stage);
+            stage.dataset.revealComplete = 'true';
+        }, 900));
+        twinRevealTimers.set(stage, timers);
+    });
+};
+
 document.addEventListener('DOMContentLoaded', () => {
     refreshIcons();
     initializeSidebarToggle();
     initializeIncidentCommandCentre();
     initializeIncidentReplayTheatre();
     startIncidentCommandClock();
+    initializeTwinBuilderReveal();
 });
 
 document.addEventListener('livewire:navigated', () => {
@@ -67,6 +94,7 @@ document.addEventListener('livewire:navigated', () => {
     initializeSidebarToggle();
     initializeIncidentCommandCentre();
     initializeIncidentReplayTheatre();
+    initializeTwinBuilderReveal();
 });
 
 document.addEventListener('livewire:initialized', () => {
@@ -74,5 +102,6 @@ document.addEventListener('livewire:initialized', () => {
         scheduleIconRefresh();
         initializeIncidentCommandCentre();
         initializeIncidentReplayTheatre();
+        initializeTwinBuilderReveal();
     });
 });

@@ -35,6 +35,36 @@ class AreaTwinBuilderTest extends TestCase
             ->assertSee('Not implemented');
     }
 
+    public function test_builder_markup_has_stable_reveal_layers_and_an_inert_camera_boundary(): void
+    {
+        $area = $this->area('PRESENTATION');
+        $manager = $this->userWithPermissions(['admin.access', 'settings.manage']);
+        $response = $this->actingAs($manager)->get(route('admin.areas.twin.builder', $area))->assertOk();
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $cameraScan = $xpath->query('//*[@data-camera-scan]');
+
+        $this->assertCount(1, $cameraScan);
+        $cameraButton = $cameraScan->item(0);
+        $this->assertTrue($cameraButton->hasAttribute('disabled'));
+        $this->assertSame('true', $cameraButton->getAttribute('aria-disabled'));
+        foreach (['wire:click', 'formaction', 'href', 'data-action'] as $attribute) {
+            $this->assertFalse($cameraButton->hasAttribute($attribute));
+        }
+        $this->assertCount(0, $xpath->query('//input[@capture]'));
+        $response->assertSeeInOrder(['Floor Plan', 'Zones &amp; Exit', 'Sensors', 'Assets', 'Readiness'], false);
+
+        [$readyArea] = $this->readyTwin('REVEAL');
+        Livewire::actingAs($manager)
+            ->test(AreaTwinBuilder::class, ['area' => $readyArea])
+            ->assertSeeHtml('data-twin-reveal-root')
+            ->assertSeeHtml('data-twin-reveal="plan"')
+            ->assertSeeHtml('data-twin-reveal="zones"')
+            ->assertSeeHtml('data-twin-reveal="sensors"')
+            ->assertSeeHtml('data-twin-reveal="assets"');
+    }
+
     public function test_builder_steps_cannot_skip_required_persisted_state(): void
     {
         Storage::fake('public');
