@@ -6,6 +6,7 @@ use App\Models\Area;
 use App\Models\FloorPlan;
 use App\Models\SafetyDrill;
 use App\Models\SafetyDrillTask;
+use App\Models\SensorNode;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -18,6 +19,7 @@ class SafetyDrillService
         private readonly SafetyDrillTemplateService $templates,
         private readonly TwinReadinessService $readiness,
         private readonly ActivityLogger $activityLogger,
+        private readonly DemoSimulationService $simulator,
     ) {}
 
     /** @param array<string, mixed> $data */
@@ -126,6 +128,86 @@ class SafetyDrillService
         });
     }
 
+    public function start(SafetyDrill $drill, User $actor, bool $sendTelegram): SafetyDrill
+    {
+        $this->authorizeManager($actor);
+
+        return DB::transaction(function () use ($drill, $actor, $sendTelegram): SafetyDrill {
+            $locked = SafetyDrill::query()->lockForUpdate()->findOrFail($drill->id);
+            Area::query()->lockForUpdate()->findOrFail($locked->area_id);
+            if ($locked->status !== SafetyDrill::STATUS_READY) {
+                throw ValidationException::withMessages(['status' => 'Only a Ready drill can be started.']);
+            }
+            if (SafetyDrill::query()
+                ->where('area_id', $locked->area_id)
+                ->where('status', SafetyDrill::STATUS_RUNNING)
+                ->whereKeyNot($locked->id)
+                ->exists()) {
+                throw ValidationException::withMessages(['area_id' => 'This area already has a Running drill.']);
+            }
+
+            $plan = $locked->floorPlan;
+            if (! $plan || $plan->status !== 'Published') {
+                throw ValidationException::withMessages(['readiness' => 'The selected floor plan must remain Published.']);
+            }
+            $readiness = $this->readiness->evaluate($locked->area, $plan);
+            if (! $readiness['is_ready']) {
+                throw ValidationException::withMessages([
+                    'readiness' => collect($readiness['checks'])->pluck('message')->all(),
+                ]);
+            }
+
+            $node = $this->targetSensor($locked);
+            $assignments = $locked->tasks()
+                ->with('assignee')
+                ->orderBy('sequence')
+                ->get()
+                ->map(fn (SafetyDrillTask $task): array => [
+                    'task_code' => $task->code,
+                    'user_id' => $task->assigned_to,
+                    'full_name' => $task->assignee?->full_name,
+                    'staff_id' => $task->assignee?->staff_id,
+                ])
+                ->all();
+            $snapshot = $locked->scenario_snapshot;
+            $snapshot['drill_reference'] = $locked->reference;
+            $snapshot['floor_plan'] = [
+                'id' => $plan->id,
+                'name' => $plan->name,
+                'status' => $plan->status,
+            ];
+            $snapshot['target_sensor'] = [
+                'id' => $node->id,
+                'node_code' => $node->node_code,
+                'location' => $node->location,
+                'floor_plan_zone_id' => $node->floor_plan_zone_id,
+            ];
+            $snapshot['assignments'] = $assignments;
+            $locked->update(['scenario_snapshot' => $snapshot]);
+
+            $alert = $this->simulator->runDrillScenario($locked, $node, $sendTelegram);
+            $snapshot['thresholds'] = collect($alert->threshold_snapshot)
+                ->only(['temperature_threshold', 'smoke_threshold', 'flame_threshold'])
+                ->all();
+            $now = now(config('app.operational_timezone'));
+            $locked->update([
+                'scenario_snapshot' => $snapshot,
+                'alert_event_id' => $alert->id,
+                'status' => SafetyDrill::STATUS_RUNNING,
+                'started_by' => $actor->id,
+                'started_at' => $now,
+            ]);
+            $this->activityLogger->record('safety_drill.started', $locked, [
+                'area_id' => $locked->area_id,
+                'drill_reference' => $locked->reference,
+                'alert_event_id' => $alert->id,
+                'send_telegram' => $sendTelegram,
+            ], $actor);
+
+            return $locked->fresh(['area', 'floorPlan', 'alertEvent.triggerReading', 'alertEvent.notifications', 'tasks.assignee']);
+        });
+    }
+
     public function complete(SafetyDrill $drill, string $outcome, string $remarks, User $actor): SafetyDrill
     {
         $this->authorizeManager($actor);
@@ -193,5 +275,22 @@ class SafetyDrillService
     private function authorizeManager(User $actor): void
     {
         abort_unless($actor->hasPermission('drill.manage'), 403);
+    }
+
+    private function targetSensor(SafetyDrill $drill): SensorNode
+    {
+        $sensorId = data_get($drill->scenario_snapshot, 'inputs.sensor_node_id');
+        $query = SensorNode::query()
+            ->where('area_id', $drill->area_id)
+            ->where('node_status', 'Active')
+            ->whereHas('floorPlanZone', fn ($zone) => $zone->where('floor_plan_id', $drill->floor_plan_id));
+        $node = $sensorId ? $query->whereKey($sensorId)->first() : $query->orderBy('id')->first();
+        if (! $node) {
+            throw ValidationException::withMessages([
+                'sensor_node_id' => 'Choose an active positioned sensor from the selected floor plan.',
+            ]);
+        }
+
+        return $node;
     }
 }
