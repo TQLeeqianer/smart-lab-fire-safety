@@ -19,8 +19,8 @@ class DatabaseSeederTest extends TestCase
             'email' => 'admin@smartlab.test',
             'user_status' => 'Active',
         ]);
-        $this->assertDatabaseCount('sensor_nodes', 2);
-        $this->assertDatabaseCount('assets', 3);
+        $this->assertDatabaseCount('sensor_nodes', 3);
+        $this->assertDatabaseCount('assets', 4);
         $this->assertDatabaseCount('alert_events', 1);
         $this->assertDatabaseCount('notification_logs', 1);
         $this->assertSame(1, DB::table('alert_acknowledgements')->count());
