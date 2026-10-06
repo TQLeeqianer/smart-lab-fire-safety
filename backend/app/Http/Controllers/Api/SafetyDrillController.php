@@ -36,8 +36,18 @@ class SafetyDrillController extends Controller
 
     public function show(Request $request, SafetyDrill $safetyDrill): JsonResponse
     {
+        $user = $request->user();
+        $canView = $user->hasPermission('drill.view');
+        $canRespond = $user->hasPermission('drill.respond')
+            && $safetyDrill->tasks()->where('assigned_to', $user->id)->exists();
+        abort_unless($canView || $canRespond, 403);
+
+        $taskScope = fn ($query) => $query
+            ->when(! $canView, fn ($tasks) => $tasks->where('assigned_to', $user->id))
+            ->with(['assignee.role', 'drill']);
+
         return response()->json((new SafetyDrillResource(
-            $safetyDrill->load(['area', 'tasks.assignee.role', 'tasks.drill'])
+            $safetyDrill->load(['area', 'tasks' => $taskScope])
         ))->resolve($request));
     }
 

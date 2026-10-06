@@ -90,6 +90,23 @@ class SafetyDrillApiTest extends TestCase
             ->assertJsonPath('data.0.tasks.0.assigned_to.id', $responder->id);
     }
 
+    public function test_responder_can_open_only_a_drill_assigned_to_them(): void
+    {
+        $responder = $this->userWithPermissions(['drill.respond']);
+        $mine = SafetyDrill::factory()->create(['status' => SafetyDrill::STATUS_RUNNING]);
+        $other = SafetyDrill::factory()->create(['status' => SafetyDrill::STATUS_RUNNING]);
+        SafetyDrillTask::factory()->for($mine, 'drill')->create([
+            'assigned_to' => $responder->id,
+            'status' => SafetyDrillTask::STATUS_ASSIGNED,
+        ]);
+
+        Sanctum::actingAs($responder);
+        $this->getJson("/api/safety-drills/{$mine->id}")
+            ->assertOk()
+            ->assertJsonPath('id', $mine->id);
+        $this->getJson("/api/safety-drills/{$other->id}")->assertForbidden();
+    }
+
     public function test_only_the_active_assignee_can_transition_a_running_drill_task(): void
     {
         $assignee = $this->userWithPermissions(['drill.respond']);

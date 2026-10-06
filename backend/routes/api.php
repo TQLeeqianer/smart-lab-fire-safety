@@ -24,7 +24,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('/logout', [AuthenticationController::class, 'logout']);
     Route::get('/safety-drills', [SafetyDrillController::class, 'index'])->middleware('permission:drill.view');
     Route::get('/safety-drills/assigned', [SafetyDrillController::class, 'assigned'])->middleware('permission:drill.respond');
-    Route::get('/safety-drills/{safetyDrill}', [SafetyDrillController::class, 'show'])->middleware('permission:drill.view');
+    Route::get('/safety-drills/{safetyDrill}', [SafetyDrillController::class, 'show']);
     Route::patch('/safety-drill-tasks/{safetyDrillTask}', [SafetyDrillTaskController::class, 'update'])->middleware('permission:drill.respond');
     Route::middleware('admin')->group(function (): void {
         Route::post('/safety-drills', [SafetyDrillController::class, 'store'])->middleware('permission:drill.manage');
