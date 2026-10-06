@@ -25,6 +25,7 @@ class _SafetyDrillDetailScreenState extends State<SafetyDrillDetailScreen> {
   late final SafetyDrillService _service;
   SafetyDrill? _drill;
   String? _error;
+  bool _offlineCopy = false;
 
   @override
   void initState() {
@@ -36,7 +37,22 @@ class _SafetyDrillDetailScreenState extends State<SafetyDrillDetailScreen> {
   Future<void> _load() async {
     try {
       final drill = await _service.fetchDrill(widget.drillId);
-      if (mounted) setState(() => _drill = drill);
+      if (mounted) {
+        setState(() {
+          _drill = drill;
+          _error = null;
+          _offlineCopy = false;
+        });
+      }
+    } on SafetyDrillOfflineException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        if (_drill == null) {
+          _error = error.message;
+        } else {
+          _offlineCopy = true;
+        }
+      });
     } on SafetyDrillException catch (error) {
       if (mounted) setState(() => _error = error.message);
     }
@@ -47,6 +63,7 @@ class _SafetyDrillDetailScreenState extends State<SafetyDrillDetailScreen> {
     String status, {
     String? note,
   }) async {
+    if (_offlineCopy) return;
     try {
       final updated = await _service.updateTask(task, status, note: note);
       _replaceTask(updated);
@@ -132,62 +149,96 @@ class _SafetyDrillDetailScreenState extends State<SafetyDrillDetailScreen> {
           ? Center(child: Text(_error!))
           : drill == null
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 108),
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        drill.reference,
-                        style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.w800),
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 108),
+                children: [
+                  if (_offlineCopy) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.warning.withValues(alpha: 0.12),
+                        border: Border.all(color: AppColors.warning),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.cloud_off_outlined),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Offline · loaded copy',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    if (drill.isSimulation)
-                      const StatusBadge(
-                        label: 'SIMULATION',
-                        severity: StatusSeverity.warning,
-                      ),
+                    const SizedBox(height: 12),
                   ],
-                ),
-                const SizedBox(height: 8),
-                Text(drill.scenario),
-                const SizedBox(height: 4),
-                Text(
-                  'Alert #${drill.alertEventId ?? 'Unavailable'}',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  drill.areaName,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
-                ),
-                const SizedBox(height: 20),
-                for (final task in drill.tasks)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _TaskPanel(
-                      task: task,
-                      onTransition: (status) =>
-                          status == 'Skipped' || status == 'Unable to Complete'
-                          ? _requestNote(task, status)
-                          : _transition(task, status),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          drill.reference,
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      if (drill.isSimulation)
+                        const StatusBadge(
+                          label: 'SIMULATION',
+                          severity: StatusSeverity.warning,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(drill.scenario),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Alert #${drill.alertEventId ?? 'Unavailable'}',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-              ],
+                  const SizedBox(height: 4),
+                  Text(
+                    drill.areaName,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  for (final task in drill.tasks)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _TaskPanel(
+                        task: task,
+                        interactionsEnabled: !_offlineCopy,
+                        onTransition: (status) =>
+                            status == 'Skipped' ||
+                                status == 'Unable to Complete'
+                            ? _requestNote(task, status)
+                            : _transition(task, status),
+                      ),
+                    ),
+                ],
+              ),
             ),
     );
   }
 }
 
 class _TaskPanel extends StatelessWidget {
-  const _TaskPanel({required this.task, required this.onTransition});
+  const _TaskPanel({
+    required this.task,
+    required this.interactionsEnabled,
+    required this.onTransition,
+  });
   final SafetyDrillTask task;
+  final bool interactionsEnabled;
   final ValueChanged<String> onTransition;
 
   @override
@@ -228,7 +279,9 @@ class _TaskPanel extends StatelessWidget {
             children: [
               for (final transition in task.permittedTransitions)
                 OutlinedButton(
-                  onPressed: () => onTransition(transition),
+                  onPressed: interactionsEnabled
+                      ? () => onTransition(transition)
+                      : null,
                   child: Text(_label(transition)),
                 ),
             ],

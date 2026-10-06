@@ -15,6 +15,11 @@ class SafetyDrillConflictException extends SafetyDrillException {
   final SafetyDrillTask currentTask;
 }
 
+class SafetyDrillOfflineException extends SafetyDrillException {
+  const SafetyDrillOfflineException()
+    : super('Offline. The loaded copy remains available.');
+}
+
 abstract class SafetyDrillService {
   Future<List<SafetyDrill>> fetchAssignedDrills();
   Future<SafetyDrill> fetchDrill(int id);
@@ -43,7 +48,8 @@ class LaravelSafetyDrillService implements SafetyDrillService {
       return (response.data?['data'] as List<dynamic>? ?? const [])
           .map((item) => SafetyDrill.fromJson(item as Map<String, dynamic>))
           .toList();
-    } on DioException {
+    } on DioException catch (error) {
+      if (_isOffline(error)) throw const SafetyDrillOfflineException();
       throw const SafetyDrillException(
         'Unable to load drills. Check your connection and try again.',
       );
@@ -63,7 +69,8 @@ class LaravelSafetyDrillService implements SafetyDrillService {
       return SafetyDrill.fromJson(response.data!);
     } on SafetyDrillException {
       rethrow;
-    } on DioException {
+    } on DioException catch (error) {
+      if (_isOffline(error)) throw const SafetyDrillOfflineException();
       throw const SafetyDrillException(
         'Unable to load this drill. Check your connection and try again.',
       );
@@ -95,6 +102,7 @@ class LaravelSafetyDrillService implements SafetyDrillService {
           SafetyDrillTask.fromJson(data['task'] as Map<String, dynamic>),
         );
       }
+      if (_isOffline(error)) throw const SafetyDrillOfflineException();
       throw const SafetyDrillException('Unable to update this task.');
     }
   }
@@ -104,4 +112,11 @@ class LaravelSafetyDrillService implements SafetyDrillService {
     if (token == null) throw const SafetyDrillException('Please log in again.');
     return Options(headers: {'Authorization': 'Bearer $token'});
   }
+
+  bool _isOffline(DioException error) => const {
+    DioExceptionType.connectionError,
+    DioExceptionType.connectionTimeout,
+    DioExceptionType.receiveTimeout,
+    DioExceptionType.sendTimeout,
+  }.contains(error.type);
 }

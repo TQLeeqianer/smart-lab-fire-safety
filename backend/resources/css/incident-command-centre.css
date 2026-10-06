@@ -18,6 +18,7 @@
 .cc-root,.cc-root * { box-sizing:border-box; }
 .cc-root { width:min(100%,1920px); min-height:100vh; margin:0 auto; padding:14px; color:var(--cc-text); background:var(--cc-base); }
 .cc-root button,.cc-root select { font:inherit; }
+.cc-offline-copy { position:sticky; top:0; z-index:40; display:flex; min-height:42px; align-items:center; justify-content:center; gap:9px; margin-bottom:8px; padding:8px 14px; color:#fff3ce; border:1px solid #9a6b11; border-radius:5px; background:#3b2b0d; }.cc-offline-copy[hidden] { display:none; }.cc-offline-copy svg { width:17px; }.cc-offline-copy span { color:#e6d6aa; font-size:12px; }
 .cc-root button,.cc-root a,.cc-root select { outline-offset:3px; }
 .cc-visually-hidden { position:absolute !important; width:1px !important; height:1px !important; padding:0 !important; overflow:hidden !important; clip:rect(0,0,0,0) !important; white-space:nowrap !important; border:0 !important; }
 .cc-root button:focus-visible,.cc-root a:focus-visible,.cc-root select:focus-visible,.cc-zone:focus-visible { outline:2px solid #fff; }

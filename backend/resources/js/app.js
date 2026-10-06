@@ -59,6 +59,22 @@ const initializeSidebarToggle = () => {
 
 const twinRevealTimers = new WeakMap();
 
+const updateCommandConnectivity = () => {
+    document.querySelectorAll('[data-command-centre]').forEach((root) => {
+        const offline = !navigator.onLine;
+        root.dataset.connectivity = offline ? 'offline' : 'online';
+        const banner = root.querySelector('[data-command-offline]');
+        if (banner) banner.hidden = !offline;
+        root.querySelectorAll('[data-online-mutation]').forEach((control) => {
+            control.disabled = offline;
+            control.setAttribute('aria-disabled', String(offline));
+        });
+    });
+};
+
+window.addEventListener('online', updateCommandConnectivity);
+window.addEventListener('offline', updateCommandConnectivity);
+
 const initializeTwinBuilderReveal = (scope = document) => {
     scope.querySelectorAll('[data-twin-reveal-root]').forEach((stage) => {
         const layers = [...stage.querySelectorAll('[data-twin-reveal]')];
@@ -90,6 +106,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initializeIncidentReplayTheatre();
     startIncidentCommandClock();
     initializeTwinBuilderReveal();
+    updateCommandConnectivity();
 });
 
 document.addEventListener('livewire:navigated', () => {
@@ -98,6 +115,7 @@ document.addEventListener('livewire:navigated', () => {
     initializeIncidentCommandCentre();
     initializeIncidentReplayTheatre();
     initializeTwinBuilderReveal();
+    updateCommandConnectivity();
 });
 
 document.addEventListener('livewire:initialized', () => {
@@ -106,5 +124,6 @@ document.addEventListener('livewire:initialized', () => {
         initializeIncidentCommandCentre();
         initializeIncidentReplayTheatre();
         initializeTwinBuilderReveal();
+        updateCommandConnectivity();
     });
 });

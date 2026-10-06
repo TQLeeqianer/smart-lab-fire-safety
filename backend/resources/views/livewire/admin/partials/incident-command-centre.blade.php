@@ -14,6 +14,7 @@
 @endphp
 
 <div class="cc-root" data-command-centre data-command-state="{{ $commandState }}" data-incident-id="{{ $presentation['incident_id'] ?? '' }}" wire:poll.5s>
+    <div class="cc-offline-copy" data-command-offline hidden role="status"><i data-lucide="wifi-off"></i><strong>Offline · loaded copy</strong><span>Evidence remains readable. Online actions are disabled.</span></div>
     <header class="cc-topbar">
         <div class="cc-brand">
             <span class="cc-brand-mark" aria-hidden="true">S</span>
@@ -133,7 +134,7 @@
                     <div class="cc-response-command">
                         <a href="{{ route('admin.areas.twin', $area).'?presentation=1&replay='.$presentationAlert->id }}"><i data-lucide="history"></i>Replay incident</a>
                         @if($canAcknowledge && $presentationAlert->alert_status === 'New')
-                            <button type="button" wire:click="acknowledgeIncident({{ $presentationAlert->id }})" wire:loading.attr="disabled" wire:target="acknowledgeIncident"><i data-lucide="siren"></i>Acknowledge incident</button>
+                            <button type="button" data-online-mutation wire:click="acknowledgeIncident({{ $presentationAlert->id }})" wire:loading.attr="disabled" wire:target="acknowledgeIncident"><i data-lucide="siren"></i>Acknowledge incident</button>
                         @elseif($presentationAlert->alert_status === 'Acknowledged')
                             <a href="{{ route('admin.alerts') }}"><i data-lucide="timer"></i>Open response workspace</a>
                             @if($latestAck)<small>Handled by {{ $latestAck->user?->full_name ?? 'Duty personnel' }}</small>@endif
