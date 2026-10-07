@@ -15,6 +15,7 @@ class FloorPlanZoneController extends Controller
     public function store(Request $request, FloorPlan $floorPlan, ActivityLogger $activityLogger): JsonResponse
     {
         $data = $request->validate($this->rules($floorPlan));
+        $data['zone_type'] ??= FloorPlanZone::TYPE_OPERATIONAL;
 
         $zone = $floorPlan->zones()->create($data);
         $activityLogger->record('floor_plan_zone.created', $zone, ['area_id' => $floorPlan->area_id, 'floor_plan_id' => $floorPlan->id, 'after' => $zone->only(['name', 'zone_type', 'baseline_risk_level', 'sensor_node_id', 'polygon'])]);
@@ -50,7 +51,7 @@ class FloorPlanZoneController extends Controller
 
         return [
             'name' => [$required, 'required', 'string', 'max:255'],
-            'zone_type' => [$required, 'required', Rule::in([FloorPlanZone::TYPE_OPERATIONAL, FloorPlanZone::TYPE_HAZARD, FloorPlanZone::TYPE_EXIT])],
+            'zone_type' => ['sometimes', 'required', Rule::in([FloorPlanZone::TYPE_OPERATIONAL, FloorPlanZone::TYPE_HAZARD, FloorPlanZone::TYPE_EXIT])],
             'sensor_node_id' => ['nullable', 'integer', Rule::exists('sensor_nodes', 'id')->where('area_id', $floorPlan->area_id)],
             'baseline_risk_level' => [$partial ? 'sometimes' : 'nullable', 'in:Low,Medium,High,Critical'],
             'polygon' => [$required, 'required', 'array', 'min:3'],

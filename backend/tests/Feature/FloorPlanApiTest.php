@@ -43,6 +43,19 @@ class FloorPlanApiTest extends TestCase
             ->assertJsonPath('status', 'Ready');
     }
 
+    public function test_legacy_zone_creation_defaults_to_operational_when_type_is_omitted(): void
+    {
+        Sanctum::actingAs($this->manager());
+        $area = Area::query()->create(['code' => 'LAB-LEGACY', 'name' => 'Legacy Laboratory', 'area_type' => 'Laboratory']);
+        $plan = $area->floorPlans()->create(['name' => 'Legacy Plan', 'location' => $area->name, 'scan_source' => 'manual']);
+
+        $this->postJson("/api/floor-plans/{$plan->id}/zones", [
+            'name' => 'Legacy Zone',
+            'polygon' => [[0, 0], [1, 0], [1, 1]],
+        ])->assertCreated()
+            ->assertJsonPath('zone_type', FloorPlanZone::TYPE_OPERATIONAL);
+    }
+
     public function test_replacing_plan_image_requires_confirmation_deletes_old_file_and_is_audited(): void
     {
         Storage::fake('public');

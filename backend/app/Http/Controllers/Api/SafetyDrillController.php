@@ -84,6 +84,14 @@ class SafetyDrillController extends Controller
         return response()->json((new SafetyDrillResource($drill->load(['area', 'tasks.assignee.role', 'tasks.drill'])))->resolve($request));
     }
 
+    public function start(Request $request, SafetyDrill $safetyDrill, SafetyDrillService $service): JsonResponse
+    {
+        $data = $request->validate(['send_telegram' => ['sometimes', 'boolean']]);
+        $drill = $service->start($safetyDrill, $request->user(), (bool) ($data['send_telegram'] ?? false));
+
+        return response()->json((new SafetyDrillResource($drill->load(['area', 'tasks.assignee.role', 'tasks.drill'])))->resolve($request));
+    }
+
     public function complete(Request $request, SafetyDrill $safetyDrill, SafetyDrillService $service): JsonResponse
     {
         $data = $request->validate([

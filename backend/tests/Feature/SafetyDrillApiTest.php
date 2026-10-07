@@ -9,9 +9,11 @@ use App\Models\Role;
 use App\Models\SafetyDrill;
 use App\Models\SafetyDrillTask;
 use App\Models\User;
+use App\Services\SafetyDrillService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
+use Mockery;
 use Tests\TestCase;
 
 class SafetyDrillApiTest extends TestCase
@@ -58,6 +60,34 @@ class SafetyDrillApiTest extends TestCase
             ->assertJsonValidationErrors('floor_plan_id');
 
         $this->assertDatabaseCount('safety_drills', 0);
+    }
+
+    public function test_only_a_manager_can_start_a_drill_through_the_api(): void
+    {
+        $drill = SafetyDrill::factory()->create(['status' => SafetyDrill::STATUS_READY]);
+
+        Sanctum::actingAs($this->userWithPermissions(['admin.access']));
+        $this->postJson("/api/safety-drills/{$drill->id}/start", ['send_telegram' => true])
+            ->assertForbidden();
+
+        $manager = $this->userWithPermissions(['admin.access', 'drill.manage']);
+        $service = Mockery::mock(SafetyDrillService::class);
+        $service->shouldReceive('start')
+            ->once()
+            ->withArgs(fn (SafetyDrill $received, User $actor, bool $sendTelegram): bool => $received->is($drill)
+                && $actor->is($manager)
+                && $sendTelegram)
+            ->andReturnUsing(function (SafetyDrill $received): SafetyDrill {
+                $received->update(['status' => SafetyDrill::STATUS_RUNNING, 'started_at' => now()]);
+
+                return $received->fresh();
+            });
+        $this->app->instance(SafetyDrillService::class, $service);
+
+        Sanctum::actingAs($manager);
+        $this->postJson("/api/safety-drills/{$drill->id}/start", ['send_telegram' => true])
+            ->assertOk()
+            ->assertJsonPath('status', SafetyDrill::STATUS_RUNNING);
     }
 
     public function test_assigned_endpoint_returns_only_the_current_users_tasks_without_cross_area_leakage(): void
