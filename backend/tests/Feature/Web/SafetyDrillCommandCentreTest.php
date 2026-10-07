@@ -78,6 +78,15 @@ class SafetyDrillCommandCentreTest extends TestCase
             ->assertDontSee('data-drill-mission-rail', false);
     }
 
+    public function test_command_centre_probes_laravel_reachability_before_enabling_mutations(): void
+    {
+        $script = file_get_contents(resource_path('js/app.js'));
+
+        $this->assertStringContainsString("fetch('/up'", $script);
+        $this->assertStringContainsString('commandServerReachable', $script);
+        $this->assertStringContainsString('startCommandConnectivityMonitor', $script);
+    }
+
     /** @return array{User, Area, SafetyDrill, User} */
     private function scenario(string $suffix = 'MAIN'): array
     {

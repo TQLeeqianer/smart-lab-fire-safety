@@ -133,6 +133,17 @@ class SafetyDrillStartTest extends TestCase
         $this->assertDatabaseCount('alert_events', 1);
     }
 
+    public function test_start_rejects_a_responder_who_became_inactive_after_readiness(): void
+    {
+        [$drill, $actor] = $this->readyDrill(SafetyDrill::SCENARIO_HIGH_SMOKE, 'INACTIVE');
+        $drill->tasks()->firstOrFail()->assignee->update(['user_status' => 'Inactive']);
+
+        $this->expectValidationError('tasks', fn () => app(SafetyDrillService::class)->start($drill, $actor, false));
+
+        $this->assertSame(SafetyDrill::STATUS_READY, $drill->fresh()->status);
+        $this->assertDatabaseCount('alert_events', 0);
+    }
+
     public function test_start_rolls_back_when_simulation_alert_creation_fails(): void
     {
         [$drill, $actor] = $this->readyDrill(SafetyDrill::SCENARIO_FLAME_DETECTED, 'ROLL');

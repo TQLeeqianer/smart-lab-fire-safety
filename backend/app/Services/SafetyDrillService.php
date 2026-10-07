@@ -113,15 +113,7 @@ class SafetyDrillService
                 ]);
             }
 
-            $requiredTasks = $locked->tasks()->where('required', true)->with('assignee.role.permissions')->get();
-            $invalidTasks = $requiredTasks->filter(fn (SafetyDrillTask $task): bool => ! $task->assignee
-                || $task->assignee->user_status !== 'Active'
-                || ! $task->assignee->hasPermission('drill.respond'));
-            if ($invalidTasks->isNotEmpty()) {
-                throw ValidationException::withMessages([
-                    'tasks' => 'Every required task needs an active responder with drill response permission.',
-                ]);
-            }
+            $this->ensureRequiredRespondersAreActive($locked);
 
             $locked->update(['status' => SafetyDrill::STATUS_READY]);
             $this->activityLogger->record('safety_drill.ready', $locked, ['area_id' => $locked->area_id], $actor);
@@ -158,6 +150,7 @@ class SafetyDrillService
                     'readiness' => collect($readiness['checks'])->pluck('message')->all(),
                 ]);
             }
+            $this->ensureRequiredRespondersAreActive($locked);
 
             $node = $this->targetSensor($locked);
             $assignments = $locked->tasks()
@@ -213,6 +206,23 @@ class SafetyDrillService
 
             return $locked->fresh(['area', 'floorPlan', 'alertEvent.triggerReading', 'alertEvent.notifications', 'tasks.assignee']);
         });
+    }
+
+    private function ensureRequiredRespondersAreActive(SafetyDrill $drill): void
+    {
+        $invalidTasks = $drill->tasks()
+            ->where('required', true)
+            ->with('assignee.role.permissions')
+            ->get()
+            ->filter(fn (SafetyDrillTask $task): bool => ! $task->assignee
+                || $task->assignee->user_status !== 'Active'
+                || ! $task->assignee->hasPermission('drill.respond'));
+
+        if ($invalidTasks->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'tasks' => 'Every required task needs an active responder with drill response permission.',
+            ]);
+        }
     }
 
     public function complete(SafetyDrill $drill, string $outcome, string $remarks, User $actor): SafetyDrill

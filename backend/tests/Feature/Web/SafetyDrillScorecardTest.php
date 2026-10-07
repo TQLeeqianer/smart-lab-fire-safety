@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Web;
 
+use App\Models\AlertEvent;
 use App\Models\Area;
 use App\Models\FloorPlan;
 use App\Models\FloorPlanZone;
@@ -91,6 +92,24 @@ class SafetyDrillScorecardTest extends TestCase
                 'response_start_target_seconds' => 120,
             ],
         ]);
+        $node = SensorNode::query()->create([
+            'area_id' => $drill->area_id,
+            'node_code' => 'NODE-SCORECARD',
+            'location' => 'Scorecard Laboratory',
+            'smoke_threshold' => 400,
+            'temperature_threshold' => 45,
+            'flame_threshold' => true,
+            'node_status' => 'Active',
+        ]);
+        $alert = AlertEvent::query()->create([
+            'node_id' => $node->id,
+            'alert_type' => 'High Smoke Level',
+            'severity_level' => 'High',
+            'alert_status' => 'Resolved',
+            'source' => 'simulation',
+            'triggered_at' => now()->subMinutes(2),
+        ]);
+        $drill->update(['alert_event_id' => $alert->id]);
         SafetyDrillTask::factory()->for($drill, 'drill')->create([
             'required' => true,
             'status' => SafetyDrillTask::STATUS_COMPLETED,
@@ -109,6 +128,9 @@ class SafetyDrillScorecardTest extends TestCase
             ->get(route('admin.safety-drills.scorecard', $completed))
             ->assertOk()
             ->assertSee('Demo Rating')
+            ->assertSee($completed->reference)
+            ->assertSee('ALT-'.str_pad((string) $alert->id, 4, '0', STR_PAD_LEFT))
+            ->assertSee('SIMULATION')
             ->assertSee('45 / 100')
             ->assertSee('Training metric — not a safety certification')
             ->assertSee('Alert acknowledgement')

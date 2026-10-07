@@ -58,10 +58,12 @@ const initializeSidebarToggle = () => {
 };
 
 const twinRevealTimers = new WeakMap();
+let commandServerReachable = true;
+let commandConnectivityTimer = null;
 
 const updateCommandConnectivity = () => {
     document.querySelectorAll('[data-command-centre]').forEach((root) => {
-        const offline = !navigator.onLine;
+        const offline = !navigator.onLine || !commandServerReachable;
         root.dataset.connectivity = offline ? 'offline' : 'online';
         const banner = root.querySelector('[data-command-offline]');
         if (banner) banner.hidden = !offline;
@@ -72,7 +74,31 @@ const updateCommandConnectivity = () => {
     });
 };
 
-window.addEventListener('online', updateCommandConnectivity);
+const probeCommandServer = async () => {
+    if (!document.querySelector('[data-command-centre]')) return;
+
+    try {
+        const response = await fetch('/up', { cache: 'no-store', headers: { Accept: 'text/html' } });
+        commandServerReachable = response.ok;
+    } catch {
+        commandServerReachable = false;
+    }
+    updateCommandConnectivity();
+};
+
+const startCommandConnectivityMonitor = () => {
+    if (!document.querySelector('[data-command-centre]')) {
+        if (commandConnectivityTimer) window.clearInterval(commandConnectivityTimer);
+        commandConnectivityTimer = null;
+        return;
+    }
+    if (commandConnectivityTimer) return;
+
+    probeCommandServer();
+    commandConnectivityTimer = window.setInterval(probeCommandServer, 5000);
+};
+
+window.addEventListener('online', probeCommandServer);
 window.addEventListener('offline', updateCommandConnectivity);
 
 const initializeTwinBuilderReveal = (scope = document) => {
@@ -107,6 +133,7 @@ document.addEventListener('DOMContentLoaded', () => {
     startIncidentCommandClock();
     initializeTwinBuilderReveal();
     updateCommandConnectivity();
+    startCommandConnectivityMonitor();
 });
 
 document.addEventListener('livewire:navigated', () => {
@@ -116,6 +143,7 @@ document.addEventListener('livewire:navigated', () => {
     initializeIncidentReplayTheatre();
     initializeTwinBuilderReveal();
     updateCommandConnectivity();
+    startCommandConnectivityMonitor();
 });
 
 document.addEventListener('livewire:initialized', () => {
@@ -125,5 +153,6 @@ document.addEventListener('livewire:initialized', () => {
         initializeIncidentReplayTheatre();
         initializeTwinBuilderReveal();
         updateCommandConnectivity();
+        startCommandConnectivityMonitor();
     });
 });
