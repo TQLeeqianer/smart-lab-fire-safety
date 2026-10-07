@@ -4,41 +4,44 @@ Verified on 2026-10-07 against a fresh, isolated SQLite database. The normal MyS
 
 ## Automated regression
 
-- Laravel: 287 tests passed, 1578 assertions, 14.57 seconds.
+- Laravel: 289 tests passed, 1587 assertions, 23.65 seconds.
 - Vite production build: 1814 modules transformed; CSS and JavaScript bundles emitted successfully.
 - Flutter: 84 tests passed.
 - Flutter static analysis: `No issues found`.
-- Focused compatibility/API regression: 26 tests passed, 231 assertions.
+- Focused start, Scorecard, and Command Centre regression: 17 tests passed, 162 assertions.
 
 ## Real end-to-end flow
 
-The seeded Main Laboratory Twin was published in the browser. High Smoke drill `DRL-0001` created simulation alert `ALT-0002`. A responder acknowledged the alert and moved all five required tasks through the real API. The administrator resolved the alert and completed the drill.
+The seeded Main Laboratory Twin was published in the browser. High Smoke drill `DRL-0002` created simulation alert `ALT-0003`. A responder acknowledged the alert and moved all five required tasks through the real Flutter profile application and Laravel API. The administrator resolved the alert and completed the drill.
 
-The resulting immutable scorecard stored 100/100 with the required dimensions: acknowledgement 25, response start 20, required tasks 35, notification delivery 10, and resolution evidence 10. Command Centre, Flutter, Scorecard, and Replay retained the same `DRL-0001` / `ALT-0002` identity and displayed `SIMULATION`.
+The resulting immutable scorecard stored 100/100 with the required dimensions: acknowledgement 25, response start 20, required tasks 35, notification delivery 10, and resolution evidence 10. Command Centre, Flutter, Scorecard, and Replay retained the same `DRL-0002` / `ALT-0003` identity and displayed `SIMULATION`. The five task workflows and ten successful API transitions are retained without credentials in `final-real-flow-network-evidence.md`.
 
 The remaining scenario mappings were also started and verified:
 
 | Scenario | Drill | Alert | Tasks | Evidence |
 |---|---:|---:|---:|---|
-| High Temperature | DRL-0002 | ALT-0003 | 5 | simulation mapping rendered |
-| Flame Detected | DRL-0003 | ALT-0004 | 5 | simulation mapping rendered |
-| Sensor Offline | DRL-0004 | ALT-0005 | 5 | simulation mapping rendered with unavailable sensor evidence |
+| High Smoke | DRL-0002 | ALT-0003 | 5 completed | real Flutter-to-Laravel transaction, 100-point Scorecard, and Replay |
+| High Temperature | DRL-0004 | ALT-0005 | 5 assigned | `final-high-temperature-1920x1080.png` |
+| Flame Detected | DRL-0005 | ALT-0006 | 5 assigned | `final-flame-detected-1920x1080.png` |
+| Sensor Offline | DRL-0006 | ALT-0007 | 5 assigned | `final-sensor-offline-1920x1080.png` |
 
 ## Browser and mobile evidence
 
 - Builder published state: `final-builder-published-1920x1080.png`.
-- Command Centre: `final-command-centre-1920x1080.png`, `final-command-centre-1440x900.png`, and `final-command-centre-1024x768.png`; no horizontal overflow.
-- Flutter drill detail: `final-flutter-drill-390x844.png`; deterministic widget rendering at the target viewport using the verified `DRL-0001` / `ALT-0002` identity, with readable simulation label, task status, and read-only state.
-- Scorecard: `final-scorecard-1920x1080.png`; 100/100 and all five evidence dimensions visible.
-- Replay: `final-replay-1920x1080.png`; same drill, alert, simulation source, outcome, score, and retained trigger evidence.
+- Command Centre: `final-command-centre-running-1920x1080.png`, `final-command-centre-1440x900.png`, and `final-command-centre-1024x768.png`; no horizontal overflow.
+- Flutter drill detail: `final-flutter-drill-390x844.png`; the real profile build shows `DRL-0002`, Alert #3, the simulation label, and all five completed tasks at the target viewport.
+- Scorecard: `final-scorecard-1920x1080.png`; `DRL-0002`, `ALT-0003`, `SIMULATION`, 100/100, and all five evidence dimensions are visible.
+- Replay: `final-replay-1920x1080.png`; the same drill, alert, simulation source, outcome, score, and retained trigger evidence are visible.
 - Camera boundary: `final-camera-boundary-1920x1080.png`; disabled, labelled Future Enhancement / Not implemented, and produced no scan request.
 - Reduced motion: browser reported reduced motion, zero running animations, stable stage geometry after 600 ms, and no horizontal overflow.
 - Keyboard: focus reached area selection, fullscreen, Exit, zones, sensors, and assets in a usable order.
-- Offline: loaded evidence remained visible, offline status was explicit, and mutation controls were disabled; no offline mutation queue was created.
+- Offline: after Laravel was stopped, the five-second reachability probe changed the Command Centre to `offline`, displayed `Offline · loaded copy`, retained the loaded evidence, and disabled `Acknowledge incident`; see `final-laravel-outage-1920x1080.png`.
 
 ## Video verification
 
-`artifacts/safety-drill-studio/Safety_Drill_Studio_Real_System_Demo.mp4` is a 22-second H.264 video at 1920x1080 and 30 fps. It uses fixed verified implementation captures for Builder, Command Centre, Flutter, Scorecard, and Replay. There is no zoom, pan, camera shake, or design-simulation disclaimer.
+`artifacts/safety-drill-studio/Safety_Drill_Studio_Real_System_Demo.mp4` is a 49.84-second H.264 video at 1920x1080 and 25 fps. It is composed only of native Playwright recordings of the running Laravel portal and Flutter profile application: Builder, live Command Centre, responder sign-in, five task workflows with ten real transitions, immutable 100-point Scorecard, and Replay. The recording uses fixed viewports without zoom, pan, or camera shake.
+
+The raw Playwright trace is intentionally excluded from version control because it contains session and authentication material. The retained network evidence contains only operational timestamps, HTTP methods, endpoint paths, and status codes.
 
 ## Final result
 
