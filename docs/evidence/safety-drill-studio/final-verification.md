@@ -1,10 +1,11 @@
 # Safety Drill Studio Final Verification
 
-Verified on 2026-10-07 against a fresh, isolated SQLite database. The normal MySQL database was not modified.
+Verified on 2026-10-08 against a fresh, isolated SQLite database. The normal MySQL database was not modified.
 
 ## Automated regression
 
-- Laravel: 289 tests passed, 1587 assertions, 23.65 seconds.
+- Clean committed checkout: Laravel 138 tests passed, 845 assertions.
+- Populated application checkout: Laravel 289 tests passed, 1587 assertions, 23.65 seconds.
 - Vite production build: 1814 modules transformed; CSS and JavaScript bundles emitted successfully.
 - Flutter: 84 tests passed.
 - Flutter static analysis: `No issues found`.
