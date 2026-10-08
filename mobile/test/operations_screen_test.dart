@@ -58,17 +58,32 @@ void main() {
     expect(find.text('Sensor nodes'), findsOneWidget);
   });
 
-  for (final permission in ['drill.view', 'drill.respond']) {
-    testWidgets('shows one safety drill row with $permission', (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(home: OperationsScreen(permissions: {permission})),
-      );
-      await tester.pumpAndSettle();
+  testWidgets('hides assigned safety drills for drill.view only', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: OperationsScreen(permissions: {'drill.view'}),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      expect(find.text('Safety Drills'), findsOneWidget);
-      expect(find.textContaining('Builder'), findsNothing);
-    });
-  }
+    expect(find.text('Safety Drills'), findsNothing);
+  });
+
+  testWidgets('shows assigned safety drills for drill.respond', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: OperationsScreen(permissions: {'drill.respond'}),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Safety Drills'), findsOneWidget);
+    expect(find.textContaining('Builder'), findsNothing);
+  });
 
   testWidgets('opens an authenticated permitted safety drill notification', (
     tester,

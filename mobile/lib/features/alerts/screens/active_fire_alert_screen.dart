@@ -56,6 +56,19 @@ class _ActiveFireAlertScreenState extends State<ActiveFireAlertScreen> {
     }
     final alert = _alert!;
     final severity = alert.severityLevel.toUpperCase();
+    final deliveryStatuses = alert.notificationStatuses
+        .map((status) => status.toLowerCase())
+        .toSet();
+    final deliveryLabel = deliveryStatuses.contains('sent')
+        ? 'Delivered'
+        : deliveryStatuses.contains('failed')
+        ? 'Failed'
+        : 'Pending';
+    final deliverySeverity = deliveryLabel == 'Delivered'
+        ? StatusSeverity.success
+        : deliveryLabel == 'Failed'
+        ? StatusSeverity.danger
+        : StatusSeverity.warning;
 
     return Scaffold(
       backgroundColor: const Color(0xFFFFEDEF),
@@ -158,29 +171,29 @@ class _ActiveFireAlertScreenState extends State<ActiveFireAlertScreen> {
                       ),
                     ),
                     const SizedBox(width: 14),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          const Text(
                             'Telegram Broadcast',
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 20,
                             ),
                           ),
-                          SizedBox(height: 4),
-                          Text('Sent to duty personnel'),
+                          const SizedBox(height: 4),
+                          Text(
+                            deliveryLabel == 'Delivered'
+                                ? 'Sent to duty personnel'
+                                : 'No confirmed delivery yet',
+                          ),
                         ],
                       ),
                     ),
                     StatusBadge(
-                      label: alert.notificationStatuses.isEmpty
-                          ? 'Pending'
-                          : 'Delivered',
-                      severity: alert.notificationStatuses.isEmpty
-                          ? StatusSeverity.warning
-                          : StatusSeverity.success,
+                      label: deliveryLabel,
+                      severity: deliverySeverity,
                     ),
                   ],
                 ),

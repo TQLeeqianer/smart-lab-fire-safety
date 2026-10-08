@@ -80,7 +80,7 @@ class SafetyDrillPresentationServiceTest extends TestCase
         $this->assertSame(2, $presentation['unresolved_count']);
         $this->assertSame(['Mandy Chua'], $presentation['responders']);
         $this->assertSame([1, 2, 3, 4, 5], collect($presentation['tasks'])->pluck('sequence')->all());
-        $this->assertSame('Failed', $presentation['delivery']['status']);
+        $this->assertSame('Unavailable', $presentation['delivery']['status']);
         $this->assertNotNull($presentation['delivery']['evidence_id']);
         $this->assertSame('Telegram credentials are unavailable.', $presentation['delivery']['detail']);
     }
@@ -98,6 +98,36 @@ class SafetyDrillPresentationServiceTest extends TestCase
         $this->assertSame('Unavailable', $presentation['delivery']['status']);
         $this->assertNull($presentation['delivery']['evidence_id']);
         $this->assertSame('No delivery evidence was recorded.', $presentation['delivery']['detail']);
+    }
+
+    public function test_pending_delivery_is_unavailable_until_sent_evidence_exists(): void
+    {
+        $drill = SafetyDrill::factory()->create();
+        $node = SensorNode::query()->create([
+            'area_id' => $drill->area_id,
+            'node_code' => 'NODE-PENDING',
+            'location' => 'Pending Lab',
+            'smoke_threshold' => 400,
+            'temperature_threshold' => 45,
+            'flame_threshold' => true,
+            'node_status' => 'Active',
+        ]);
+        $alert = AlertEvent::query()->create([
+            'node_id' => $node->id,
+            'alert_type' => 'High Temperature',
+            'severity_level' => 'High',
+            'alert_status' => 'New',
+            'source' => 'simulation',
+            'triggered_at' => now(),
+        ]);
+        $drill->update(['alert_event_id' => $alert->id]);
+        $notification = $alert->notifications()->create(['message_status' => 'pending']);
+
+        $presentation = app(SafetyDrillPresentationService::class)->forDrill($drill->fresh());
+
+        $this->assertSame('Unavailable', $presentation['delivery']['status']);
+        $this->assertSame($notification->id, $presentation['delivery']['evidence_id']);
+        $this->assertSame('Delivery evidence recorded as Pending.', $presentation['delivery']['detail']);
     }
 
     private function responder(string $name): User

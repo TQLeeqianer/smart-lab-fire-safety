@@ -74,7 +74,7 @@ class _OperationsScreenState extends State<OperationsScreen> {
                 ),
               ],
             ),
-          if (_can('drill.view') || _can('drill.respond'))
+          if (_can('drill.respond'))
             const _OperationsGroup(
               title: 'TRAINING',
               items: [

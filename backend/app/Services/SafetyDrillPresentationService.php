@@ -100,12 +100,15 @@ class SafetyDrillPresentationService
             ?? $notifications->firstWhere('message_status', 'pending')
             ?? $notifications->firstWhere('message_status', 'failed')
             ?? $notifications->sortByDesc('id')->first();
-        $status = ucfirst(strtolower($evidence->message_status));
+        $evidenceStatus = ucfirst(strtolower($evidence->message_status));
+        $status = strtolower($evidence->message_status) === 'sent'
+            ? 'Sent'
+            : 'Unavailable';
 
         return [
             'status' => $status,
             'evidence_id' => $evidence->id,
-            'detail' => $evidence->last_error ?: "Delivery evidence recorded as {$status}.",
+            'detail' => $evidence->last_error ?: "Delivery evidence recorded as {$evidenceStatus}.",
             'recorded_at' => ($evidence->sent_at ?? $evidence->created_at)?->toIso8601String(),
         ];
     }

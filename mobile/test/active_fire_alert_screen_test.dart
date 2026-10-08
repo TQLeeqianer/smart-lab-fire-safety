@@ -18,9 +18,48 @@ void main() {
     expect(find.text('Active incident - high'), findsOneWidget);
     expect(find.text('Temperature'), findsOneWidget);
   });
+
+  for (final status in ['pending', 'failed']) {
+    testWidgets('does not report $status Telegram evidence as delivered', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(900, 1600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ActiveFireAlertScreen(
+            alertService: _FakeAlertService(notificationStatuses: [status]),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Delivered'), findsNothing);
+      expect(find.text(status == 'pending' ? 'Pending' : 'Failed'), findsOneWidget);
+    });
+  }
+
+  testWidgets('reports sent Telegram evidence as delivered', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(900, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActiveFireAlertScreen(
+          alertService: _FakeAlertService(notificationStatuses: const ['sent']),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delivered'), findsOneWidget);
+  });
 }
 
 class _FakeAlertService implements AlertService {
+  _FakeAlertService({this.notificationStatuses = const []});
+
+  final List<String> notificationStatuses;
+
   @override
   Future<AlertEvent> fetchAlert(int alertId) async =>
       (await fetchAlerts()).first;
@@ -34,6 +73,7 @@ class _FakeAlertService implements AlertService {
       severityLevel: 'High',
       alertStatus: 'New',
       triggeredAt: DateTime(2026, 7, 22),
+      notificationStatuses: notificationStatuses,
     ),
   ];
 
