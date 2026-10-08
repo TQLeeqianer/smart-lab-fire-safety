@@ -7,8 +7,8 @@ Verified on 2026-10-08 against a fresh, isolated SQLite database. The normal MyS
 - Clean committed checkout: Laravel 138 tests passed, 845 assertions.
 - Populated application checkout: Laravel 289 tests passed, 1587 assertions, 23.65 seconds.
 - Vite production build: 1814 modules transformed; CSS and JavaScript bundles emitted successfully.
-- Flutter: 84 tests passed.
-- Flutter static analysis: `No issues found`.
+- Clean committed checkout: Flutter 67 tests passed; static analysis reported `No issues found`.
+- Populated application checkout: Flutter 84 tests passed; static analysis reported `No issues found`.
 - Focused start, Scorecard, and Command Centre regression: 17 tests passed, 162 assertions.
 
 ## Real end-to-end flow
