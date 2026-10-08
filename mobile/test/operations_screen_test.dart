@@ -62,22 +62,16 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: OperationsScreen(permissions: {'drill.view'}),
-      ),
+      const MaterialApp(home: OperationsScreen(permissions: {'drill.view'})),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('Safety Drills'), findsNothing);
   });
 
-  testWidgets('shows assigned safety drills for drill.respond', (
-    tester,
-  ) async {
+  testWidgets('shows assigned safety drills for drill.respond', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: OperationsScreen(permissions: {'drill.respond'}),
-      ),
+      const MaterialApp(home: OperationsScreen(permissions: {'drill.respond'})),
     );
     await tester.pumpAndSettle();
 
@@ -127,10 +121,7 @@ void main() {
 
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
     await tester.pump();
-    notifications.recordOpenedData({
-      'type': 'safety_drill',
-      'drill_id': 42,
-    });
+    notifications.recordOpenedData({'type': 'safety_drill', 'drill_id': 42});
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(router.routerDelegate.currentConfiguration.uri.path, '/operations');

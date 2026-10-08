@@ -35,7 +35,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Delivered'), findsNothing);
-      expect(find.text(status == 'pending' ? 'Pending' : 'Failed'), findsOneWidget);
+      expect(
+        find.text(status == 'pending' ? 'Pending' : 'Failed'),
+        findsOneWidget,
+      );
     });
   }
 
