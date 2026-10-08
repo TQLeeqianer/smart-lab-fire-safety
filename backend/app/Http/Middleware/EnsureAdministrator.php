@@ -12,7 +12,11 @@ class EnsureAdministrator
     {
         $user = $request->user();
 
-        if (! $user || $user->role?->role_name !== 'System Administrator') {
+        if (! $user && $request->is('admin/*')) {
+            return redirect()->route('admin.login');
+        }
+
+        if (! $user || $user->user_status !== 'Active' || ! $user->hasPermission('admin.access')) {
             abort(403, 'Administrator access is required.');
         }
 

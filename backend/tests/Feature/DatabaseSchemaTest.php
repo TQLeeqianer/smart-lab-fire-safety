@@ -14,7 +14,7 @@ class DatabaseSchemaTest extends TestCase
     {
         foreach ([
             'roles', 'users', 'duty_rosters', 'sensor_nodes', 'sensor_readings',
-            'assets', 'alert_events', 'alert_acknowledgements', 'notification_logs',
+            'assets', 'alert_events', 'alert_acknowledgements', 'alert_asset_snapshots', 'notification_logs', 'activity_logs',
         ] as $table) {
             $this->assertTrue(Schema::hasTable($table), "Missing {$table} table.");
         }

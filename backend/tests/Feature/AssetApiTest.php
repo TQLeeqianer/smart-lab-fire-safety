@@ -19,10 +19,8 @@ class AssetApiTest extends TestCase
     public function test_an_authenticated_user_can_manage_assets(): void
     {
         Sanctum::actingAs(User::factory()->create(['user_status' => 'Active', 'role_id' => Role::query()->create(['role_name' => 'System Administrator'])->id]));
-        $area = Area::query()->create(['code' => 'LAB-01', 'name' => 'Main Laboratory', 'area_type' => 'Laboratory']);
-        $type = AssetType::query()->create(['name' => 'Laboratory Equipment', 'category' => 'Laboratory Equipment', 'default_risk_level' => 'Low', 'is_active' => true]);
         $node = SensorNode::query()->create([
-            'area_id' => $area->id,
+            'area_id' => $area = Area::query()->create(['code' => 'LAB-01', 'name' => 'Main Laboratory', 'area_type' => 'Laboratory'])->id,
             'node_code' => 'NODE-001',
             'location' => 'Main Laboratory',
             'smoke_threshold' => 450,
@@ -30,10 +28,11 @@ class AssetApiTest extends TestCase
             'flame_threshold' => true,
             'node_status' => 'Active',
         ]);
+        $type = AssetType::query()->create(['name' => 'Laboratory Equipment', 'category' => 'Laboratory Equipment', 'default_risk_level' => 'Low', 'is_active' => true]);
 
         Asset::query()->create([
             'node_id' => $node->id,
-            'area_id' => $area->id,
+            'area_id' => $area,
             'asset_type_id' => $type->id,
             'asset_name' => 'Centrifuge 5810',
             'asset_type' => 'Laboratory Equipment',
@@ -48,7 +47,7 @@ class AssetApiTest extends TestCase
 
         $assetId = $this->postJson('/api/assets', [
             'node_id' => $node->id,
-            'area_id' => $area->id,
+            'area_id' => $area,
             'asset_type_id' => $type->id,
             'asset_name' => 'Acetone Stock',
             'asset_type' => 'Chemical',
@@ -62,7 +61,7 @@ class AssetApiTest extends TestCase
 
         $this->putJson("/api/assets/{$assetId}", [
             'node_id' => $node->id,
-            'area_id' => $area->id,
+            'area_id' => $area,
             'asset_type_id' => $type->id,
             'asset_name' => 'Acetone Stock',
             'asset_type' => 'Chemical',
@@ -77,5 +76,42 @@ class AssetApiTest extends TestCase
             ->assertNoContent();
 
         $this->assertSoftDeleted('assets', ['id' => $assetId]);
+    }
+
+    public function test_asset_api_rejects_cross_area_sensor_and_clears_map_when_area_changes(): void
+    {
+        Sanctum::actingAs(User::factory()->create(['user_status' => 'Active', 'role_id' => Role::query()->create(['role_name' => 'System Administrator'])->id]));
+        $first = Area::query()->create(['code' => 'LAB-01', 'name' => 'First Lab', 'area_type' => 'Laboratory']);
+        $second = Area::query()->create(['code' => 'LAB-02', 'name' => 'Second Lab', 'area_type' => 'Laboratory']);
+        $firstNode = SensorNode::query()->create(['area_id' => $first->id, 'node_code' => 'NODE-1', 'location' => $first->name, 'smoke_threshold' => 400, 'temperature_threshold' => 40, 'flame_threshold' => true, 'node_status' => 'Active']);
+        $secondNode = SensorNode::query()->create(['area_id' => $second->id, 'node_code' => 'NODE-2', 'location' => $second->name, 'smoke_threshold' => 400, 'temperature_threshold' => 40, 'flame_threshold' => true, 'node_status' => 'Active']);
+        $type = AssetType::query()->create(['name' => 'Equipment', 'category' => 'Laboratory Equipment', 'default_risk_level' => 'Low', 'is_active' => true]);
+        $asset = Asset::query()->create(['node_id' => $firstNode->id, 'area_id' => $first->id, 'asset_type_id' => $type->id, 'asset_name' => 'Scope', 'asset_type' => $type->name, 'location' => $first->name, 'estimated_value' => 100, 'asset_status' => 'Active', 'map_x' => .2, 'map_y' => .3]);
+
+        $payload = ['node_id' => $firstNode->id, 'area_id' => $second->id, 'asset_type_id' => $type->id, 'asset_name' => 'Scope', 'estimated_value' => 100, 'asset_status' => 'Active'];
+        $this->putJson("/api/assets/{$asset->id}", $payload)->assertUnprocessable()->assertJsonValidationErrors('node_id');
+
+        $payload['node_id'] = $secondNode->id;
+        $this->putJson("/api/assets/{$asset->id}", $payload)->assertOk();
+        $asset->refresh();
+        $this->assertSame($second->id, $asset->area_id);
+        $this->assertNull($asset->floor_plan_zone_id);
+        $this->assertNull($asset->map_x);
+        $this->assertNull($asset->map_y);
+    }
+
+    public function test_assets_reject_unknown_status_values(): void
+    {
+        $role = Role::query()->create(['role_name' => 'System Administrator']);
+        Sanctum::actingAs(User::factory()->create(['user_status' => 'Active', 'role_id' => $role->id]));
+        $node = SensorNode::query()->create([
+            'node_code' => 'NODE-STATUS', 'location' => 'Lab', 'smoke_threshold' => 400,
+            'temperature_threshold' => 40, 'flame_threshold' => true, 'node_status' => 'Active',
+        ]);
+
+        $this->postJson('/api/assets', [
+            'node_id' => $node->id, 'asset_name' => 'Unknown Status Asset', 'asset_type' => 'Chemical',
+            'location' => 'Lab', 'estimated_value' => 10, 'asset_status' => 'Something Else',
+        ])->assertUnprocessable()->assertJsonValidationErrors('asset_status');
     }
 }

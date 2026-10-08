@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\AlertEvent;
+use App\Models\SensorHealthEvent;
+use App\Models\SensorNode;
+use App\Services\ActivityLogger;
+use App\Services\MaintenanceTicketService;
+use App\Services\TelegramNotificationService;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+
+class DetectStaleSensorNodes extends Command
+{
+    protected $signature = 'safety:detect-stale-nodes';
+
+    protected $description = 'Create an alert for active sensor nodes that have missed heartbeat for sixty seconds.';
+
+    public function handle(TelegramNotificationService $telegram, ActivityLogger $activityLogger, MaintenanceTicketService $maintenanceTickets): int
+    {
+        SensorNode::query()
+            ->where('node_status', 'Active')
+            ->where(function ($query): void {
+                $query->where('last_heartbeat_at', '<', now()->subSeconds(60))
+                    ->orWhere(function ($legacy): void {
+                        $legacy->whereNull('last_heartbeat_at')
+                            ->whereNotNull('last_seen_at')
+                            ->where('last_seen_at', '<', now()->subSeconds(60));
+                    });
+            })
+            ->each(function (SensorNode $node) use ($telegram, $activityLogger, $maintenanceTickets): void {
+                $alert = DB::transaction(function () use ($node, $activityLogger): ?AlertEvent {
+                    $lockedNode = SensorNode::query()->lockForUpdate()->findOrFail($node->id);
+                    $alreadyOpen = AlertEvent::query()
+                        ->where('node_id', $lockedNode->id)
+                        ->where('alert_type', 'Sensor Offline')
+                        ->whereIn('alert_status', ['New', 'Acknowledged'])
+                        ->exists();
+                    if ($alreadyOpen) {
+                        return null;
+                    }
+
+                    $previousStatus = $lockedNode->health_status;
+                    $lockedNode->update(['health_status' => 'Offline']);
+                    $healthEvent = SensorHealthEvent::query()->create([
+                        'node_id' => $lockedNode->id,
+                        'from_status' => $previousStatus,
+                        'to_status' => 'Offline',
+                        'reason' => 'No authenticated heartbeat received for more than 60 seconds.',
+                        'observed_at' => now(),
+                        'context' => [
+                            'last_heartbeat_at' => $lockedNode->last_heartbeat_at?->toIso8601String(),
+                            'last_seen_at' => $lockedNode->last_seen_at?->toIso8601String(),
+                        ],
+                    ]);
+                    $activityLogger->record('sensor_node.health_changed', $healthEvent, ['node_id' => $lockedNode->id]);
+
+                    $alert = AlertEvent::query()->create([
+                        'node_id' => $lockedNode->id,
+                        'alert_type' => 'Sensor Offline',
+                        'severity_level' => 'High',
+                        'alert_status' => 'New',
+                        'triggered_at' => now(),
+                    ]);
+                    $activityLogger->record('sensor_node.offline', $alert, ['last_heartbeat_at' => $lockedNode->last_heartbeat_at]);
+
+                    return $alert;
+                });
+
+                if ($alert) {
+                    $maintenanceTickets->openForOfflineNode($node);
+                    $telegram->send($alert);
+                }
+            });
+
+        return self::SUCCESS;
+    }
+}

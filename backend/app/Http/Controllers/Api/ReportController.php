@@ -4,16 +4,21 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AlertEvent;
-use App\Models\Asset;
+use App\Models\DutyRoster;
+use App\Models\MaintenanceTicket;
+use App\Models\SensorHealthEvent;
 use App\Models\SensorReading;
+use App\Services\AssetStatusService;
 use Dompdf\Dompdf;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
-    public function summary(): JsonResponse
+    public function summary(AssetStatusService $assetStatus): JsonResponse
     {
         $mostFrequentAlertType = AlertEvent::query()
             ->selectRaw('alert_type, count(*) as total')
@@ -25,27 +30,128 @@ class ReportController extends Controller
             'total_alerts' => AlertEvent::query()->count(),
             'open_alerts' => AlertEvent::query()->whereIn('alert_status', ['New', 'Acknowledged'])->count(),
             'most_frequent_alert_type' => $mostFrequentAlertType,
-            'assets_at_risk' => Asset::query()->where('asset_status', 'High Risk')->count(),
+            'assets_at_risk' => $assetStatus->atRiskCount(),
         ]);
     }
 
-    public function excel(): StreamedResponse
+    public function excel(Request $request): StreamedResponse
     {
-        return response()->streamDownload(function (): void {
+        $filters = $this->validatedFilters($request);
+
+        return response()->streamDownload(function () use ($filters): void {
             $output = fopen('php://output', 'w');
             fputcsv($output, ['Node ID', 'Recorded At', 'Temperature', 'Humidity', 'Smoke Level', 'Flame Detected']);
-            SensorReading::query()->orderByDesc('recorded_at')->each(function (SensorReading $reading) use ($output): void {
-                fputcsv($output, [$reading->node_id, $reading->recorded_at, $reading->temperature, $reading->humidity, $reading->smoke_level, $reading->flame_detected ? 'Yes' : 'No']);
+            $this->filteredReadings($filters)->orderByDesc('recorded_at')->each(function (SensorReading $reading) use ($output): void {
+                fputcsv($output, [$reading->node_id, $reading->recorded_at?->timezone(config('app.operational_timezone')), $reading->temperature, $reading->humidity, $reading->smoke_level, $reading->flame_detected ? 'Yes' : 'No']);
             });
             fclose($output);
         }, 'smart-lab-readings.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    public function pdf(): Response
+    public function dutyCsv(Request $request): StreamedResponse
     {
-        $totalAlerts = AlertEvent::query()->count();
-        $openAlerts = AlertEvent::query()->whereIn('alert_status', ['New', 'Acknowledged'])->count();
-        $riskAssets = Asset::query()->where('asset_status', 'High Risk')->count();
+        $data = $request->validate(['date' => ['required', 'date_format:Y-m-d']]);
+        $rosters = DutyRoster::query()
+            ->with(['user', 'substitute', 'attendanceEvents', 'handovers'])
+            ->whereDate('shift_date', $data['date'])
+            ->orderBy('start_time')
+            ->get();
+
+        return response()->streamDownload(function () use ($rosters): void {
+            $output = fopen('php://output', 'w');
+            fputcsv($output, ['Roster ID', 'Date', 'Scheduled Personnel', 'Substitute', 'Start', 'End', 'Attendance', 'Clock In', 'Clock Out', 'Alerts During Shift', 'Maintenance During Shift', 'Handover']);
+            foreach ($rosters as $roster) {
+                $start = Carbon::parse($roster->shift_date->toDateString().' '.$roster->start_time, config('app.operational_timezone'))->utc();
+                $end = Carbon::parse($roster->shift_date->toDateString().' '.$roster->end_time, config('app.operational_timezone'))->utc();
+                fputcsv($output, [
+                    $roster->id,
+                    $roster->shift_date->toDateString(),
+                    $roster->user?->full_name,
+                    $roster->substitute?->full_name,
+                    $roster->start_time,
+                    $roster->end_time,
+                    $roster->attendance_status,
+                    $roster->attendanceEvents->firstWhere('event_type', 'Clock In')?->occurred_at?->timezone(config('app.operational_timezone')),
+                    $roster->attendanceEvents->firstWhere('event_type', 'Clock Out')?->occurred_at?->timezone(config('app.operational_timezone')),
+                    AlertEvent::query()->whereBetween('triggered_at', [$start, $end])->count(),
+                    MaintenanceTicket::query()->whereBetween('created_at', [$start, $end])->count(),
+                    $roster->handovers->pluck('notes')->implode(' | '),
+                ]);
+            }
+            fclose($output);
+        }, 'smart-lab-duty-report-'.$data['date'].'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function dutyPdf(Request $request): Response
+    {
+        $data = $request->validate(['date' => ['required', 'date_format:Y-m-d']]);
+        $rosters = DutyRoster::query()
+            ->with(['user', 'substitute', 'attendanceEvents', 'handovers'])
+            ->whereDate('shift_date', $data['date'])
+            ->orderBy('start_time')
+            ->get();
+        $rows = $rosters->map(function (DutyRoster $roster): string {
+            $clockIn = $roster->attendanceEvents->firstWhere('event_type', 'Clock In')?->occurred_at?->timezone(config('app.operational_timezone'))?->format('H:i:s') ?? '-';
+            $clockOut = $roster->attendanceEvents->firstWhere('event_type', 'Clock Out')?->occurred_at?->timezone(config('app.operational_timezone'))?->format('H:i:s') ?? '-';
+            $handover = e($roster->handovers->pluck('notes')->implode(' | ') ?: '-');
+
+            return '<tr><td>'.e((string) $roster->id).'</td><td>'.e($roster->user?->full_name ?? '-').'</td><td>'.e($roster->substitute?->full_name ?? '-').'</td><td>'.e($roster->start_time.' - '.$roster->end_time).'</td><td>'.e($roster->attendance_status).'</td><td>'.e($clockIn).'</td><td>'.e($clockOut).'</td><td>'.$handover.'</td></tr>';
+        })->implode('');
+        $dompdf = new Dompdf;
+        $dompdf->loadHtml('<style>body{font-family:DejaVu Sans,sans-serif;color:#1f2937}h1{font-size:20px}table{width:100%;border-collapse:collapse;font-size:10px}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left}th{background:#eef2f7}</style><h1>Smart Lab Duty Report</h1><p>Date: '.e($data['date']).'</p><table><thead><tr><th>ID</th><th>Personnel</th><th>Substitute</th><th>Shift</th><th>Attendance</th><th>Clock In</th><th>Clock Out</th><th>Handover</th></tr></thead><tbody>'.$rows.'</tbody></table>');
+        $dompdf->setPaper('A4', 'landscape');
+        $dompdf->render();
+
+        return response($dompdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="smart-lab-duty-report-'.$data['date'].'.pdf"',
+        ]);
+    }
+
+    public function sensorHealthCsv(Request $request): StreamedResponse
+    {
+        $data = $request->validate([
+            'node_id' => ['nullable', 'integer', 'exists:sensor_nodes,id'],
+            'start_date' => ['nullable', 'date_format:Y-m-d'],
+            'end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:start_date'],
+        ]);
+        $events = SensorHealthEvent::query()
+            ->with('node')
+            ->when($data['node_id'] ?? null, fn ($query, $nodeId) => $query->where('node_id', $nodeId))
+            ->when($data['start_date'] ?? null, fn ($query, $date) => $query->where('observed_at', '>=', $this->utcBoundary($date)))
+            ->when($data['end_date'] ?? null, fn ($query, $date) => $query->where('observed_at', '<', $this->utcBoundary($date, true)))
+            ->orderByDesc('observed_at')
+            ->get();
+
+        return response()->streamDownload(function () use ($events): void {
+            $output = fopen('php://output', 'w');
+            fputcsv($output, ['Event ID', 'Node Code', 'Location', 'From Status', 'To Status', 'Reason', 'Observed At', 'Context']);
+            foreach ($events as $event) {
+                fputcsv($output, [
+                    $event->id,
+                    $event->node?->node_code,
+                    $event->node?->location,
+                    $event->from_status,
+                    $event->to_status,
+                    $event->reason,
+                    $event->observed_at?->timezone(config('app.operational_timezone')),
+                    json_encode($event->context, JSON_UNESCAPED_SLASHES),
+                ]);
+            }
+            fclose($output);
+        }, 'smart-lab-sensor-health.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function pdf(Request $request, AssetStatusService $assetStatus): Response
+    {
+        $filters = $this->validatedFilters($request);
+        $alerts = AlertEvent::query()
+            ->when($filters['node_id'] ?? null, fn ($query, $nodeId) => $query->where('node_id', $nodeId))
+            ->when($filters['start_date'] ?? null, fn ($query, $date) => $query->where('triggered_at', '>=', $this->utcBoundary($date)))
+            ->when($filters['end_date'] ?? null, fn ($query, $date) => $query->where('triggered_at', '<', $this->utcBoundary($date, true)));
+        $totalAlerts = (clone $alerts)->count();
+        $openAlerts = (clone $alerts)->whereIn('alert_status', ['New', 'Acknowledged'])->count();
+        $riskAssets = $assetStatus->atRiskCount($filters['node_id'] ?? null);
         $dompdf = new Dompdf;
         $dompdf->loadHtml("<h1>Smart Lab Safety Report</h1><p>Total alerts: {$totalAlerts}</p><p>Open alerts: {$openAlerts}</p><p>Assets at risk: {$riskAssets}</p>");
         $dompdf->render();
@@ -54,5 +160,30 @@ class ReportController extends Controller
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="smart-lab-summary.pdf"',
         ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function validatedFilters(Request $request): array
+    {
+        return $request->validate([
+            'node_id' => ['nullable', 'integer', 'exists:sensor_nodes,id'],
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+        ]);
+    }
+
+    private function filteredReadings(array $filters)
+    {
+        return SensorReading::query()
+            ->when($filters['node_id'] ?? null, fn ($query, $nodeId) => $query->where('node_id', $nodeId))
+            ->when($filters['start_date'] ?? null, fn ($query, $date) => $query->where('recorded_at', '>=', $this->utcBoundary($date)))
+            ->when($filters['end_date'] ?? null, fn ($query, $date) => $query->where('recorded_at', '<', $this->utcBoundary($date, true)));
+    }
+
+    private function utcBoundary(string $date, bool $nextDay = false): Carbon
+    {
+        $boundary = Carbon::createFromFormat('Y-m-d H:i:s', $date.' 00:00:00', config('app.operational_timezone'));
+
+        return ($nextDay ? $boundary->addDay() : $boundary)->utc();
     }
 }

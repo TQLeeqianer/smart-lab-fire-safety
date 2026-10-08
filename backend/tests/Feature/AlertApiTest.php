@@ -19,7 +19,9 @@ class AlertApiTest extends TestCase
     public function test_an_authenticated_user_can_view_and_acknowledge_an_alert(): void
     {
         $role = Role::query()->create(['role_name' => 'Duty Personnel']);
-        $role->permissions()->attach(Permission::query()->whereIn('name', ['alert.view', 'alert.acknowledge'])->get());
+        $role->permissions()->attach(Permission::query()->whereIn('name', [
+            'alert.view', 'alert.acknowledge',
+        ])->get());
         $user = User::factory()->create(['role_id' => $role->id, 'user_status' => 'Active']);
         Sanctum::actingAs($user);
         $node = SensorNode::query()->create([
@@ -53,6 +55,11 @@ class AlertApiTest extends TestCase
             'estimated_value' => $asset->estimated_value,
             'asset_status' => $asset->asset_status,
         ]);
+        $alert->notifications()->create([
+            'telegram_chat_id' => '123456789',
+            'message_status' => 'sent',
+            'sent_at' => now(),
+        ]);
 
         $this->getJson('/api/alerts')
             ->assertOk()
@@ -60,18 +67,51 @@ class AlertApiTest extends TestCase
 
         $this->getJson("/api/alerts/{$alert->id}")
             ->assertOk()
-            ->assertJsonPath('asset_snapshots.0.asset_id', $asset->id);
+            ->assertJsonPath('asset_snapshots.0.asset_id', $asset->id)
+            ->assertJsonMissing(['telegram_chat_id' => '123456789']);
 
         $this->postJson("/api/alerts/{$alert->id}/acknowledgements", [
             'remarks' => 'Duty personnel inspected the storage area.',
         ])
             ->assertOk()
-            ->assertJsonPath('alert_status', 'Acknowledged');
+            ->assertJsonPath('alert_status', 'Acknowledged')
+            ->assertJsonMissingPath('acknowledgements.0.user.email')
+            ->assertJsonMissingPath('acknowledgements.0.user.last_login_at')
+            ->assertJsonMissingPath('acknowledgements.0.user.emergency_contact_name')
+            ->assertJsonMissingPath('acknowledgements.0.user.emergency_contact_phone');
 
         $this->assertDatabaseHas('alert_acknowledgements', [
             'alert_id' => $alert->id,
             'user_id' => $user->id,
             'remarks' => 'Duty personnel inspected the storage area.',
         ]);
+        $this->assertDatabaseHas('activity_logs', ['action' => 'alert.acknowledged', 'subject_id' => $alert->id]);
+
+        $this->patchJson("/api/alerts/{$alert->id}/remarks", [
+            'remarks' => 'Follow-up inspection completed; ventilation restored.',
+        ])
+            ->assertOk()
+            ->assertJsonPath('acknowledgements.0.remarks', 'Follow-up inspection completed; ventilation restored.');
+
+        $this->assertDatabaseHas('alert_acknowledgements', [
+            'alert_id' => $alert->id,
+            'remarks' => 'Follow-up inspection completed; ventilation restored.',
+        ]);
+        $this->assertDatabaseHas('activity_logs', ['action' => 'alert.remarks_updated', 'subject_id' => $alert->id]);
+
+        $this->postJson("/api/alerts/{$alert->id}/acknowledgements", ['remarks' => 'Repeat'])
+            ->assertUnprocessable();
+
+        $administratorRole = Role::query()->create(['role_name' => 'System Administrator']);
+        Sanctum::actingAs(User::factory()->create(['role_id' => $administratorRole->id, 'user_status' => 'Active']));
+        $this->postJson("/api/alerts/{$alert->id}/resolve", [
+            'resolution_type' => 'Resolved',
+            'remarks' => 'Area cleared after inspection.',
+        ])
+            ->assertOk()
+            ->assertJsonPath('alert_status', 'Resolved');
+
+        $this->assertDatabaseHas('alert_events', ['id' => $alert->id, 'resolution_type' => 'Resolved']);
+        $this->assertDatabaseHas('activity_logs', ['action' => 'alert.resolved', 'subject_id' => $alert->id]);
     }
 }

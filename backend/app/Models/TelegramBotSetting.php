@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+
+class TelegramBotSetting extends Model
+{
+    protected $fillable = ['name', 'bot_token', 'webhook_secret', 'gemini_api_key', 'gemini_model', 'default_chat_id', 'is_active', 'tested_at', 'updated_by'];
+
+    protected $hidden = ['bot_token', 'webhook_secret', 'gemini_api_key'];
+
+    protected function casts(): array
+    {
+        return [
+            'bot_token' => 'encrypted',
+            'webhook_secret' => 'encrypted',
+            'gemini_api_key' => 'encrypted',
+            'is_active' => 'boolean',
+            'tested_at' => 'datetime',
+        ];
+    }
+
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('is_active', true);
+    }
+}

@@ -1,0 +1,129 @@
+<?php
+
+namespace Tests\Feature\Web;
+
+use App\Models\Role;
+use App\Models\TelegramBotSetting;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class TelegramBotSettingsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_administrator_can_save_encrypted_bot_and_gemini_configuration(): void
+    {
+        $this->actingAs($this->administrator());
+
+        Livewire::test('admin.system-settings')
+            ->set('telegramName', 'Ason Production')
+            ->set('telegramDefaultChatId', '-1009988')
+            ->set('telegramBotToken', 'telegram-new-secret')
+            ->set('geminiApiKey', 'gemini-new-secret')
+            ->call('saveTelegramSettings')
+            ->assertHasNoErrors()
+            ->assertDispatched('settings-saved');
+
+        $setting = TelegramBotSetting::query()->active()->firstOrFail();
+        $this->assertSame('gemini-3.1-pro-preview', $setting->gemini_model);
+        $this->assertSame('telegram-new-secret', $setting->bot_token);
+        $this->assertSame('gemini-new-secret', $setting->gemini_api_key);
+        $this->assertNotSame('telegram-new-secret', $setting->getRawOriginal('bot_token'));
+        $this->assertDatabaseHas('activity_logs', ['action' => 'settings.telegram_bot_updated']);
+        $this->assertStringNotContainsString('telegram-new-secret', json_encode($this->getConnection()->table('activity_logs')->get()));
+    }
+
+    public function test_blank_secret_fields_keep_existing_values_and_webhook_secret_can_rotate(): void
+    {
+        $this->actingAs($this->administrator());
+        $setting = $this->setting();
+        $oldWebhookSecret = $setting->webhook_secret;
+
+        Livewire::test('admin.system-settings')
+            ->set('telegramName', 'Ason Updated')
+            ->set('telegramDefaultChatId', '-100200')
+            ->set('telegramBotToken', '')
+            ->set('geminiApiKey', '')
+            ->call('saveTelegramSettings')
+            ->call('rotateTelegramWebhookSecret')
+            ->assertHasNoErrors();
+
+        $setting->refresh();
+        $this->assertSame('telegram-existing', $setting->bot_token);
+        $this->assertSame('gemini-existing', $setting->gemini_api_key);
+        $this->assertNotSame($oldWebhookSecret, $setting->webhook_secret);
+        $this->assertDatabaseHas('activity_logs', ['action' => 'settings.telegram_webhook_secret_rotated']);
+    }
+
+    public function test_connection_check_uses_get_me_and_records_success_without_rendering_secrets(): void
+    {
+        Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['username' => 'ason_bot']])]);
+        $this->actingAs($this->administrator());
+        $setting = $this->setting();
+
+        Livewire::test('admin.system-settings')
+            ->assertDontSee('telegram-existing')
+            ->assertDontSee('gemini-existing')
+            ->call('testTelegramConnection')
+            ->assertHasNoErrors()
+            ->assertSet('telegramConnectionMessage', 'Connected to @ason_bot.');
+
+        $this->assertNotNull($setting->fresh()->tested_at);
+        $this->assertDatabaseHas('activity_logs', ['action' => 'settings.telegram_connection_tested']);
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'bottelegram-existing/getMe'));
+    }
+
+    public function test_administrator_can_register_the_active_bot_webhook_for_a_public_https_url(): void
+    {
+        config(['app.url' => 'https://safelab.example.test']);
+        Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true, 'result' => true])]);
+        $this->actingAs($this->administrator());
+        $setting = $this->setting();
+
+        Livewire::test('admin.system-settings')
+            ->call('registerTelegramWebhook')
+            ->assertHasNoErrors()
+            ->assertSet('telegramConnectionMessage', 'Telegram AI webhook registered successfully.');
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'bottelegram-existing/setWebhook')
+            && $request['url'] === "https://safelab.example.test/api/telegram/webhook/{$setting->id}"
+            && $request['secret_token'] === 'webhook-existing');
+        $this->assertDatabaseHas('activity_logs', ['action' => 'settings.telegram_webhook_registered']);
+    }
+
+    public function test_connection_failure_is_shown_in_the_page_instead_of_throwing_an_exception(): void
+    {
+        Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => false], 401)]);
+        $this->actingAs($this->administrator());
+        $this->setting();
+
+        Livewire::test('admin.system-settings')
+            ->call('testTelegramConnection')
+            ->assertHasErrors(['telegramConnection'])
+            ->assertSet('telegramConnectionMessage', '');
+    }
+
+    private function setting(): TelegramBotSetting
+    {
+        return TelegramBotSetting::query()->create([
+            'name' => 'Ason',
+            'bot_token' => 'telegram-existing',
+            'webhook_secret' => 'webhook-existing',
+            'gemini_api_key' => 'gemini-existing',
+            'gemini_model' => 'gemini-3.1-pro-preview',
+            'default_chat_id' => '-100100',
+            'is_active' => true,
+        ]);
+    }
+
+    private function administrator(): User
+    {
+        return User::factory()->create([
+            'role_id' => Role::query()->create(['role_name' => 'System Administrator'])->id,
+            'user_status' => 'Active',
+        ]);
+    }
+}

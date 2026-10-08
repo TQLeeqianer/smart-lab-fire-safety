@@ -28,7 +28,13 @@ class User extends Authenticatable
         'role_id',
         'full_name',
         'phone_number',
+        'staff_id',
+        'department',
+        'job_title',
+        'emergency_contact_name',
+        'emergency_contact_phone',
         'user_status',
+        'last_login_at',
     ];
 
     /**
@@ -50,6 +56,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'last_login_at' => 'datetime',
             'password' => 'hashed',
         ];
     }
@@ -57,6 +64,11 @@ class User extends Authenticatable
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class);
+    }
+
+    public function notificationRecipients(): HasMany
+    {
+        return $this->hasMany(NotificationRecipient::class);
     }
 
     public function createdSafetyDrills(): HasMany
@@ -67,5 +79,42 @@ class User extends Authenticatable
     public function assignedSafetyDrillTasks(): HasMany
     {
         return $this->hasMany(SafetyDrillTask::class, 'assigned_to');
+    }
+
+    public function hasPermission(string $permission): bool
+    {
+        if (! $this->role) {
+            return false;
+        }
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+        // Preserve legacy installations until their administrator role is
+        // migrated to an explicit permission profile.
+        if ($this->role->role_name === 'System Administrator' && ! $this->role->permissions()->exists()) {
+            return true;
+        }
+
+        return $this->role->permissions()->where('name', $permission)->exists();
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return (bool) $this->role?->is_super_admin;
+    }
+
+    /** @return list<string> */
+    public function permissionNames(): array
+    {
+        $this->loadMissing('role.permissions');
+        if (! $this->role) {
+            return [];
+        }
+        if ($this->isSuperAdmin()
+            || ($this->role->role_name === 'System Administrator' && $this->role->permissions->isEmpty())) {
+            return Permission::query()->orderBy('name')->pluck('name')->all();
+        }
+
+        return $this->role->permissions->pluck('name')->sort()->values()->all();
     }
 }

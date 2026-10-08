@@ -2,38 +2,182 @@
 
 namespace App\Services;
 
+use App\Jobs\DeliverTelegramNotification;
 use App\Models\AlertEvent;
 use App\Models\NotificationLog;
+use App\Models\NotificationRecipient;
+use App\Models\TelegramBotSetting;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 class TelegramNotificationService
 {
-    public function send(AlertEvent $alert): NotificationLog
+    public function send(AlertEvent $alert, bool $escalation = false): NotificationLog
     {
-        $chatId = config('services.telegram.chat_id');
-        $token = config('services.telegram.bot_token');
-        $log = $alert->notifications()->create([
-            'telegram_chat_id' => $chatId,
-            'message_status' => 'pending',
-        ]);
+        $recipients = NotificationRecipient::query()
+            ->where('is_active', true)
+            ->when($escalation, fn ($query) => $query->where('receive_escalations_only', true))
+            ->get()
+            ->filter(fn (NotificationRecipient $recipient): bool => $this->meetsSeverity($alert->severity_level, $recipient->minimum_severity));
+        if ($recipients->isEmpty() && $this->defaultChatId()) {
+            $recipients->push(new NotificationRecipient(['display_name' => 'Default Telegram group', 'telegram_chat_id' => $this->defaultChatId()]));
+        }
+        $logs = $recipients->map(function (NotificationRecipient $recipient) use ($alert): NotificationLog {
+            $log = $alert->notifications()->create([
+                'user_id' => $recipient->user_id,
+                'telegram_chat_id' => $recipient->telegram_chat_id,
+                'message_status' => $this->credentialsAreConfigured() ? 'pending' : 'failed',
+                'last_error' => $this->credentialsAreConfigured() ? null : 'Telegram credentials are not configured.',
+            ]);
+            if ($log->message_status === 'pending') {
+                DeliverTelegramNotification::dispatch($log->id);
+            }
 
-        if (! $chatId || ! $token) {
             return $log;
+        });
+
+        return $logs->first() ?? $alert->notifications()->create(['message_status' => 'failed', 'last_error' => 'No Telegram recipient is configured.']);
+    }
+
+    public function retry(NotificationLog $log): NotificationLog
+    {
+        $queuedLog = DB::transaction(function () use ($log): ?NotificationLog {
+            $lockedLog = NotificationLog::query()->lockForUpdate()->findOrFail($log->id);
+            if ($lockedLog->message_status !== 'failed') {
+                return null;
+            }
+            if (! $this->credentialsAreConfigured()) {
+                $lockedLog->update([
+                    'last_error' => 'Telegram credentials are not configured.',
+                ]);
+
+                return $lockedLog;
+            }
+            $lockedLog->update([
+                'message_status' => 'pending',
+                'last_error' => null,
+                'sent_at' => null,
+            ]);
+
+            return $lockedLog;
+        });
+        if (! $queuedLog || $queuedLog->message_status !== 'pending') {
+            return $log->fresh();
         }
 
+        DeliverTelegramNotification::dispatch($queuedLog->id);
+
+        return $queuedLog;
+    }
+
+    public function deliver(NotificationLog $log): NotificationLog
+    {
+        $alert = $log->alert()->with(['sensorNode', 'triggerReading'])->firstOrFail();
+        $reading = $alert->triggerReading;
+        $chatId = $log->telegram_chat_id;
+        $token = $this->botToken();
+        if (! $this->credentialsAreConfigured()) {
+            $log->update([
+                'message_status' => 'failed',
+                'last_error' => 'Telegram credentials are not configured.',
+            ]);
+
+            return $log->fresh();
+        }
+        $log->increment('attempt_count');
+
         try {
-            $response = Http::post("https://api.telegram.org/bot{$token}/sendMessage", [
+            $response = Http::timeout(5)->retry(2, 200)->post("https://api.telegram.org/bot{$token}/sendMessage", [
                 'chat_id' => $chatId,
-                'text' => "Smart Lab Alert: {$alert->alert_type} ({$alert->severity_level})",
+                'text' => $this->messageFor($alert, $reading),
             ]);
             $log->update([
                 'message_status' => $response->successful() ? 'sent' : 'failed',
-                'sent_at' => now(),
+                'sent_at' => $response->successful() ? now() : null,
+                'last_error' => $response->successful() ? null : 'Telegram returned HTTP '.$response->status().'.',
             ]);
-        } catch (\Throwable) {
-            $log->update(['message_status' => 'failed']);
+        } catch (\Throwable $exception) {
+            $log->update(['message_status' => 'failed', 'last_error' => str($exception->getMessage())->limit(1000)]);
         }
 
-        return $log;
+        return $log->fresh();
+    }
+
+    private function messageFor(AlertEvent $alert, mixed $reading): string
+    {
+        $node = $alert->sensorNode;
+        if ($alert->alert_type === 'Sensor Offline') {
+            return implode("\n", [
+                "\u{1F534} SENSOR OFFLINE - {$alert->severity_level}",
+                '',
+                "Alert ID: #{$alert->id}",
+                'Location: '.($node?->location ?? 'Unknown location'),
+                'Sensor Node: '.($node?->node_code ?? 'Unknown node'),
+                'No authenticated heartbeat has been received for at least 60 seconds.',
+                '',
+                'Required Action',
+                '1. Check power and Wi-Fi connectivity.',
+                '2. Inspect the sensor node hardware.',
+                '3. Confirm that readings resume in SafeLab Monitor.',
+            ]);
+        }
+        $temperature = $reading ? "{$reading->temperature} C" : 'Not available';
+        $smokeLevel = $reading ? (string) $reading->smoke_level : 'Not available';
+        $flameDetected = $reading ? ($reading->flame_detected ? 'Yes' : 'No') : 'Not available';
+        $triggeredAt = $alert->triggered_at?->format('d M Y, H:i') ?? 'Not available';
+
+        return implode("\n", [
+            "{$this->severityMarker($alert->severity_level)} FIRE SAFETY ALERT - {$alert->severity_level}",
+            '',
+            "Alert ID: #{$alert->id}",
+            "Type: {$alert->alert_type}",
+            'Location: '.($node?->location ?? 'Unknown location'),
+            'Sensor Node: '.($node?->node_code ?? 'Unknown node'),
+            "Triggered At: {$triggeredAt}",
+            '',
+            'Trigger Reading',
+            "Temperature: {$temperature}",
+            "Smoke Level: {$smokeLevel}",
+            "Flame Detected: {$flameDetected}",
+            '',
+            'Required Action',
+            '1. Inspect the affected area immediately.',
+            '2. Review the incident in SafeLab Monitor.',
+            '3. Acknowledge after inspection.',
+        ]);
+    }
+
+    private function severityMarker(string $severity): string
+    {
+        return match (strtolower($severity)) {
+            'high', 'critical' => "\u{1F534}",
+            'medium' => "\u{1F7E1}",
+            'low', 'normal' => "\u{1F535}",
+            default => "\u{1F7E2}",
+        };
+    }
+
+    private function credentialsAreConfigured(): bool
+    {
+        return (bool) $this->defaultChatId() && (bool) $this->botToken();
+    }
+
+    private function botToken(): ?string
+    {
+        return TelegramBotSetting::query()->active()->latest('id')->first()?->bot_token
+            ?: config('services.telegram.bot_token');
+    }
+
+    private function defaultChatId(): ?string
+    {
+        return TelegramBotSetting::query()->active()->latest('id')->first()?->default_chat_id
+            ?: config('services.telegram.chat_id');
+    }
+
+    private function meetsSeverity(string $actual, string $minimum): bool
+    {
+        $levels = ['Low' => 1, 'Warning' => 2, 'High' => 3, 'Critical' => 4];
+
+        return ($levels[$actual] ?? 0) >= ($levels[$minimum] ?? 0);
     }
 }

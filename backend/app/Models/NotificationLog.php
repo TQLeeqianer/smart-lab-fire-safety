@@ -7,7 +7,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class NotificationLog extends Model
 {
-    protected $fillable = ['alert_id', 'user_id', 'telegram_chat_id', 'message_status', 'sent_at'];
+    protected $fillable = ['alert_id', 'user_id', 'telegram_chat_id', 'message_status', 'attempt_count', 'last_error', 'sent_at'];
+
+    protected $hidden = ['telegram_chat_id'];
+
+    public function setMessageStatusAttribute(string $value): void
+    {
+        $this->attributes['message_status'] = strtolower($value);
+    }
 
     protected function casts(): array
     {

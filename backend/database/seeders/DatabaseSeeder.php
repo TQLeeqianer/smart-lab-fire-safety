@@ -6,6 +6,7 @@ use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 
 class DatabaseSeeder extends Seeder
 {
@@ -18,26 +19,58 @@ class DatabaseSeeder extends Seeder
     {
         $now = now();
 
+        $superAdminRoleId = DB::table('roles')->insertGetId([
+            'role_name' => 'Super Admin',
+            'description' => 'Owns the platform and always has full access.',
+            'is_super_admin' => true,
+            'is_system_role' => true,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
         $administratorRoleId = DB::table('roles')->insertGetId([
-            'role_name' => 'System Administrator',
-            'description' => 'Manages system configuration and records.',
+            'role_name' => 'Admin',
+            'description' => 'Manages the modules granted by a Super Admin role profile.',
+            'is_super_admin' => false,
+            'is_system_role' => true,
             'created_at' => $now,
             'updated_at' => $now,
         ]);
         $dutyRoleId = DB::table('roles')->insertGetId([
             'role_name' => 'Duty Personnel',
             'description' => 'Monitors alerts and acknowledges incidents.',
+            'is_super_admin' => false,
+            'is_system_role' => true,
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+        $permissionIds = DB::table('permissions')->pluck('id', 'name');
+        foreach ($permissionIds as $permissionId) {
+            DB::table('permission_role')->insertOrIgnore([
+                'permission_id' => $permissionId,
+                'role_id' => $administratorRoleId,
+            ]);
+        }
+        foreach (['dashboard.view', 'alert.view', 'alert.acknowledge'] as $permissionName) {
+            if ($permissionId = $permissionIds->get($permissionName)) {
+                DB::table('permission_role')->insertOrIgnore([
+                    'permission_id' => $permissionId,
+                    'role_id' => $dutyRoleId,
+                ]);
+            }
+        }
 
         $administratorId = DB::table('users')->insertGetId([
             'name' => 'System Administrator',
             'full_name' => 'System Administrator',
             'email' => 'admin@smartlab.test',
             'password' => Hash::make('password'),
-            'role_id' => $administratorRoleId,
+            'role_id' => $superAdminRoleId,
             'phone_number' => '+60123456789',
+            'staff_id' => 'SL-ADM-0001',
+            'department' => 'Laboratory Safety',
+            'job_title' => 'Safety Operations Manager',
+            'emergency_contact_name' => 'Campus Emergency Desk',
+            'emergency_contact_phone' => '+6071234567',
             'user_status' => 'Active',
             'created_at' => $now,
             'updated_at' => $now,
@@ -49,12 +82,33 @@ class DatabaseSeeder extends Seeder
             'password' => Hash::make('password'),
             'role_id' => $dutyRoleId,
             'phone_number' => '+60129876543',
+            'staff_id' => 'SL-DUTY-0001',
+            'department' => 'Laboratory Safety',
+            'job_title' => 'Duty Safety Officer',
+            'emergency_contact_name' => 'Campus Emergency Desk',
+            'emergency_contact_phone' => '+6071234567',
             'user_status' => 'Active',
             'created_at' => $now,
             'updated_at' => $now,
         ]);
 
+        $mainAreaId = DB::table('areas')->insertGetId(['code' => 'LAB-01', 'name' => 'Main Laboratory', 'area_type' => 'Laboratory', 'building' => 'Science Block', 'floor' => 'Ground', 'room_code' => 'G-01', 'status' => 'Active', 'created_at' => $now, 'updated_at' => $now]);
+        $storageAreaId = DB::table('areas')->insertGetId(['code' => 'STORE-01', 'name' => 'Chemical Storage', 'area_type' => 'Storage', 'building' => 'Science Block', 'floor' => 'Ground', 'room_code' => 'G-02', 'status' => 'Restricted', 'created_at' => $now, 'updated_at' => $now]);
+        $chemicalTypeId = DB::table('asset_types')->insertGetId(['name' => 'Flammable Chemical', 'category' => 'Chemical', 'default_risk_level' => 'High', 'is_active' => true, 'created_at' => $now, 'updated_at' => $now]);
+        $equipmentTypeId = DB::table('asset_types')->insertGetId(['name' => 'Laboratory Equipment', 'category' => 'Laboratory Equipment', 'default_risk_level' => 'Medium', 'is_active' => true, 'created_at' => $now, 'updated_at' => $now]);
+        $itTypeId = DB::table('asset_types')->insertGetId(['name' => 'IT Infrastructure', 'category' => 'Electrical / IT', 'default_risk_level' => 'High', 'is_active' => true, 'created_at' => $now, 'updated_at' => $now]);
+        $safetyTypeId = DB::table('asset_types')->insertGetId(['name' => 'Fire Safety Equipment', 'category' => 'Safety Equipment', 'default_risk_level' => 'Low', 'is_active' => true, 'created_at' => $now, 'updated_at' => $now]);
+        Storage::disk('public')->put('floor-plans/main-laboratory.png', file_get_contents(public_path('images/main-laboratory-floor-plan.png')));
+        $planId = DB::table('floor_plans')->insertGetId(['area_id' => $mainAreaId, 'name' => 'Main Laboratory Plan', 'location' => 'Main Laboratory', 'image_path' => 'floor-plans/main-laboratory.png', 'scan_source' => 'manual', 'status' => 'Published', 'created_by' => $administratorId, 'created_at' => $now, 'updated_at' => $now]);
+        $chemicalZoneId = DB::table('floor_plan_zones')->insertGetId(['floor_plan_id' => $planId, 'name' => 'Chemical Workbench', 'baseline_risk_level' => 'High', 'polygon' => json_encode([[.04, .08], [.49, .08], [.49, .72], [.04, .72]]), 'created_at' => $now, 'updated_at' => $now]);
+        $equipmentZoneId = DB::table('floor_plan_zones')->insertGetId(['floor_plan_id' => $planId, 'name' => 'Equipment Area', 'baseline_risk_level' => 'Medium', 'polygon' => json_encode([[.51, .08], [.96, .08], [.96, .72], [.51, .72]]), 'created_at' => $now, 'updated_at' => $now]);
+        $exitZoneId = DB::table('floor_plan_zones')->insertGetId(['floor_plan_id' => $planId, 'name' => 'Safety / Exit Area', 'baseline_risk_level' => 'Low', 'polygon' => json_encode([[.04, .74], [.96, .74], [.96, .96], [.04, .96]]), 'created_at' => $now, 'updated_at' => $now]);
+
         $mainLabNodeId = DB::table('sensor_nodes')->insertGetId([
+            'area_id' => $mainAreaId,
+            'floor_plan_zone_id' => $chemicalZoneId,
+            'map_x' => .28,
+            'map_y' => .35,
             'node_code' => 'NODE-001',
             'location' => 'Main Laboratory',
             'smoke_threshold' => 450,
@@ -65,6 +119,7 @@ class DatabaseSeeder extends Seeder
             'updated_at' => $now,
         ]);
         $chemicalStorageNodeId = DB::table('sensor_nodes')->insertGetId([
+            'area_id' => $storageAreaId,
             'node_code' => 'NODE-002',
             'location' => 'Chemical Storage',
             'smoke_threshold' => 380,
@@ -95,9 +150,10 @@ class DatabaseSeeder extends Seeder
         ]);
 
         DB::table('assets')->insert([
-            ['node_id' => $mainLabNodeId, 'asset_name' => 'Server Rack Alpha', 'asset_type' => 'IT Infrastructure', 'location' => 'Main Laboratory', 'estimated_value' => 45000.00, 'asset_status' => 'OK', 'created_at' => $now, 'updated_at' => $now],
-            ['node_id' => $chemicalStorageNodeId, 'asset_name' => 'Acetone Stock', 'asset_type' => 'Chemical', 'location' => 'Chemical Storage', 'estimated_value' => 120.00, 'asset_status' => 'High Risk', 'created_at' => $now, 'updated_at' => $now],
-            ['node_id' => $mainLabNodeId, 'asset_name' => 'Centrifuge 5810', 'asset_type' => 'Lab Equipment', 'location' => 'Main Laboratory', 'estimated_value' => 8500.00, 'asset_status' => 'OK', 'created_at' => $now, 'updated_at' => $now],
+            ['node_id' => $mainLabNodeId, 'area_id' => $mainAreaId, 'asset_type_id' => $itTypeId, 'floor_plan_zone_id' => $equipmentZoneId, 'map_x' => .68, 'map_y' => .28, 'asset_name' => 'Server Rack Alpha', 'asset_type' => 'IT Infrastructure', 'location' => 'Main Laboratory', 'estimated_value' => 45000.00, 'asset_status' => 'Active', 'created_at' => $now, 'updated_at' => $now],
+            ['node_id' => $mainLabNodeId, 'area_id' => $mainAreaId, 'asset_type_id' => $chemicalTypeId, 'floor_plan_zone_id' => $chemicalZoneId, 'map_x' => .20, 'map_y' => .30, 'asset_name' => 'Acetone Stock', 'asset_type' => 'Chemical', 'location' => 'Main Laboratory', 'estimated_value' => 120.00, 'asset_status' => 'Active', 'created_at' => $now, 'updated_at' => $now],
+            ['node_id' => $mainLabNodeId, 'area_id' => $mainAreaId, 'asset_type_id' => $equipmentTypeId, 'floor_plan_zone_id' => $equipmentZoneId, 'map_x' => .72, 'map_y' => .48, 'asset_name' => 'Centrifuge 5810', 'asset_type' => 'Lab Equipment', 'location' => 'Main Laboratory', 'estimated_value' => 8500.00, 'asset_status' => 'Active', 'created_at' => $now, 'updated_at' => $now],
+            ['node_id' => $mainLabNodeId, 'area_id' => $mainAreaId, 'asset_type_id' => $safetyTypeId, 'floor_plan_zone_id' => $exitZoneId, 'map_x' => .50, 'map_y' => .84, 'asset_name' => 'Fire Extinguisher', 'asset_type' => 'Safety Equipment', 'location' => 'Main Laboratory', 'estimated_value' => 350.00, 'asset_status' => 'Active', 'created_at' => $now, 'updated_at' => $now],
         ]);
 
         DB::table('duty_rosters')->insert([

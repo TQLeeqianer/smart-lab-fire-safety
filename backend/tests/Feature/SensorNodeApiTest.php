@@ -27,10 +27,19 @@ class SensorNodeApiTest extends TestCase
             'flame_threshold' => true,
             'node_status' => 'Active',
         ]);
+        $node = SensorNode::query()->firstOrFail();
+        $node->readings()->create([
+            'temperature' => 37.5,
+            'humidity' => 60,
+            'smoke_level' => 120,
+            'flame_detected' => false,
+            'recorded_at' => now(),
+        ]);
 
         $this->getJson('/api/sensor-nodes')
             ->assertOk()
-            ->assertJsonPath('data.0.node_code', 'NODE-001');
+            ->assertJsonPath('data.0.node_code', 'NODE-001')
+            ->assertJsonPath('data.0.latest_reading.temperature', '37.50');
 
         $nodeId = $this->postJson('/api/sensor-nodes', [
             'node_code' => 'NODE-002',
@@ -38,7 +47,7 @@ class SensorNodeApiTest extends TestCase
             'smoke_threshold' => 380,
             'temperature_threshold' => 40,
             'flame_threshold' => true,
-            'node_status' => 'Active',
+            'node_status' => 'Warning',
         ])
             ->assertCreated()
             ->assertJsonPath('node_code', 'NODE-002')
@@ -61,5 +70,38 @@ class SensorNodeApiTest extends TestCase
             ->assertJsonPath('node_status', 'Inactive');
 
         $this->assertDatabaseHas('sensor_nodes', ['id' => $nodeId, 'node_status' => 'Inactive']);
+    }
+
+    public function test_a_sensor_node_rejects_unknown_status_values(): void
+    {
+        Sanctum::actingAs(User::factory()->create(['user_status' => 'Active', 'role_id' => Role::query()->create(['role_name' => 'System Administrator'])->id]));
+
+        $this->postJson('/api/sensor-nodes', [
+            'node_code' => 'NODE-X', 'location' => 'Lab', 'smoke_threshold' => 400,
+            'temperature_threshold' => 40, 'flame_threshold' => true, 'node_status' => 'Disabled',
+        ])->assertUnprocessable()->assertJsonValidationErrors('node_status');
+    }
+
+    public function test_moving_sensor_to_another_area_clears_old_zone_and_coordinates(): void
+    {
+        Sanctum::actingAs(User::factory()->create(['user_status' => 'Active', 'role_id' => Role::query()->create(['role_name' => 'System Administrator'])->id]));
+        $first = Area::query()->create(['code' => 'LAB-01', 'name' => 'First Lab', 'area_type' => 'Laboratory']);
+        $second = Area::query()->create(['code' => 'LAB-02', 'name' => 'Second Lab', 'area_type' => 'Laboratory']);
+        $zone = $first->floorPlans()->create(['name' => 'First Plan', 'location' => $first->name, 'scan_source' => 'manual'])->zones()->create(['name' => 'Bench', 'polygon' => [[.1, .1], [.8, .1], [.5, .8]]]);
+        $node = SensorNode::query()->create([
+            'area_id' => $first->id, 'floor_plan_zone_id' => $zone->id, 'map_x' => .2, 'map_y' => .3,
+            'node_code' => 'NODE-MOVE', 'location' => $first->name, 'smoke_threshold' => 400,
+            'temperature_threshold' => 40, 'flame_threshold' => true, 'node_status' => 'Active',
+        ]);
+
+        $this->putJson("/api/sensor-nodes/{$node->id}", [
+            'area_id' => $second->id, 'node_code' => 'NODE-MOVE', 'smoke_threshold' => 400,
+            'temperature_threshold' => 40, 'flame_threshold' => true, 'node_status' => 'Active',
+        ])->assertOk()->assertJsonPath('location', 'Second Lab');
+
+        $node->refresh();
+        $this->assertNull($node->floor_plan_zone_id);
+        $this->assertNull($node->map_x);
+        $this->assertNull($node->map_y);
     }
 }

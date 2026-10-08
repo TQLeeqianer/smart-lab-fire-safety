@@ -38,7 +38,11 @@ class MonitoringApiTest extends TestCase
         $this->getJson('/api/dashboard')
             ->assertOk()
             ->assertJsonPath('metrics.open_alerts', 1)
+            ->assertJsonPath('nodes.0.health_status', 'Online')
             ->assertJsonPath('nodes.0.latest_reading.temperature', '28.40');
+
+        $node->update(['last_seen_at' => now()]);
+        $this->getJson('/api/dashboard')->assertOk()->assertJsonPath('nodes.0.health_status', 'Online');
 
         $this->getJson('/api/sensor-readings?node_id='.$node->id)
             ->assertOk()

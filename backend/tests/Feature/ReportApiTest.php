@@ -6,8 +6,10 @@ use App\Models\AlertEvent;
 use App\Models\Asset;
 use App\Models\Role;
 use App\Models\SensorNode;
+use App\Models\SensorReading;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -56,6 +58,50 @@ class ReportApiTest extends TestCase
         $this->get('/api/reports/export/pdf')
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
+    }
+
+    public function test_an_administrator_can_filter_excel_export_by_node_and_date_range(): void
+    {
+        Sanctum::actingAs($this->administrator());
+        $includedNode = SensorNode::query()->create([
+            'node_code' => 'NODE-IN', 'location' => 'Lab A', 'smoke_threshold' => 400,
+            'temperature_threshold' => 40, 'flame_threshold' => true, 'node_status' => 'Active',
+        ]);
+        $excludedNode = SensorNode::query()->create([
+            'node_code' => 'NODE-OUT', 'location' => 'Lab B', 'smoke_threshold' => 400,
+            'temperature_threshold' => 40, 'flame_threshold' => true, 'node_status' => 'Active',
+        ]);
+        SensorReading::query()->create(['node_id' => $includedNode->id, 'temperature' => 25, 'humidity' => 50, 'smoke_level' => 10, 'flame_detected' => false, 'recorded_at' => today()->setTime(10, 0)]);
+        SensorReading::query()->create(['node_id' => $excludedNode->id, 'temperature' => 30, 'humidity' => 50, 'smoke_level' => 10, 'flame_detected' => false, 'recorded_at' => today()->setTime(11, 0)]);
+
+        $response = $this->get('/api/reports/export/excel?node_id='.$includedNode->id.'&start_date='.today()->toDateString().'&end_date='.today()->toDateString())
+            ->assertOk();
+
+        $csv = $response->streamedContent();
+        $this->assertStringContainsString("\n{$includedNode->id},", $csv);
+        $this->assertStringNotContainsString("\n{$excludedNode->id},", $csv);
+    }
+
+    public function test_report_date_filters_use_malaysia_calendar_boundaries_for_utc_readings(): void
+    {
+        Sanctum::actingAs($this->administrator());
+        $node = SensorNode::query()->create([
+            'node_code' => 'NODE-TIMEZONE', 'location' => 'Lab A', 'smoke_threshold' => 400,
+            'temperature_threshold' => 40, 'flame_threshold' => true, 'node_status' => 'Active',
+        ]);
+        SensorReading::query()->create([
+            'node_id' => $node->id,
+            'temperature' => 26,
+            'humidity' => 50,
+            'smoke_level' => 10,
+            'flame_detected' => false,
+            'recorded_at' => Carbon::parse('2026-08-11 16:30:00', 'UTC'),
+        ]);
+
+        $response = $this->get('/api/reports/export/excel?start_date=2026-08-12&end_date=2026-08-12')
+            ->assertOk();
+
+        $this->assertStringContainsString("\n{$node->id},", $response->streamedContent());
     }
 
     private function administrator(): User

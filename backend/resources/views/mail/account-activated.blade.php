@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Your SafeLab account is active</title>
+</head>
+<body style="margin:0;background:#f5f7fb;color:#182338;font-family:Arial,sans-serif;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:32px 16px;background:#f5f7fb;">
+    <tr><td align="center">
+        <table role="presentation" width="560" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border:1px solid #dce3ef;">
+            <tr><td style="padding:32px;">
+                <p style="margin:0 0 10px;color:#0067c5;font-weight:700;">SafeLab Sentinel</p>
+                <h1 style="margin:0 0 18px;font-size:26px;">Your account is active</h1>
+                <p>Hello {{ $recipientName }},</p>
+                <p>Your SafeLab account has been activated successfully. Sign in using your email address and the password you created.</p>
+                <p><strong>Assigned role:</strong> {{ $roleName }}</p>
+                <p style="margin-bottom:0;color:#5d687b;">Your available pages and actions are controlled by this role profile.</p>
+            </td></tr>
+        </table>
+    </td></tr>
+</table>
+</body>
+</html>
