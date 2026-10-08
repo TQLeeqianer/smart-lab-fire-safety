@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AlertEvent;
 use App\Models\Asset;
+use App\Models\Role;
 use App\Models\SensorNode;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -16,7 +17,7 @@ class ReportApiTest extends TestCase
 
     public function test_an_authenticated_user_can_view_report_summary(): void
     {
-        Sanctum::actingAs(User::factory()->create(['user_status' => 'Active']));
+        Sanctum::actingAs($this->administrator());
         $node = SensorNode::query()->create([
             'node_code' => 'NODE-001', 'location' => 'Main Laboratory',
             'smoke_threshold' => 450, 'temperature_threshold' => 45,
@@ -41,7 +42,7 @@ class ReportApiTest extends TestCase
 
     public function test_an_authenticated_user_can_export_readings_for_excel(): void
     {
-        Sanctum::actingAs(User::factory()->create(['user_status' => 'Active']));
+        Sanctum::actingAs($this->administrator());
 
         $this->get('/api/reports/export/excel')
             ->assertOk()
@@ -50,10 +51,17 @@ class ReportApiTest extends TestCase
 
     public function test_an_authenticated_user_can_export_a_pdf_summary(): void
     {
-        Sanctum::actingAs(User::factory()->create(['user_status' => 'Active']));
+        Sanctum::actingAs($this->administrator());
 
         $this->get('/api/reports/export/pdf')
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
+    }
+
+    private function administrator(): User
+    {
+        $role = Role::query()->firstOrCreate(['role_name' => 'System Administrator']);
+
+        return User::factory()->create(['role_id' => $role->id, 'user_status' => 'Active']);
     }
 }

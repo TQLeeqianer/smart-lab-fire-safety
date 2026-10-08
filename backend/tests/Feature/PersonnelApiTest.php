@@ -25,7 +25,7 @@ class PersonnelApiTest extends TestCase
 
         $this->getJson('/api/personnel')
             ->assertOk()
-            ->assertJsonPath('data.1.full_name', 'Duty Personnel')
-            ->assertJsonPath('data.1.role.role_name', 'Duty Personnel');
+            ->assertJsonPath('data.0.full_name', 'Duty Personnel')
+            ->assertJsonPath('data.0.role.role_name', 'Duty Personnel');
     }
 }

@@ -16,7 +16,8 @@ class DutyRosterApiTest extends TestCase
     public function test_an_authenticated_user_can_manage_duty_rosters(): void
     {
         Sanctum::actingAs(User::factory()->create(['user_status' => 'Active', 'role_id' => Role::query()->create(['role_name' => 'System Administrator'])->id]));
-        $personnel = User::factory()->create(['full_name' => 'Duty Personnel', 'user_status' => 'Active']);
+        $dutyRole = Role::query()->create(['role_name' => 'Duty Personnel']);
+        $personnel = User::factory()->create(['role_id' => $dutyRole->id, 'full_name' => 'Duty Personnel', 'user_status' => 'Active']);
         DutyRoster::query()->create([
             'user_id' => $personnel->id,
             'shift_date' => '2026-07-22',
@@ -42,8 +43,8 @@ class DutyRosterApiTest extends TestCase
             'shift_date' => '2026-07-23',
             'start_time' => '17:00',
             'end_time' => '23:00',
-            'roster_status' => 'Active',
-        ])->assertOk()->assertJsonPath('roster_status', 'Active');
+            'roster_status' => 'Scheduled',
+        ])->assertOk()->assertJsonPath('roster_status', 'Completed');
 
         $this->deleteJson("/api/duty-rosters/{$rosterId}")->assertNoContent();
     }

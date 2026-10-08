@@ -14,7 +14,7 @@ class DatabaseSeederTest extends TestCase
     {
         $this->seed();
 
-        $this->assertDatabaseCount('roles', 2);
+        $this->assertDatabaseCount('roles', 3);
         $this->assertDatabaseHas('users', [
             'email' => 'admin@smartlab.test',
             'user_status' => 'Active',

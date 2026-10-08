@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\AlertEvent;
+use App\Models\Permission;
+use App\Models\Role;
 use App\Models\SensorNode;
 use App\Models\SensorReading;
 use App\Models\User;
@@ -16,7 +18,9 @@ class MonitoringApiTest extends TestCase
 
     public function test_an_authenticated_user_can_view_dashboard_and_readings(): void
     {
-        Sanctum::actingAs(User::factory()->create(['user_status' => 'Active']));
+        $role = Role::query()->create(['role_name' => 'Duty Personnel']);
+        $role->permissions()->attach(Permission::query()->where('name', 'dashboard.view')->get());
+        Sanctum::actingAs(User::factory()->create(['role_id' => $role->id, 'user_status' => 'Active']));
         $node = SensorNode::query()->create([
             'node_code' => 'NODE-001', 'location' => 'Main Laboratory',
             'smoke_threshold' => 450, 'temperature_threshold' => 45,

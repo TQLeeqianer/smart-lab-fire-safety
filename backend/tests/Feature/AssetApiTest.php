@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Area;
 use App\Models\Asset;
+use App\Models\AssetType;
 use App\Models\Role;
 use App\Models\SensorNode;
 use App\Models\User;
@@ -17,7 +19,10 @@ class AssetApiTest extends TestCase
     public function test_an_authenticated_user_can_manage_assets(): void
     {
         Sanctum::actingAs(User::factory()->create(['user_status' => 'Active', 'role_id' => Role::query()->create(['role_name' => 'System Administrator'])->id]));
+        $area = Area::query()->create(['code' => 'LAB-01', 'name' => 'Main Laboratory', 'area_type' => 'Laboratory']);
+        $type = AssetType::query()->create(['name' => 'Laboratory Equipment', 'category' => 'Laboratory Equipment', 'default_risk_level' => 'Low', 'is_active' => true]);
         $node = SensorNode::query()->create([
+            'area_id' => $area->id,
             'node_code' => 'NODE-001',
             'location' => 'Main Laboratory',
             'smoke_threshold' => 450,
@@ -28,6 +33,8 @@ class AssetApiTest extends TestCase
 
         Asset::query()->create([
             'node_id' => $node->id,
+            'area_id' => $area->id,
+            'asset_type_id' => $type->id,
             'asset_name' => 'Centrifuge 5810',
             'asset_type' => 'Laboratory Equipment',
             'location' => 'Main Laboratory',
@@ -41,11 +48,13 @@ class AssetApiTest extends TestCase
 
         $assetId = $this->postJson('/api/assets', [
             'node_id' => $node->id,
+            'area_id' => $area->id,
+            'asset_type_id' => $type->id,
             'asset_name' => 'Acetone Stock',
             'asset_type' => 'Chemical',
             'location' => 'Chemical Storage',
             'estimated_value' => 120,
-            'asset_status' => 'High Risk',
+            'asset_status' => 'Active',
         ])
             ->assertCreated()
             ->assertJsonPath('asset_name', 'Acetone Stock')
@@ -53,18 +62,20 @@ class AssetApiTest extends TestCase
 
         $this->putJson("/api/assets/{$assetId}", [
             'node_id' => $node->id,
+            'area_id' => $area->id,
+            'asset_type_id' => $type->id,
             'asset_name' => 'Acetone Stock',
             'asset_type' => 'Chemical',
             'location' => 'Chemical Storage',
             'estimated_value' => 150,
-            'asset_status' => 'Monitoring',
+            'asset_status' => 'Maintenance',
         ])
             ->assertOk()
-            ->assertJsonPath('asset_status', 'Monitoring');
+            ->assertJsonPath('asset_status', 'Maintenance');
 
         $this->deleteJson("/api/assets/{$assetId}")
             ->assertNoContent();
 
-        $this->assertDatabaseMissing('assets', ['id' => $assetId]);
+        $this->assertSoftDeleted('assets', ['id' => $assetId]);
     }
 }

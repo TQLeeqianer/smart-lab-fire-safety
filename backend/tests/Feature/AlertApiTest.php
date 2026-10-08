@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\AlertEvent;
 use App\Models\Asset;
+use App\Models\Permission;
+use App\Models\Role;
 use App\Models\SensorNode;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -16,7 +18,9 @@ class AlertApiTest extends TestCase
 
     public function test_an_authenticated_user_can_view_and_acknowledge_an_alert(): void
     {
-        $user = User::factory()->create(['user_status' => 'Active']);
+        $role = Role::query()->create(['role_name' => 'Duty Personnel']);
+        $role->permissions()->attach(Permission::query()->whereIn('name', ['alert.view', 'alert.acknowledge'])->get());
+        $user = User::factory()->create(['role_id' => $role->id, 'user_status' => 'Active']);
         Sanctum::actingAs($user);
         $node = SensorNode::query()->create([
             'node_code' => 'NODE-002',
@@ -41,6 +45,14 @@ class AlertApiTest extends TestCase
             'estimated_value' => 800,
             'asset_status' => 'High Risk',
         ]);
+        $alert->assetSnapshots()->create([
+            'asset_id' => $asset->id,
+            'asset_name' => $asset->asset_name,
+            'asset_type' => $asset->asset_type,
+            'location' => $asset->location,
+            'estimated_value' => $asset->estimated_value,
+            'asset_status' => $asset->asset_status,
+        ]);
 
         $this->getJson('/api/alerts')
             ->assertOk()
@@ -48,7 +60,7 @@ class AlertApiTest extends TestCase
 
         $this->getJson("/api/alerts/{$alert->id}")
             ->assertOk()
-            ->assertJsonPath('sensor_node.assets.0.id', $asset->id);
+            ->assertJsonPath('asset_snapshots.0.asset_id', $asset->id);
 
         $this->postJson("/api/alerts/{$alert->id}/acknowledgements", [
             'remarks' => 'Duty personnel inspected the storage area.',
