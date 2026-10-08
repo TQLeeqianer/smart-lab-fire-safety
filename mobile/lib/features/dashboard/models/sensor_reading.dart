@@ -1,3 +1,5 @@
+import '../../../core/time/operational_time.dart';
+
 class SensorReading {
   const SensorReading({
     required this.id,
@@ -20,11 +22,17 @@ class SensorReading {
   factory SensorReading.fromJson(Map<String, dynamic> json) => SensorReading(
     id: json['id'] as int,
     nodeId: json['node_id'] as int,
-    temperature: (json['temperature'] as num).toDouble(),
-    humidity: (json['humidity'] as num).toDouble(),
-    smokeLevel: (json['smoke_level'] as num).toInt(),
+    temperature: _asDouble(json['temperature']),
+    humidity: _asDouble(json['humidity']),
+    smokeLevel: _asDouble(json['smoke_level']).toInt(),
     flameDetected:
         json['flame_detected'] == true || json['flame_detected'] == 1,
-    recordedAt: DateTime.parse(json['recorded_at'] as String),
+    recordedAt: OperationalTime.parse(json['recorded_at'] as String),
   );
+
+  static double _asDouble(Object? value) => switch (value) {
+    num() => value.toDouble(),
+    String() => double.parse(value),
+    _ => throw FormatException('Invalid numeric value: $value'),
+  };
 }

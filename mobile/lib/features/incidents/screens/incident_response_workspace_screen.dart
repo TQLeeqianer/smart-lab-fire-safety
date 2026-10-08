@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../alerts/models/alert_event.dart';
 import '../../alerts/services/alert_service.dart';
+import '../models/command_station_state.dart';
 import '../../roster/models/duty_roster.dart';
 import '../../roster/services/duty_roster_service.dart';
+import '../widgets/fire_command_station.dart';
 
 class IncidentResponseWorkspaceScreen extends StatefulWidget {
   const IncidentResponseWorkspaceScreen({
@@ -29,7 +34,10 @@ class _IncidentResponseWorkspaceScreenState
   AlertEvent? _alert;
   List<DutyRoster> _rosters = const [];
   bool _isLoading = true;
+  bool _isRefreshing = false;
   bool _hasError = false;
+  String? _errorMessage;
+  Timer? _refreshTimer;
 
   @override
   void initState() {
@@ -37,13 +45,28 @@ class _IncidentResponseWorkspaceScreenState
     _alertService = widget.alertService ?? LaravelAlertService();
     _dutyRosterService = widget.dutyRosterService ?? LaravelDutyRosterService();
     _loadWorkspace();
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => _loadWorkspace(showLoading: false),
+    );
   }
 
-  Future<void> _loadWorkspace() async {
-    setState(() {
-      _isLoading = true;
-      _hasError = false;
-    });
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadWorkspace({bool showLoading = true}) async {
+    if (_isRefreshing) return;
+    _isRefreshing = true;
+    if (showLoading) {
+      setState(() {
+        _isLoading = true;
+        _hasError = false;
+        _errorMessage = null;
+      });
+    }
 
     try {
       final alerts = await _alertService.fetchAlerts();
@@ -69,12 +92,118 @@ class _IncidentResponseWorkspaceScreenState
           _rosters = results[1] as List<DutyRoster>;
         });
       }
-    } catch (_) {
-      if (mounted) setState(() => _hasError = true);
+    } catch (error) {
+      if (mounted && showLoading) {
+        setState(() {
+          _hasError = true;
+          _errorMessage = _messageFor(error);
+        });
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
+      _isRefreshing = false;
     }
   }
+
+  String _messageFor(Object error) => switch (error) {
+    AlertException(:final message) => message,
+    DutyRosterException(:final message) => message,
+    _ => 'Unable to load incident workspace.',
+  };
+
+  void _showZoneSheet(CommandStationZone zone) {
+    final alert = _alert;
+    if (alert == null) return;
+    final zoneState = CommandStationState.fromIncident(
+      alert,
+      _rosters,
+    ).zone(zone);
+    final destination = switch (zone) {
+      CommandStationZone.sensor => '/dashboard',
+      CommandStationZone.asset => '/assets',
+      CommandStationZone.duty => '/roster',
+      _ => '/alerts',
+    };
+    final actionLabel = switch (zone) {
+      CommandStationZone.sensor => 'Open monitoring dashboard',
+      CommandStationZone.asset => 'Open asset inventory',
+      CommandStationZone.duty => 'Open duty roster',
+      _ => 'Open alert details',
+    };
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              zoneState.title,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            StatusBadge(
+              label: _statusLabel(zoneState.status),
+              severity: _statusSeverity(zoneState.status),
+            ),
+            const SizedBox(height: 12),
+            Text(zoneState.detail),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: () {
+                Navigator.of(sheetContext).pop();
+                context.go(destination);
+              },
+              icon: const Icon(Icons.open_in_new),
+              label: Text(actionLabel),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showTaskSheet(ResponseTask task) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(task.title, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            StatusBadge(
+              label: _statusLabel(task.status),
+              severity: _statusSeverity(task.status),
+            ),
+            const SizedBox(height: 12),
+            Text(task.detail),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _statusLabel(CommandStationStatus status) => switch (status) {
+    CommandStationStatus.attention => 'Attention required',
+    CommandStationStatus.processing => 'Processing',
+    CommandStationStatus.completed => 'Completed',
+    CommandStationStatus.waiting => 'Waiting',
+  };
+
+  StatusSeverity _statusSeverity(CommandStationStatus status) =>
+      switch (status) {
+        CommandStationStatus.attention => StatusSeverity.danger,
+        CommandStationStatus.processing => StatusSeverity.warning,
+        CommandStationStatus.completed => StatusSeverity.success,
+        CommandStationStatus.waiting => StatusSeverity.neutral,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -92,7 +221,10 @@ class _IncidentResponseWorkspaceScreenState
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _hasError
-          ? _WorkspaceFailure(onRetry: _loadWorkspace)
+          ? _WorkspaceFailure(
+              message: _errorMessage ?? 'Unable to load incident workspace.',
+              onRetry: _loadWorkspace,
+            )
           : _alert == null
           ? const _WorkspaceEmpty()
           : RefreshIndicator(
@@ -100,187 +232,39 @@ class _IncidentResponseWorkspaceScreenState
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 18, 16, 96),
                 children: [
+                  StatusBadge(
+                    label: 'ACTIVE INCIDENT',
+                    severity: StatusSeverity.danger,
+                  ),
+                  const SizedBox(height: 12),
                   Text(
-                    'Incident response workspace',
+                    _alert!.nodeLocation ?? 'Emergency Response Centre',
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Live incident coordination based on the latest open alert.',
+                    'Live response status for ${_alert!.alertType} at ${_alert!.nodeLocation ?? 'the monitored area'}',
                     style: Theme.of(
                       context,
                     ).textTheme.bodyLarge?.copyWith(color: AppColors.textMuted),
                   ),
                   const SizedBox(height: 20),
-                  _WorkflowGrid(alert: _alert!, rosters: _rosters),
+                  FilledButton.icon(
+                    onPressed: () => context.go('/alerts'),
+                    icon: const Icon(Icons.campaign_outlined),
+                    label: const Text('Open Incident Response'),
+                  ),
+                  const SizedBox(height: 24),
+                  FireCommandStation(
+                    state: CommandStationState.fromIncident(_alert!, _rosters),
+                    onZoneSelected: _showZoneSheet,
+                    onTaskSelected: _showTaskSheet,
+                  ),
                 ],
               ),
             ),
     );
   }
-}
-
-class _WorkflowGrid extends StatelessWidget {
-  const _WorkflowGrid({required this.alert, required this.rosters});
-
-  final AlertEvent alert;
-  final List<DutyRoster> rosters;
-
-  @override
-  Widget build(BuildContext context) {
-    final matchingRoster = rosters.where(_isAssignedOnAlertDate).firstOrNull;
-    final cards = [
-      _WorkflowData(
-        'Alert Coordinator',
-        Icons.crisis_alert_outlined,
-        alert.alertStatus == 'New' ? 'Attention required' : 'Processing',
-        ['${alert.alertType} alert', '${alert.severityLevel} severity'],
-      ),
-      _WorkflowData('Sensor Analyst', Icons.sensors_outlined, 'Processing', [
-        alert.nodeCode ?? 'Sensor node ${alert.nodeId}',
-        alert.nodeLocation ?? 'Location not available',
-      ]),
-      _WorkflowData(
-        'Asset Impact',
-        Icons.inventory_2_outlined,
-        alert.affectedAssets.isEmpty ? 'Waiting' : 'Completed',
-        alert.affectedAssets.isEmpty
-            ? const ['No affected assets returned']
-            : [
-                '${alert.affectedAssets.length} affected asset(s)',
-                ...alert.affectedAssets.map((asset) => asset.assetName),
-              ],
-      ),
-      _WorkflowData(
-        'Duty Roster',
-        Icons.badge_outlined,
-        matchingRoster == null ? 'Attention required' : 'Completed',
-        matchingRoster == null
-            ? const ['No personnel assigned for this alert date']
-            : [
-                matchingRoster.fullName,
-                '${matchingRoster.startTime} - ${matchingRoster.endTime}',
-              ],
-      ),
-      _WorkflowData(
-        'Notification',
-        Icons.send_outlined,
-        alert.notificationStatuses.isEmpty ? 'Waiting' : 'Completed',
-        alert.notificationStatuses.isEmpty
-            ? const ['No notification delivery record']
-            : alert.notificationStatuses
-                  .map((status) => 'Telegram: $status')
-                  .toList(),
-      ),
-      _WorkflowData(
-        'Incident Report',
-        Icons.description_outlined,
-        alert.remarks == null ? 'Waiting' : 'Completed',
-        alert.remarks == null
-            ? const ['Acknowledgement and remarks are pending']
-            : ['Remarks recorded', alert.remarks!],
-      ),
-    ];
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = constraints.maxWidth < 600
-            ? 1
-            : constraints.maxWidth < 1000
-            ? 2
-            : 3;
-        return GridView.builder(
-          key: Key('workflow-grid-$columns'),
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: cards.length,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columns,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            mainAxisExtent: 188,
-          ),
-          itemBuilder: (context, index) => _WorkflowCard(data: cards[index]),
-        );
-      },
-    );
-  }
-
-  bool _isAssignedOnAlertDate(DutyRoster roster) {
-    final alertDate = DateUtils.dateOnly(alert.triggeredAt);
-    return DateUtils.isSameDay(roster.shiftDate, alertDate);
-  }
-}
-
-class _WorkflowCard extends StatelessWidget {
-  const _WorkflowCard({required this.data});
-
-  final _WorkflowData data;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      key: ValueKey('workflow-card-${data.title}'),
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(data.icon, color: AppColors.primary),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    data.title,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            StatusBadge(
-              label: data.status,
-              severity: _statusSeverity(data.status),
-            ),
-            const SizedBox(height: 12),
-            ...data.details.map(
-              (detail) => Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text(
-                  detail,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  StatusSeverity _statusSeverity(String status) => switch (status) {
-    'Completed' => StatusSeverity.success,
-    'Attention required' => StatusSeverity.danger,
-    'Processing' => StatusSeverity.warning,
-    _ => StatusSeverity.neutral,
-  };
-}
-
-class _WorkflowData {
-  const _WorkflowData(this.title, this.icon, this.status, this.details);
-
-  final String title;
-  final IconData icon;
-  final String status;
-  final List<String> details;
 }
 
 class _WorkspaceEmpty extends StatelessWidget {
@@ -312,8 +296,9 @@ class _WorkspaceEmpty extends StatelessWidget {
 }
 
 class _WorkspaceFailure extends StatelessWidget {
-  const _WorkspaceFailure({required this.onRetry});
+  const _WorkspaceFailure({required this.message, required this.onRetry});
 
+  final String message;
   final VoidCallback onRetry;
 
   @override
@@ -330,7 +315,7 @@ class _WorkspaceFailure extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            'Unable to load incident workspace.',
+            message,
             style: Theme.of(context).textTheme.titleLarge,
             textAlign: TextAlign.center,
           ),

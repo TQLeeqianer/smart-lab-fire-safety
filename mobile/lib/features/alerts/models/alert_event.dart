@@ -1,4 +1,6 @@
 import '../../assets/models/asset_item.dart';
+import '../../dashboard/models/sensor_reading.dart';
+import '../../../core/time/operational_time.dart';
 
 class AlertEvent {
   const AlertEvent({
@@ -12,6 +14,7 @@ class AlertEvent {
     this.remarks,
     this.nodeCode,
     this.nodeLocation,
+    this.triggerReading,
     this.affectedAssets = const [],
     this.notificationStatuses = const [],
   });
@@ -26,6 +29,7 @@ class AlertEvent {
   final String? remarks;
   final String? nodeCode;
   final String? nodeLocation;
+  final SensorReading? triggerReading;
   final List<AssetItem> affectedAssets;
   final List<String> notificationStatuses;
 
@@ -45,16 +49,36 @@ class AlertEvent {
       alertType: json['alert_type'] as String,
       severityLevel: json['severity_level'] as String,
       alertStatus: json['alert_status'] as String,
-      triggeredAt: DateTime.parse(json['triggered_at'] as String),
+      triggeredAt: OperationalTime.parse(json['triggered_at'] as String),
       resolvedAt: json['resolved_at'] == null
           ? null
-          : DateTime.parse(json['resolved_at'] as String),
+          : OperationalTime.parse(json['resolved_at'] as String),
       remarks: latestAcknowledgement?['remarks'] as String?,
       nodeCode: sensorNode?['node_code'] as String?,
       nodeLocation: sensorNode?['location'] as String?,
-      affectedAssets: (sensorNode?['assets'] as List<dynamic>? ?? [])
-          .map((item) => AssetItem.fromJson(item as Map<String, dynamic>))
-          .toList(),
+      triggerReading: json['trigger_reading'] == null
+          ? null
+          : SensorReading.fromJson(
+              json['trigger_reading'] as Map<String, dynamic>,
+            ),
+      affectedAssets: (json['asset_snapshots'] as List<dynamic>? ?? []).map((
+        item,
+      ) {
+        final snapshot = item as Map<String, dynamic>;
+        return AssetItem(
+          id: snapshot['asset_id'] as int? ?? snapshot['id'] as int,
+          nodeId: json['node_id'] as int,
+          assetName: snapshot['asset_name'] as String,
+          assetType: snapshot['asset_type'] as String,
+          location: snapshot['location'] as String,
+          estimatedValue: switch (snapshot['estimated_value']) {
+            num value => value.toDouble(),
+            String value => double.parse(value),
+            _ => 0,
+          },
+          assetStatus: snapshot['asset_status'] as String,
+        );
+      }).toList(),
       notificationStatuses: notifications
           .map(
             (item) =>

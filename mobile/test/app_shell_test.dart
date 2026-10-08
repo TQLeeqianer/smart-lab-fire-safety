@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mobile/core/widgets/app_shell.dart';
 
 void main() {
-  testWidgets('keeps administrator navigation compact on a narrow screen', (
+  testWidgets('keeps operations navigation compact on a narrow screen', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
@@ -13,12 +13,29 @@ void main() {
     final router = GoRouter(
       initialLocation: '/alerts',
       routes: [
-        GoRoute(
-          path: '/alerts',
-          builder: (context, state) => const AppShell(
+        ShellRoute(
+          builder: (context, state, child) => AppShell(
             roleName: 'System Administrator',
-            child: Scaffold(body: Text('Alert content')),
+            permissions: const {
+              'dashboard.view',
+              'alert.view',
+              'report.export',
+              'sensor.manage',
+            },
+            child: child,
           ),
+          routes: [
+            GoRoute(
+              path: '/alerts',
+              builder: (_, state) =>
+                  const Scaffold(body: Text('Alert content')),
+            ),
+            GoRoute(
+              path: '/operations',
+              builder: (_, state) =>
+                  const Scaffold(body: Text('Operations destination')),
+            ),
+          ],
         ),
       ],
     );
@@ -27,15 +44,47 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(NavigationDestination), findsNWidgets(5));
-    expect(find.text('Admin'), findsOneWidget);
-    expect(find.text('Assets'), findsNothing);
-
-    await tester.tap(find.text('Admin'));
+    expect(find.text('Operations'), findsOneWidget);
+    await tester.tap(find.text('Operations'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Assets'), findsOneWidget);
-    expect(find.text('Sensors'), findsOneWidget);
-    expect(find.text('Roster'), findsOneWidget);
-    expect(find.text('Incident workspace'), findsOneWidget);
+    expect(find.text('Operations destination'), findsOneWidget);
   });
+
+  for (final route in [
+    '/assets',
+    '/operations',
+    '/roster',
+    '/incident-workspace',
+    '/sensors',
+  ]) {
+    testWidgets('keeps Operations selected on $route', (tester) async {
+      final router = GoRouter(
+        initialLocation: route,
+        routes: [
+          GoRoute(
+            path: route,
+            builder: (context, state) => const AppShell(
+              roleName: 'System Administrator',
+              permissions: {
+                'dashboard.view',
+                'alert.view',
+                'report.export',
+                'sensor.manage',
+              },
+              child: Scaffold(body: Text('Operation content')),
+            ),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        2,
+      );
+    });
+  }
 }

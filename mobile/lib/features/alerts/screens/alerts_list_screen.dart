@@ -1,10 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/status_badge.dart';
-import '../../../mock/mock_data.dart';
 import '../models/alert_event.dart';
 import '../services/alert_service.dart';
 import 'alert_detail_screen.dart';
@@ -22,13 +23,24 @@ class _AlertsListScreenState extends State<AlertsListScreen> {
   String _selectedFilter = 'All events';
   late List<AlertEvent> _items;
   late final AlertService _alertService;
+  String? _loadError;
+  Timer? _refreshTimer;
+  bool _isRefreshing = false;
+  bool _hasMore = false;
+  int _page = 1;
+  int _total = 0;
+  String? _cursor;
 
   @override
   void initState() {
     super.initState();
-    _items = List.of(mockAlerts);
+    _items = const [];
     _alertService = widget.alertService ?? LaravelAlertService();
     _loadAlerts();
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => _loadAlerts(),
+    );
   }
 
   List<AlertEvent> get _alerts => switch (_selectedFilter) {
@@ -36,13 +48,52 @@ class _AlertsListScreenState extends State<AlertsListScreen> {
     _ => _items.where((alert) => alert.alertStatus == _selectedFilter).toList(),
   };
 
-  Future<void> _loadAlerts() async {
+  Future<void> _loadAlerts({bool append = false}) async {
+    if (_isRefreshing) return;
+    _isRefreshing = true;
     try {
-      final alerts = await _alertService.fetchAlerts();
-      if (mounted) setState(() => _items = alerts);
-    } on AlertException {
-      // Mock data remains visible while the API is unavailable.
+      final requestedPage = append ? _page + 1 : 1;
+      final result = _alertService is CursorPaginatedAlertService
+          ? await (_alertService as CursorPaginatedAlertService)
+                .fetchAlertCursor(cursor: append ? _cursor : null)
+          : _alertService is PaginatedAlertService
+          ? await (_alertService as PaginatedAlertService).fetchAlertPage(
+              page: requestedPage,
+            )
+          : await _legacyAlertPage(requestedPage);
+      if (mounted) {
+        setState(() {
+          _items = append ? [..._items, ...result.items] : result.items;
+          _page = requestedPage;
+          _total = _alertService is CursorPaginatedAlertService
+              ? _items.length
+              : result.total;
+          _hasMore = result.hasMore;
+          _cursor = result.nextCursor;
+          _loadError = null;
+        });
+      }
+    } on AlertException catch (error) {
+      if (mounted) setState(() => _loadError = error.message);
+    } finally {
+      _isRefreshing = false;
     }
+  }
+
+  Future<AlertPage> _legacyAlertPage(int page) async {
+    final items = await _alertService.fetchAlerts();
+    final hasMore = items.length == 50;
+    return AlertPage(
+      items: items,
+      total: hasMore ? (page * 50) + 1 : ((page - 1) * 50) + items.length,
+      hasMore: hasMore,
+    );
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -58,60 +109,80 @@ class _AlertsListScreenState extends State<AlertsListScreen> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
-        children: [
-          Text(
-            'Alert History',
-            style: Theme.of(context).textTheme.headlineMedium,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Review recent system events and notifications.',
-            style: Theme.of(
-              context,
-            ).textTheme.bodyLarge?.copyWith(color: AppColors.textMuted),
-          ),
-          const SizedBox(height: 20),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: ['All events', 'New', 'Acknowledged', 'Resolved']
-                  .map(
-                    (filter) => Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(filter),
-                        selected: _selectedFilter == filter,
-                        onSelected: (_) =>
-                            setState(() => _selectedFilter = filter),
-                      ),
-                    ),
-                  )
-                  .toList(),
+      body: RefreshIndicator(
+        onRefresh: _loadAlerts,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 30, 20, 104),
+          children: [
+            Text(
+              'Alert History',
+              style: Theme.of(context).textTheme.headlineMedium,
             ),
-          ),
-          const SizedBox(height: 20),
-          if (_alerts.isEmpty)
-            const _EmptyAlerts()
-          else
-            ..._alerts.map(
-              (alert) => Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: _AlertCard(
-                  alert: alert,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => AlertDetailScreen(
-                        alert: alert,
-                        alertService: _alertService,
+            const SizedBox(height: 6),
+            Text(
+              'Review recent system events and notifications.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodyLarge?.copyWith(color: AppColors.textMuted),
+            ),
+            const SizedBox(height: 20),
+            if (_loadError != null) ...[
+              Text(
+                _loadError!,
+                style: const TextStyle(color: AppColors.danger),
+              ),
+              const SizedBox(height: 12),
+            ],
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: ['All events', 'New', 'Acknowledged', 'Resolved']
+                    .map(
+                      (filter) => Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(filter),
+                          selected: _selectedFilter == filter,
+                          onSelected: (_) =>
+                              setState(() => _selectedFilter = filter),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
+            const SizedBox(height: 20),
+            if (_alerts.isEmpty)
+              const _EmptyAlerts()
+            else
+              ..._alerts.map(
+                (alert) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _AlertCard(
+                    alert: alert,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => AlertDetailScreen(
+                          alert: alert,
+                          alertService: _alertService,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-        ],
+            if (_items.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Center(child: Text('${_items.length} of $_total alerts')),
+              if (_hasMore)
+                TextButton.icon(
+                  onPressed: () => _loadAlerts(append: true),
+                  icon: const Icon(Icons.expand_more),
+                  label: const Text('Load older alerts'),
+                ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -125,13 +196,8 @@ class _AlertCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final matchingNodes = mockSensorNodes
-        .where((item) => item.id == alert.nodeId)
-        .toList();
-    final fallbackNode = matchingNodes.isEmpty ? null : matchingNodes.first;
-    final nodeCode = alert.nodeCode ?? fallbackNode?.nodeCode ?? 'Unknown node';
-    final nodeLocation =
-        alert.nodeLocation ?? fallbackNode?.location ?? 'Unknown location';
+    final nodeCode = alert.nodeCode ?? 'Unknown node';
+    final nodeLocation = alert.nodeLocation ?? 'Unknown location';
     final severity = switch (alert.severityLevel) {
       'Critical' || 'High' => StatusSeverity.danger,
       'Warning' || 'Medium' => StatusSeverity.warning,
@@ -151,16 +217,16 @@ class _AlertCard extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border(left: BorderSide(color: accent, width: 4)),
           ),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(20),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 48,
-                height: 48,
+                width: 72,
+                height: 72,
                 decoration: BoxDecoration(
                   color: accent.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12),
+                  shape: BoxShape.circle,
                 ),
                 child: Icon(_iconFor(alert.alertType), color: accent),
               ),
@@ -183,7 +249,7 @@ class _AlertCard extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     Text(
                       alert.alertType,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(

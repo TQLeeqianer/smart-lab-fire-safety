@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/status_badge.dart';
 import '../models/alert_event.dart';
 import '../services/alert_service.dart';
 import 'alert_detail_screen.dart';
@@ -54,75 +55,135 @@ class _ActiveFireAlertScreenState extends State<ActiveFireAlertScreen> {
       return const _NoActiveEmergency();
     }
     final alert = _alert!;
+    final severity = alert.severityLevel.toUpperCase();
 
     return Scaffold(
-      backgroundColor: AppColors.danger,
+      backgroundColor: const Color(0xFFFFEDEF),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
           children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: IconButton(
-                tooltip: 'Close emergency alert',
-                onPressed: () => context.pop(),
-                icon: const Icon(Icons.close, color: Colors.white),
+            Row(
+              children: [
+                IconButton(
+                  tooltip: 'Back',
+                  onPressed: () => context.pop(),
+                  icon: const Icon(Icons.arrow_back, color: AppColors.primary),
+                ),
+                Expanded(
+                  child: Text(
+                    'CRITICAL ALERT',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: AppColors.danger,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const CircleAvatar(
+                  backgroundColor: AppColors.surfaceContainer,
+                  child: Icon(Icons.person_outline, color: AppColors.textMuted),
+                ),
+              ],
+            ),
+            const SizedBox(height: 56),
+            const Center(
+              child: CircleAvatar(
+                radius: 64,
+                backgroundColor: AppColors.dangerSoft,
+                child: Icon(
+                  Icons.local_fire_department_outlined,
+                  color: AppColors.danger,
+                  size: 64,
+                ),
               ),
             ),
-            const SizedBox(height: 16),
-            const Icon(
-              Icons.warning_amber_rounded,
-              color: Colors.white,
-              size: 76,
-            ),
             const SizedBox(height: 28),
-            const Text(
-              'FIRE ALERT',
+            Text(
+              alert.alertType,
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Colors.white,
+                color: AppColors.danger,
                 fontSize: 38,
                 fontWeight: FontWeight.w800,
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Evacuate Immediately',
+            Text(
+              '${alert.nodeLocation ?? 'Unknown location'} - ${alert.nodeCode ?? 'Unknown node'}',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Color(0xFFFFDAD6),
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
+              style: TextStyle(color: AppColors.textMuted, fontSize: 21),
+            ),
+            const SizedBox(height: 10),
+            Center(
+              child: Chip(
+                label: Text('Active incident - ${severity.toLowerCase()}'),
               ),
             ),
-            const SizedBox(height: 40),
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.12),
-                border: Border.all(color: Colors.white, width: 2),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                children: [
-                  const Icon(Icons.thermostat, color: Colors.white, size: 42),
-                  const SizedBox(height: 14),
-                  Text(
-                    alert.alertType,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
+            const SizedBox(height: 32),
+            Row(
+              children: [
+                Expanded(
+                  child: _EmergencyMetric(
+                    icon: Icons.thermostat,
+                    label: 'Temperature',
+                    value: alert.triggerReading == null
+                        ? '--'
+                        : '${alert.triggerReading!.temperature.toStringAsFixed(1)} C',
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: _EmergencyMetric(
+                    icon: Icons.air,
+                    label: 'Smoke Level',
+                    value: alert.triggerReading == null
+                        ? '--'
+                        : '${alert.triggerReading!.smokeLevel} ppm',
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Row(
+                  children: [
+                    const CircleAvatar(
+                      backgroundColor: AppColors.secondarySoft,
+                      child: Icon(
+                        Icons.campaign_outlined,
+                        color: AppColors.primary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Emergency response is required.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Color(0xFFFFDAD6), fontSize: 16),
-                  ),
-                ],
+                    const SizedBox(width: 14),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Telegram Broadcast',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 20,
+                            ),
+                          ),
+                          SizedBox(height: 4),
+                          Text('Sent to duty personnel'),
+                        ],
+                      ),
+                    ),
+                    StatusBadge(
+                      label: alert.notificationStatuses.isEmpty
+                          ? 'Pending'
+                          : 'Delivered',
+                      severity: alert.notificationStatuses.isEmpty
+                          ? StatusSeverity.warning
+                          : StatusSeverity.success,
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 32),
@@ -131,12 +192,12 @@ class _ActiveFireAlertScreenState extends State<ActiveFireAlertScreen> {
               width: double.infinity,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: AppColors.danger,
+                  backgroundColor: AppColors.danger,
+                  foregroundColor: Colors.white,
                 ),
                 onPressed: () => _openDetails(alert),
                 icon: const Icon(Icons.verified_user_outlined),
-                label: const Text('ACKNOWLEDGE'),
+                label: const Text('Acknowledge Alert'),
               ),
             ),
             const SizedBox(height: 12),
@@ -145,19 +206,13 @@ class _ActiveFireAlertScreenState extends State<ActiveFireAlertScreen> {
               width: double.infinity,
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  side: const BorderSide(color: Colors.white, width: 2),
+                  foregroundColor: AppColors.text,
+                  side: const BorderSide(color: AppColors.outlineVariant),
                 ),
                 onPressed: () => _openDetails(alert),
                 icon: const Icon(Icons.visibility_outlined),
-                label: const Text('VIEW DETAILS'),
+                label: const Text('View Details'),
               ),
-            ),
-            const SizedBox(height: 18),
-            const Text(
-              'System ID: FGP-0992',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Color(0xFFFFDAD6)),
             ),
           ],
         ),
@@ -173,6 +228,40 @@ class _ActiveFireAlertScreenState extends State<ActiveFireAlertScreen> {
       ),
     );
   }
+}
+
+class _EmergencyMetric extends StatelessWidget {
+  const _EmergencyMetric({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: AppColors.danger),
+          const SizedBox(height: 18),
+          Text(label, style: Theme.of(context).textTheme.bodyLarge),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            style: Theme.of(
+              context,
+            ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _NoActiveEmergency extends StatelessWidget {
