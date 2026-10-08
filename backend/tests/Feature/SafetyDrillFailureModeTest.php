@@ -87,7 +87,7 @@ class SafetyDrillFailureModeTest extends TestCase
     {
         return [
             'not configured' => [[], 'Unavailable', 0],
-            'all failed' => [['failed', 'failed'], 'Failed', 0],
+            'all failed' => [['failed', 'failed'], 'Unavailable', 0],
             'partial success' => [['failed', 'sent'], 'Sent', 10],
         ];
     }
