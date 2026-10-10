@@ -1,0 +1,16 @@
+file 'scene-01-building.png'
+duration 8
+file 'scene-02-floor-plan.png'
+duration 8
+file 'scene-03-room.png'
+duration 9
+file 'scene-04-category.png'
+duration 8
+file 'scene-05-asset.png'
+duration 9
+file 'scene-06-twin.png'
+duration 10
+file 'scene-07-mobile.png'
+duration 8
+file 'scene-07-mobile.png'
+duration 0.04

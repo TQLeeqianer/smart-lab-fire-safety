@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SmartLab Building, Room and Asset Hierarchy - Design Simulation</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="simulation-banner">DESIGN SIMULATION · NOT YET IMPLEMENTED</div>
+  <main class="stage">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-shield">SL</span><div><strong>SafeLab Sentinel</strong><small>Safety Operations Portal</small></div></div>
+      <nav aria-label="Design simulation scenes">
+        <button type="button" data-scene="building"><span>01</span>Building inventory</button>
+        <button type="button" data-scene="floor-plan"><span>02</span>Building floor plan</button>
+        <button type="button" data-scene="room"><span>03</span>Room workspace</button>
+        <button type="button" data-scene="category"><span>04</span>Asset categories</button>
+        <button type="button" data-scene="asset"><span>05</span>Asset details</button>
+        <button type="button" data-scene="twin"><span>06</span>Digital Twin</button>
+        <button type="button" data-scene="mobile"><span>07</span>Flutter view</button>
+      </nav>
+      <div class="hierarchy-key"><small>APPROVED HIERARCHY</small><b>Building</b><i>↓</i><b>Floor Plan</b><i>↓</i><b>Room</b><i>↓</i><b>Category · Type · Asset</b></div>
+    </aside>
+
+    <section class="workspace">
+      <header class="topbar">
+        <div><b>Asset Intelligence</b><span>Building, room and protected inventory</span></div>
+        <div class="top-actions"><button type="button" aria-label="Refresh">↻</button><button type="button" aria-label="Notifications">◇</button><span class="avatar">S</span></div>
+      </header>
+
+      <section class="panel" data-panel="building">
+        <div class="page-heading"><div><small>BUILDING OVERVIEW</small><h1 data-scene-heading>Science Block inventory</h1><p>Choose a building, then move into the exact room that protects each asset.</p></div><button class="primary" type="button">+ Add building</button></div>
+        <div class="building-strip">
+          <article class="building-choice selected"><div class="building-mark">SB</div><div><b>Science Block</b><span>3 rooms · 4 assets · Ground floor</span></div><strong>Active</strong></article>
+          <article class="building-choice"><div class="building-mark muted">EB</div><div><b>Engineering Block</b><span>2 rooms · No mapped plan</span></div><strong class="neutral">Draft</strong></article>
+        </div>
+        <div class="content-grid">
+          <section class="room-browser">
+            <header><div><small>ROOMS IN SCIENCE BLOCK</small><h2>Ground floor</h2></div><button type="button">+ Add room</button></header>
+            <button class="room-row selected" type="button"><span class="room-code">R01</span><span><b>Chemical Preparation Room</b><small>Laboratory · 1 sensor</small></span><span><b>1 asset</b><small class="risk">Critical</small></span></button>
+            <button class="room-row" type="button"><span class="room-code">R02</span><span><b>Instrument Room</b><small>Laboratory · 1 sensor</small></span><span><b>2 assets</b><small>Active</small></span></button>
+            <button class="room-row" type="button"><span class="room-code">C01</span><span><b>Common Safety Area</b><small>Other · Shared space</small></span><span><b>1 asset</b><small>Active</small></span></button>
+          </section>
+          <section class="building-summary">
+            <small>BUILDING READINESS</small><h2>One room needs attention</h2>
+            <div class="summary-metrics"><div><b>3</b><span>Rooms</span></div><div><b>4</b><span>Assets</span></div><div><b>RM 53,970</b><span>Protected value</span></div></div>
+            <div class="attention"><span>!</span><div><b>R01 Chemical Preparation Room</b><p>High temperature and smoke threshold exceeded.</p></div><button type="button">Open room</button></div>
+            <button class="secondary full" type="button">View building floor plan →</button>
+          </section>
+        </div>
+      </section>
+
+      <section class="panel" data-panel="floor-plan" hidden>
+        <div class="page-heading compact"><div><small>SCIENCE BLOCK · BUILDING FLOOR PLAN</small><h1 data-scene-heading>Ground floor map</h1><p>The plan belongs to the Building. Each polygon may map to one stable Room record.</p></div><div class="segmented"><button class="active" type="button">Ground</button><button type="button">Level 1</button></div></div>
+        <div class="map-layout">
+          <section class="floor-canvas light-map">
+            <div class="north">N ↑</div>
+            <div class="map-room chemical"><span><b>R01</b>Chemical Preparation Room</span><small>High risk · NODE-001</small></div>
+            <div class="map-room instrument"><span><b>R02</b>Instrument Room</span><small>2 assets · Active</small></div>
+            <div class="map-room common"><span><b>C01</b>Common Safety Area</span><small>Fire equipment · Active</small></div>
+            <div class="map-room unmapped"><span><b>R03</b>Sample Analysis Room</span><small>Not mapped</small></div>
+            <div class="corridor-label">Central corridor</div><div class="exit-label">EXIT</div>
+          </section>
+          <aside class="map-inspector"><small>MAP STRUCTURE</small><h2>Room polygon mapping</h2><dl><div><dt>Building</dt><dd>Science Block</dd></div><div><dt>Floor plan</dt><dd>Ground floor</dd></div><div><dt>Mapped rooms</dt><dd>3 of 4</dd></div><div><dt>Plan status</dt><dd><span class="status ok">Published</span></dd></div></dl><div class="info-note"><b>Room identity stays stable</b><p>Redrawing this polygon changes the map only. The Room and its assets remain in the inventory.</p></div><button class="primary full" type="button">Manage room polygons</button></aside>
+        </div>
+      </section>
+
+      <section class="panel" data-panel="room" hidden>
+        <div class="breadcrumb">Science Block <span>/</span> Ground floor <span>/</span> R01</div>
+        <div class="page-heading compact"><div><small>ROOM WORKSPACE</small><h1 data-scene-heading>R01 Chemical Preparation Room</h1><p>One room identity connects its floor-plan polygon, sensors, alerts and protected assets.</p></div><span class="status danger">Critical attention</span></div>
+        <div class="room-overview">
+          <section class="room-facts"><div><small>ROOM TYPE</small><b>Laboratory</b></div><div><small>LINKED SENSOR</small><b>NODE-001</b></div><div><small>ASSET VALUE</small><b>RM 120.00</b></div><div><small>MAP STATUS</small><b>Mapped</b></div></section>
+          <section class="room-mini-map"><div class="mini-room"><span>R01</span><b>Chemical Workbench</b><i class="sensor-dot"></i><i class="asset-dot"></i></div><div class="mini-legend"><span><i class="sensor-key"></i>Sensor</span><span><i class="asset-key"></i>Asset</span></div></section>
+        </div>
+        <section class="data-section"><header><div><small>PROTECTED INVENTORY</small><h2>Assets inside R01</h2></div><button class="primary" type="button">+ Add asset</button></header><table><thead><tr><th>Asset name</th><th>Category</th><th>Asset type</th><th>Linked sensor</th><th>Value</th><th>Status</th></tr></thead><tbody><tr class="critical-row"><td><b>Acetone Stock</b></td><td>Chemical</td><td>Flammable Chemical</td><td><span class="sensor-chip">NODE-001</span></td><td>RM 120.00</td><td><span class="status danger">Critical</span></td></tr></tbody></table></section>
+      </section>
+
+      <section class="panel" data-panel="category" hidden>
+        <div class="breadcrumb">Science Block <span>/</span> R01 Chemical Preparation Room</div>
+        <div class="page-heading compact"><div><small>ROOM INVENTORY</small><h1 data-scene-heading>Assets grouped by category</h1><p>Category and Asset Type are separate controlled levels, not free-text locations.</p></div><button class="primary" type="button">+ Add asset</button></div>
+        <div class="filterbar"><label><span>⌕</span><input value="" placeholder="Search asset, type or sensor"></label><div class="segmented wide"><button class="active" type="button">All categories <b>1</b></button><button type="button">Chemical <b>1</b></button><button type="button">Equipment <b>0</b></button><button type="button">Safety <b>0</b></button></div></div>
+        <section class="category-band"><header><div class="category-symbol">CH</div><div><small>CATEGORY</small><h2>Chemical</h2><p>1 asset · RM 120 protected value</p></div><span class="status danger">1 critical</span></header><div class="type-row"><div><small>ASSET TYPE</small><b>Flammable Chemical</b></div><div class="asset-line"><span><b>Acetone Stock</b><small>R01 · NODE-001</small></span><span>RM 120.00</span><span class="status danger">Critical</span><button type="button">View →</button></div></div></section>
+        <div class="taxonomy-note"><b>One clear classification chain</b><span>Room</span><i>→</i><span>Category</span><i>→</i><span>Asset Type</span><i>→</i><span>Individual Asset</span></div>
+      </section>
+
+      <section class="panel" data-panel="asset" hidden>
+        <div class="breadcrumb">Science Block <span>/</span> R01 <span>/</span> Chemical <span>/</span> Acetone Stock</div>
+        <div class="asset-detail-layout">
+          <section class="asset-main"><div class="page-heading compact"><div><small>ASSET RECORD</small><h1 data-scene-heading>Acetone Stock</h1><p>Every asset carries structured location, classification and sensor context.</p></div><span class="status danger">Critical</span></div><div class="identity-grid"><div><small>BUILDING</small><b>Science Block</b></div><div><small>ROOM</small><b>R01 · Chemical Preparation Room</b></div><div><small>CATEGORY</small><b>Chemical</b></div><div><small>ASSET TYPE</small><b>Flammable Chemical</b></div></div><section class="sensor-evidence"><header><div><small>LINKED SENSOR</small><h2>NODE-001</h2></div><span class="status danger">Threshold exceeded</span></header><div class="reading-grid"><div><b>48.0°C</b><span>Temperature</span><small>Threshold 45.0°C</small></div><div><b>500 ppm</b><span>Smoke</span><small>Threshold 450 ppm</small></div><div><b>No</b><span>Flame</span><small>Last reading 4s ago</small></div></div></section></section>
+          <aside class="asset-side"><small>ASSET SUMMARY</small><dl><div><dt>Estimated value</dt><dd>RM 120.00</dd></div><div><dt>Floor plan zone</dt><dd>Chemical Workbench</dd></div><div><dt>Room map status</dt><dd>Mapped</dd></div><div><dt>Last updated</dt><dd>11 Oct 2026 · 10:42</dd></div></dl><button class="primary full" type="button">Locate in Digital Twin</button><button class="secondary full" type="button">Edit asset</button><div class="warning-note"><b>Why this matters</b><p>The alert identifies both the dangerous room and the assets that responders must isolate or protect.</p></div></aside>
+        </div>
+      </section>
+
+      <section class="panel twin-panel" data-panel="twin" hidden>
+        <header class="twin-header"><div><small>SCIENCE BLOCK · GROUND FLOOR</small><h1 data-scene-heading>Building Digital Twin</h1><p>Room focus combines live sensor state with protected inventory.</p></div><div class="mode-switch"><button class="active" type="button">Live</button><button type="button">Assets</button><button type="button">Risk</button></div></header>
+        <div class="twin-layout">
+          <section class="twin-map"><div class="grid-lines"></div><div class="twin-room chemical active"><span><b>R01</b>Chemical Preparation</span><small>CRITICAL · 1 asset</small><i class="pulse-node">N1</i><i class="asset-pin">A</i></div><div class="twin-room instrument"><span><b>R02</b>Instrument Room</span><small>ACTIVE · 2 assets</small></div><div class="twin-room common"><span><b>C01</b>Common Safety Area</span><small>ACTIVE · 1 asset</small></div><div class="twin-room future"><span><b>R03</b>Sample Analysis</span><small>NOT MAPPED</small></div><div class="twin-exit">EXIT</div></section>
+          <aside class="twin-inspector"><small>SELECTED ROOM</small><h2>R01 Chemical Preparation Room</h2><div class="risk-banner"><b>Critical condition</b><span>Temperature and smoke threshold exceeded</span></div><dl><div><dt>Sensor</dt><dd>NODE-001</dd></div><div><dt>Assets</dt><dd>1</dd></div><div><dt>Protected value</dt><dd>RM 120.00</dd></div><div><dt>Current alert</dt><dd>#32 High Temperature</dd></div></dl><div class="affected"><small>AFFECTED ASSET</small><button type="button"><span><b>Acetone Stock</b><small>Flammable Chemical</small></span><strong>Locate →</strong></button></div><div class="twin-note">2.5D operational view · No fire-spread prediction</div></aside>
+        </div>
+      </section>
+
+      <section class="panel" data-panel="mobile" hidden>
+        <div class="mobile-showcase">
+          <section class="mobile-copy"><small>FLUTTER ASSET INVENTORY</small><h1 data-scene-heading>Same hierarchy, designed for quick inspection</h1><p>Mobile users browse and inspect. Building and Room management remain in the Laravel portal.</p><ol><li><b>1</b><span>Select Building<small>Science Block</small></span></li><li><b>2</b><span>Select Room<small>R01 Chemical Preparation Room</small></span></li><li><b>3</b><span>Review grouped assets<small>Chemical → Flammable Chemical</small></span></li></ol><div class="compatibility"><b>Legacy-compatible API</b><p>Older payloads remain readable while new clients use structured Building, Room and Asset Type data.</p></div></section>
+          <div class="phone"><div class="phone-bar"><span>9:41</span><b>SafeLab Monitor</b><span>●</span></div><div class="phone-body"><small>ASSET INVENTORY</small><h2>Protected assets</h2><p>Browse by building and room.</p><label>Building<select><option>Science Block</option></select></label><label>Room<select><option>R01 Chemical Preparation Room</option></select></label><div class="phone-metrics"><div><b>1</b><span>Visible asset</span></div><div class="red"><b>1</b><span>Needs attention</span></div></div><div class="phone-category"><header><span>CH</span><div><small>CATEGORY</small><b>Chemical</b></div></header><article><div><b>Acetone Stock</b><small>Flammable Chemical</small></div><span class="status danger">Critical</span><p>R01 Chemical Preparation Room</p><p>NODE-001 · RM 120</p></article></div></div><div class="phone-nav"><b>Overview</b><b class="active">Assets</b><b>Alerts</b><b>Profile</b></div></div>
+        </div>
+      </section>
+
+      <footer class="caption-bar"><span>SMARTLAB · BUILDING / ROOM / ASSET HIERARCHY</span><strong data-current-caption></strong><small>Pre-implementation concept</small></footer>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
