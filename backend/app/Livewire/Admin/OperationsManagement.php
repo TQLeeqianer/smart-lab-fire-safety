@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Models\Area;
 use App\Models\AssetType;
+use App\Models\Building;
 use App\Models\FloorPlan;
 use App\Models\MaintenanceTicket;
 use App\Models\NotificationRecipient;
@@ -13,6 +14,7 @@ use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\SensorHealthService;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Component;
@@ -30,6 +32,18 @@ class OperationsManagement extends Component
 
     public string $floorPlanLocation = '';
 
+    public ?int $buildingId = null;
+
+    public ?int $buildingEditId = null;
+
+    public string $buildingCode = '';
+
+    public string $buildingName = '';
+
+    public string $buildingAddress = '';
+
+    public string $buildingStatus = 'Active';
+
     public string $areaCode = '';
 
     public ?int $areaId = null;
@@ -37,8 +51,6 @@ class OperationsManagement extends Component
     public string $areaName = '';
 
     public string $areaType = 'Laboratory';
-
-    public string $areaBuilding = '';
 
     public string $areaFloor = '';
 
@@ -102,28 +114,89 @@ class OperationsManagement extends Component
 
     public ?string $successMessage = null;
 
+    public function saveBuilding(ActivityLogger $logger): void
+    {
+        $data = $this->validate([
+            'buildingCode' => ['required', 'string', 'max:50', Rule::unique('buildings', 'code')->ignore($this->buildingEditId)],
+            'buildingName' => ['required', 'string', 'max:255', Rule::unique('buildings', 'name')->ignore($this->buildingEditId)],
+            'buildingAddress' => ['nullable', 'string', 'max:255'],
+            'buildingStatus' => ['required', 'in:Active,Inactive'],
+        ]);
+        $attributes = [
+            'code' => strtoupper($data['buildingCode']),
+            'name' => $data['buildingName'],
+            'address_or_block' => $data['buildingAddress'] ?: null,
+            'status' => $data['buildingStatus'],
+        ];
+        $editing = $this->buildingEditId !== null;
+        $before = $editing ? Building::query()->findOrFail($this->buildingEditId)->only(array_keys($attributes)) : null;
+        $building = $editing
+            ? tap(Building::query()->findOrFail($this->buildingEditId))->update($attributes)
+            : Building::query()->create($attributes);
+
+        $logger->record($editing ? 'building.updated' : 'building.created', $building, [
+            'before' => $before,
+            'after' => $building->only(array_keys($attributes)),
+        ]);
+        $this->reset('buildingEditId', 'buildingCode', 'buildingName', 'buildingAddress');
+        $this->buildingStatus = 'Active';
+        $this->successMessage = $editing ? 'Building updated.' : 'Building created.';
+    }
+
+    public function editBuilding(int $id): void
+    {
+        $building = Building::query()->findOrFail($id);
+        $this->buildingEditId = $building->id;
+        $this->buildingCode = $building->code;
+        $this->buildingName = $building->name;
+        $this->buildingAddress = $building->address_or_block ?? '';
+        $this->buildingStatus = $building->status;
+    }
+
+    public function deactivateBuilding(int $id, ActivityLogger $logger): void
+    {
+        $building = Building::query()->findOrFail($id);
+        $building->update(['status' => 'Inactive']);
+        $logger->record('building.deactivated', $building, ['code' => $building->code]);
+        $this->successMessage = 'Building deactivated. Its rooms and history were retained.';
+    }
+
     public function saveArea(ActivityLogger $logger): void
     {
-        $data = $this->validate(['areaCode' => ['required', 'string', 'max:50', 'unique:areas,code,'.($this->areaId ?? 'NULL')], 'areaName' => ['required', 'string', 'max:255'], 'areaType' => ['required', 'in:Laboratory,Storage,Server Room,Workshop,Other'], 'areaBuilding' => ['nullable', 'string', 'max:255'], 'areaFloor' => ['nullable', 'string', 'max:100'], 'areaRoomCode' => ['nullable', 'string', 'max:100'], 'areaStatus' => ['required', 'in:Active,Restricted,Inactive']]);
-        $attributes = ['code' => strtoupper($data['areaCode']), 'name' => $data['areaName'], 'area_type' => $data['areaType'], 'building' => $data['areaBuilding'] ?: null, 'floor' => $data['areaFloor'] ?: null, 'room_code' => $data['areaRoomCode'] ?: null, 'status' => $data['areaStatus']];
+        $data = $this->validate([
+            'buildingId' => ['required', 'exists:buildings,id'],
+            'areaCode' => ['required', 'string', 'max:50', Rule::unique('areas', 'code')->ignore($this->areaId)],
+            'areaName' => ['required', 'string', 'max:255'],
+            'areaType' => ['required', 'in:Laboratory,Storage,Server Room,Workshop,Other'],
+            'areaFloor' => ['nullable', 'string', 'max:100'],
+            'areaRoomCode' => [
+                'required',
+                'string',
+                'max:100',
+                Rule::unique('areas', 'room_code')->where('building_id', $this->buildingId)->ignore($this->areaId),
+            ],
+            'areaStatus' => ['required', 'in:Active,Restricted,Inactive'],
+        ]);
+        $building = Building::query()->findOrFail($data['buildingId']);
+        $attributes = ['building_id' => $building->id, 'code' => strtoupper($data['areaCode']), 'name' => $data['areaName'], 'area_type' => $data['areaType'], 'building' => $building->name, 'floor' => $data['areaFloor'] ?: null, 'room_code' => strtoupper($data['areaRoomCode']), 'status' => $data['areaStatus']];
         $editing = $this->areaId !== null;
         $before = $editing ? Area::query()->findOrFail($this->areaId)->only(array_keys($attributes)) : null;
         $area = $editing ? tap(Area::query()->findOrFail($this->areaId))->update($attributes) : Area::query()->create($attributes);
-        $logger->record($editing ? 'area.updated' : 'area.created', $area, ['area_id' => $area->id, 'before' => $before, 'after' => $area->only(array_keys($attributes))]);
-        $this->reset('areaId', 'areaCode', 'areaName', 'areaBuilding', 'areaFloor', 'areaRoomCode');
+        $logger->record($editing ? 'room.updated' : 'room.created', $area, ['room_id' => $area->id, 'before' => $before, 'after' => $area->only(array_keys($attributes))]);
+        $this->reset('areaId', 'buildingId', 'areaCode', 'areaName', 'areaFloor', 'areaRoomCode');
         $this->areaType = 'Laboratory';
         $this->areaStatus = 'Active';
-        $this->successMessage = $editing ? 'Area updated.' : 'Area created.';
+        $this->successMessage = $editing ? 'Room updated.' : 'Room created.';
     }
 
     public function editArea(int $id): void
     {
         $area = Area::query()->findOrFail($id);
         $this->areaId = $area->id;
+        $this->buildingId = $area->building_id;
         $this->areaCode = $area->code;
         $this->areaName = $area->name;
         $this->areaType = $area->area_type;
-        $this->areaBuilding = $area->building ?? '';
         $this->areaFloor = $area->floor ?? '';
         $this->areaRoomCode = $area->room_code ?? '';
         $this->areaStatus = $area->status;
@@ -132,9 +205,17 @@ class OperationsManagement extends Component
     public function deleteArea(int $id, ActivityLogger $logger): void
     {
         $area = Area::query()->withCount(['floorPlans', 'assets', 'sensorNodes'])->findOrFail($id);
-        abort_if($area->floor_plans_count + $area->assets_count + $area->sensor_nodes_count > 0, 409, 'Remove linked plans, assets, and sensors before deleting this area.');
-        $logger->record('area.deleted', $area, ['code' => $area->code]);
+        if ($area->floor_plans_count + $area->assets_count + $area->sensor_nodes_count > 0) {
+            $area->update(['status' => 'Inactive']);
+            $logger->record('room.deactivated', $area, ['code' => $area->code]);
+            $this->successMessage = 'Room deactivated. Linked records were retained.';
+
+            return;
+        }
+
+        $logger->record('room.deleted', $area, ['code' => $area->code]);
         $area->delete();
+        $this->successMessage = 'Empty room deleted.';
     }
 
     public function saveAssetType(ActivityLogger $logger): void
@@ -326,6 +407,7 @@ class OperationsManagement extends Component
         ));
 
         return view('livewire.admin.operations-management', [
+            'buildings' => Building::query()->withCount(['rooms', 'floorPlans'])->orderBy('name')->get(),
             'areas' => $areas,
             'assetTypes' => AssetType::query()->orderBy('name')->get(),
             'floorPlans' => FloorPlan::withCount('zones')->latest()->get(),

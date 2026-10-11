@@ -4,6 +4,7 @@ namespace Tests\Feature\Web;
 
 use App\Models\Area;
 use App\Models\AssetType;
+use App\Models\Building;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -20,11 +21,13 @@ class AreaManagementTest extends TestCase
     {
         Storage::fake('public');
         $this->actingAs($this->administrator());
+        $building = Building::query()->create(['code' => 'BLD-A', 'name' => 'Block A']);
 
         Livewire::test('admin.operations-management')
             ->set('tab', 'floor-plans')
+            ->set('buildingId', $building->id)
             ->set('areaCode', 'LAB-01')->set('areaName', 'Main Laboratory')->set('areaType', 'Laboratory')
-            ->set('areaBuilding', 'Block A')->set('areaFloor', 'Ground')->call('saveArea')->assertHasNoErrors()
+            ->set('areaRoomCode', 'G-01')->set('areaFloor', 'Ground')->call('saveArea')->assertHasNoErrors()
             ->set('assetTypeName', 'Flammable Chemical')->set('assetTypeCategory', 'Chemical')->set('assetTypeRisk', 'High')
             ->call('saveAssetType')->assertHasNoErrors();
 
@@ -37,7 +40,7 @@ class AreaManagementTest extends TestCase
         $plan = $area->floorPlans()->firstOrFail();
         Storage::disk('public')->assertExists($plan->image_path);
         $this->assertDatabaseHas('asset_types', ['name' => 'Flammable Chemical', 'category' => 'Chemical']);
-        foreach (['area.created', 'asset_type.created', 'floor_plan.image_uploaded'] as $action) {
+        foreach (['room.created', 'asset_type.created', 'floor_plan.image_uploaded'] as $action) {
             $this->assertDatabaseHas('activity_logs', ['action' => $action]);
         }
     }
@@ -45,7 +48,8 @@ class AreaManagementTest extends TestCase
     public function test_admin_can_edit_and_delete_an_empty_area_and_asset_type(): void
     {
         $this->actingAs($this->administrator());
-        $area = Area::query()->create(['code' => 'LAB-OLD', 'name' => 'Old Lab', 'area_type' => 'Laboratory', 'status' => 'Active']);
+        $building = Building::query()->create(['code' => 'BLD-A', 'name' => 'Block A']);
+        $area = Area::query()->create(['building_id' => $building->id, 'code' => 'LAB-OLD', 'name' => 'Old Lab', 'area_type' => 'Laboratory', 'room_code' => 'G-01', 'status' => 'Active']);
         $type = AssetType::query()->create(['name' => 'Old Type', 'category' => 'General', 'default_risk_level' => 'Low', 'is_active' => true]);
 
         Livewire::test('admin.operations-management')
@@ -60,7 +64,7 @@ class AreaManagementTest extends TestCase
 
         $this->assertDatabaseMissing('areas', ['id' => $area->id]);
         $this->assertDatabaseMissing('asset_types', ['id' => $type->id]);
-        foreach (['area.updated', 'asset_type.updated', 'asset_type.deleted', 'area.deleted'] as $action) {
+        foreach (['room.updated', 'asset_type.updated', 'asset_type.deleted', 'room.deleted'] as $action) {
             $this->assertDatabaseHas('activity_logs', ['action' => $action]);
         }
     }

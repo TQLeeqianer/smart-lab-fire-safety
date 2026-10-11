@@ -7,7 +7,7 @@
     </header>
 
     <div class="apple-alert-filters" role="tablist" aria-label="Operations sections">
-        @foreach(['floor-plans' => 'Labs & Areas', 'maintenance' => 'Maintenance', 'recipients' => 'Recipients', 'scheduled-reports' => 'Scheduled Reports'] as $key => $label)
+        @foreach(['floor-plans' => 'Buildings & Rooms', 'maintenance' => 'Maintenance', 'recipients' => 'Recipients', 'scheduled-reports' => 'Scheduled Reports'] as $key => $label)
             <button
                 type="button"
                 role="tab"
@@ -26,18 +26,72 @@
         <section class="apple-data-card">
             <header class="apple-inventory-heading">
                 <div>
-                    <h2>Labs &amp; Areas</h2>
-                    <p>Controlled locations, Floor Plans, sensors, and assets for the 2.5D Digital Twin.</p>
+                    <h2>Buildings &amp; Rooms</h2>
+                    <p>Organise each room under its building before mapping sensors and assets.</p>
                     <small>Camera-generated layouts are planned for a future phase.</small>
                 </div>
             </header>
 
-            <div class="twin-management-forms">
-                <form wire:submit="saveArea" class="twin-management-form"><h3>{{ $areaId ? 'Edit area' : 'Add area' }}</h3><label>Code<input wire:model="areaCode" placeholder="LAB-01"></label><label>Name<input wire:model="areaName" placeholder="Main Laboratory"></label><label>Type<select wire:model="areaType">@foreach(['Laboratory','Storage','Server Room','Workshop','Other'] as $option)<option>{{ $option }}</option>@endforeach</select></label><label>Building<input wire:model="areaBuilding" placeholder="Block A"></label><label>Floor<input wire:model="areaFloor" placeholder="Ground"></label><label>Status<select wire:model="areaStatus">@foreach(['Active','Restricted','Inactive'] as $option)<option>{{ $option }}</option>@endforeach</select></label><button class="apple-primary-button" type="submit"><i data-lucide="save"></i>{{ $areaId ? 'Save Area' : 'Add Area' }}</button></form>
-                <form wire:submit="saveAssetType" class="twin-management-form"><h3>{{ $assetTypeId ? 'Edit asset type' : 'Add asset type' }}</h3><label>Name<input wire:model="assetTypeName" placeholder="Flammable Chemical"></label><label>Category<select wire:model="assetTypeCategory">@foreach(['Chemical','Laboratory Equipment','Electrical / IT','Safety Equipment','General'] as $option)<option>{{ $option }}</option>@endforeach</select></label><label>Default risk<select wire:model="assetTypeRisk">@foreach(['Low','Medium','High','Critical'] as $option)<option>{{ $option }}</option>@endforeach</select></label><button class="apple-primary-button" type="submit"><i data-lucide="tags"></i>{{ $assetTypeId ? 'Save Type' : 'Add Type' }}</button><small>{{ $assetTypes->count() }} controlled type(s)</small></form>
-                <form wire:submit="uploadAreaPlan" class="twin-management-form"><h3>Upload floor plan</h3><label>Area<select wire:model="planAreaId"><option value="">Select area</option>@foreach($areas as $area)<option value="{{ $area->id }}">{{ $area->name }}</option>@endforeach</select></label><label>PNG, JPG or WebP<input wire:model="planImage" type="file" accept="image/png,image/jpeg,image/webp"></label><label class="apple-operations-toggle"><input type="checkbox" wire:model="planReplacementConfirmed"><span><b>Confirm replacement</b><small>Existing markers may need alignment after the image changes.</small></span></label>@error('planReplacementConfirmed')<small>{{ $message }}</small>@enderror<button class="apple-primary-button" type="submit"><i data-lucide="upload"></i>Upload Plan</button></form>
+            <div class="hierarchy-management-forms">
+                <form wire:submit="saveBuilding" class="twin-management-form">
+                    <h3>{{ $buildingEditId ? 'Edit Building' : 'Add Building' }}</h3>
+                    <label>Building Code<input wire:model="buildingCode" placeholder="BLD-SCI">@error('buildingCode')<small>{{ $message }}</small>@enderror</label>
+                    <label>Building Name<input wire:model="buildingName" placeholder="Science Block">@error('buildingName')<small>{{ $message }}</small>@enderror</label>
+                    <label>Address / Block<input wire:model="buildingAddress" placeholder="Block A"></label>
+                    <label>Status<select wire:model="buildingStatus"><option>Active</option><option>Inactive</option></select></label>
+                    <button class="apple-primary-button" type="submit"><i data-lucide="building-2"></i>{{ $buildingEditId ? 'Save Building' : 'Add Building' }}</button>
+                </form>
+                <form wire:submit="saveArea" class="twin-management-form">
+                    <h3>{{ $areaId ? 'Edit Room' : 'Add Room' }}</h3>
+                    <label>Building<select wire:model="buildingId"><option value="">Select building</option>@foreach($buildings as $building)<option value="{{ $building->id }}">{{ $building->name }}</option>@endforeach</select>@error('buildingId')<small>{{ $message }}</small>@enderror</label>
+                    <label>Room Code<input wire:model="areaRoomCode" placeholder="R01">@error('areaRoomCode')<small>{{ $message }}</small>@enderror</label>
+                    <label>System Code<input wire:model="areaCode" placeholder="ROOM-R01">@error('areaCode')<small>{{ $message }}</small>@enderror</label>
+                    <label>Room Name<input wire:model="areaName" placeholder="Chemical Preparation Room">@error('areaName')<small>{{ $message }}</small>@enderror</label>
+                    <label>Room Type<select wire:model="areaType">@foreach(['Laboratory','Storage','Server Room','Workshop','Other'] as $option)<option>{{ $option }}</option>@endforeach</select></label>
+                    <label>Floor<input wire:model="areaFloor" placeholder="Ground"></label>
+                    <label>Status<select wire:model="areaStatus">@foreach(['Active','Restricted','Inactive'] as $option)<option>{{ $option }}</option>@endforeach</select></label>
+                    <button class="apple-primary-button" type="submit"><i data-lucide="door-open"></i>{{ $areaId ? 'Save Room' : 'Add Room' }}</button>
+                </form>
             </div>
-            <div class="area-directory">@forelse($areas as $area)@php($areaPlan = $area->floorPlans->first())<article><header><div><span>{{ $area->code }}</span><h3>{{ $area->name }}</h3><p>{{ $area->area_type }} &bull; {{ $area->building ?: 'Building not set' }} &bull; {{ $area->status }}</p></div><span class="area-plan-status">{{ $areaPlan?->status ?? 'No Plan' }}</span></header><dl><div><dt>Assets</dt><dd>{{ $area->assets_count }}</dd></div><div><dt>Sensors</dt><dd>{{ $area->sensor_nodes_count }}</dd></div><div><dt>Online</dt><dd>{{ $area->sensorNodes->where('computed_health_status', 'Online')->count() }}</dd></div></dl><div class="area-card-actions">@if($areaPlan)<a class="apple-primary-button" wire:navigate href="{{ route('admin.areas.twin', $area) }}"><i data-lucide="scan-line"></i>Open Twin</a>@if($areaPlan->status !== 'Published')<button type="button" wire:click="setFloorPlanStatus({{ $areaPlan->id }}, 'Published')" wire:confirm="Publish this layout for dashboard and mobile viewers?" aria-label="Publish {{ $area->name }}"><i data-lucide="send"></i></button>@else<button type="button" wire:click="setFloorPlanStatus({{ $areaPlan->id }}, 'Ready')" aria-label="Unpublish {{ $area->name }}"><i data-lucide="eye-off"></i></button>@endif@endif<button type="button" wire:click="editArea({{ $area->id }})" aria-label="Edit {{ $area->name }}"><i data-lucide="pencil"></i></button><button type="button" wire:click="deleteArea({{ $area->id }})" wire:confirm="Delete this empty area?" aria-label="Delete {{ $area->name }}"><i data-lucide="trash-2"></i></button></div></article>@empty<p class="apple-empty-state">No labs or areas created.</p>@endforelse</div>
+
+            <div class="building-directory">
+                @forelse($buildings as $building)
+                    <article>
+                        <i data-lucide="building-2"></i>
+                        <div><span>{{ $building->code }}</span><h3>{{ $building->name }}</h3><p>{{ $building->address_or_block ?: 'Address not set' }}</p></div>
+                        <dl><div><dt>Rooms</dt><dd>{{ $building->rooms_count }}</dd></div><div><dt>Plans</dt><dd>{{ $building->floor_plans_count }}</dd></div></dl>
+                        <span class="hierarchy-status hierarchy-status--{{ strtolower($building->status) }}">{{ $building->status }}</span>
+                        <div class="hierarchy-actions"><button type="button" wire:click="editBuilding({{ $building->id }})" title="Edit building" aria-label="Edit {{ $building->name }}"><i data-lucide="pencil"></i></button><button type="button" wire:click="deactivateBuilding({{ $building->id }})" wire:confirm="Deactivate this building while retaining its rooms and history?" title="Deactivate building" aria-label="Deactivate {{ $building->name }}"><i data-lucide="power"></i></button></div>
+                    </article>
+                @empty
+                    <p class="apple-empty-state">No buildings created.</p>
+                @endforelse
+            </div>
+
+            <div class="room-directory apple-table-scroll">
+                <table class="apple-data-table">
+                    <thead><tr><th>Building</th><th>Room Code</th><th>Room Name</th><th>Room Type</th><th>Floor</th><th>Assets</th><th>Sensors</th><th>Status</th><th>Actions</th></tr></thead>
+                    <tbody>
+                        @forelse($areas as $area)
+                            @php($areaPlan = $area->floorPlans->first())
+                            <tr>
+                                <td>{{ $buildings->firstWhere('id', $area->building_id)?->name ?? 'Unassigned' }}</td>
+                                <td><b>{{ $area->room_code ?: 'Not set' }}</b><small>{{ $area->code }}</small></td>
+                                <td>{{ $area->name }}</td><td>{{ $area->area_type }}</td><td>{{ $area->floor ?: 'Not set' }}</td>
+                                <td>{{ $area->assets_count }}</td><td>{{ $area->sensor_nodes_count }}</td><td><span class="hierarchy-status hierarchy-status--{{ strtolower($area->status) }}">{{ $area->status }}</span></td>
+                                <td><div class="hierarchy-actions">@if($areaPlan)<a wire:navigate href="{{ route('admin.areas.twin', $area) }}" title="Open room twin" aria-label="Open {{ $area->name }} twin"><i data-lucide="scan-line"></i></a>@endif<button type="button" wire:click="editArea({{ $area->id }})" title="Edit room" aria-label="Edit {{ $area->name }}"><i data-lucide="pencil"></i></button><button type="button" wire:click="deleteArea({{ $area->id }})" wire:confirm="Delete this empty room, or deactivate it if linked records exist?" title="Delete or deactivate room" aria-label="Delete or deactivate {{ $area->name }}"><i data-lucide="trash-2"></i></button></div></td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="9" class="apple-empty-state">No rooms created.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="twin-management-forms twin-management-forms--supporting">
+                <form wire:submit="saveAssetType" class="twin-management-form"><h3>{{ $assetTypeId ? 'Edit asset type' : 'Add asset type' }}</h3><label>Name<input wire:model="assetTypeName" placeholder="Flammable Chemical"></label><label>Category<select wire:model="assetTypeCategory">@foreach(['Chemical','Laboratory Equipment','Electrical / IT','Safety Equipment','General'] as $option)<option>{{ $option }}</option>@endforeach</select></label><label>Default risk<select wire:model="assetTypeRisk">@foreach(['Low','Medium','High','Critical'] as $option)<option>{{ $option }}</option>@endforeach</select></label><button class="apple-primary-button" type="submit"><i data-lucide="tags"></i>{{ $assetTypeId ? 'Save Type' : 'Add Type' }}</button><small>{{ $assetTypes->count() }} controlled type(s)</small></form>
+                <form wire:submit="uploadAreaPlan" class="twin-management-form"><h3>Upload room plan</h3><label>Room<select wire:model="planAreaId"><option value="">Select room</option>@foreach($areas as $area)<option value="{{ $area->id }}">{{ $area->name }}</option>@endforeach</select></label><label>PNG, JPG or WebP<input wire:model="planImage" type="file" accept="image/png,image/jpeg,image/webp"></label><label class="apple-operations-toggle"><input type="checkbox" wire:model="planReplacementConfirmed"><span><b>Confirm replacement</b><small>Existing markers may need alignment after the image changes.</small></span></label>@error('planReplacementConfirmed')<small>{{ $message }}</small>@enderror<button class="apple-primary-button" type="submit"><i data-lucide="upload"></i>Upload Plan</button></form>
+            </div>
             <div class="controlled-type-list"><h3>Controlled Asset Types</h3>@foreach($assetTypes as $type)<div><span><strong>{{ $type->name }}</strong><small>{{ $type->category }} &bull; {{ $type->default_risk_level }} risk</small></span><button type="button" wire:click="editAssetType({{ $type->id }})" aria-label="Edit {{ $type->name }}"><i data-lucide="pencil"></i></button><button type="button" wire:click="deleteAssetType({{ $type->id }})" wire:confirm="Delete this unused asset type?" aria-label="Delete {{ $type->name }}"><i data-lucide="trash-2"></i></button></div>@endforeach</div>
 
             <form wire:submit="saveFloorPlan" class="apple-operations-form apple-operations-form--floor-plans" hidden>
