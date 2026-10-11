@@ -13,7 +13,7 @@ class FloorPlanZone extends Model
 
     public const TYPE_EXIT = 'Exit';
 
-    protected $fillable = ['floor_plan_id', 'sensor_node_id', 'name', 'zone_type', 'baseline_risk_level', 'polygon'];
+    protected $fillable = ['floor_plan_id', 'area_id', 'sensor_node_id', 'name', 'zone_type', 'baseline_risk_level', 'polygon'];
 
     protected function casts(): array
     {
@@ -23,6 +23,11 @@ class FloorPlanZone extends Model
     public function floorPlan(): BelongsTo
     {
         return $this->belongsTo(FloorPlan::class);
+    }
+
+    public function room(): BelongsTo
+    {
+        return $this->belongsTo(Area::class, 'area_id');
     }
 
     public function sensorNode(): BelongsTo

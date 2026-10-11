@@ -8,7 +8,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class FloorPlan extends Model
 {
-    protected $fillable = ['area_id', 'name', 'location', 'image_path', 'scan_source', 'status', 'created_by'];
+    protected $fillable = ['building_id', 'area_id', 'name', 'floor_label', 'location', 'image_path', 'scan_source', 'status', 'created_by'];
+
+    public function building(): BelongsTo
+    {
+        return $this->belongsTo(Building::class);
+    }
 
     public function creator(): BelongsTo
     {

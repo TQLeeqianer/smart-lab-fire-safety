@@ -8,7 +8,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Area extends Model
 {
-    protected $fillable = ['code', 'name', 'area_type', 'building', 'floor', 'room_code', 'person_in_charge_id', 'status'];
+    protected $fillable = ['building_id', 'code', 'name', 'area_type', 'building', 'floor', 'room_code', 'person_in_charge_id', 'status'];
+
+    public function building(): BelongsTo
+    {
+        return $this->belongsTo(Building::class);
+    }
 
     public function personInCharge(): BelongsTo
     {
