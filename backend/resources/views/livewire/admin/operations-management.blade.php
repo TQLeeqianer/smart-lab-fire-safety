@@ -61,7 +61,7 @@
                         <div><span>{{ $building->code }}</span><h3>{{ $building->name }}</h3><p>{{ $building->address_or_block ?: 'Address not set' }}</p></div>
                         <dl><div><dt>Rooms</dt><dd>{{ $building->rooms_count }}</dd></div><div><dt>Plans</dt><dd>{{ $building->floor_plans_count }}</dd></div></dl>
                         <span class="hierarchy-status hierarchy-status--{{ strtolower($building->status) }}">{{ $building->status }}</span>
-                        <div class="hierarchy-actions"><button type="button" wire:click="editBuilding({{ $building->id }})" title="Edit building" aria-label="Edit {{ $building->name }}"><i data-lucide="pencil"></i></button><button type="button" wire:click="deactivateBuilding({{ $building->id }})" wire:confirm="Deactivate this building while retaining its rooms and history?" title="Deactivate building" aria-label="Deactivate {{ $building->name }}"><i data-lucide="power"></i></button></div>
+                        <div class="hierarchy-actions"><a wire:navigate href="{{ route('admin.buildings.twin', $building) }}" title="Open building twin" aria-label="Open {{ $building->name }} twin"><i data-lucide="scan-line"></i></a><button type="button" wire:click="editBuilding({{ $building->id }})" title="Edit building" aria-label="Edit {{ $building->name }}"><i data-lucide="pencil"></i></button><button type="button" wire:click="deactivateBuilding({{ $building->id }})" wire:confirm="Deactivate this building while retaining its rooms and history?" title="Deactivate building" aria-label="Deactivate {{ $building->name }}"><i data-lucide="power"></i></button></div>
                     </article>
                 @empty
                     <p class="apple-empty-state">No buildings created.</p>

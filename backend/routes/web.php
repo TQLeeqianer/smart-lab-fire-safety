@@ -6,6 +6,7 @@ use App\Http\Controllers\Web\AdminLoginController;
 use App\Http\Controllers\Web\AuditExportController;
 use App\Http\Controllers\Web\InvitationController;
 use App\Models\Area;
+use App\Models\Building;
 use App\Models\SafetyDrill;
 use Illuminate\Support\Facades\Route;
 
@@ -47,6 +48,7 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::get('/settings', fn () => view('admin.settings'))->middleware('permission:settings.manage')->name('settings');
         Route::get('/operations', fn () => view('admin.operations'))->middleware('permission:settings.manage')->name('operations');
         Route::get('/areas/{area}/twin', fn (Area $area) => view('admin.area-digital-twin', compact('area')))->name('areas.twin');
+        Route::get('/buildings/{building}/twin', fn (Building $building) => view('admin.building-digital-twin', compact('building')))->name('buildings.twin');
         Route::get('/areas/{area}/twin/builder', fn (Area $area) => view('admin.area-twin-builder', compact('area')))->middleware('permission:settings.manage')->name('areas.twin.builder');
         Route::get('/safety-drills/{drill}/scorecard', fn (SafetyDrill $drill) => view('admin.safety-drill-scorecard', compact('drill')))->middleware('permission:drill.view')->name('safety-drills.scorecard');
         Route::get('/demo-simulator', fn () => view('admin.demo-simulator'))->middleware('permission:sensor.manage')->name('demo-simulator');
