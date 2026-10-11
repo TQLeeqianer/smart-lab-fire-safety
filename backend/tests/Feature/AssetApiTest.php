@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Area;
 use App\Models\Asset;
 use App\Models\AssetType;
+use App\Models\Building;
 use App\Models\Role;
 use App\Models\SensorNode;
 use App\Models\User;
@@ -19,8 +20,9 @@ class AssetApiTest extends TestCase
     public function test_an_authenticated_user_can_manage_assets(): void
     {
         Sanctum::actingAs(User::factory()->create(['user_status' => 'Active', 'role_id' => Role::query()->create(['role_name' => 'System Administrator'])->id]));
+        $building = Building::query()->create(['code' => 'BLD-SCI', 'name' => 'Science Block']);
         $node = SensorNode::query()->create([
-            'area_id' => $area = Area::query()->create(['code' => 'LAB-01', 'name' => 'Main Laboratory', 'area_type' => 'Laboratory'])->id,
+            'area_id' => $area = Area::query()->create(['building_id' => $building->id, 'code' => 'LAB-01', 'name' => 'Main Laboratory', 'area_type' => 'Laboratory', 'room_code' => 'R01'])->id,
             'node_code' => 'NODE-001',
             'location' => 'Main Laboratory',
             'smoke_threshold' => 450,
@@ -43,7 +45,12 @@ class AssetApiTest extends TestCase
 
         $this->getJson('/api/assets')
             ->assertOk()
-            ->assertJsonPath('data.0.asset_name', 'Centrifuge 5810');
+            ->assertJsonPath('data.0.asset_name', 'Centrifuge 5810')
+            ->assertJsonPath('data.0.building.code', 'BLD-SCI')
+            ->assertJsonPath('data.0.room.code', 'R01')
+            ->assertJsonPath('data.0.asset_type_details.category', 'Laboratory Equipment')
+            ->assertJsonPath('data.0.area_id', $area)
+            ->assertJsonPath('data.0.asset_type', 'Laboratory Equipment');
 
         $assetId = $this->postJson('/api/assets', [
             'node_id' => $node->id,

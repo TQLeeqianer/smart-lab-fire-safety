@@ -18,14 +18,14 @@ class AssetController extends Controller
     {
         return response()->json([
             'data' => AssetResource::collection(Asset::query()
-                ->with(['sensorNode.alerts' => fn ($query) => $query->whereIn('alert_status', ['New', 'Acknowledged'])])
+                ->with(['area', 'assetType', 'floorPlanZone', 'sensorNode.alerts' => fn ($query) => $query->whereIn('alert_status', ['New', 'Acknowledged'])])
                 ->orderBy('asset_name')->get())->resolve(),
         ]);
     }
 
     public function show(Asset $asset): JsonResponse
     {
-        return response()->json((new AssetResource($asset->load(['sensorNode.alerts'])))->resolve());
+        return response()->json((new AssetResource($asset->load(['area', 'assetType', 'floorPlanZone', 'sensorNode.alerts'])))->resolve());
     }
 
     public function store(Request $request, ActivityLogger $activityLogger): JsonResponse
@@ -33,7 +33,7 @@ class AssetController extends Controller
         $asset = Asset::query()->create($this->validatedData($request));
         $activityLogger->record('asset.created', $asset, ['area_id' => $asset->area_id, 'after' => $asset->only(['area_id', 'asset_type_id', 'node_id', 'asset_name', 'estimated_value', 'asset_status'])]);
 
-        return response()->json((new AssetResource($asset->load(['sensorNode.alerts'])))->resolve(), 201);
+        return response()->json((new AssetResource($asset->load(['area', 'assetType', 'floorPlanZone', 'sensorNode.alerts'])))->resolve(), 201);
     }
 
     public function update(Request $request, Asset $asset, ActivityLogger $activityLogger): JsonResponse
@@ -46,7 +46,7 @@ class AssetController extends Controller
         $asset->update($data);
         $activityLogger->record('asset.updated', $asset, ['area_id' => $asset->area_id, 'before' => $before, 'after' => $asset->only(array_keys($before))]);
 
-        return response()->json((new AssetResource($asset->load(['sensorNode.alerts'])))->resolve());
+        return response()->json((new AssetResource($asset->load(['area', 'assetType', 'floorPlanZone', 'sensorNode.alerts'])))->resolve());
     }
 
     public function destroy(Asset $asset, ActivityLogger $activityLogger): JsonResponse
