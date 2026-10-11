@@ -4,7 +4,9 @@ namespace Tests\Feature\Web;
 
 use App\Models\AlertEvent;
 use App\Models\Area;
+use App\Models\Asset;
 use App\Models\AssetType;
+use App\Models\Building;
 use App\Models\Role;
 use App\Models\SensorNode;
 use App\Models\User;
@@ -20,12 +22,13 @@ class AssetManagementTest extends TestCase
     {
         $role = Role::query()->create(['role_name' => 'System Administrator', 'description' => 'Admin']);
         $this->actingAs(User::factory()->create(['role_id' => $role->id, 'user_status' => 'Active']));
+        $building = Building::query()->create(['code' => 'BLD-SCI', 'name' => 'Science Block']);
         $node = SensorNode::query()->create(['node_code' => 'NODE-100', 'location' => 'Lab', 'smoke_threshold' => 400, 'temperature_threshold' => 40, 'flame_threshold' => true, 'node_status' => 'Active']);
-        $area = Area::query()->create(['code' => 'LAB-01', 'name' => 'Main Laboratory', 'area_type' => 'Laboratory', 'status' => 'Active']);
+        $area = Area::query()->create(['building_id' => $building->id, 'code' => 'LAB-01', 'name' => 'Main Laboratory', 'area_type' => 'Laboratory', 'status' => 'Active']);
         $type = AssetType::query()->create(['name' => 'Microscope', 'category' => 'Laboratory Equipment', 'default_risk_level' => 'Low', 'is_active' => true]);
         $node->update(['area_id' => $area->id]);
 
-        Livewire::test('admin.assets')->set('nodeId', $node->id)->set('assetName', 'Microscope')->set('areaId', $area->id)->set('assetTypeId', $type->id)->set('estimatedValue', 8000)->set('assetStatus', 'Active')->call('save')->assertHasNoErrors()->assertSee('Microscope');
+        Livewire::test('admin.assets')->set('buildingId', $building->id)->set('areaId', $area->id)->set('nodeId', $node->id)->set('assetName', 'Microscope')->set('assetTypeId', $type->id)->set('estimatedValue', 8000)->set('assetStatus', 'Active')->call('save')->assertHasNoErrors()->assertSee('Microscope');
 
         $this->assertDatabaseHas('assets', ['asset_name' => 'Microscope', 'node_id' => $node->id, 'area_id' => $area->id, 'asset_type_id' => $type->id, 'asset_type' => 'Microscope', 'location' => 'Main Laboratory']);
     }
@@ -75,6 +78,67 @@ class AssetManagementTest extends TestCase
             ->set('category', 'Chemical')
             ->assertSee('Acetone Bottle')
             ->assertDontSee('Biology Microscope')
-            ->assertSee('Chemistry Lab inventory');
+            ->assertSee('Asset Inventory');
+    }
+
+    public function test_assets_are_filtered_by_building_room_and_related_type_category(): void
+    {
+        $role = Role::query()->create(['role_name' => 'System Administrator']);
+        $this->actingAs(User::factory()->create(['role_id' => $role->id, 'user_status' => 'Active']));
+        $science = Building::query()->create(['code' => 'BLD-SCI', 'name' => 'Science Block']);
+        $chemicalRoom = Area::query()->create(['building_id' => $science->id, 'code' => 'ROOM-CHEM', 'name' => 'Chemical Room', 'area_type' => 'Laboratory', 'room_code' => 'C01']);
+        $equipmentRoom = Area::query()->create(['building_id' => $science->id, 'code' => 'ROOM-EQUIP', 'name' => 'Equipment Room', 'area_type' => 'Laboratory', 'room_code' => 'E01']);
+        $chemicalType = AssetType::query()->create(['name' => 'Flammable Liquid', 'category' => 'Chemical', 'default_risk_level' => 'High']);
+        $equipmentType = AssetType::query()->create(['name' => 'Centrifuge', 'category' => 'Laboratory Equipment', 'default_risk_level' => 'Medium']);
+        $chemicalNode = $this->node('NODE-CHEM', $chemicalRoom);
+        $equipmentNode = $this->node('NODE-EQUIP', $equipmentRoom);
+        Asset::query()->create(['node_id' => $chemicalNode->id, 'area_id' => $chemicalRoom->id, 'asset_type_id' => $chemicalType->id, 'asset_name' => 'Acetone Stock', 'asset_type' => 'Equipment', 'location' => 'Legacy Location', 'estimated_value' => 120, 'asset_status' => 'Active']);
+        Asset::query()->create(['node_id' => $equipmentNode->id, 'area_id' => $equipmentRoom->id, 'asset_type_id' => $equipmentType->id, 'asset_name' => 'Centrifuge 5810', 'asset_type' => 'Chemical', 'location' => 'Legacy Location', 'estimated_value' => 8500, 'asset_status' => 'Active']);
+
+        Livewire::test('admin.assets')
+            ->set('buildingId', $science->id)
+            ->set('roomId', $chemicalRoom->id)
+            ->set('category', 'Chemical')
+            ->assertSee('Acetone Stock')
+            ->assertDontSee('Centrifuge 5810')
+            ->assertSee('Flammable Liquid');
+    }
+
+    public function test_asset_form_rejects_a_room_and_sensor_from_another_building(): void
+    {
+        $role = Role::query()->create(['role_name' => 'System Administrator']);
+        $this->actingAs(User::factory()->create(['role_id' => $role->id, 'user_status' => 'Active']));
+        $science = Building::query()->create(['code' => 'BLD-SCI', 'name' => 'Science Block']);
+        $engineering = Building::query()->create(['code' => 'BLD-ENG', 'name' => 'Engineering Block']);
+        $scienceRoom = Area::query()->create(['building_id' => $science->id, 'code' => 'ROOM-SCI', 'name' => 'Science Room', 'area_type' => 'Laboratory', 'room_code' => 'S01']);
+        $engineeringRoom = Area::query()->create(['building_id' => $engineering->id, 'code' => 'ROOM-ENG', 'name' => 'Engineering Room', 'area_type' => 'Laboratory', 'room_code' => 'E01']);
+        $otherNode = $this->node('NODE-OTHER', $engineeringRoom);
+        $type = AssetType::query()->create(['name' => 'Microscope', 'category' => 'Laboratory Equipment', 'default_risk_level' => 'Low']);
+
+        Livewire::test('admin.assets')
+            ->set('buildingId', $science->id)
+            ->set('areaId', $engineeringRoom->id)
+            ->set('nodeId', $otherNode->id)
+            ->set('assetTypeId', $type->id)
+            ->set('assetName', 'Tampered Asset')
+            ->set('estimatedValue', 100)
+            ->call('save')
+            ->assertHasErrors(['areaId']);
+
+        $this->assertDatabaseMissing('assets', ['asset_name' => 'Tampered Asset']);
+        $this->assertNotSame($scienceRoom->building_id, $engineeringRoom->building_id);
+    }
+
+    private function node(string $code, Area $room): SensorNode
+    {
+        return SensorNode::query()->create([
+            'area_id' => $room->id,
+            'node_code' => $code,
+            'location' => $room->name,
+            'smoke_threshold' => 400,
+            'temperature_threshold' => 40,
+            'flame_threshold' => true,
+            'node_status' => 'Active',
+        ]);
     }
 }

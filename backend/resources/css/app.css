@@ -308,6 +308,9 @@
 .apple-lab-switcher svg { width: 22px; flex: 0 0 auto; }
 .apple-lab-switcher span { display: grid; min-width: 0; gap: 3px; overflow-wrap: anywhere; font-size: 13px; font-weight: 700; }
 .apple-lab-switcher small { color: #717786; font-size: 11px; font-weight: 500; }
+.asset-hierarchy-breadcrumb { margin: 0 0 5px; color: #0058bc !important; font-size: 11px; font-weight: 700; }
+.apple-data-table td small { display: block; margin-top: 3px; color: #717786; font-size: 10px; }
+.apple-collection-page > .apple-table-controls { flex-wrap: wrap; }
 .apple-filter-select { min-width: 145px; height: 52px; padding: 0 38px 0 14px; border: 1px solid #c1c6d7; border-radius: 12px; outline: 0; color: #1a1b1f; background: #fff; font: inherit; font-size: 13px; font-weight: 600; }
 .apple-filter-select:focus { border-color: #0058bc; box-shadow: 0 0 0 3px rgb(0 88 188 / 12%); }
 .apple-inventory-heading { padding: 22px 30px; border-bottom: 1px solid #e3e2e7; }

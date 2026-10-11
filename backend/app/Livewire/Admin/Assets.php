@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Models\Area;
 use App\Models\Asset;
 use App\Models\AssetType;
+use App\Models\Building;
 use App\Models\SensorNode;
 use App\Services\ActivityLogger;
 use App\Services\AssetStatusService;
@@ -19,6 +20,10 @@ class Assets extends Component
     public string $status = 'All';
 
     public string $lab = 'All';
+
+    public ?int $buildingId = null;
+
+    public ?int $roomId = null;
 
     public string $category = 'All';
 
@@ -47,7 +52,8 @@ class Assets extends Component
     protected function rules(): array
     {
         return [
-            'areaId' => ['required', 'exists:areas,id'],
+            'buildingId' => ['required', 'exists:buildings,id'],
+            'areaId' => ['required', Rule::exists('areas', 'id')->where('building_id', $this->buildingId)],
             'assetTypeId' => ['required', 'exists:asset_types,id'],
             'nodeId' => ['required', Rule::exists('sensor_nodes', 'id')->where('area_id', $this->areaId)],
             'assetName' => ['required', 'max:255'],
@@ -62,10 +68,23 @@ class Assets extends Component
         $this->showForm = true;
     }
 
+    public function updatedBuildingId(): void
+    {
+        $this->roomId = null;
+        $this->areaId = null;
+        $this->nodeId = null;
+    }
+
+    public function updatedAreaId(): void
+    {
+        $this->nodeId = null;
+    }
+
     public function edit(int $id): void
     {
         $asset = Asset::findOrFail($id);
         $this->editingId = $asset->id;
+        $this->buildingId = $asset->area?->building_id;
         $this->nodeId = $asset->node_id;
         $this->areaId = $asset->area_id;
         $this->assetTypeId = $asset->asset_type_id;
@@ -122,11 +141,17 @@ class Assets extends Component
 
     public function render(AssetStatusService $assetStatus): View
     {
-        $visibleAssets = Asset::withTrashed()->with(['sensorNode.alerts' => fn ($query) => $query->whereIn('alert_status', ['New', 'Acknowledged'])])
+        $visibleAssets = Asset::withTrashed()->with(['area', 'assetType', 'floorPlanZone', 'sensorNode.alerts' => fn ($query) => $query->whereIn('alert_status', ['New', 'Acknowledged'])])
             ->when(! $this->showDeleted, fn ($q) => $q->whereNull('deleted_at'))
             ->when($this->search !== '', fn ($q) => $q->where(fn ($a) => $a->where('asset_name', 'like', "%{$this->search}%")->orWhere('location', 'like', "%{$this->search}%")))
+            ->when($this->buildingId, fn ($q, $id) => $q->whereHas('area', fn ($room) => $room->where('building_id', $id)))
+            ->when($this->roomId, fn ($q, $id) => $q->where('area_id', $id))
             ->when($this->lab !== 'All', fn ($q) => $q->where('location', $this->lab))
-            ->when($this->category !== 'All', fn ($q) => $q->where('asset_type', $this->category))
+            ->when($this->category !== 'All', fn ($q) => $q->where(function ($query): void {
+                $query->whereHas('assetType', fn ($type) => $type->where('category', $this->category))
+                    ->orWhere(fn ($legacy) => $legacy->whereNull('asset_type_id')->where('asset_type', $this->category));
+            }))
+            ->when($this->assetTypeId, fn ($q, $id) => $q->where('asset_type_id', $id))
             ->orderBy('location')->orderBy('asset_type')->orderBy('asset_name')->get()
             ->each(fn (Asset $asset) => $asset->setAttribute('display_status', $assetStatus->displayStatus($asset)));
 
@@ -134,13 +159,18 @@ class Assets extends Component
             $visibleAssets = $visibleAssets->where('display_status', $this->status)->values();
         }
 
+        $buildings = Building::query()->withCount('rooms')->orderBy('name')->get();
+        $buildingNames = $buildings->pluck('name', 'id');
+        $visibleAssets->each(fn (Asset $asset) => $asset->setAttribute('building_name', $buildingNames->get($asset->area?->building_id, 'Unassigned')));
+
         return view('livewire.admin.assets', [
             'assets' => $visibleAssets,
             'nodes' => SensorNode::when($this->areaId, fn ($query) => $query->where('area_id', $this->areaId))->orderBy('node_code')->get(),
-            'areas' => Area::query()->where('status', '!=', 'Inactive')->orderBy('name')->get(),
+            'buildings' => $buildings,
+            'areas' => Area::query()->when($this->buildingId, fn ($query, $id) => $query->where('building_id', $id))->where('status', '!=', 'Inactive')->orderBy('name')->get(),
             'assetTypes' => AssetType::query()->where('is_active', true)->orderBy('category')->orderBy('name')->get(),
             'labs' => Asset::query()->select('location')->distinct()->orderBy('location')->pluck('location'),
-            'categories' => Asset::query()->select('asset_type')->distinct()->orderBy('asset_type')->pluck('asset_type'),
+            'categories' => AssetType::query()->where('is_active', true)->select('category')->distinct()->orderBy('category')->pluck('category'),
             'labSummaries' => Asset::query()->selectRaw('location, COUNT(*) as total')->groupBy('location')->orderBy('location')->get(),
             'assetCount' => Asset::query()->count(),
             'atRiskAssetCount' => $assetStatus->atRiskCount(),
