@@ -70,9 +70,13 @@ class AreaTwinBuilder extends Component
 
         $before = $plan?->only(['name', 'image_path', 'status']);
         if (! $plan) {
-            $plan = $this->area->floorPlans()->create([
+            $buildingName = $this->area->building()->value('name') ?? $this->area->building ?? $this->area->name;
+            $plan = FloorPlan::query()->create([
+                'building_id' => $this->area->building_id,
+                'area_id' => null,
                 'name' => $this->planName,
-                'location' => $this->area->name,
+                'floor_label' => $this->area->floor,
+                'location' => $buildingName,
                 'image_path' => $this->planImage->store('floor-plans', 'public'),
                 'scan_source' => 'manual',
                 'status' => 'Draft',
@@ -134,6 +138,7 @@ class AreaTwinBuilder extends Component
         ])->validate();
         $plan = $this->latestPlanOrFail();
         $zone = $plan->zones()->create([
+            'area_id' => $this->area->id,
             'name' => $data['name'],
             'zone_type' => $data['type'],
             'baseline_risk_level' => $data['risk'],
@@ -242,6 +247,20 @@ class AreaTwinBuilder extends Component
 
     private function latestPlan(): ?FloorPlan
     {
+        if ($this->area->building_id !== null) {
+            $query = FloorPlan::query()->where('building_id', $this->area->building_id);
+            if ($this->area->floor !== null) {
+                $query->where(function ($query): void {
+                    $query->where('floor_label', $this->area->floor)->orWhereNull('floor_label');
+                });
+            }
+
+            $plan = $query->latest()->first();
+            if ($plan !== null) {
+                return $plan;
+            }
+        }
+
         return $this->area->floorPlans()->latest()->first();
     }
 

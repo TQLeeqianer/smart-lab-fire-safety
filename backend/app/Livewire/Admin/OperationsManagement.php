@@ -68,6 +68,10 @@ class OperationsManagement extends Component
 
     public ?int $planAreaId = null;
 
+    public ?int $planBuildingId = null;
+
+    public string $planFloorLabel = '';
+
     public $planImage;
 
     public bool $planReplacementConfirmed = false;
@@ -251,22 +255,26 @@ class OperationsManagement extends Component
 
     public function uploadAreaPlan(ActivityLogger $logger): void
     {
-        $data = $this->validate(['planAreaId' => ['required', 'exists:areas,id'], 'planImage' => ['required', 'image', 'mimes:png,jpg,jpeg,webp', 'max:10240']]);
-        $area = Area::query()->findOrFail($data['planAreaId']);
-        $plan = $area->floorPlans()->latest()->first();
+        $data = $this->validate([
+            'planBuildingId' => ['required', 'exists:buildings,id'],
+            'planFloorLabel' => ['required', 'string', 'max:100'],
+            'planImage' => ['required', 'image', 'mimes:png,jpg,jpeg,webp', 'max:10240'],
+        ]);
+        $building = Building::query()->findOrFail($data['planBuildingId']);
+        $plan = $building->floorPlans()->where('floor_label', $data['planFloorLabel'])->latest()->first();
         if ($plan?->image_path && ! $this->planReplacementConfirmed) {
             throw ValidationException::withMessages(['planReplacementConfirmed' => 'Confirm that markers may need alignment after replacing this plan.']);
         }
-        $before = $plan?->only(['name', 'location', 'image_path', 'scan_source', 'status']);
+        $before = $plan?->only(['building_id', 'name', 'floor_label', 'location', 'image_path', 'scan_source', 'status']);
         $oldImagePath = $plan?->image_path;
         $path = $this->planImage->store('floor-plans', 'public');
-        $attributes = ['name' => $area->name.' Plan', 'location' => $area->name, 'image_path' => $path, 'scan_source' => 'manual', 'status' => 'Ready', 'created_by' => auth()->id()];
-        $plan = $plan ? tap($plan)->update($attributes) : $area->floorPlans()->create($attributes);
+        $attributes = ['building_id' => $building->id, 'area_id' => null, 'name' => $building->name.' '.$data['planFloorLabel'].' Floor Plan', 'floor_label' => $data['planFloorLabel'], 'location' => $building->name, 'image_path' => $path, 'scan_source' => 'manual', 'status' => 'Ready', 'created_by' => auth()->id()];
+        $plan = $plan ? tap($plan)->update($attributes) : FloorPlan::query()->create($attributes);
         if ($oldImagePath) {
             Storage::disk('public')->delete($oldImagePath);
         }
-        $logger->record('floor_plan.image_uploaded', $plan, ['area_id' => $area->id, 'before' => $before, 'after' => $plan->only(array_keys($attributes))]);
-        $this->reset('planAreaId', 'planImage', 'planReplacementConfirmed');
+        $logger->record('floor_plan.image_uploaded', $plan, ['building_id' => $building->id, 'before' => $before, 'after' => $plan->only(array_keys($attributes))]);
+        $this->reset('planBuildingId', 'planFloorLabel', 'planImage', 'planReplacementConfirmed');
         $this->successMessage = 'Floor plan uploaded. Open the twin to map zones and equipment.';
     }
 

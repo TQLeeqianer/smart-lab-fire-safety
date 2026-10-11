@@ -31,13 +31,14 @@ class AreaManagementTest extends TestCase
             ->set('assetTypeName', 'Flammable Chemical')->set('assetTypeCategory', 'Chemical')->set('assetTypeRisk', 'High')
             ->call('saveAssetType')->assertHasNoErrors();
 
-        $area = Area::query()->firstOrFail();
         Livewire::test('admin.operations-management')
-            ->set('planAreaId', $area->id)
+            ->set('planBuildingId', $building->id)
+            ->set('planFloorLabel', 'Ground')
             ->set('planImage', UploadedFile::fake()->createWithContent('laboratory.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Z9WQAAAAASUVORK5CYII=')))
             ->call('uploadAreaPlan')->assertHasNoErrors();
 
-        $plan = $area->floorPlans()->firstOrFail();
+        $plan = $building->floorPlans()->firstOrFail();
+        $this->assertNull($plan->area_id);
         Storage::disk('public')->assertExists($plan->image_path);
         $this->assertDatabaseHas('asset_types', ['name' => 'Flammable Chemical', 'category' => 'Chemical']);
         foreach (['room.created', 'asset_type.created', 'floor_plan.image_uploaded'] as $action) {

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\FloorPlanResource;
 use App\Models\Area;
+use App\Models\Building;
 use App\Models\FloorPlan;
 use App\Services\ActivityLogger;
 use App\Services\TwinReadinessService;
@@ -16,20 +18,38 @@ class FloorPlanController extends Controller
 {
     public function index(): JsonResponse
     {
-        return response()->json(FloorPlan::query()->with('zones.sensorNode')->orderBy('name')->get());
+        return response()->json(FloorPlanResource::collection(
+            FloorPlan::query()->with(['building', 'zones.sensorNode'])->orderBy('name')->get()
+        )->resolve());
     }
 
     public function store(Request $request, ActivityLogger $activityLogger): JsonResponse
     {
         $data = $request->validate([
-            'area_id' => ['required', 'integer', 'exists:areas,id'],
+            'building_id' => ['required_without:area_id', 'integer', 'exists:buildings,id'],
+            'area_id' => ['nullable', 'integer', 'exists:areas,id'],
             'name' => ['required', 'string', 'max:255'],
+            'floor_label' => ['nullable', 'string', 'max:100'],
             'image' => ['nullable', 'image', 'max:10240'],
             'scan_source' => ['required', 'in:manual'],
             'status' => ['sometimes', 'in:Draft,Ready,Published'],
         ]);
-        $area = Area::query()->findOrFail($data['area_id']);
-        $data['location'] = $area->name;
+        $area = isset($data['area_id']) ? Area::query()->findOrFail($data['area_id']) : null;
+        $building = isset($data['building_id'])
+            ? Building::query()->findOrFail($data['building_id'])
+            : $area?->building()->first();
+        if ($building === null && $area !== null) {
+            $building = Building::query()->firstOrCreate(
+                ['code' => 'BLD-UNASSIGNED'],
+                ['name' => 'Unassigned Building', 'status' => 'Active'],
+            );
+            $area->update(['building_id' => $building->id]);
+        }
+        if ($area !== null && $area->building_id !== null && $area->building_id !== $building->id) {
+            throw ValidationException::withMessages(['area_id' => 'The selected room belongs to another building.']);
+        }
+        $data['building_id'] = $building->id;
+        $data['location'] = $request->filled('building_id') ? $building->name : ($area?->name ?? $building->name);
         if (($data['status'] ?? 'Draft') !== 'Draft' && ! $request->hasFile('image')) {
             throw ValidationException::withMessages(['status' => 'Upload an image before marking a floor plan ready.']);
         }
@@ -40,23 +60,28 @@ class FloorPlanController extends Controller
             $data['image_path'] = $request->file('image')->store('floor-plans', 'public');
         }
         $plan = FloorPlan::query()->create([...$data, 'created_by' => $request->user()->id]);
-        $activityLogger->record('floor_plan.created', $plan, ['area_id' => $area->id, 'after' => $plan->only(['name', 'location', 'scan_source', 'status', 'image_path'])]);
+        $activityLogger->record('floor_plan.created', $plan, ['building_id' => $building->id, 'area_id' => $area?->id, 'after' => $plan->only(['name', 'floor_label', 'location', 'scan_source', 'status', 'image_path'])]);
 
-        return response()->json($plan, 201);
+        return response()->json((new FloorPlanResource($plan->load('building')))->resolve(), 201);
     }
 
     public function update(Request $request, FloorPlan $floorPlan, ActivityLogger $activityLogger, TwinReadinessService $readinessService): JsonResponse
     {
         $data = $request->validate([
+            'building_id' => ['sometimes', 'required', 'integer', 'exists:buildings,id'],
             'area_id' => ['sometimes', 'required', 'integer', 'exists:areas,id'],
             'name' => ['sometimes', 'required', 'string', 'max:255'],
+            'floor_label' => ['sometimes', 'nullable', 'string', 'max:100'],
             'image' => ['nullable', 'image', 'max:10240'],
             'confirm_image_replacement' => [$request->hasFile('image') && $floorPlan->image_path ? 'accepted' : 'nullable'],
             'scan_source' => ['sometimes', 'in:manual'],
             'status' => ['sometimes', 'in:Draft,Ready,Published'],
         ]);
         unset($data['confirm_image_replacement']);
-        $before = $floorPlan->only(['area_id', 'name', 'location', 'scan_source', 'status', 'image_path']);
+        $before = $floorPlan->only(['building_id', 'area_id', 'name', 'floor_label', 'location', 'scan_source', 'status', 'image_path']);
+        if (isset($data['building_id']) && $data['building_id'] !== $floorPlan->building_id && $floorPlan->zones()->exists()) {
+            throw ValidationException::withMessages(['building_id' => 'Remove this plan\'s zones before moving it to another building.']);
+        }
         if (isset($data['area_id']) && $data['area_id'] !== $floorPlan->area_id && $floorPlan->zones()->exists()) {
             throw ValidationException::withMessages(['area_id' => 'Remove this plan\'s zones before moving it to another area.']);
         }
@@ -74,7 +99,15 @@ class FloorPlanController extends Controller
             }
         }
         if (isset($data['area_id'])) {
-            $data['location'] = Area::query()->findOrFail($data['area_id'])->name;
+            $area = Area::query()->findOrFail($data['area_id']);
+            $targetBuildingId = $data['building_id'] ?? $floorPlan->building_id;
+            if ($area->building_id !== null && $targetBuildingId !== null && $area->building_id !== $targetBuildingId) {
+                throw ValidationException::withMessages(['area_id' => 'The selected room belongs to another building.']);
+            }
+            $data['building_id'] ??= $area->building_id;
+        }
+        if (isset($data['building_id'])) {
+            $data['location'] = Building::query()->findOrFail($data['building_id'])->name;
         }
         if ($request->hasFile('image')) {
             $oldImagePath = $floorPlan->image_path;
@@ -89,7 +122,7 @@ class FloorPlanController extends Controller
         $floorPlan->update($data);
         $activityLogger->record('floor_plan.updated', $floorPlan, ['area_id' => $floorPlan->area_id, 'before' => $before, 'after' => $floorPlan->only(array_keys($before))]);
 
-        return response()->json($floorPlan->fresh());
+        return response()->json((new FloorPlanResource($floorPlan->fresh()->load('building')))->resolve());
     }
 
     public function destroy(FloorPlan $floorPlan, ActivityLogger $activityLogger): JsonResponse

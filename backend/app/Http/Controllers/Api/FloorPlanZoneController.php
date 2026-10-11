@@ -50,9 +50,14 @@ class FloorPlanZoneController extends Controller
         $required = $partial ? 'sometimes' : 'required';
 
         return [
+            'area_id' => [
+                $partial ? 'sometimes' : 'nullable',
+                'integer',
+                Rule::exists('areas', 'id')->where('building_id', $floorPlan->building_id),
+            ],
             'name' => [$required, 'required', 'string', 'max:255'],
             'zone_type' => ['sometimes', 'required', Rule::in([FloorPlanZone::TYPE_OPERATIONAL, FloorPlanZone::TYPE_HAZARD, FloorPlanZone::TYPE_EXIT])],
-            'sensor_node_id' => ['nullable', 'integer', Rule::exists('sensor_nodes', 'id')->where('area_id', $floorPlan->area_id)],
+            'sensor_node_id' => ['nullable', 'integer', Rule::exists('sensor_nodes', 'id')->where('area_id', request()->input('area_id', $floorPlan->area_id))],
             'baseline_risk_level' => [$partial ? 'sometimes' : 'nullable', 'in:Low,Medium,High,Critical'],
             'polygon' => [$required, 'required', 'array', 'min:3'],
             'polygon.*' => ['required', 'array', 'size:2'],

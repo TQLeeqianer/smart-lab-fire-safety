@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Area;
 use App\Models\Asset;
+use App\Models\Building;
 use App\Models\FloorPlanZone;
 use App\Models\Permission;
 use App\Models\Role;
@@ -18,6 +19,36 @@ use Tests\TestCase;
 class FloorPlanApiTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_floor_plan_belongs_to_a_building_and_rejects_a_room_from_another_building(): void
+    {
+        Sanctum::actingAs($this->manager());
+        $science = Building::query()->create(['code' => 'BLD-SCI', 'name' => 'Science Block']);
+        $engineering = Building::query()->create(['code' => 'BLD-ENG', 'name' => 'Engineering Block']);
+        $otherRoom = Area::query()->create([
+            'building_id' => $engineering->id,
+            'code' => 'ROOM-E01',
+            'name' => 'Engineering Laboratory',
+            'area_type' => 'Laboratory',
+            'room_code' => 'E01',
+        ]);
+
+        $response = $this->postJson('/api/floor-plans', [
+            'building_id' => $science->id,
+            'name' => 'Science Block Ground Floor',
+            'floor_label' => 'Ground',
+            'scan_source' => 'manual',
+        ])->assertCreated()
+            ->assertJsonPath('building.id', $science->id)
+            ->assertJsonPath('floor_label', 'Ground')
+            ->assertJsonPath('area_id', null);
+
+        $this->postJson('/api/floor-plans/'.$response->json('id').'/zones', [
+            'area_id' => $otherRoom->id,
+            'name' => 'Wrong Building Room',
+            'polygon' => [[0.1, 0.1], [0.8, 0.1], [0.5, 0.8]],
+        ])->assertUnprocessable()->assertJsonValidationErrors('area_id');
+    }
 
     public function test_floor_plan_uses_controlled_area_manual_source_and_lifecycle(): void
     {
