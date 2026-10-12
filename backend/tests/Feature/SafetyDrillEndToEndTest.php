@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Area;
+use App\Models\Building;
 use App\Models\NotificationLog;
 use App\Models\SafetyDrill;
 use App\Models\SystemSetting;
@@ -46,7 +47,7 @@ class SafetyDrillEndToEndTest extends TestCase
         $this->assertDatabaseCount('safety_drills', 0);
 
         $area = Area::query()->where('code', 'LAB-01')->firstOrFail();
-        $plan = $area->floorPlans()->where('name', 'Main Laboratory Plan')->firstOrFail();
+        $plan = Building::query()->where('code', 'BLD-SCI')->firstOrFail()->floorPlans()->where('floor_label', 'Ground')->firstOrFail();
         $draftArea = Area::query()->where('code', 'LAB-BUILDER')->firstOrFail();
         $draftPlan = $draftArea->floorPlans()->where('status', 'Draft')->firstOrFail();
         $actor = User::query()->where('email', 'admin@smartlab.test')->firstOrFail();

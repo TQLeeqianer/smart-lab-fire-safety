@@ -41,7 +41,7 @@ class SafetyDrillService
 
         $area = Area::query()->findOrFail($validated['area_id']);
         $plan = FloorPlan::query()->findOrFail($validated['floor_plan_id']);
-        if ((int) $plan->area_id !== (int) $area->id) {
+        if (! $plan->coversArea($area)) {
             throw ValidationException::withMessages(['floor_plan_id' => 'The selected floor plan belongs to another area.']);
         }
 
@@ -103,7 +103,7 @@ class SafetyDrillService
                 throw ValidationException::withMessages(['status' => 'Only a Draft drill can be marked Ready.']);
             }
             $plan = $locked->floorPlan;
-            if (! $plan || (int) $plan->area_id !== (int) $locked->area_id || $plan->status !== 'Published') {
+            if (! $plan || ! $plan->coversArea($locked->area) || $plan->status !== 'Published') {
                 throw ValidationException::withMessages(['readiness' => 'Publish a floor plan for this area before marking the drill Ready.']);
             }
             $readiness = $this->readiness->evaluate($locked->area, $plan);

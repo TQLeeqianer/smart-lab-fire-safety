@@ -39,12 +39,23 @@ class DatabaseSeederTest extends TestCase
         $this->assertDatabaseCount('alert_events', 1);
         $this->assertDatabaseCount('notification_logs', 1);
         $this->assertSame(1, DB::table('alert_acknowledgements')->count());
-        $this->assertDatabaseHas('areas', ['code' => 'LAB-01', 'name' => 'Main Laboratory']);
-        $this->assertDatabaseHas('floor_plans', ['name' => 'Main Laboratory Plan', 'status' => 'Published', 'image_path' => 'floor-plans/main-laboratory.png']);
-        foreach (['Chemical Workbench', 'Equipment Area', 'Safety / Exit Area'] as $zone) {
+        $this->assertDatabaseHas('buildings', ['code' => 'BLD-SCI', 'name' => 'Science Block']);
+        $this->assertDatabaseHas('areas', ['room_code' => 'R01', 'name' => 'Chemical Preparation Room']);
+        $this->assertDatabaseHas('areas', ['room_code' => 'R02', 'name' => 'Instrument Room']);
+        $this->assertDatabaseHas('areas', ['room_code' => 'C01', 'name' => 'Common Safety Area']);
+        $this->assertDatabaseHas('floor_plans', ['name' => 'Science Block Ground Floor', 'status' => 'Published', 'image_path' => 'floor-plans/main-laboratory.png']);
+        foreach (['Chemical Preparation Room', 'Instrument Room', 'Common Safety Area'] as $zone) {
             $this->assertDatabaseHas('floor_plan_zones', ['name' => $zone]);
         }
-        $this->assertDatabaseHas('assets', ['asset_name' => 'Fire Extinguisher', 'location' => 'Main Laboratory']);
+        $r01 = DB::table('areas')->where('room_code', 'R01')->first();
+        $this->assertDatabaseHas('assets', ['asset_name' => 'Acetone Stock', 'area_id' => $r01->id]);
+        $this->assertSame(53970.0, (float) DB::table('assets')->sum('estimated_value'));
+        $this->assertSame(1, DB::table('sensor_nodes')->where('node_code', 'NODE-001')->count());
         $this->assertNotNull(DB::table('sensor_nodes')->where('node_code', 'NODE-001')->value('map_x'));
+
+        $counts = collect(['buildings', 'areas', 'floor_plans', 'floor_plan_zones', 'assets', 'sensor_nodes'])
+            ->mapWithKeys(fn (string $table): array => [$table => DB::table($table)->count()]);
+        $this->seed();
+        $this->assertSame($counts->all(), $counts->keys()->mapWithKeys(fn (string $table): array => [$table => DB::table($table)->count()])->all());
     }
 }

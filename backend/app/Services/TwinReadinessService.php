@@ -23,7 +23,7 @@ class TwinReadinessService
      */
     public function evaluate(Area $area, FloorPlan $plan): array
     {
-        if ((int) $plan->area_id !== (int) $area->id) {
+        if (! $plan->coversArea($area)) {
             return $this->result([
                 $this->failure(
                     'plan.area_mismatch',
@@ -44,7 +44,13 @@ class TwinReadinessService
             );
         }
 
-        $zones = $plan->zones()->orderBy('id')->get();
+        $zonesQuery = $plan->zones()->orderBy('id');
+        if ($plan->area_id === null) {
+            $zonesQuery->where(fn ($query) => $query
+                ->where('area_id', $area->id)
+                ->orWhere('zone_type', FloorPlanZone::TYPE_EXIT));
+        }
+        $zones = $zonesQuery->get();
         if ($zones->isEmpty()) {
             $checks[] = $this->failure(
                 'zone.none',

@@ -34,4 +34,15 @@ class FloorPlan extends Model
     {
         return $this->hasMany(SafetyDrill::class);
     }
+
+    public function coversArea(Area $area): bool
+    {
+        if ($this->area_id !== null) {
+            return (int) $this->area_id === (int) $area->id;
+        }
+
+        return $this->building_id !== null
+            && (int) $this->building_id === (int) $area->building_id
+            && $this->zones()->where('area_id', $area->id)->exists();
+    }
 }
