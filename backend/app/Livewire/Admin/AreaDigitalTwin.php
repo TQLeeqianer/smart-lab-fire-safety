@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Models\AlertEvent;
 use App\Models\Area;
 use App\Models\Asset;
+use App\Models\FloorPlan;
 use App\Models\FloorPlanZone;
 use App\Models\SafetyDrill;
 use App\Models\SensorNode;
@@ -49,7 +50,7 @@ class AreaDigitalTwin extends Component
         $user = auth()->user();
         abort_unless($user?->hasPermission('dashboard.view') || $user?->hasPermission('settings.manage'), 403);
         $this->canManage = $user->hasPermission('settings.manage');
-        abort_unless($this->canManage || $area->floorPlans()->where('status', 'Published')->exists(), 403, 'No published digital twin is available for this area.');
+        abort_unless($this->canManage || FloorPlan::query()->coveringArea($area)->where('status', 'Published')->exists(), 403, 'No published digital twin is available for this area.');
         $this->area = $area;
         $this->replayAlertId = $replayAlertId;
         $this->drillId = $drillId;
@@ -69,7 +70,7 @@ class AreaDigitalTwin extends Component
             abort_unless($alert, 404);
             abort_if($alert->safetyDrill && ! $user->hasPermission('drill.view'), 403);
 
-            $plan = $area->floorPlans()
+            $plan = FloorPlan::query()->coveringArea($area)
                 ->when(! $this->canManage, fn ($query) => $query->where('status', 'Published'))
                 ->latest()
                 ->first();
@@ -181,7 +182,7 @@ class AreaDigitalTwin extends Component
                 ->where('area_id', $this->area->id)
                 ->findOrFail($this->drillId)
             : null;
-        $plan = $drill?->floorPlan ?? $this->area->floorPlans()->with('zones')->when(! $this->canManage, fn ($query) => $query->where('status', 'Published'))->latest()->first();
+        $plan = $drill?->floorPlan ?? FloorPlan::query()->coveringArea($this->area)->with('zones')->when(! $this->canManage, fn ($query) => $query->where('status', 'Published'))->latest()->first();
         $assets = $this->area->assets()->with(['assetType', 'floorPlanZone'])->get();
         $nodes = $this->area->sensorNodes()->with(['latestReading', 'floorPlanZone'])->get();
         $health = app(SensorHealthService::class);

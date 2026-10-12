@@ -4,11 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\ActivityLog;
 use App\Models\Area;
+use App\Models\Building;
+use App\Models\Permission;
 use App\Models\Role;
 use App\Models\SensorNode;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class EnterpriseAuditCoverageTest extends TestCase
@@ -65,9 +68,50 @@ class EnterpriseAuditCoverageTest extends TestCase
         $this->assertStringNotContainsString('secret-chat-id', json_encode(ActivityLog::query()->pluck('metadata')->all()));
     }
 
+    public function test_room_update_audit_preserves_hierarchy_before_and_after_values(): void
+    {
+        $manager = $this->userWithPermissions(['settings.manage']);
+        $this->actingAs($manager);
+        $building = Building::query()->create(['code' => 'BLD-SCI', 'name' => 'Science Block']);
+        $room = Area::query()->create([
+            'building_id' => $building->id,
+            'code' => 'ROOM-R01',
+            'name' => 'Preparation Room',
+            'area_type' => 'Laboratory',
+            'room_code' => 'R01',
+            'status' => 'Active',
+        ]);
+
+        Livewire::test('admin.operations-management')
+            ->call('editArea', $room->id)
+            ->set('areaName', 'Chemical Preparation Room')
+            ->set('areaRoomCode', 'R02')
+            ->call('saveArea')
+            ->assertHasNoErrors();
+
+        $log = ActivityLog::query()->where('action', 'room.updated')->firstOrFail();
+        $this->assertSame(Area::class, $log->subject_type);
+        $this->assertSame($room->id, $log->subject_id);
+        $this->assertSame($building->id, $log->metadata['before']['building_id']);
+        $this->assertSame('R01', $log->metadata['before']['room_code']);
+        $this->assertSame($building->id, $log->metadata['after']['building_id']);
+        $this->assertSame('R02', $log->metadata['after']['room_code']);
+    }
+
     private function administrator(): User
     {
         $role = Role::query()->create(['role_name' => 'System Administrator']);
+
+        return User::factory()->create(['role_id' => $role->id, 'user_status' => 'Active']);
+    }
+
+    /** @param list<string> $permissions */
+    private function userWithPermissions(array $permissions): User
+    {
+        $role = Role::query()->create(['role_name' => 'Audit '.uniqid()]);
+        foreach ($permissions as $permission) {
+            $role->permissions()->attach(Permission::query()->firstOrCreate(['name' => $permission]));
+        }
 
         return User::factory()->create(['role_id' => $role->id, 'user_status' => 'Active']);
     }

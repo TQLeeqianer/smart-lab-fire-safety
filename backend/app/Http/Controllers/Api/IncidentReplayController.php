@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AlertEvent;
+use App\Models\FloorPlan;
 use App\Services\IncidentReplayService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,7 +20,7 @@ final class IncidentReplayController extends Controller
         abort_if($alertEvent->safetyDrill && ! $request->user()->hasPermission('drill.view'), 403);
 
         $canManage = $request->user()->hasPermission('settings.manage');
-        $plan = $area->floorPlans()
+        $plan = FloorPlan::query()->coveringArea($area)
             ->when(! $canManage, fn ($query) => $query->where('status', 'Published'))
             ->latest()
             ->first();

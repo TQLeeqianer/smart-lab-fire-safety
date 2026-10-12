@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -37,12 +38,16 @@ class FloorPlan extends Model
 
     public function coversArea(Area $area): bool
     {
-        if ($this->area_id !== null) {
-            return (int) $this->area_id === (int) $area->id;
-        }
+        return self::query()->whereKey($this->id)->coveringArea($area)->exists();
+    }
 
-        return $this->building_id !== null
-            && (int) $this->building_id === (int) $area->building_id
-            && $this->zones()->where('area_id', $area->id)->exists();
+    public function scopeCoveringArea(Builder $query, Area $area): Builder
+    {
+        return $query->where(fn (Builder $plans) => $plans
+            ->where('area_id', $area->id)
+            ->orWhere(fn (Builder $buildingPlans) => $buildingPlans
+                ->whereNull('area_id')
+                ->where('building_id', $area->building_id)
+                ->whereHas('zones', fn (Builder $zones) => $zones->where('area_id', $area->id))));
     }
 }

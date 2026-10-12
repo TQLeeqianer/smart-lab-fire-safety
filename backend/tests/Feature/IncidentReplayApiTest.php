@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AlertEvent;
 use App\Models\Area;
+use App\Models\Building;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\SafetyDrill;
@@ -104,19 +105,26 @@ class IncidentReplayApiTest extends TestCase
 
     private function scenario(string $planStatus): array
     {
+        $building = Building::query()->create([
+            'code' => 'BLD-SCI-'.uniqid(),
+            'name' => 'Science Block '.uniqid(),
+        ]);
         $area = Area::query()->create([
+            'building_id' => $building->id,
             'code' => 'LAB-01',
             'name' => 'Main Laboratory',
             'area_type' => 'Laboratory',
             'status' => 'Active',
         ]);
-        $plan = $area->floorPlans()->create([
+        $plan = $building->floorPlans()->create([
             'name' => 'Main Plan',
+            'floor_label' => 'Ground',
             'location' => $area->name,
             'scan_source' => 'manual',
             'status' => $planStatus,
         ]);
         $zone = $plan->zones()->create([
+            'area_id' => $area->id,
             'name' => 'Chemical Workbench',
             'polygon' => [[0.1, 0.1], [0.5, 0.1], [0.5, 0.6], [0.1, 0.6]],
         ]);
