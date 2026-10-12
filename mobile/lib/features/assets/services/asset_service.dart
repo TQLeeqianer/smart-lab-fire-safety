@@ -12,14 +12,11 @@ class AssetException implements Exception {
 
 abstract class AssetService {
   Future<List<AssetItem>> fetchAssets();
-  Future<AssetItem> create(AssetItem asset);
-  Future<AssetItem> update(AssetItem asset);
-  Future<void> delete(int assetId);
 }
 
 class LaravelAssetService implements AssetService {
   LaravelAssetService({Dio? dio, FlutterSecureStorage? storage})
-    : _dio = dio ?? Dio(BaseOptions(baseUrl: ApiConfig.baseUrl)),
+    : _dio = dio ?? ApiConfig.createClient(),
       _storage = storage ?? const FlutterSecureStorage();
 
   final Dio _dio;
@@ -38,56 +35,6 @@ class LaravelAssetService implements AssetService {
           .toList();
     } on DioException catch (_) {
       throw const AssetException('Unable to load asset records.');
-    }
-  }
-
-  @override
-  Future<AssetItem> create(AssetItem asset) {
-    return _save('/assets', asset.toJson(), _dio.post);
-  }
-
-  @override
-  Future<AssetItem> update(AssetItem asset) {
-    return _save('/assets/${asset.id}', asset.toJson(), _dio.put);
-  }
-
-  @override
-  Future<void> delete(int assetId) async {
-    try {
-      await _dio.delete<void>(
-        '/assets/$assetId',
-        options: await _authenticatedOptions(),
-      );
-    } on DioException catch (_) {
-      throw const AssetException('Unable to delete this asset.');
-    }
-  }
-
-  Future<AssetItem> _save(
-    String path,
-    Map<String, dynamic> data,
-    Future<Response<Map<String, dynamic>>> Function(
-      String, {
-      Object? data,
-      Options? options,
-    })
-    method,
-  ) async {
-    try {
-      final response = await method(
-        path,
-        data: data,
-        options: await _authenticatedOptions(),
-      );
-      final responseData = response.data;
-      if (responseData == null) {
-        throw const AssetException(
-          'The server returned an invalid asset response.',
-        );
-      }
-      return AssetItem.fromJson(responseData);
-    } on DioException catch (_) {
-      throw const AssetException('Unable to save this asset.');
     }
   }
 
