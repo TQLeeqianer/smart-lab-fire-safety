@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Web;
 
-use App\Models\Area;
+use App\Models\Building;
 use App\Models\FloorPlan;
 use App\Models\MaintenanceTicket;
 use App\Models\NotificationRecipient;
@@ -26,7 +26,7 @@ class AdminOperationsTest extends TestCase
         $this->actingAs($this->administrator())
             ->get('/admin/operations')
             ->assertOk()
-            ->assertSee('Floor Plans')
+            ->assertSee('Buildings & Rooms')
             ->assertSee('Maintenance')
             ->assertSee('Recipients')
             ->assertSee('Scheduled Reports')
@@ -74,18 +74,20 @@ class AdminOperationsTest extends TestCase
         Storage::fake('public');
         $admin = $this->administrator();
         $this->actingAs($admin);
-        $area = Area::query()->create(['code' => 'LAB-01', 'name' => 'Main Laboratory', 'area_type' => 'Laboratory']);
+        $building = Building::query()->create(['code' => 'BLD-SCI', 'name' => 'Science Block']);
         Storage::disk('public')->put('floor-plans/old.png', 'old');
-        $plan = $area->floorPlans()->create(['name' => 'Main Plan', 'location' => $area->name, 'image_path' => 'floor-plans/old.png', 'scan_source' => 'manual', 'status' => 'Published', 'created_by' => $admin->id]);
+        $plan = $building->floorPlans()->create(['name' => 'Science Block Ground Floor Plan', 'floor_label' => 'Ground', 'location' => $building->name, 'image_path' => 'floor-plans/old.png', 'scan_source' => 'manual', 'status' => 'Published', 'created_by' => $admin->id]);
 
         Livewire::test('admin.operations-management')
-            ->set('planAreaId', $area->id)
+            ->set('planBuildingId', $building->id)
+            ->set('planFloorLabel', 'Ground')
             ->set('planImage', UploadedFile::fake()->create('new.png', 20, 'image/png'))
             ->call('uploadAreaPlan')
             ->assertHasErrors('planReplacementConfirmed');
 
         Livewire::test('admin.operations-management')
-            ->set('planAreaId', $area->id)
+            ->set('planBuildingId', $building->id)
+            ->set('planFloorLabel', 'Ground')
             ->set('planReplacementConfirmed', true)
             ->set('planImage', UploadedFile::fake()->create('new.png', 20, 'image/png'))
             ->call('uploadAreaPlan')

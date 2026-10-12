@@ -99,6 +99,11 @@
 .building-room-zone:hover,.building-room-zone.is-selected { fill:rgb(0 103 197 / 34%); stroke:#82c4ff; stroke-width:1.2; }
 .building-room-zone.is-critical { fill:rgb(217 45 32 / 28%); stroke:#ff7b72; }
 .building-twin-stage text { fill:#e6f7ff; font-size:2.5px; font-weight:800; text-anchor:middle; paint-order:stroke; stroke:#101923; stroke-width:.5px; }
+.building-twin-marker { position:absolute; z-index:3; display:grid; width:34px; height:34px; place-items:center; padding:0; transform:translate(-50%,-50%); border:2px solid #fff; border-radius:50%; box-shadow:0 4px 12px rgb(0 0 0 / 34%); }
+.building-twin-marker svg { position:static; width:17px; height:17px; }
+.building-twin-marker--sensor { color:#fff; background:#087f8c; pointer-events:none; }
+.building-twin-marker--asset { color:#fff; background:#a66b00; cursor:pointer; }
+.building-twin-marker--sensor.is-linked,.building-twin-marker--asset.is-selected { outline:5px solid rgb(52 211 153 / 38%); box-shadow:0 0 0 2px #34d399,0 4px 12px rgb(0 0 0 / 34%); }
 .building-twin-empty { position:absolute; inset:0; display:grid; place-content:center; justify-items:center; color:#d5e6f7; text-align:center; }
 .building-twin-empty svg { position:static; width:40px; height:40px; }
 .building-twin-details h2 { margin:6px 0; }

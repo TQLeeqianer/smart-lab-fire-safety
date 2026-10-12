@@ -1,0 +1,290 @@
+{
+  "data": [
+    {
+      "id": 2,
+      "node_id": 1,
+      "area_id": 3,
+      "asset_type_id": 3,
+      "floor_plan_zone_id": 4,
+      "asset_name": "Acetone Stock",
+      "asset_type": "Chemical",
+      "location": "Chemical Preparation Room",
+      "estimated_value": "120.00",
+      "asset_status": "Critical",
+      "created_at": "2026-07-21T22:38:35Z",
+      "updated_at": "2026-10-12T06:28:31Z",
+      "deleted_at": null,
+      "map_x": 0.2,
+      "map_y": 0.3,
+      "sensor_node": {
+        "id": 1,
+        "area_id": 3,
+        "floor_plan_zone_id": 4,
+        "node_code": "NODE-001",
+        "location": "Chemical Preparation Room",
+        "smoke_threshold": 450,
+        "temperature_threshold": "45.00",
+        "flame_threshold": true,
+        "use_global_thresholds": false,
+        "node_status": "Active",
+        "health_status": "Unknown",
+        "last_seen_at": null,
+        "last_heartbeat_at": null,
+        "battery_percentage": null,
+        "wifi_rssi": null,
+        "firmware_version": null,
+        "calibrated_at": null,
+        "next_calibration_at": null,
+        "calibration_status": "Current",
+        "created_at": "2026-07-21T22:38:35Z",
+        "updated_at": "2026-10-12T06:28:31Z",
+        "deleted_at": null,
+        "map_x": 0.28,
+        "map_y": 0.35,
+        "alerts": [
+          {
+            "id": 21,
+            "node_id": 1,
+            "sensor_reading_id": 23,
+            "threshold_snapshot": {
+              "temperature_threshold": "45.00",
+              "smoke_threshold": 450,
+              "flame_threshold": true
+            },
+            "alert_type": "Flame Detected",
+            "severity_level": "Critical",
+            "alert_status": "New",
+            "source": "simulation",
+            "triggered_at": "2026-09-28T08:25:43Z",
+            "resolved_at": null,
+            "escalated_at": null,
+            "escalated_by": null,
+            "resolved_by": null,
+            "resolution_type": null,
+            "resolution_remarks": null,
+            "created_at": "2026-09-28T08:25:43Z",
+            "updated_at": "2026-09-28T08:25:43Z"
+          },
+          {
+            "id": 23,
+            "node_id": 1,
+            "sensor_reading_id": 25,
+            "threshold_snapshot": {
+              "temperature_threshold": "45.00",
+              "smoke_threshold": 450,
+              "flame_threshold": true
+            },
+            "alert_type": "Flame Detected",
+            "severity_level": "Critical",
+            "alert_status": "New",
+            "source": "simulation",
+            "triggered_at": "2026-10-01T06:54:57Z",
+            "resolved_at": null,
+            "escalated_at": null,
+            "escalated_by": null,
+            "resolved_by": null,
+            "resolution_type": null,
+            "resolution_remarks": null,
+            "created_at": "2026-10-01T06:54:57Z",
+            "updated_at": "2026-10-01T06:54:57Z"
+          }
+        ]
+      },
+      "building": {
+        "id": 2,
+        "code": "BLD-SCI",
+        "name": "Science Block"
+      },
+      "room": {
+        "id": 3,
+        "code": "R01",
+        "name": "Chemical Preparation Room",
+        "type": "Laboratory"
+      },
+      "asset_type_details": {
+        "id": 3,
+        "category": "Chemical",
+        "name": "Flammable Chemical"
+      },
+      "floor_plan_zone": {
+        "id": 4,
+        "name": "Chemical Preparation Room"
+      }
+    },
+    {
+      "id": 3,
+      "node_id": 3,
+      "area_id": 4,
+      "asset_type_id": 4,
+      "floor_plan_zone_id": 5,
+      "asset_name": "Centrifuge 5810",
+      "asset_type": "Lab Equipment",
+      "location": "Instrument Room",
+      "estimated_value": "8500.00",
+      "asset_status": "Active",
+      "created_at": "2026-07-21T22:38:35Z",
+      "updated_at": "2026-10-12T06:28:31Z",
+      "deleted_at": null,
+      "map_x": 0.72,
+      "map_y": 0.48,
+      "sensor_node": {
+        "id": 3,
+        "area_id": 4,
+        "floor_plan_zone_id": 5,
+        "node_code": "NODE-003",
+        "location": "Instrument Room",
+        "smoke_threshold": 400,
+        "temperature_threshold": "45.00",
+        "flame_threshold": true,
+        "use_global_thresholds": false,
+        "node_status": "Active",
+        "health_status": "Unknown",
+        "last_seen_at": null,
+        "last_heartbeat_at": null,
+        "battery_percentage": null,
+        "wifi_rssi": null,
+        "firmware_version": null,
+        "calibrated_at": null,
+        "next_calibration_at": null,
+        "calibration_status": "Current",
+        "created_at": "2026-10-12T06:28:31Z",
+        "updated_at": "2026-10-12T06:28:31Z",
+        "deleted_at": null,
+        "map_x": 0.7,
+        "map_y": 0.36,
+        "alerts": []
+      },
+      "building": {
+        "id": 2,
+        "code": "BLD-SCI",
+        "name": "Science Block"
+      },
+      "room": {
+        "id": 4,
+        "code": "R02",
+        "name": "Instrument Room",
+        "type": "Laboratory"
+      },
+      "asset_type_details": {
+        "id": 4,
+        "category": "Laboratory Equipment",
+        "name": "Laboratory Equipment"
+      },
+      "floor_plan_zone": {
+        "id": 5,
+        "name": "Instrument Room"
+      }
+    },
+    {
+      "id": 4,
+      "node_id": 1,
+      "area_id": 5,
+      "asset_type_id": 6,
+      "floor_plan_zone_id": 6,
+      "asset_name": "Fire Extinguisher",
+      "asset_type": "Safety Equipment",
+      "location": "Common Safety Area",
+      "estimated_value": "350.00",
+      "asset_status": "Critical",
+      "created_at": "2026-09-27T23:08:02Z",
+      "updated_at": "2026-10-12T06:28:31Z",
+      "deleted_at": null,
+      "map_x": 0.5,
+      "map_y": 0.84,
+      "sensor_node": {
+        "id": 1,
+        "area_id": 3,
+        "floor_plan_zone_id": 4,
+        "node_code": "NODE-001",
+        "location": "Chemical Preparation Room",
+        "smoke_threshold": 450,
+        "temperature_threshold": "45.00",
+        "flame_threshold": true,
+        "use_global_thresholds": false,
+        "node_status": "Active",
+        "health_status": "Unknown",
+        "last_seen_at": null,
+        "last_heartbeat_at": null,
+        "battery_percentage": null,
+        "wifi_rssi": null,
+        "firmware_version": null,
+        "calibrated_at": null,
+        "next_calibration_at": null,
+        "calibration_status": "Current",
+        "created_at": "2026-07-21T22:38:35Z",
+        "updated_at": "2026-10-12T06:28:31Z",
+        "deleted_at": null,
+        "map_x": 0.28,
+        "map_y": 0.35,
+        "alerts": [
+          {
+            "id": 21,
+            "node_id": 1,
+            "sensor_reading_id": 23,
+            "threshold_snapshot": {
+              "temperature_threshold": "45.00",
+              "smoke_threshold": 450,
+              "flame_threshold": true
+            },
+            "alert_type": "Flame Detected",
+            "severity_level": "Critical",
+            "alert_status": "New",
+            "source": "simulation",
+            "triggered_at": "2026-09-28T08:25:43Z",
+            "resolved_at": null,
+            "escalated_at": null,
+            "escalated_by": null,
+            "resolved_by": null,
+            "resolution_type": null,
+            "resolution_remarks": null,
+            "created_at": "2026-09-28T08:25:43Z",
+            "updated_at": "2026-09-28T08:25:43Z"
+          },
+          {
+            "id": 23,
+            "node_id": 1,
+            "sensor_reading_id": 25,
+            "threshold_snapshot": {
+              "temperature_threshold": "45.00",
+              "smoke_threshold": 450,
+              "flame_threshold": true
+            },
+            "alert_type": "Flame Detected",
+            "severity_level": "Critical",
+            "alert_status": "New",
+            "source": "simulation",
+            "triggered_at": "2026-10-01T06:54:57Z",
+            "resolved_at": null,
+            "escalated_at": null,
+            "escalated_by": null,
+            "resolved_by": null,
+            "resolution_type": null,
+            "resolution_remarks": null,
+            "created_at": "2026-10-01T06:54:57Z",
+            "updated_at": "2026-10-01T06:54:57Z"
+          }
+        ]
+      },
+      "building": {
+        "id": 2,
+        "code": "BLD-SCI",
+        "name": "Science Block"
+      },
+      "room": {
+        "id": 5,
+        "code": "C01",
+        "name": "Common Safety Area",
+        "type": "Other"
+      },
+      "asset_type_details": {
+        "id": 6,
+        "category": "Safety Equipment",
+        "name": "Fire Safety Equipment"
+      },
+      "floor_plan_zone": {
+        "id": 6,
+        "name": "Common Safety Area"
+      }
+    }
+  ]
+}

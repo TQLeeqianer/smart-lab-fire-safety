@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Building;
+use Database\Seeders\AreaDigitalTwinDemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -9,6 +11,24 @@ use Tests\TestCase;
 class DatabaseSeederTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_area_demo_seeder_reuses_a_legacy_science_block_name(): void
+    {
+        $legacyBuilding = Building::query()->create([
+            'code' => 'BLD-SCIENCE-BLOCK',
+            'name' => 'Science Block',
+            'status' => 'Active',
+        ]);
+
+        $this->seed(AreaDigitalTwinDemoSeeder::class);
+
+        $this->assertDatabaseCount('buildings', 1);
+        $this->assertDatabaseHas('buildings', [
+            'id' => $legacyBuilding->id,
+            'code' => 'BLD-SCI',
+            'name' => 'Science Block',
+        ]);
+    }
 
     public function test_the_demo_data_represents_the_smart_lab_domain(): void
     {

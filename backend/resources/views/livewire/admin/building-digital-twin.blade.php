@@ -23,6 +23,12 @@
                         <text x="{{ collect($zone->polygon)->avg(fn($p) => $p[0]) * 100 }}" y="{{ collect($zone->polygon)->avg(fn($p) => $p[1]) * 100 }}">{{ $room?->room_code ?? $zone->name }}</text>
                     @endforeach
                 </svg>
+                @foreach($nodes->whereNotNull('map_x')->whereNotNull('map_y') as $node)
+                    <span data-sensor-marker="{{ $node->id }}" @if($selectedAsset?->node_id === $node->id) data-linked-sensor-marker="{{ $node->id }}" @endif class="building-twin-marker building-twin-marker--sensor {{ $selectedAsset?->node_id === $node->id ? 'is-linked' : '' }}" style="left:{{ $node->map_x * 100 }}%;top:{{ $node->map_y * 100 }}%" title="Sensor {{ $node->node_code }}" aria-label="Sensor {{ $node->node_code }}"><i data-lucide="radio-tower"></i></span>
+                @endforeach
+                @foreach($assets->whereNotNull('map_x')->whereNotNull('map_y') as $asset)
+                    <button type="button" data-asset-marker="{{ $asset->id }}" @if($selectedAssetId === $asset->id) data-selected-asset-marker="{{ $asset->id }}" @endif wire:click="selectAsset({{ $asset->id }})" class="building-twin-marker building-twin-marker--asset {{ $selectedAssetId === $asset->id ? 'is-selected' : '' }}" style="left:{{ $asset->map_x * 100 }}%;top:{{ $asset->map_y * 100 }}%" title="{{ $asset->asset_name }}" aria-label="Select {{ $asset->asset_name }}"><i data-lucide="package"></i></button>
+                @endforeach
             @endif
         </main>
 

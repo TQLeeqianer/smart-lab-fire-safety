@@ -15,7 +15,10 @@ class AreaDigitalTwinDemoSeeder extends Seeder
 {
     public function run(): void
     {
-        $building = Building::query()->updateOrCreate(['code' => 'BLD-SCI'], ['name' => 'Science Block', 'status' => 'Active']);
+        $building = Building::query()->where('code', 'BLD-SCI')->first()
+            ?? Building::query()->where('name', 'Science Block')->first()
+            ?? new Building;
+        $building->fill(['code' => 'BLD-SCI', 'name' => 'Science Block', 'status' => 'Active'])->save();
         $chemicalRoom = Area::query()->updateOrCreate(['code' => 'LAB-01'], ['building_id' => $building->id, 'name' => 'Chemical Preparation Room', 'area_type' => 'Laboratory', 'building' => $building->name, 'floor' => 'Ground', 'room_code' => 'R01', 'status' => 'Active']);
         $instrumentRoom = Area::query()->updateOrCreate(['code' => 'STORE-01'], ['building_id' => $building->id, 'name' => 'Instrument Room', 'area_type' => 'Laboratory', 'building' => $building->name, 'floor' => 'Ground', 'room_code' => 'R02', 'status' => 'Active']);
         $commonRoom = Area::query()->updateOrCreate(['code' => 'COMMON-01'], ['building_id' => $building->id, 'name' => 'Common Safety Area', 'area_type' => 'Other', 'building' => $building->name, 'floor' => 'Ground', 'room_code' => 'C01', 'status' => 'Active']);
