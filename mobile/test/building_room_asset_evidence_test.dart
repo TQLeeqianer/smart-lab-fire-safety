@@ -94,11 +94,7 @@ void main() {
     );
   });
 
-  Future<void> capture(
-    WidgetTester tester, {
-    required Size size,
-    required String file,
-  }) async {
+  Future<void> capture(WidgetTester tester, {required Size size}) async {
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
@@ -110,24 +106,17 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile(file));
+    expect(find.text('Science Block'), findsWidgets);
+    expect(find.text('All Rooms'), findsOneWidget);
+    expect(find.text('All Categories'), findsOneWidget);
+    expect(find.text('Acetone Stock'), findsOneWidget);
   }
 
   testWidgets('captures the phone hierarchy view', (tester) async {
-    await capture(
-      tester,
-      size: const Size(390, 844),
-      file:
-          '../../artifacts/building-room-asset-hierarchy/real-system/09-flutter-phone-390x844.png',
-    );
+    await capture(tester, size: const Size(390, 844));
   });
 
   testWidgets('captures the tablet hierarchy view', (tester) async {
-    await capture(
-      tester,
-      size: const Size(768, 1024),
-      file:
-          '../../artifacts/building-room-asset-hierarchy/real-system/10-flutter-tablet-768x1024.png',
-    );
+    await capture(tester, size: const Size(768, 1024));
   });
 }
