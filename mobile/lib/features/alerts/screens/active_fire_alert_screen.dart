@@ -34,9 +34,11 @@ class _ActiveFireAlertScreenState extends State<ActiveFireAlertScreen> {
       final alerts = await _alertService.fetchAlerts();
       if (mounted) {
         setState(() {
-          _alert = alerts
-              .where((alert) => alert.alertStatus == 'New')
-              .firstOrNull;
+          // A real alarm comes before an early warning, which has not reached the alarm level yet.
+          final waiting = alerts.where((alert) => alert.alertStatus == 'New');
+          _alert =
+              waiting.where((alert) => !alert.isEarlyWarning).firstOrNull ??
+              waiting.firstOrNull;
           _loading = false;
         });
       }
@@ -86,7 +88,7 @@ class _ActiveFireAlertScreenState extends State<ActiveFireAlertScreen> {
                 ),
                 Expanded(
                   child: Text(
-                    'CRITICAL ALERT',
+                    alert.isEarlyWarning ? 'EARLY WARNING' : 'CRITICAL ALERT',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       color: AppColors.danger,

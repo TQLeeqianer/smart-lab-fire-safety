@@ -196,7 +196,9 @@ class _AlertCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final nodeCode = alert.nodeCode ?? 'Unknown node';
     final nodeLocation = alert.nodeLocation ?? 'Unknown location';
+    // Early warnings are yellow whatever their level: the readings have not reached the alarm yet.
     final severity = switch (alert.severityLevel) {
+      _ when alert.isEarlyWarning => StatusSeverity.warning,
       'Critical' || 'High' => StatusSeverity.danger,
       'Warning' || 'Medium' => StatusSeverity.warning,
       _ => StatusSeverity.neutral,
@@ -260,9 +262,13 @@ class _AlertCard extends StatelessWidget {
                       runSpacing: 6,
                       children: [
                         StatusBadge(
-                          label: alert.severityLevel,
+                          label: alert.isEarlyWarning
+                              ? 'Early warning'
+                              : alert.severityLevel,
                           severity: severity,
                         ),
+                        if (alert.isPractice)
+                          const StatusBadge(label: 'Practice'),
                         StatusBadge(
                           label: alert.alertStatus,
                           severity: alert.isOpen
@@ -285,6 +291,7 @@ class _AlertCard extends StatelessWidget {
   }
 
   IconData _iconFor(String type) {
+    if (AlertEvent.earlyWarningTypes.contains(type)) return Icons.trending_up;
     if (type.toLowerCase().contains('smoke')) return Icons.cloud_outlined;
     if (type.toLowerCase().contains('temperature')) return Icons.thermostat;
     return Icons.warning_amber_rounded;

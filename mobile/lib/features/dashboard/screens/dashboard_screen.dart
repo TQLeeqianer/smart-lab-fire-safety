@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/ios_components.dart';
 import '../../../core/widgets/status_badge.dart';
+import '../../response/screens/hot_work_screen.dart';
+import '../../response/screens/shift_handover_screen.dart';
 import '../models/sensor_reading.dart';
 import '../services/monitoring_service.dart';
 
@@ -21,6 +24,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   SensorReading? _latestReading;
   bool _hasWarning = false;
   int _openAlerts = 0;
+  int _practiceAlerts = 0;
+  int _hotWork = 0;
+  List<RollCallStatus> _rollCalls = const [];
   List _nodes = const [];
   bool _isLoading = true;
   String? _loadError;
@@ -51,6 +57,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _latestReading = readings.firstOrNull;
         _hasWarning = dashboard.openAlerts > 0;
         _openAlerts = dashboard.openAlerts;
+        _practiceAlerts = dashboard.practiceOpenAlerts;
+        _hotWork = dashboard.hotWork;
+        _rollCalls = dashboard.rollCalls;
         _nodes = dashboard.nodes;
         _isLoading = false;
       });
@@ -125,9 +134,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
             children: [
+              for (final call in _rollCalls) ...[
+                _RollCallCard(call: call),
+                const SizedBox(height: 16),
+              ],
               _SystemStatusBanner(hasWarning: _hasWarning),
               const SizedBox(height: 16),
-              _SafetySummary(activeAlerts: _openAlerts, nodes: _nodes),
+              _SafetySummary(
+                activeAlerts: _openAlerts,
+                practiceAlerts: _practiceAlerts,
+                nodes: _nodes,
+              ),
+              const SizedBox(height: 16),
+              _ResponseLinks(hotWork: _hotWork),
               const SizedBox(height: 16),
               _RecentSensorActivity(reading: reading),
               const SizedBox(height: 16),
@@ -212,9 +231,14 @@ class _SystemStatusBanner extends StatelessWidget {
 }
 
 class _SafetySummary extends StatelessWidget {
-  const _SafetySummary({required this.activeAlerts, required this.nodes});
+  const _SafetySummary({
+    required this.activeAlerts,
+    required this.nodes,
+    this.practiceAlerts = 0,
+  });
 
   final int activeAlerts;
+  final int practiceAlerts;
   final List nodes;
 
   @override
@@ -224,7 +248,9 @@ class _SafetySummary extends StatelessWidget {
       children: [
         Expanded(
           child: _SummaryCell(
-            label: 'Active alerts',
+            label: practiceAlerts > 0
+                ? 'Active alerts (+$practiceAlerts practice)'
+                : 'Active alerts',
             value: '$activeAlerts',
             icon: Icons.notifications_active_outlined,
             color: activeAlerts > 0 ? AppColors.danger : AppColors.success,
@@ -239,6 +265,121 @@ class _SafetySummary extends StatelessWidget {
             color: online == nodes.length
                 ? AppColors.success
                 : AppColors.warning,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// While a roll call runs: how many are safe, who needs help and who has not been heard from.
+class _RollCallCard extends StatelessWidget {
+  const _RollCallCard({required this.call});
+
+  final RollCallStatus call;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final color = call.practice ? AppColors.warning : AppColors.danger;
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: color, width: 1.5),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                IosIconTile(
+                  icon: Icons.groups_outlined,
+                  color: color,
+                  size: 40,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    '${call.practice ? 'Practice roll call' : 'Roll call'} at ${call.point}',
+                    style: text.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            if (call.alertType != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Started by ${call.alertType}${call.alertRoom == null ? '' : ' in ${call.alertRoom}'}.',
+                style: TextStyle(color: AppColors.textMuted),
+              ),
+            ],
+            const SizedBox(height: 10),
+            Text(
+              '${call.safe} safe, ${call.needsHelp.length} need help, ${call.missing.length} on duty not heard from.',
+              style: text.bodyLarge,
+            ),
+            if (call.needsHelp.isNotEmpty)
+              Text(
+                'Need help: ${call.needsHelp.join(', ')}',
+                style: TextStyle(color: AppColors.danger),
+              ),
+            if (call.inside.isNotEmpty)
+              Text(
+                'Signed in at a lab door, not checked in: ${call.inside.join(', ')}',
+                style: TextStyle(color: AppColors.danger),
+              ),
+            if (call.missing.isNotEmpty)
+              Text('Not heard from: ${call.missing.join(', ')}'),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: call.checkInUrl.isEmpty
+                  ? null
+                  : () => launchUrl(
+                      Uri.parse(call.checkInUrl),
+                      mode: LaunchMode.externalApplication,
+                    ),
+              icon: const Icon(Icons.how_to_reg_outlined),
+              label: const Text('Say I am safe'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Hot work and the shift handover, the duty officer's other day-to-day records.
+class _ResponseLinks extends StatelessWidget {
+  const _ResponseLinks({required this.hotWork});
+
+  final int hotWork;
+
+  @override
+  Widget build(BuildContext context) {
+    return IosGroupedCard(
+      children: [
+        IosRow(
+          icon: Icons.local_fire_department_outlined,
+          iconColor: hotWork > 0 ? AppColors.warning : AppColors.secondary,
+          title: 'Hot work',
+          subtitle: hotWork == 0
+              ? 'Nothing going on now'
+              : '$hotWork permit${hotWork == 1 ? '' : 's'} need attention',
+          trailing: Icon(Icons.chevron_right, color: AppColors.outline),
+          onTap: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const HotWorkScreen())),
+        ),
+        IosRow(
+          icon: Icons.assignment_outlined,
+          iconColor: AppColors.primary,
+          title: 'Shift handover',
+          subtitle: 'Read the latest sheet and leave notes',
+          trailing: Icon(Icons.chevron_right, color: AppColors.outline),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const ShiftHandoverScreen()),
           ),
         ),
       ],

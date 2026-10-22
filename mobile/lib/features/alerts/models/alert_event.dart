@@ -1,6 +1,7 @@
 import '../../assets/models/asset_item.dart';
 import '../../dashboard/models/sensor_reading.dart';
 import '../../../core/time/operational_time.dart';
+import 'alert_briefing.dart';
 
 class AlertEvent {
   const AlertEvent({
@@ -17,7 +18,15 @@ class AlertEvent {
     this.triggerReading,
     this.affectedAssets = const [],
     this.notificationStatuses = const [],
+    this.source = 'device',
+    this.resolutionType,
+    this.resolutionRemarks,
+    this.resolvedBy,
+    this.briefing,
   });
+
+  /// Early warnings fire before a reading reaches the alarm level.
+  static const earlyWarningTypes = {'Rapid Temperature Rise', 'Smoke Rising'};
 
   final int id;
   final int nodeId;
@@ -33,12 +42,27 @@ class AlertEvent {
   final List<AssetItem> affectedAssets;
   final List<String> notificationStatuses;
 
+  /// device, or simulation for demo and drill alerts.
+  final String source;
+
+  /// Resolved or False Alarm once someone has closed the alert.
+  final String? resolutionType;
+  final String? resolutionRemarks;
+  final String? resolvedBy;
+
+  /// Only the single-alert API response carries the briefing.
+  final AlertBriefing? briefing;
+
   bool get isOpen => alertStatus == 'New' || alertStatus == 'Acknowledged';
+  bool get isEarlyWarning => earlyWarningTypes.contains(alertType);
+  bool get isPractice => source == 'simulation';
 
   factory AlertEvent.fromJson(Map<String, dynamic> json) {
     final acknowledgements = json['acknowledgements'] as List<dynamic>? ?? [];
     final sensorNode = json['sensor_node'] as Map<String, dynamic>?;
     final notifications = json['notifications'] as List<dynamic>? ?? [];
+    final resolver = json['resolver'] as Map<String, dynamic>?;
+    final briefing = json['briefing'] as Map<String, dynamic>?;
     final latestAcknowledgement = acknowledgements.isEmpty
         ? null
         : acknowledgements.last as Map<String, dynamic>;
@@ -85,6 +109,11 @@ class AlertEvent {
                 (item as Map<String, dynamic>)['message_status'] as String,
           )
           .toList(),
+      source: json['source'] as String? ?? 'device',
+      resolutionType: json['resolution_type'] as String?,
+      resolutionRemarks: json['resolution_remarks'] as String?,
+      resolvedBy: (resolver?['full_name'] ?? resolver?['name']) as String?,
+      briefing: briefing == null ? null : AlertBriefing.fromJson(briefing),
     );
   }
 }

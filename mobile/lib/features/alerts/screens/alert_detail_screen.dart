@@ -11,6 +11,7 @@ import '../../dashboard/models/sensor_reading.dart';
 import '../models/alert_event.dart';
 import '../models/incident_replay.dart';
 import '../services/alert_service.dart';
+import 'alert_briefing_cards.dart';
 
 class AlertDetailScreen extends StatefulWidget {
   const AlertDetailScreen({super.key, required this.alert, this.alertService});
@@ -29,6 +30,7 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
   late final AlertService _alertService;
   bool _isAcknowledging = false;
   bool _isSavingRemarks = false;
+  bool _isClosing = false;
   IncidentReplay? _replay;
   bool _isLoadingReplay = true;
 
@@ -77,6 +79,12 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
   Widget build(BuildContext context) {
     final affectedAssets = _alert.affectedAssets;
     final canAcknowledge = _alert.alertStatus == 'New';
+    final briefing = _alert.briefing;
+    final canClose =
+        _alert.alertStatus == 'Acknowledged' &&
+        (briefing?.canClose ?? false) &&
+        _alertService is ResolvableAlertService;
+    final busy = _isAcknowledging || _isSavingRemarks || _isClosing;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Alert details')),
@@ -86,27 +94,18 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
           _AlertOverview(
             alert: _alert,
             nodeCode: _alert.nodeCode ?? 'Unknown node',
-            location: _alert.nodeLocation ?? 'Unknown location',
+            location:
+                briefing?.room ?? _alert.nodeLocation ?? 'Unknown location',
           ),
-          const SizedBox(height: 24),
-          if (_alert.triggerReading != null) ...[
-            Text(
-              'Trigger Reading',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 10),
-            _TriggerReadingCard(reading: _alert.triggerReading!),
-            const SizedBox(height: 24),
+          // As on the web page, what to do comes right after how far the response has got.
+          if (briefing != null && briefing.steps.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            ResponseProgress(steps: briefing.steps),
           ],
-          Text(
-            'Affected Assets',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 10),
-          if (affectedAssets.isEmpty)
-            const Text('No assets are associated with this sensor node.')
-          else
-            ...affectedAssets.map((asset) => _AffectedAssetTile(asset: asset)),
+          if (briefing?.escalation != null && _alert.isOpen) ...[
+            const SizedBox(height: 12),
+            EscalationNote(escalation: briefing!.escalation!),
+          ],
           const SizedBox(height: 24),
           Text(
             'Incident remarks',
@@ -117,21 +116,23 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
             _RemarksNote(remarks: _savedRemarks!),
             const SizedBox(height: 12),
           ],
-          TextField(
-            key: const Key('remarks-field'),
-            controller: _remarksController,
-            minLines: 3,
-            maxLines: 5,
-            decoration: const InputDecoration(
-              labelText: 'Add incident remarks',
-              alignLabelWithHint: true,
+          if (_alert.isOpen) ...[
+            TextField(
+              key: const Key('remarks-field'),
+              controller: _remarksController,
+              minLines: 3,
+              maxLines: 5,
+              decoration: const InputDecoration(
+                labelText: 'Add incident remarks',
+                alignLabelWithHint: true,
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
+            const SizedBox(height: 16),
+          ],
           SizedBox(
             height: 56,
             child: FilledButton.icon(
-              onPressed: _isAcknowledging || _isSavingRemarks
+              onPressed: busy
                   ? null
                   : canAcknowledge
                   ? _acknowledge
@@ -156,6 +157,83 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
               ),
             ),
           ),
+          if (canClose) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 52,
+              child: OutlinedButton.icon(
+                key: const Key('close-alert'),
+                onPressed: busy ? null : _close,
+                icon: const Icon(Icons.task_alt),
+                label: Text(_isClosing ? 'Closing...' : 'Close alert'),
+              ),
+            ),
+          ],
+          if (!_alert.isOpen && _alert.resolutionType != null) ...[
+            const SizedBox(height: 12),
+            BriefingNote(
+              icon: Icons.task_alt,
+              color: _alert.resolutionType == 'False Alarm'
+                  ? AppColors.secondary
+                  : AppColors.success,
+              title: _alert.resolutionType == 'False Alarm'
+                  ? 'Closed as a false alarm${_alert.resolvedBy == null ? '' : ' by ${_alert.resolvedBy}'}'
+                  : 'Resolved${_alert.resolvedBy == null ? '' : ' by ${_alert.resolvedBy}'}',
+              text:
+                  _alert.resolutionRemarks ?? 'No closing remark was written.',
+            ),
+          ],
+          if (briefing?.trend != null) ...[
+            const SizedBox(height: 24),
+            BriefingNote(
+              icon: Icons.trending_up,
+              color: AppColors.warning,
+              text: briefing!.trend!,
+            ),
+          ],
+          if (briefing?.confidence != null) ...[
+            const SizedBox(height: 16),
+            ConfidenceCard(confidence: briefing!.confidence!),
+          ],
+          if (briefing?.hotWork != null) ...[
+            const SizedBox(height: 16),
+            BriefingNote(
+              icon: Icons.local_fire_department_outlined,
+              color: AppColors.warning,
+              title: 'Hot work in this room',
+              text:
+                  '${[briefing!.hotWork!.work, if (briefing.hotWork!.doneBy != null) 'by ${briefing.hotWork!.doneBy}', if (briefing.hotWork!.startsAt != null && briefing.hotWork!.endsAt != null) '${DateFormat('HH:mm').format(briefing.hotWork!.startsAt!)} to ${DateFormat('HH:mm').format(briefing.hotWork!.endsAt!)}'].join(', ')}. '
+                  'Welding or cutting can set off heat and smoke alarms, but check the room before calling it a false alarm.',
+            ),
+          ],
+          if (briefing != null && briefing.peopleInside.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            PeopleInsideCard(people: briefing.peopleInside),
+          ],
+          if (briefing?.advice != null &&
+              _alert.alertType != 'Sensor Offline') ...[
+            const SizedBox(height: 16),
+            FireAdviceCard(advice: briefing!.advice!),
+          ],
+          const SizedBox(height: 24),
+          if (_alert.triggerReading != null) ...[
+            Text(
+              'Trigger Reading',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 10),
+            _TriggerReadingCard(reading: _alert.triggerReading!),
+            const SizedBox(height: 24),
+          ],
+          Text(
+            'Affected Assets',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 10),
+          if (affectedAssets.isEmpty)
+            const Text('No assets are associated with this sensor node.')
+          else
+            ...affectedAssets.map((asset) => _AffectedAssetTile(asset: asset)),
           const SizedBox(height: 24),
           Text(
             'Incident timeline',
@@ -173,6 +251,44 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
         ],
       ),
     );
+  }
+
+  /// Asks how the alert ended and for a remark, then closes it.
+  Future<void> _close() async {
+    final choice = await showDialog<(String, String)>(
+      context: context,
+      builder: (_) => const _CloseAlertDialog(),
+    );
+    if (choice == null || !mounted) return;
+    setState(() => _isClosing = true);
+    try {
+      final closed = await (_alertService as ResolvableAlertService).resolve(
+        _alert,
+        resolutionType: choice.$1,
+        remarks: choice.$2,
+      );
+      if (mounted) {
+        setState(() => _alert = closed);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              choice.$1 == 'False Alarm'
+                  ? 'Alert closed as a false alarm.'
+                  : 'Alert closed as resolved.',
+            ),
+          ),
+        );
+      }
+      await _loadAlert();
+    } on AlertException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _isClosing = false);
+    }
   }
 
   Future<void> _acknowledge() async {
@@ -378,8 +494,12 @@ class _AlertOverview extends StatelessWidget {
             Row(
               children: [
                 IosIconTile(
-                  icon: Icons.warning_amber_rounded,
-                  color: AppColors.danger,
+                  icon: alert.isEarlyWarning
+                      ? Icons.trending_up
+                      : Icons.warning_amber_rounded,
+                  color: alert.isEarlyWarning
+                      ? AppColors.warning
+                      : AppColors.danger,
                   size: 36,
                 ),
                 const SizedBox(width: 12),
@@ -402,20 +522,40 @@ class _AlertOverview extends StatelessWidget {
               runSpacing: 8,
               children: [
                 StatusBadge(
-                  label: alert.severityLevel,
-                  severity: StatusSeverity.danger,
+                  label: alert.isEarlyWarning
+                      ? 'Early warning'
+                      : alert.severityLevel,
+                  severity: alert.isEarlyWarning
+                      ? StatusSeverity.warning
+                      : StatusSeverity.danger,
                 ),
                 StatusBadge(
-                  label: alert.alertStatus,
+                  label: alert.resolutionType == 'False Alarm'
+                      ? 'False Alarm'
+                      : alert.alertStatus,
                   severity: switch (alert.alertStatus) {
+                    _ when alert.resolutionType == 'False Alarm' =>
+                      StatusSeverity.neutral,
                     'Resolved' => StatusSeverity.success,
                     'False Alarm' => StatusSeverity.neutral,
                     'Acknowledged' => StatusSeverity.warning,
                     _ => StatusSeverity.danger,
                   },
                 ),
+                if (alert.isPractice)
+                  const StatusBadge(
+                    label: 'Practice',
+                    severity: StatusSeverity.neutral,
+                  ),
               ],
             ),
+            if (alert.isEarlyWarning) ...[
+              const SizedBox(height: 12),
+              Text(
+                'The readings are rising fast but have not reached the alarm level yet. Check the room before it does.',
+                style: TextStyle(color: AppColors.warning),
+              ),
+            ],
             const SizedBox(height: 16),
             Text(
               'Triggered ${DateFormat('d MMM yyyy, HH:mm').format(alert.triggeredAt)}',
@@ -504,6 +644,83 @@ class _TimelineItem extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Resolved or false alarm, and a remark saying how the alert ended. Returns null when cancelled.
+class _CloseAlertDialog extends StatefulWidget {
+  const _CloseAlertDialog();
+
+  @override
+  State<_CloseAlertDialog> createState() => _CloseAlertDialogState();
+}
+
+class _CloseAlertDialogState extends State<_CloseAlertDialog> {
+  final _remarks = TextEditingController();
+  String _type = 'Resolved';
+  String? _error;
+
+  @override
+  void dispose() {
+    _remarks.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Close this alert'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'Resolved', label: Text('Resolved')),
+                ButtonSegment(value: 'False Alarm', label: Text('False alarm')),
+              ],
+              selected: {_type},
+              onSelectionChanged: (value) =>
+                  setState(() => _type = value.first),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              key: const Key('close-remarks-field'),
+              controller: _remarks,
+              minLines: 3,
+              maxLines: 5,
+              decoration: InputDecoration(
+                labelText: 'How did it end?',
+                hintText: _type == 'False Alarm'
+                    ? 'For example: steam from the autoclave, nothing burning.'
+                    : 'For example: small fire put out with the CO2 extinguisher.',
+                alignLabelWithHint: true,
+                errorText: _error,
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('confirm-close'),
+          onPressed: () {
+            final remarks = _remarks.text.trim();
+            if (remarks.length < 3) {
+              setState(() => _error = 'Write what happened before closing.');
+              return;
+            }
+            Navigator.of(context).pop((_type, remarks));
+          },
+          child: const Text('Close alert'),
+        ),
+      ],
     );
   }
 }

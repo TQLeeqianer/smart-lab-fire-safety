@@ -5,7 +5,13 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AlertEventResource;
 use App\Models\AlertEvent;
+use App\Models\User;
+use App\Services\AlertBriefing;
+use App\Services\AlertConfidence;
 use App\Services\AlertLifecycleService;
+use App\Services\HotWorkService;
+use App\Services\RoomSignInService;
+use Illuminate\Support\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -65,8 +71,56 @@ class AlertController extends Controller
             'notifications',
         ])))->resolve();
         $data['read_receipt'] = ['opened_at' => $receipt->fresh()->opened_at?->toIso8601String()];
+        $data['briefing'] = $this->briefing($alertEvent, $request->user());
 
         return response()->json($data);
+    }
+
+    /**
+     * What the web alert page shows beside the alert, so the phone can show the same: how far the response
+     * has got, how sure the alarm is, how to fight the fire, who is in the room and any hot work there.
+     *
+     * @return array<string, mixed>
+     */
+    private function briefing(AlertEvent $alert, User $user): array
+    {
+        $briefing = app(AlertBriefing::class)->for($alert, $user);
+        $iso = fn ($at) => $at ? Carbon::parse($at)->toIso8601String() : null;
+        $permit = app(HotWorkService::class)->forAlert($alert);
+
+        return [
+            'room' => $briefing['room']?->name,
+            'building' => $briefing['building']?->name,
+            'steps' => collect($briefing['steps'])->map(fn (array $step) => [...$step, 'at' => $iso($step['at'])])->all(),
+            'escalation' => [...$briefing['escalation'], 'at' => $iso($briefing['escalation']['at'])],
+            'confidence' => app(AlertConfidence::class)->for($alert),
+            'trend' => $briefing['trend'],
+            'readings' => $briefing['readings'],
+            'advice' => $briefing['advice'],
+            'at_risk' => [
+                'recorded' => $briefing['atRisk']['recorded'],
+                'total' => $briefing['atRisk']['total'],
+                'items' => collect($briefing['atRisk']['items'])->map(fn (array $item) => collect($item)->except('position')->all())->all(),
+            ],
+            'people_inside' => app(RoomSignInService::class)->atAlert($alert)->map(fn (array $person) => [
+                'name' => $person['name'],
+                'since' => $iso($person['since']),
+                'left' => $iso($person['left']),
+                'came_later' => $person['cameLater'],
+            ])->values()->all(),
+            'hot_work' => $permit ? [
+                'work' => $permit->work,
+                'done_by' => $permit->done_by,
+                'issued_by' => $permit->issuer?->full_name,
+                'starts_at' => $iso($permit->starts_at),
+                'ends_at' => $iso($permit->ends_at),
+            ] : null,
+            'responders' => $briefing['responders']->map(fn ($ack) => ['name' => $ack->user?->full_name, 'at' => $iso($ack->acknowledged_at)])->values()->all(),
+            'notified' => $briefing['notified']->all(),
+            'opened' => $briefing['opened']->all(),
+            // The phone shows the close buttons only to people allowed to use them.
+            'can_close' => $user->hasPermission('alert.resolve'),
+        ];
     }
 
     public function acknowledge(Request $request, AlertEvent $alertEvent, AlertLifecycleService $lifecycle): JsonResponse
@@ -85,10 +139,11 @@ class AlertController extends Controller
     {
         $data = $request->validate([
             'resolution_type' => ['required', 'in:Resolved,False Alarm'],
-            'remarks' => ['nullable', 'string', 'max:2000'],
+            // Closing from the phone always says how it ended, so the record shows why the alert was closed.
+            'remarks' => ['required', 'string', 'min:3', 'max:2000'],
         ]);
 
-        $alert = $lifecycle->resolve($alertEvent, $request->user(), $data['resolution_type'], $data['remarks'] ?? null)
+        $alert = $lifecycle->resolve($alertEvent, $request->user(), $data['resolution_type'], $data['remarks'])
             ->load(['sensorNode', 'triggerReading', 'assetSnapshots', 'resolver', 'acknowledgements.user']);
 
         return response()->json((new AlertEventResource($alert))->resolve());

@@ -43,7 +43,7 @@ class DatabaseSeeder extends Seeder
         ]);
         $dutyRoleId = DB::table('roles')->insertGetId([
             'role_name' => 'Duty Personnel',
-            'description' => 'Monitors alerts and acknowledges incidents.',
+            'description' => 'Monitors alerts, acknowledges them and closes them with a remark.',
             'is_super_admin' => false,
             'is_system_role' => true,
             'created_at' => $now,
@@ -56,7 +56,7 @@ class DatabaseSeeder extends Seeder
                 'role_id' => $administratorRoleId,
             ]);
         }
-        foreach (['dashboard.view', 'alert.view', 'alert.acknowledge'] as $permissionName) {
+        foreach (['dashboard.view', 'alert.view', 'alert.acknowledge', 'alert.resolve'] as $permissionName) {
             if ($permissionId = $permissionIds->get($permissionName)) {
                 DB::table('permission_role')->insertOrIgnore([
                     'permission_id' => $permissionId,

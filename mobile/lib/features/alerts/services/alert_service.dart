@@ -32,6 +32,16 @@ abstract class AlertService {
   Future<AlertEvent> updateRemarks(AlertEvent alert, String remarks);
 }
 
+/// Closing an alert, for people allowed to (duty staff and administrators).
+abstract class ResolvableAlertService {
+  /// [resolutionType] is Resolved or False Alarm; [remarks] says how it ended.
+  Future<AlertEvent> resolve(
+    AlertEvent alert, {
+    required String resolutionType,
+    required String remarks,
+  });
+}
+
 abstract class PaginatedAlertService {
   Future<AlertPage> fetchAlertPage({int page = 1, int perPage = 50});
 }
@@ -43,6 +53,7 @@ abstract class CursorPaginatedAlertService {
 class LaravelAlertService
     implements
         AlertService,
+        ResolvableAlertService,
         PaginatedAlertService,
         CursorPaginatedAlertService {
   LaravelAlertService({Dio? dio, FlutterSecureStorage? storage})
@@ -169,6 +180,39 @@ class LaravelAlertService
     } on DioException catch (_) {
       throw const AlertException('Unable to save incident remarks.');
     }
+  }
+
+  @override
+  Future<AlertEvent> resolve(
+    AlertEvent alert, {
+    required String resolutionType,
+    required String remarks,
+  }) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/alerts/${alert.id}/resolve',
+        data: {'resolution_type': resolutionType, 'remarks': remarks},
+        options: await _authenticatedOptions(),
+      );
+      final data = response.data;
+      if (data == null) throw const AlertException('Invalid alert response.');
+      return AlertEvent.fromJson(data);
+    } on DioException catch (error) {
+      throw AlertException(_firstError(error) ?? 'Unable to close this alert.');
+    }
+  }
+
+  /// The server's own reason, such as "An alert must be acknowledged before resolution."
+  static String? _firstError(DioException error) {
+    final data = error.response?.data;
+    if (data is! Map) return null;
+    final errors = data['errors'];
+    if (errors is Map && errors.isNotEmpty) {
+      final first = errors.values.first;
+      if (first is List && first.isNotEmpty) return first.first.toString();
+    }
+    final message = data['message'];
+    return message is String && message.isNotEmpty ? message : null;
   }
 
   Future<Options> _authenticatedOptions() async {

@@ -220,7 +220,7 @@ class HelpGuide
                 'steps' => [
                     ['text' => 'In Duty roster, click Assign Personnel and pick the person, the date and the shift.', 'route' => 'admin.duty-roster', 'link' => 'Open Duty roster', 'spot' => 'assign-personnel'],
                     ['text' => 'Switch between Week, Month and List, and use Previous, Today and Next to move around.', 'route' => 'admin.duty-roster', 'link' => 'Open Duty roster', 'spot' => 'roster-views'],
-                    ['text' => 'Home shows who is on duty right now. Duty staff get alerts on the mobile app and acknowledge them there.'],
+                    ['text' => 'Home shows who is on duty right now. Duty staff get alerts on the mobile app, where they acknowledge and close them.'],
                 ],
             ],
             [
@@ -361,7 +361,7 @@ class HelpGuide
             'questions' => [
                 ['What happens if nobody responds?', 'After 5 minutes without an acknowledgement, the alert is sent again on Telegram to the escalation contacts and to whoever is on duty.'],
                 ['Who is told about an alert?', 'Everyone on the Telegram list (people linked to a staff member only during their duty shift) and staff signed in to the mobile app.'],
-                ['Can duty staff close an alert?', 'Not at the moment. On the mobile app they can see and acknowledge alerts; an administrator closes them here on the web.'],
+                ['Can duty staff close an alert?', 'Yes. On the mobile app they acknowledge an alert and, once the room is safe, close it as Resolved or False Alarm with a remark saying how it ended. Administrators can still close alerts here on the web.'],
                 ['Why does a sensor show as offline?', 'It has not reported for a while. Offline sensors are only noticed while background checks are running; Settings and the Device simulator show a warning when they are not.'],
                 ['A page someone mentioned is missing from my menu.', 'The menu only shows the pages your role allows. Ask an administrator to change your role profile in People & access.'],
             ],

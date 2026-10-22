@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\DigitalTwinController;
 use App\Http\Controllers\Api\DutyRosterController;
 use App\Http\Controllers\Api\FloorPlanController;
 use App\Http\Controllers\Api\FloorPlanZoneController;
+use App\Http\Controllers\Api\HotWorkController;
 use App\Http\Controllers\Api\IncidentReplayController;
 use App\Http\Controllers\Api\MaintenanceTicketController;
 use App\Http\Controllers\Api\MonitoringController;
@@ -19,6 +20,7 @@ use App\Http\Controllers\Api\SafetyDrillController;
 use App\Http\Controllers\Api\SafetyDrillTaskController;
 use App\Http\Controllers\Api\ScheduledReportController;
 use App\Http\Controllers\Api\SensorNodeController;
+use App\Http\Controllers\Api\ShiftHandoverController;
 use App\Http\Controllers\TelegramWebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -75,7 +77,6 @@ Route::middleware(['auth:sanctum', 'active.api'])->group(function (): void {
         Route::put('/sensor-nodes/{sensorNode}/thresholds', [SensorNodeController::class, 'thresholds'])->middleware('permission:sensor.manage');
         Route::apiResource('duty-rosters', DutyRosterController::class)->only(['store', 'update', 'destroy'])->middleware('permission:roster.manage');
         Route::post('/duty-rosters/{dutyRoster}/substitute', [DutyRosterController::class, 'substitute'])->middleware('permission:roster.manage');
-        Route::post('/alerts/{alertEvent}/resolve', [AlertController::class, 'resolve'])->middleware('permission:alert.resolve');
         Route::get('/reports/export/excel', [ReportController::class, 'excel'])->middleware('permission:report.export');
         Route::get('/reports/export/alerts', [ReportController::class, 'alertsCsv'])->middleware('permission:report.export');
         Route::get('/reports/export/pdf', [ReportController::class, 'pdf'])->middleware('permission:report.export');
@@ -88,6 +89,13 @@ Route::middleware(['auth:sanctum', 'active.api'])->group(function (): void {
     Route::get('/alerts/{alertEvent}/replay', [IncidentReplayController::class, 'show'])->middleware('permission:alert.view');
     Route::post('/alerts/{alertEvent}/acknowledgements', [AlertController::class, 'acknowledge'])->middleware('permission:alert.acknowledge');
     Route::patch('/alerts/{alertEvent}/remarks', [AlertController::class, 'updateRemarks'])->middleware('permission:alert.acknowledge');
+    // Duty staff close alerts from the phone too, so this sits outside the admin-only group.
+    Route::post('/alerts/{alertEvent}/resolve', [AlertController::class, 'resolve'])->middleware('permission:alert.resolve');
+    // Same permissions as the web pages: anyone who sees alerts can read these, responders can change them.
+    Route::get('/hot-work', [HotWorkController::class, 'index'])->middleware('permission:alert.view');
+    Route::post('/hot-work/{permit}/sign-off', [HotWorkController::class, 'signOff'])->middleware('permission:alert.acknowledge');
+    Route::get('/shift-handovers/latest', [ShiftHandoverController::class, 'latest'])->middleware('permission:alert.view');
+    Route::put('/shift-handovers/{handover}/notes', [ShiftHandoverController::class, 'updateNotes'])->middleware('permission:alert.acknowledge');
     Route::get('/dashboard', [MonitoringController::class, 'dashboard'])->middleware('permission:dashboard.view');
     Route::get('/sensor-readings', [MonitoringController::class, 'readings'])->middleware('permission:dashboard.view');
 });
