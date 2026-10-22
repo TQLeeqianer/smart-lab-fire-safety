@@ -1,42 +1,42 @@
-# Incident Response Workspace Implementation Plan
+# Incident Response Workspace 实作计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **给执行 Agent：** 必须使用 `superpowers:subagent-driven-development`（建议）或 `superpowers:executing-plans` 逐项执行此计划。步骤使用 checkbox（`- [ ]`）追踪。
 
-**Goal:** Add a responsive, administrator-only Flutter workspace that visualizes the newest active incident from the existing Laravel alert, roster, asset, and notification data.
+**目标：** 新增一个只供管理员使用、具响应式布局的 Flutter workspace；它使用既有 Laravel 的 alert、roster、asset 与 notification 数据，呈现最新仍在处理中的 incident。
 
-**Architecture:** The new screen composes the existing `AlertService` and `DutyRosterService` without changing Laravel endpoints. It selects the first open alert from the existing alert list, loads its detail relation data, matches the alert date to a roster entry, and renders a six-card workflow grid with loading, empty, error, and refresh states.
+**架构：** 新画面组合既有的 `AlertService` 与 `DutyRosterService`，不修改 Laravel endpoint。它从 alert list 选择第一笔 open alert，载入关系详情，以 alert 日期匹配 roster，并显示六张 workflow card，包含 loading、empty、error 与 refresh 状态。
 
-**Tech Stack:** Flutter, Material 3, GoRouter, existing Dio-backed Laravel services, flutter_test.
+**技术栈：** Flutter、Material 3、GoRouter、既有以 Dio 连接 Laravel 的 service、`flutter_test`。
 
-## Global Constraints
+## 全局限制
 
-- Reuse `AlertService.fetchAlerts`, `AlertService.fetchAlert`, and `DutyRosterService.fetchRosters`; add no backend endpoint, migration, hardware work, LLM, or external AI provider.
-- The screen is read-only; acknowledgement, remarks, sending notifications, and report export remain in existing screens.
-- Only System Administrators may open the route and see its admin-menu entry.
-- Use a one-column layout on narrow phones and no more than three columns on wide displays.
-- Status copy is exactly `Waiting`, `Processing`, `Completed`, or `Attention required`.
+- 重用 `AlertService.fetchAlerts`、`AlertService.fetchAlert` 与 `DutyRosterService.fetchRosters`；不可新增 backend endpoint、migration、hardware 工作、LLM 或外部 AI provider。
+- 此画面只读；acknowledgement、remarks、发送 notification 与 report export 仍在既有画面处理。
+- 只有 System Administrator 可打开该 route 并看见 admin-menu entry。
+- 窄手机使用单栏；宽画面最多三栏。
+- 状态文案必须严格为 `Waiting`、`Processing`、`Completed` 或 `Attention required`。
 
 ---
 
-## File Structure
+## 文件结构
 
-- Create: `mobile/lib/features/incidents/screens/incident_response_workspace_screen.dart` - data-loading screen and responsive workflow cards.
-- Create: `mobile/test/incident_response_workspace_screen_test.dart` - service fakes and widget tests for active, empty, error, and mobile states.
-- Modify: `mobile/lib/core/routing/app_router.dart` - protected workspace route inside the shell.
-- Modify: `mobile/lib/core/widgets/app_shell.dart` - administrator menu entry for the workspace.
-- Modify: `mobile/test/app_shell_test.dart` - proves the workspace remains in the compact admin menu.
+- 新增：`mobile/lib/features/incidents/screens/incident_response_workspace_screen.dart` - 资料载入画面与响应式 workflow cards。
+- 新增：`mobile/test/incident_response_workspace_screen_test.dart` - active、empty、error、mobile state 的 service fake 与 widget test。
+- 修改：`mobile/lib/core/routing/app_router.dart` - shell 内受保护的 workspace route。
+- 修改：`mobile/lib/core/widgets/app_shell.dart` - workspace 的 administrator menu entry。
+- 修改：`mobile/test/app_shell_test.dart` - 验证 workspace 维持在 compact admin menu 中。
 
-### Task 1: Create the incident workspace screen with an active-alert workflow
+### 任务 1：建立具有 active-alert workflow 的 incident workspace 画面
 
-**Files:**
-- Create: `mobile/lib/features/incidents/screens/incident_response_workspace_screen.dart`
-- Test: `mobile/test/incident_response_workspace_screen_test.dart`
+**文件：**
+- 新增：`mobile/lib/features/incidents/screens/incident_response_workspace_screen.dart`
+- 测试：`mobile/test/incident_response_workspace_screen_test.dart`
 
-**Interfaces:**
-- Consumes: `AlertService.fetchAlerts() -> Future<List<AlertEvent>>`, `AlertService.fetchAlert(int) -> Future<AlertEvent>`, `DutyRosterService.fetchRosters() -> Future<List<DutyRoster>>`.
-- Produces: `IncidentResponseWorkspaceScreen({AlertService? alertService, DutyRosterService? dutyRosterService})`.
+**介面：**
+- 使用：`AlertService.fetchAlerts() -> Future<List<AlertEvent>>`、`AlertService.fetchAlert(int) -> Future<AlertEvent>`、`DutyRosterService.fetchRosters() -> Future<List<DutyRoster>>`。
+- 产生：`IncidentResponseWorkspaceScreen({AlertService? alertService, DutyRosterService? dutyRosterService})`。
 
-- [x] **Step 1: Write the failing active-workflow widget test**
+- [x] **步骤 1：先写会失败的 active-workflow widget test**
 
 ```dart
 testWidgets('shows six live incident workflow cards', (tester) async {
@@ -60,13 +60,13 @@ testWidgets('shows six live incident workflow cards', (tester) async {
 });
 ```
 
-- [x] **Step 2: Run the test and verify it fails because the screen does not exist**
+- [x] **步骤 2：执行测试，确认因画面尚不存在而失败**
 
 Run: `flutter test test/incident_response_workspace_screen_test.dart`
 
-Expected: FAIL with an import or undefined `IncidentResponseWorkspaceScreen` error.
+预期：因 import 或 `IncidentResponseWorkspaceScreen` 未定义而 FAIL。
 
-- [x] **Step 3: Implement the minimal screen and private workflow card**
+- [x] **步骤 3：实作最小可行画面与私有 workflow card**
 
 ```dart
 class IncidentResponseWorkspaceScreen extends StatefulWidget {
@@ -84,32 +84,32 @@ class _WorkflowCard extends StatelessWidget {
 }
 ```
 
-Load the first alert for which `alert.isOpen` is true, fetch its detail, fetch rosters in parallel, and match roster calendar date to `triggeredAt`. Render the six cards using the exact status vocabulary. Use `LayoutBuilder` with one column below 600 pixels, two below 1000 pixels, and three otherwise.
+载入第一个 `alert.isOpen` 为 true 的 alert，读取详情，平行读取 roster，并以 roster 日期匹配 `triggeredAt`。使用指定 status vocabulary 显示六张 card。`LayoutBuilder` 在 600 pixel 以下使用一栏、1000 以下使用两栏，其余使用三栏。
 
-- [x] **Step 4: Run the focused test and verify it passes**
+- [x] **步骤 4：执行 focused test 并确认通过**
 
 Run: `flutter test test/incident_response_workspace_screen_test.dart`
 
-Expected: PASS with the active-workflow test green.
+预期：active-workflow test PASS。
 
-- [x] **Step 5: Commit the screen and active-workflow test**
+- [x] **步骤 5：提交画面与 active-workflow test**
 
 ```powershell
 git add mobile/lib/features/incidents/screens/incident_response_workspace_screen.dart mobile/test/incident_response_workspace_screen_test.dart
 git commit -m "feat: add incident response workspace"
 ```
 
-### Task 2: Add empty, failure, refresh, and phone-layout behavior
+### 任务 2：加入 empty、failure、refresh 与手机布局行为
 
-**Files:**
-- Modify: `mobile/lib/features/incidents/screens/incident_response_workspace_screen.dart`
-- Modify: `mobile/test/incident_response_workspace_screen_test.dart`
+**文件：**
+- 修改：`mobile/lib/features/incidents/screens/incident_response_workspace_screen.dart`
+- 修改：`mobile/test/incident_response_workspace_screen_test.dart`
 
-**Interfaces:**
-- Consumes: `IncidentResponseWorkspaceScreen` from Task 1.
-- Produces: a retryable error state, no-active-alert state, refresh action, and a narrow one-column grid.
+**介面：**
+- 使用：任务 1 的 `IncidentResponseWorkspaceScreen`。
+- 产生：可重试的 error state、no-active-alert state、refresh action 与窄画面的单栏 grid。
 
-- [x] **Step 1: Write the failing state and mobile tests**
+- [x] **步骤 1：先写会失败的 state 与 mobile tests**
 
 ```dart
 testWidgets('shows an empty state when no alert is open', (tester) async {
@@ -146,13 +146,13 @@ testWidgets('uses one workflow column on a phone', (tester) async {
 });
 ```
 
-- [x] **Step 2: Run the focused test and verify it fails for the missing states**
+- [x] **步骤 2：执行 focused test，确认缺少状态时会失败**
 
 Run: `flutter test test/incident_response_workspace_screen_test.dart`
 
-Expected: FAIL because empty, failure, retry, or phone layout behavior is absent.
+预期：因 empty、failure、retry 或 phone layout 尚未存在而 FAIL。
 
-- [x] **Step 3: Implement the minimal states and refresh control**
+- [x] **步骤 3：实作最小 state 与 refresh control**
 
 ```dart
 Future<void> _loadWorkspace() async {
@@ -174,33 +174,33 @@ Future<void> _loadWorkspace() async {
 }
 ```
 
-Render a `RefreshIndicator` around the scroll view, a `Retry` filled button for request failures, and an empty state headed `No active incident` when the API returns only resolved alerts. Preserve the 600/1000 pixel layout breakpoints from Task 1.
+在 scroll view 外加入 `RefreshIndicator`；请求失败时显示 `Retry` filled button；当 API 只回传 resolved alert 时显示标题为 `No active incident` 的 empty state。保留任务 1 的 600/1000 pixel layout breakpoint。
 
-- [x] **Step 4: Run the focused test and verify it passes**
+- [x] **步骤 4：执行 focused test 并确认通过**
 
 Run: `flutter test test/incident_response_workspace_screen_test.dart`
 
-Expected: PASS with active, empty, error, and mobile tests green.
+预期：active、empty、error 与 mobile test 全部 PASS。
 
-- [x] **Step 5: Commit the resilient screen behavior**
+- [x] **步骤 5：提交具容错能力的画面行为**
 
 ```powershell
 git add mobile/lib/features/incidents/screens/incident_response_workspace_screen.dart mobile/test/incident_response_workspace_screen_test.dart
 git commit -m "feat: handle incident workspace states"
 ```
 
-### Task 3: Protect the route and expose it through compact administrator navigation
+### 任务 3：保护 route，并通过 compact administrator navigation 开放入口
 
-**Files:**
-- Modify: `mobile/lib/core/routing/app_router.dart`
-- Modify: `mobile/lib/core/widgets/app_shell.dart`
-- Modify: `mobile/test/app_shell_test.dart`
+**文件：**
+- 修改：`mobile/lib/core/routing/app_router.dart`
+- 修改：`mobile/lib/core/widgets/app_shell.dart`
+- 修改：`mobile/test/app_shell_test.dart`
 
-**Interfaces:**
-- Consumes: `IncidentResponseWorkspaceScreen` from Task 1 and existing `AdminAccessGate`.
-- Produces: `GET`-style Flutter route `/incident-workspace` visible only as an administrator menu destination.
+**介面：**
+- 使用：任务 1 的 `IncidentResponseWorkspaceScreen` 与既有 `AdminAccessGate`。
+- 产生：类似 `GET` 的 Flutter route `/incident-workspace`，只显示为 administrator menu destination。
 
-- [x] **Step 1: Write the failing admin-menu assertion**
+- [x] **步骤 1：先写会失败的 admin-menu assertion**
 
 ```dart
 await tester.tap(find.text('Admin'));
@@ -208,13 +208,13 @@ await tester.pumpAndSettle();
 expect(find.text('Incident workspace'), findsOneWidget);
 ```
 
-- [x] **Step 2: Run the navigation test and verify it fails**
+- [x] **步骤 2：执行 navigation test 并确认失败**
 
 Run: `flutter test test/app_shell_test.dart`
 
-Expected: FAIL because `Incident workspace` is not yet present.
+预期：因 `Incident workspace` 尚未出现而 FAIL。
 
-- [x] **Step 3: Add the protected route and menu item**
+- [x] **步骤 3：新增受保护的 route 与 menu item**
 
 ```dart
 GoRoute(
@@ -225,50 +225,50 @@ GoRoute(
 ),
 ```
 
-Add `_ShellTab('Incident workspace', Icons.hub_outlined, '/incident-workspace')` to the administrator bottom-sheet entries only. Keep the bottom navigation at five destinations; do not add another navigation tab.
+仅将 `_ShellTab('Incident workspace', Icons.hub_outlined, '/incident-workspace')` 加入 administrator bottom-sheet entries。bottom navigation 保持五个 destination，不新增 navigation tab。
 
-- [x] **Step 4: Run the navigation test and verify it passes**
+- [x] **步骤 4：执行 navigation test 并确认通过**
 
 Run: `flutter test test/app_shell_test.dart`
 
-Expected: PASS with five bottom destinations and the new admin-menu entry.
+预期：五个 bottom destination 与新的 admin-menu entry 均正常，测试 PASS。
 
-- [x] **Step 5: Commit protected navigation**
+- [x] **步骤 5：提交受保护 navigation**
 
 ```powershell
 git add mobile/lib/core/routing/app_router.dart mobile/lib/core/widgets/app_shell.dart mobile/test/app_shell_test.dart
 git commit -m "feat: route administrators to incident workspace"
 ```
 
-### Task 4: Verify the integrated Flutter application
+### 任务 4：验证整合后的 Flutter application
 
-**Files:**
-- Verify only.
+**文件：**
+- 只进行验证。
 
-**Interfaces:**
-- Consumes: all work from Tasks 1-3.
-- Produces: verified analyzer and test results.
+**介面：**
+- 使用：任务 1 至 3 的所有工作。
+- 产生：已验证的 analyzer 与 test result。
 
-- [x] **Step 1: Format changed Dart sources**
+- [x] **步骤 1：格式化已修改的 Dart source**
 
 Run: `dart format lib/core/routing/app_router.dart lib/core/widgets/app_shell.dart lib/features/incidents/screens/incident_response_workspace_screen.dart test/app_shell_test.dart test/incident_response_workspace_screen_test.dart`
 
-Expected: files are formatted with no syntax error.
+预期：文件格式化完成且没有 syntax error。
 
-- [x] **Step 2: Run the complete Flutter test suite**
+- [x] **步骤 2：执行完整 Flutter test suite**
 
 Run: `flutter test`
 
-Expected: PASS with all existing and new widget tests green.
+预期：所有既有与新增 widget test 全部 PASS。
 
-- [x] **Step 3: Run Flutter static analysis**
+- [x] **步骤 3：执行 Flutter static analysis**
 
 Run: `flutter analyze`
 
 Expected: `No issues found!`
 
-- [x] **Step 4: Review the final change set and commit verification notes**
+- [x] **步骤 4：检查最终 change set 与 commit verification note**
 
 Run: `git diff --check; git status --short`
 
-Expected: no whitespace errors and only intended files staged or committed.
+预期：没有 whitespace error，且只有预期文件被 staged 或 committed。

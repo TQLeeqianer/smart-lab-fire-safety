@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/ios_components.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../models/safety_drill.dart';
 import '../services/safety_drill_service.dart';
@@ -98,14 +99,13 @@ class _ActiveBanner extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: AppColors.warning.withValues(alpha: 0.12),
-      border: Border.all(color: AppColors.warning),
-      borderRadius: BorderRadius.circular(8),
+      color: AppColors.warning.withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(14),
     ),
-    child: const Row(
+    child: Row(
       children: [
-        Icon(Icons.timer_outlined, color: AppColors.warning),
-        SizedBox(width: 10),
+        IosIconTile(icon: Icons.timer_outlined, color: AppColors.warning),
+        const SizedBox(width: 12),
         Expanded(
           child: Text(
             'Active safety drill',

@@ -1,0 +1,62 @@
+<div class="apple-collection-page places-page">
+    <header class="apple-page-header">
+        <div>
+            <h1>Places</h1>
+            <p>Every building and its rooms. Open a building to see its floor plan and what is in each room.</p>
+        </div>
+        @if($canManage)<a wire:navigate class="apple-primary-button" href="{{ route('admin.operations') }}" data-help="add-building"><i data-lucide="plus"></i>Add building</a>@endif
+    </header>
+
+    <x-admin.section-tabs label="Places sections" :tabs="\App\Support\AdminNavigation::tabs('Places', auth()->user(), request())" />
+
+    @if($buildings->isEmpty())
+        <x-admin.next-step icon="building-2" title="Add your first building" :action-url="$canManage ? route('admin.operations') : null" action-label="Add building">Then upload its floor plan and mark the rooms.</x-admin.next-step>
+    @endif
+
+    <div class="places-grid">
+        @foreach($buildings as ['building' => $building, 'progress' => $progress])
+            @php($alertRooms = count($progress['alertRoomIds']))
+            <article class="places-card {{ $alertRooms ? 'is-alert' : '' }}" wire:key="building-{{ $building->id }}">
+                <header>
+                    <div>
+                        <span class="places-card__code">{{ $building->code }}</span>
+                        <h2><a wire:navigate href="{{ route('admin.buildings.twin', $building) }}">{{ $building->name }}</a></h2>
+                        <p>{{ $building->address_or_block ?: 'Address not set' }}</p>
+                    </div>
+                    @if($alertRooms)
+                        <span class="places-status is-danger">Alert in {{ $alertRooms }} {{ str('room')->plural($alertRooms) }}</span>
+                    @elseif($progress['complete'])
+                        <span class="places-status is-success">All clear</span>
+                    @else
+                        <span class="places-status is-warning">Setting up</span>
+                    @endif
+                </header>
+
+                <dl class="places-card__stats">
+                    <div><dt>Floors</dt><dd>{{ $progress['floors'] }}</dd></div>
+                    <div><dt>Rooms</dt><dd>{{ $progress['rooms'] }}</dd></div>
+                    <div><dt>Sensors</dt><dd>{{ $progress['sensors'] }}</dd></div>
+                    <div><dt>Equipment</dt><dd>{{ $progress['equipment'] }}</dd></div>
+                </dl>
+
+                <div class="places-progress" aria-label="Setup progress">
+                    <div class="places-progress__label"><b>Setup</b><span>{{ $progress['done'] }} of {{ $progress['total'] }} steps done</span></div>
+                    <ol class="places-progress__steps">
+                        @foreach($progress['steps'] as $step)
+                            <li class="{{ $step['done'] ? 'is-done' : '' }}" title="{{ $step['detail'] }}"><i data-lucide="{{ $step['done'] ? 'circle-check' : 'circle-dashed' }}" aria-hidden="true"></i>{{ $step['label'] }}</li>
+                        @endforeach
+                    </ol>
+                </div>
+
+                @if($progress['next'])
+                    <p class="places-card__next"><i data-lucide="circle-alert" aria-hidden="true"></i><span><b>Next:</b> {{ $progress['next']['title'] }}</span>@if($progress['next']['url'])<a wire:navigate href="{{ $progress['next']['url'] }}">{{ $progress['next']['label'] }}</a>@endif</p>
+                @endif
+
+                <footer>
+                    <a wire:navigate class="apple-primary-button" href="{{ route('admin.buildings.twin', $building) }}">Open building<i data-lucide="arrow-right"></i></a>
+                    @if($canManage)<a wire:navigate class="apple-secondary-button" href="{{ route('admin.operations') }}">Edit rooms</a>@endif
+                </footer>
+            </article>
+        @endforeach
+    </div>
+</div>

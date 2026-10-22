@@ -1,29 +1,35 @@
 import './bootstrap';
 import { initializeIncidentCommandCentre, startIncidentCommandClock } from './incident-command-centre';
 import { initializeIncidentReplayTheatre } from './incident-replay-theatre';
+import { initializeFloorPlanImporter } from './floor-plan-importer';
+import { initializeAssetShapePreviews, initializeRoomThreeDTwins } from './room-three-d-twin';
+import { initializeDeviceSimulators } from './device-simulator';
+import { announceAlerts, initializeVoiceAlerts, syncVoiceToggles } from './voice-alerts';
+import { initializeConnectionWatch } from './connection-watch';
+import { initializeGlobalSearch } from './global-search';
 import {
-    Activity, ArrowRight, Badge, BadgeCheck, Bell, BellRing, Building2, CalendarX,
-    ChartNoAxesColumn, ChevronLeft, ChevronRight, CircleCheck, CircleCheckBig, CircleDashed,
-    CircleUserRound, Cloud, ContactRound, Download, EllipsisVertical, Eye, EyeOff,
-    Flame, FlaskConical, Focus, History, KeyRound, LayoutDashboard, Link, ListChecks,
-    LockKeyhole, LogOut, Mail, Map, MapPin, Maximize2, Menu, Milestone, Monitor, Package, PackageSearch,
-    PanelsTopLeft, Pause, Pencil, Play, PlugZap, Plus, Radio, RadioTower, RefreshCw, RotateCcw, RotateCw, Save, Search,
-    Send, Settings, Settings2, Sheet, ShieldCheck, Signal, Siren, SlidersHorizontal, Smartphone,
-    ScanLine, SkipBack, SkipForward, Tags, Thermometer, Timer, Trash2, TriangleAlert, Upload, UserCheck, UsersRound, Webhook,
-    Users, Waypoints, WifiOff, X, createIcons,
+    Activity, ArrowRight, Badge, BadgeCheck, Bell, BellRing, Box, Building2, CalendarDays, CalendarRange, CalendarX,
+    ChartNoAxesColumn, ChevronLeft, ChevronRight, CircleCheck, CircleCheckBig, CircleDashed, CircleX,
+    CircleUserRound, Cloud, ContactRound, Cpu, DoorOpen, Download, EllipsisVertical, Eye, EyeOff,
+    Filter, Flame, FlaskConical, Focus, History, KeyRound, LayoutDashboard, Link, List, ListChecks,
+    LockKeyhole, LogOut, Mail, Map, MapPin, Maximize2, Menu, Milestone, Monitor, Moon, Package, PackageSearch, Presentation,
+    Network, PanelsTopLeft, Pause, Pencil, Play, PlugZap, Plus, Power, Radio, RadioTower, RefreshCw, RotateCcw, RotateCw, Save, Search,
+    Send, Settings, Settings2, Sheet, ShieldCheck, Signal, Siren, SlidersHorizontal, Smartphone, Sun,
+    ScanLine, SkipBack, SkipForward, Table2, Tags, Thermometer, Timer, Trash2, TriangleAlert, Upload, UserCheck, UsersRound, Webhook,
+    Users, Waypoints, WifiOff, X, House, Wrench, Shapes, SquarePlus, Phone, CircleAlert, ClipboardList, Ruler, Hourglass, Check, CircleHelp, FireExtinguisher, DropletOff, Droplet, Volume2, VolumeX, FileText, Gauge, ClipboardCheck, QrCode, UserRoundCheck, BatteryLow, Wifi, Printer, LogIn, createIcons,
 } from 'lucide';
 
 const icons = {
-    Activity, ArrowRight, Badge, BadgeCheck, Bell, BellRing, Building2, CalendarX,
-    ChartNoAxesColumn, ChevronLeft, ChevronRight, CircleCheck, CircleCheckBig, CircleDashed,
-    CircleUserRound, Cloud, ContactRound, Download, EllipsisVertical, Eye, EyeOff,
-    Flame, FlaskConical, Focus, History, KeyRound, LayoutDashboard, Link, ListChecks,
-    LockKeyhole, LogOut, Mail, Map, MapPin, Maximize2, Menu, Milestone, Monitor, Package, PackageSearch,
-    PanelsTopLeft, Password: KeyRound, Pause, Pencil, Play, PlugZap, Plus, RadioTower, RefreshCw,
+    Activity, ArrowRight, Badge, BadgeCheck, Bell, BellRing, Box, Building2, CalendarDays, CalendarRange, CalendarX,
+    ChartNoAxesColumn, ChevronLeft, ChevronRight, CircleCheck, CircleCheckBig, CircleDashed, CircleX,
+    CircleUserRound, Cloud, ContactRound, Cpu, DoorOpen, Download, EllipsisVertical, Eye, EyeOff,
+    Filter, Flame, FlaskConical, Focus, History, KeyRound, LayoutDashboard, Link, List, ListChecks,
+    LockKeyhole, LogOut, Mail, Map, MapPin, Maximize2, Menu, Milestone, Monitor, Moon, Package, PackageSearch, Presentation,
+    Network, PanelsTopLeft, Password: KeyRound, Pause, Pencil, Play, PlugZap, Plus, Power, RadioTower, RefreshCw,
     Radio, RotateCcw, RotateCw, Save, Search,
-    Send, Settings, Settings2, Sheet, ShieldCheck, Signal, Siren, SlidersHorizontal, Smartphone,
-    ScanLine, SkipBack, SkipForward, Tags, Thermometer, Timer, Trash2, TriangleAlert, Upload, UserCheck, UsersRound, Webhook,
-    Users, Waypoints, WifiOff, X,
+    Send, Settings, Settings2, Sheet, ShieldCheck, Signal, Siren, SlidersHorizontal, Smartphone, Sun,
+    ScanLine, SkipBack, SkipForward, Table2, Tags, Thermometer, Timer, Trash2, TriangleAlert, Upload, UserCheck, UsersRound, Webhook,
+    Users, Waypoints, WifiOff, X, House, Wrench, Shapes, SquarePlus, Phone, CircleAlert, ClipboardList, Ruler, Hourglass, Check, CircleHelp, FireExtinguisher, DropletOff, Droplet, Volume2, VolumeX, FileText, Gauge, ClipboardCheck, QrCode, UserRoundCheck, BatteryLow, Wifi, Printer, LogIn,
 };
 
 const refreshIcons = () => {
@@ -57,6 +63,94 @@ const initializeSidebarToggle = () => {
     });
 };
 
+const themeStorageKey = 'smartlab.theme';
+const systemDarkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+const currentTheme = () => document.documentElement.dataset.theme || (systemDarkQuery.matches ? 'dark' : 'light');
+
+const syncThemeToggles = () => {
+    const theme = currentTheme();
+    const label = `Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`;
+
+    document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
+        button.dataset.current = theme;
+        button.setAttribute('aria-label', label);
+        button.title = label;
+    });
+};
+
+const applyStoredTheme = () => {
+    let stored = null;
+    try { stored = window.localStorage.getItem(themeStorageKey); } catch { stored = null; }
+
+    if (stored === 'light' || stored === 'dark') document.documentElement.dataset.theme = stored;
+    else delete document.documentElement.dataset.theme;
+
+    syncThemeToggles();
+};
+
+let themeTransitionTimer = null;
+
+document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-theme-toggle]');
+    if (!button) return;
+
+    const next = currentTheme() === 'dark' ? 'light' : 'dark';
+    const root = document.documentElement;
+
+    root.classList.add('is-theme-switching');
+    window.clearTimeout(themeTransitionTimer);
+    themeTransitionTimer = window.setTimeout(() => root.classList.remove('is-theme-switching'), 320);
+
+    root.dataset.theme = next;
+    try { window.localStorage.setItem(themeStorageKey, next); } catch { /* storage unavailable */ }
+    syncThemeToggles();
+});
+
+systemDarkQuery.addEventListener('change', syncThemeToggles);
+
+const sidebarScrollKey = 'smartlab.sidebarScroll';
+
+const updateSidebarFades = (nav) => {
+    nav.classList.toggle('has-fade-top', nav.scrollTop > 2);
+    nav.classList.toggle('has-fade-bottom', nav.scrollTop + nav.clientHeight < nav.scrollHeight - 2);
+};
+
+const initializeSidebarScroll = () => {
+    const nav = document.querySelector('.apple-sidebar-nav');
+
+    if (!nav || nav.dataset.scrollInitialized) return;
+
+    nav.dataset.scrollInitialized = 'true';
+
+    let saved = null;
+    try { saved = window.sessionStorage.getItem(sidebarScrollKey); } catch { saved = null; }
+    if (saved !== null) nav.scrollTo({ top: Number(saved) || 0, behavior: 'instant' });
+
+    const active = nav.querySelector('a.is-active');
+    if (active) {
+        const navBox = nav.getBoundingClientRect();
+        const box = active.getBoundingClientRect();
+        if (box.top < navBox.top + 24 || box.bottom > navBox.bottom - 24) {
+            nav.scrollTo({ top: nav.scrollTop + box.top - navBox.top - (nav.clientHeight - box.height) / 2, behavior: 'instant' });
+        }
+    }
+
+    updateSidebarFades(nav);
+    nav.addEventListener('scroll', () => updateSidebarFades(nav), { passive: true });
+};
+
+const rememberSidebarScroll = () => {
+    const nav = document.querySelector('.apple-sidebar-nav');
+    if (!nav) return;
+    try { window.sessionStorage.setItem(sidebarScrollKey, String(Math.round(nav.scrollTop))); } catch { /* storage unavailable */ }
+};
+
+window.addEventListener('resize', () => {
+    const nav = document.querySelector('.apple-sidebar-nav');
+    if (nav) updateSidebarFades(nav);
+});
+
 const twinRevealTimers = new WeakMap();
 let commandServerReachable = true;
 let commandConnectivityTimer = null;
@@ -84,6 +178,31 @@ const probeCommandServer = async () => {
         commandServerReachable = false;
     }
     updateCommandConnectivity();
+};
+
+// On narrow screens the alert detail sits under the list, so bring it into view when an alert is picked or linked.
+const showAlertDetail = () => {
+    if (!window.matchMedia('(max-width: 1220px)').matches) return;
+    document.querySelector('.apple-alert-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+const showLinkedAlert = () => {
+    if (new URLSearchParams(window.location.search).has('alert')) requestAnimationFrame(showAlertDetail);
+};
+
+// Help guide links add ?show=<spot>: scroll to that part of the page and outline it for a moment.
+const showHelpSpot = () => {
+    const url = new URL(window.location.href);
+    const spot = url.searchParams.get('show');
+    if (!spot) return;
+    url.searchParams.delete('show');
+    window.history.replaceState(window.history.state, '', url);
+    window.setTimeout(() => {
+        const target = document.querySelector(`[data-help="${CSS.escape(spot)}"]`);
+        if (!target) return;
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.classList.add('help-spot');
+        window.setTimeout(() => target.classList.remove('help-spot'), 4200);
+    }, 350);
 };
 
 const startCommandConnectivityMonitor = () => {
@@ -127,32 +246,79 @@ const initializeTwinBuilderReveal = (scope = document) => {
 
 document.addEventListener('DOMContentLoaded', () => {
     refreshIcons();
+    applyStoredTheme();
     initializeSidebarToggle();
+    initializeSidebarScroll();
     initializeIncidentCommandCentre();
     initializeIncidentReplayTheatre();
+    initializeFloorPlanImporter();
+    initializeRoomThreeDTwins();
+    initializeDeviceSimulators();
+    initializeAssetShapePreviews();
+    showLinkedAlert();
+    showHelpSpot();
     startIncidentCommandClock();
     initializeTwinBuilderReveal();
     updateCommandConnectivity();
     startCommandConnectivityMonitor();
 });
 
+document.addEventListener('livewire:navigate', rememberSidebarScroll);
+window.addEventListener('pagehide', rememberSidebarScroll);
+
 document.addEventListener('livewire:navigated', () => {
     scheduleIconRefresh();
+    applyStoredTheme();
+    syncVoiceToggles();
+    initializeConnectionWatch(refreshIcons);
+    initializeGlobalSearch(refreshIcons);
     initializeSidebarToggle();
+    initializeSidebarScroll();
     initializeIncidentCommandCentre();
     initializeIncidentReplayTheatre();
+    initializeFloorPlanImporter();
+    initializeRoomThreeDTwins();
+    initializeDeviceSimulators();
+    initializeAssetShapePreviews();
+    showLinkedAlert();
+    showHelpSpot();
     initializeTwinBuilderReveal();
     updateCommandConnectivity();
     startCommandConnectivityMonitor();
 });
 
 document.addEventListener('livewire:initialized', () => {
+    // A stage change adds a new canvas after morph.updated has run, so check again once the whole component is morphed.
+    window.Livewire.hook('morphed', () => {
+        initializeFloorPlanImporter();
+        initializeAssetShapePreviews();
+    });
     window.Livewire.hook('morph.updated', () => {
         scheduleIconRefresh();
         initializeIncidentCommandCentre();
         initializeIncidentReplayTheatre();
+        initializeFloorPlanImporter();
+        initializeRoomThreeDTwins();
+        initializeDeviceSimulators();
+        initializeAssetShapePreviews();
         initializeTwinBuilderReveal();
         updateCommandConnectivity();
         startCommandConnectivityMonitor();
     });
+    window.Livewire.on('alert-selected', () => requestAnimationFrame(showAlertDetail));
+    window.Livewire.on('alerts-announce', ({ alerts }) => announceAlerts(alerts));
+    // Acknowledging or resolving an alert changes the menu count without a page reload.
+    window.Livewire.on('open-alerts-changed', ({ url, count }) => {
+        document.querySelectorAll(`.apple-sidebar-nav a[data-nav-url="${url}"]`).forEach((link) => {
+            let badge = link.querySelector('.apple-sidebar-badge');
+            if (count < 1) { badge?.remove(); return; }
+            if (!badge) { badge = document.createElement('b'); badge.className = 'apple-sidebar-badge'; link.append(badge); }
+            badge.textContent = String(count);
+            badge.setAttribute('aria-label', `${count} waiting`);
+        });
+    });
 });
+
+initializeVoiceAlerts();
+initializeConnectionWatch(refreshIcons);
+initializeGlobalSearch(refreshIcons);

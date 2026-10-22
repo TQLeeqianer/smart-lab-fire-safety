@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>SafeLab Sentinel - System Settings</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "surface-bright": "#f7f9fb",
+                      "on-primary-fixed": "#131b2e",
+                      "primary": "#000000",
+                      "text-main": "#1E293B",
+                      "primary-fixed": "#dae2fd",
+                      "surface-container": "#eceef0",
+                      "on-error-container": "#93000a",
+                      "error-container": "#ffdad6",
+                      "danger-critical": "#DC2626",
+                      "outline": "#76777d",
+                      "surface-tint": "#565e74",
+                      "primary-container": "#131b2e",
+                      "tertiary-fixed-dim": "#6bd8cb",
+                      "tertiary-fixed": "#89f5e7",
+                      "on-primary-fixed-variant": "#3f465c",
+                      "on-primary": "#ffffff",
+                      "error": "#ba1a1a",
+                      "warning-amber": "#D97706",
+                      "on-tertiary-fixed": "#00201d",
+                      "tertiary-container": "#00201d",
+                      "surface-container-low": "#f2f4f6",
+                      "surface-container-lowest": "#ffffff",
+                      "on-surface": "#191c1e",
+                      "secondary-fixed": "#dbe1ff",
+                      "on-tertiary": "#ffffff",
+                      "surface-container-highest": "#e0e3e5",
+                      "on-background": "#191c1e",
+                      "surface-dim": "#d8dadc",
+                      "tertiary": "#000000",
+                      "on-secondary-container": "#fefcff",
+                      "primary-fixed-dim": "#bec6e0",
+                      "on-tertiary-fixed-variant": "#005049",
+                      "inverse-on-surface": "#eff1f3",
+                      "on-surface-variant": "#45464d",
+                      "surface-border": "#E2E8F0",
+                      "background": "#f7f9fb",
+                      "on-tertiary-container": "#0c9488",
+                      "inverse-primary": "#bec6e0",
+                      "secondary-container": "#316bf3",
+                      "surface": "#f7f9fb",
+                      "success-emerald": "#059669",
+                      "outline-variant": "#c6c6cd",
+                      "surface-variant": "#e0e3e5",
+                      "on-secondary-fixed-variant": "#003ea8",
+                      "secondary": "#0051d5",
+                      "on-error": "#ffffff",
+                      "secondary-fixed-dim": "#b4c5ff",
+                      "inverse-surface": "#2d3133",
+                      "on-secondary-fixed": "#00174b",
+                      "surface-container-high": "#e6e8ea",
+                      "text-muted": "#64748B",
+                      "on-primary-container": "#7c839b",
+                      "on-secondary": "#ffffff"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.125rem",
+                      "lg": "0.25rem",
+                      "xl": "0.5rem",
+                      "full": "0.75rem"
+              },
+              "spacing": {
+                      "stack-lg": "24px",
+                      "sidebar-width": "260px",
+                      "stack-md": "16px",
+                      "stack-sm": "8px",
+                      "utility-bar-height": "64px",
+                      "container-padding": "32px",
+                      "gutter": "24px"
+              },
+              "fontFamily": {
+                      "label-caps": [
+                              "Inter"
+                      ],
+                      "mono-data": [
+                              "Inter"
+                      ],
+                      "display-lg": [
+                              "Inter"
+                      ],
+                      "title-md": [
+                              "Inter"
+                      ],
+                      "body-sm": [
+                              "Inter"
+                      ],
+                      "body-md": [
+                              "Inter"
+                      ],
+                      "headline-sm": [
+                              "Inter"
+                      ]
+              },
+              "fontSize": {
+                      "label-caps": [
+                              "12px",
+                              {
+                                      "lineHeight": "16px",
+                                      "letterSpacing": "0.05em",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "mono-data": [
+                              "14px",
+                              {
+                                      "lineHeight": "20px",
+                                      "letterSpacing": "-0.01em",
+                                      "fontWeight": "500"
+                              }
+                      ],
+                      "display-lg": [
+                              "36px",
+                              {
+                                      "lineHeight": "44px",
+                                      "letterSpacing": "-0.02em",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "title-md": [
+                              "18px",
+                              {
+                                      "lineHeight": "24px",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "body-sm": [
+                              "14px",
+                              {
+                                      "lineHeight": "20px",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "body-md": [
+                              "16px",
+                              {
+                                      "lineHeight": "24px",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "headline-sm": [
+                              "24px",
+                              {
+                                      "lineHeight": "32px",
+                                      "fontWeight": "600"
+                              }
+                      ]
+              }
+      },
+          },
+        }
+    </script>
+<style>
+        body { font-family: 'Inter', sans-serif; }
+        .bento-card {
+            background-color: #ffffff; /* surface-container-lowest */
+            border: 1px solid #E2E8F0; /* surface-border */
+            border-radius: 0.5rem; /* xl */
+            padding: 24px; /* stack-lg */
+            display: flex;
+            flex-direction: column;
+            gap: 16px; /* stack-md */
+        }
+        
+        .input-field {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #E2E8F0;
+            border-radius: 0.25rem;
+            background-color: #ffffff;
+            font-family: 'Inter';
+            font-size: 14px;
+            color: #191c1e;
+            transition: border-color 0.2s;
+        }
+        .input-field:focus {
+            outline: none;
+            border-color: #0051d5; /* secondary */
+        }
+        .blur-overlay {
+            backdrop-filter: blur(8px);
+            background-color: rgba(255, 255, 255, 0.6);
+        }
+    </style>
+</head>
+<body class="bg-surface-bright text-text-main flex min-h-screen">
+<!-- SideNavBar -->
+<nav class="w-[260px] h-screen fixed left-0 top-0 border-r border-surface-border bg-surface-container-lowest flex flex-col p-stack-md gap-stack-sm z-20">
+<div class="flex items-center gap-3 mb-6 px-2">
+<div class="w-10 h-10 rounded bg-primary flex items-center justify-center text-on-primary">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">shield</span>
+</div>
+<div>
+<h1 class="font-headline-sm text-[16px] leading-[24px] font-bold text-primary">SafeLab Sentinel</h1>
+<p class="font-label-caps text-[10px] text-on-surface-variant">Admin Console</p>
+</div>
+</div>
+<div class="flex-1 flex flex-col gap-1 overflow-y-auto">
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="font-body-sm text-body-sm">Dashboard</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">warning</span>
+<span class="font-body-sm text-body-sm">Alerts</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">sensors</span>
+<span class="font-body-sm text-body-sm">Sensor Nodes</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">inventory_2</span>
+<span class="font-body-sm text-body-sm">Assets</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">calendar_today</span>
+<span class="font-body-sm text-body-sm">Duty Roster</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">group</span>
+<span class="font-body-sm text-body-sm">Users &amp; Roles</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">history_edu</span>
+<span class="font-body-sm text-body-sm">Notification Logs</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">assessment</span>
+<span class="font-body-sm text-body-sm">Reports</span>
+</a>
+<!-- Active Navigation Item -->
+<a class="flex items-center gap-3 px-4 py-3 bg-secondary-container text-on-secondary-container rounded-lg font-semibold transition-all duration-200 ease-in-out" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">settings</span>
+<span class="font-body-sm text-body-sm">System Settings</span>
+</a>
+</div>
+<div class="mt-auto border-t border-surface-border pt-4 flex flex-col gap-1">
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">account_circle</span>
+<span class="font-body-sm text-body-sm">Admin Profile</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">logout</span>
+<span class="font-body-sm text-body-sm">Logout</span>
+</a>
+</div>
+</nav>
+<!-- Main Content Wrapper -->
+<div class="flex-1 ml-[260px] flex flex-col min-h-screen">
+<!-- TopNavBar -->
+<header class="h-[64px] fixed top-0 right-0 left-[260px] z-10 border-b border-surface-border bg-surface-bright flex justify-between items-center px-container-padding">
+<div class="flex-1 max-w-md relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[20px]">search</span>
+<input class="w-full pl-10 pr-4 py-2 bg-surface-container-lowest border border-surface-border rounded-full font-body-sm text-body-sm text-on-surface focus:outline-none focus:border-outline-variant" placeholder="Search settings..." type="text"/>
+</div>
+<div class="flex items-center gap-6">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Last sync: 2 mins ago</span>
+<div class="flex items-center gap-2 text-on-surface-variant">
+<button class="p-2 hover:bg-surface-container-low rounded-full transition-colors cursor-pointer active:opacity-70">
+<span class="material-symbols-outlined">refresh</span>
+</button>
+<button class="p-2 hover:bg-surface-container-low rounded-full transition-colors cursor-pointer active:opacity-70 relative">
+<span class="material-symbols-outlined">notifications</span>
+<span class="absolute top-2 right-2 w-2 h-2 bg-danger-critical rounded-full"></span>
+</button>
+</div>
+<div class="w-8 h-8 rounded-full overflow-hidden border border-surface-border cursor-pointer">
+<img class="w-full h-full object-cover" data-alt="A professional headshot of an IT administrator in a modern office environment, wearing a dark navy shirt. The lighting is bright and clean, typical of corporate software platforms. The background is slightly blurred out to focus on the person, fitting a standard avatar circle crop." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDrXZ0o8x7QOeR8smOqGHafySwAr5Q1w7r7ezmPH4yB26k-F4L7qkOO4r-HHJOesEUqIvnSsOXlhw0Fqhgldj4cm3jJFklDd_-c6sgCSFYi-fXepckNpTJm-Le4rbO-iXozNiwyZlydljcJF_GPVUIjp6qmU9Mb_i7SLUigxmhzQ43qNcyALX1IfztHtjVHCEXt5KYbbIa4Bem5bmpzL30VUvERXlkydhvYlqCVlFWMK7ch98ISPjIDWw"/>
+</div>
+</div>
+</header>
+<!-- Main Content Area -->
+<main class="flex-1 mt-[64px] p-container-padding max-w-[1440px] w-full mx-auto flex flex-col gap-stack-lg">
+<div class="flex items-center justify-between">
+<div>
+<h2 class="font-display-lg text-display-lg text-primary">System Settings</h2>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">Configure integrations, data management, and system-wide behaviors.</p>
+</div>
+<button class="px-4 py-2 bg-primary text-on-primary rounded-lg font-mono-data text-mono-data hover:bg-inverse-surface transition-colors shadow-sm">
+                    Save Changes
+                </button>
+</div>
+<!-- Bento Grid Layout -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter">
+<!-- Telegram Bot Integration -->
+<div class="bento-card">
+<div class="flex items-center justify-between border-b border-surface-border pb-4">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-primary-fixed flex items-center justify-center text-on-primary-fixed">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">send</span>
+</div>
+<div>
+<h3 class="font-title-md text-title-md text-primary">Telegram Bot Integration</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Manage alert dispatch to Telegram channels.</p>
+</div>
+</div>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#d1fae5] text-[#065f46] font-label-caps text-label-caps border border-[#a7f3d0]">
+<span class="w-1.5 h-1.5 rounded-full bg-success-emerald"></span>
+                            Connected
+                        </span>
+</div>
+<div class="flex flex-col gap-4 mt-2">
+<div>
+<label class="block font-label-caps text-label-caps text-on-surface-variant mb-1">Bot Token</label>
+<div class="relative">
+<input class="input-field pr-12 font-mono-data" readonly="" type="password" value="123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ"/>
+<button class="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-outline hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-[18px]">visibility</span>
+</button>
+</div>
+</div>
+<div>
+<label class="block font-label-caps text-label-caps text-on-surface-variant mb-1">Target Channel ID</label>
+<input class="input-field font-mono-data" type="text" value="-100987654321"/>
+</div>
+<div class="flex items-center gap-3 mt-2">
+<button class="px-4 py-2 border border-surface-border rounded font-mono-data text-mono-data text-on-surface hover:bg-surface-container-low transition-colors">
+                                Test Connection
+                            </button>
+<button class="px-4 py-2 text-danger-critical font-mono-data text-mono-data hover:bg-error-container rounded transition-colors ml-auto">
+                                Disconnect
+                            </button>
+</div>
+</div>
+</div>
+<!-- API Ingestion Settings -->
+<div class="bento-card">
+<div class="flex items-center gap-3 border-b border-surface-border pb-4">
+<div class="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">api</span>
+</div>
+<div>
+<h3 class="font-title-md text-title-md text-primary">API Ingestion Settings</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Configure endpoints for external sensor data streams.</p>
+</div>
+</div>
+<div class="flex flex-col gap-4 mt-2">
+<div>
+<label class="block font-label-caps text-label-caps text-on-surface-variant mb-1">Ingestion Endpoint URL</label>
+<div class="flex gap-2">
+<input class="input-field font-mono-data text-on-surface-variant bg-surface-container-low" readonly="" type="text" value="https://api.safelabsentinel.internal/v1/ingest"/>
+<button class="px-3 border border-surface-border rounded hover:bg-surface-container-low transition-colors" title="Copy URL">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant mt-1">content_copy</span>
+</button>
+</div>
+</div>
+<div>
+<label class="block font-label-caps text-label-caps text-on-surface-variant mb-1">Client Secret Key</label>
+<div class="flex gap-2">
+<input class="input-field font-mono-data" readonly="" type="password" value="super_secret_key_999888777"/>
+<button class="px-4 py-2 border border-surface-border rounded font-mono-data text-mono-data text-on-surface hover:bg-surface-container-low transition-colors whitespace-nowrap">
+                                    Rotate Key
+                                </button>
+</div>
+<p class="font-body-sm text-[12px] text-outline mt-1">Used to authenticate incoming POST requests from hardware nodes.</p>
+</div>
+</div>
+</div>
+<!-- Data Retention Policy -->
+<div class="bento-card">
+<div class="flex items-center gap-3 border-b border-surface-border pb-4">
+<div class="w-10 h-10 rounded-full bg-tertiary-fixed-dim flex items-center justify-center text-on-tertiary-fixed-variant">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">policy</span>
+</div>
+<div>
+<h3 class="font-title-md text-title-md text-primary">Data Retention Policy</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Manage lifecycle of logged incidents and telemetry.</p>
+</div>
+</div>
+<div class="flex flex-col gap-5 mt-2">
+<div class="flex items-center justify-between">
+<div>
+<h4 class="font-mono-data text-mono-data text-on-surface">Sensor Telemetry Logs</h4>
+<p class="font-body-sm text-[12px] text-outline">Raw temperature, pressure, gas readings.</p>
+</div>
+<select class="input-field w-32 cursor-pointer bg-surface-bright">
+<option>30 Days</option>
+<option selected="">90 Days</option>
+<option>6 Months</option>
+<option>1 Year</option>
+</select>
+</div>
+<div class="w-full h-px bg-surface-border"></div>
+<div class="flex items-center justify-between">
+<div>
+<h4 class="font-mono-data text-mono-data text-on-surface">Critical Incident Reports</h4>
+<p class="font-body-sm text-[12px] text-outline">Resolved alerts and manual interventions.</p>
+</div>
+<select class="input-field w-32 cursor-pointer bg-surface-bright">
+<option>1 Year</option>
+<option selected="">3 Years</option>
+<option>Indefinite</option>
+</select>
+</div>
+<div class="w-full h-px bg-surface-border"></div>
+<div class="flex items-center justify-between">
+<div>
+<h4 class="font-mono-data text-mono-data text-on-surface">System Audit Trails</h4>
+<p class="font-body-sm text-[12px] text-outline">User logins, settings changes.</p>
+</div>
+<select class="input-field w-32 cursor-pointer bg-surface-bright">
+<option>90 Days</option>
+<option selected="">1 Year</option>
+</select>
+</div>
+</div>
+</div>
+<!-- Building Layouts (Planned Feature) -->
+<div class="bento-card relative overflow-hidden group">
+<!-- Background Placeholder Image -->
+<div class="absolute inset-0 bg-cover bg-center z-0 opacity-20" data-alt="A blurred, conceptual blueprint of a modern commercial building layout. The style is technical and architectural, using a dark corporate blue background with glowing cyan and white lines mapping out walls, doors, and sensor node locations. The image is out of focus to suggest a future, upcoming feature within a software interface." style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuDu7anGbZPRMZuIIT_fUCEKPv0warQavVlCYwUvH3a3IgNeMnJzR5atpRvK57yGOY8zcOIpHjwCx3AJpV9v9aH3YzII3EUokxnFAo_9UUh9e7cAlEXefaRLsGMSaybZ9faP-d_w51oYZ5mfqZ4ukQpTNiOkuRSQo1vRYHOBmwy41lo-Hb-83sGt4gwsgauVW0lqNECWkFRK4U1Q7zO5rZ4Z8Lw06sVbxVWCe4f82D5RnT1BwjJlXE5JTQ')"></div>
+<!-- Content Overlay -->
+<div class="relative z-10 flex-1 flex flex-col h-full blur-overlay rounded-lg p-6 border border-white/20">
+<div class="flex items-center justify-between mb-4">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-outline/20 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined">map</span>
+</div>
+<h3 class="font-title-md text-title-md text-primary">Building Layouts</h3>
+</div>
+<span class="inline-flex items-center px-2.5 py-1 rounded-full bg-surface-variant text-on-surface-variant font-label-caps text-label-caps">
+                                Planned
+                            </span>
+</div>
+<div class="flex-1 flex flex-col items-center justify-center text-center mt-4 p-4">
+<span class="material-symbols-outlined text-[48px] text-outline-variant mb-3">floor</span>
+<p class="font-body-md text-body-md text-on-surface-variant max-w-sm">
+                                Interactive spatial mapping is currently in development. Soon you will be able to upload floor plans and visually track sensor node status across physical zones.
+                            </p>
+<button class="mt-6 px-4 py-2 bg-surface-bright border border-surface-border rounded-lg font-mono-data text-mono-data text-primary hover:bg-surface-container-low transition-colors disabled:opacity-50" disabled="">
+                                Request Early Access
+                            </button>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body></html>

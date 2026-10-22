@@ -55,7 +55,7 @@ class AreaManagementTest extends TestCase
 
         Livewire::test('admin.operations-management')
             ->call('editArea', $area->id)
-            ->set('areaCode', 'LAB-NEW')->set('areaName', 'New Lab')->set('areaStatus', 'Restricted')
+            ->set('areaCode', 'LAB-NEW')->set('areaName', 'New Lab')->set('areaFloor', 'Ground')->set('areaStatus', 'Restricted')
             ->call('saveArea')->assertHasNoErrors()
             ->call('editAssetType', $type->id)
             ->set('assetTypeName', 'New Type')->set('assetTypeRisk', 'High')

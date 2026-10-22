@@ -34,7 +34,7 @@
             </div>
         @endif
         <div class="cc-topbar-actions">
-            <label class="cc-area-select"><span>Area</span><select onchange="window.location.href=this.value">@foreach($allAreas as $option)<option value="{{ route('admin.areas.twin', $option).'?presentation=1' }}" @selected($option->is($area))>{{ $option->name }}</option>@endforeach</select></label>
+            <label class="cc-area-select"><span>Room</span><select onchange="window.location.href=this.value">@foreach($allAreas as $option)<option value="{{ route('admin.areas.twin', $option).'?presentation=1' }}" @selected($option->is($area))>{{ $option->name }}</option>@endforeach</select></label>
             <button type="button" data-command-fullscreen aria-label="Open fullscreen" title="Open fullscreen"><i data-lucide="maximize-2"></i></button>
             <a href="{{ route('admin.areas.twin', $area) }}" aria-label="Exit presentation" title="Exit presentation"><i data-lucide="x"></i><span>Exit</span></a>
         </div>
@@ -49,7 +49,7 @@
                 <header class="cc-stage-heading">
                     <p>{{ $area->code }} / {{ $plan->name }}</p>
                     <h1>Incident Command Centre</h1>
-                    <span>{{ $area->building ?: 'Building not set' }}{{ $area->floor ? ' / '.$area->floor : '' }} &bull; Last evidence {{ $presentation['updated_at'] ? \Illuminate\Support\Carbon::parse($presentation['updated_at'])->timezone(config('app.operational_timezone'))->format('H:i:s') : 'not available' }}</span>
+                    <span>{{ $area->buildingName() ?: 'Building not set' }}{{ $area->floor ? ' / '.$area->floor : '' }} &bull; Last evidence {{ $presentation['updated_at'] ? \Illuminate\Support\Carbon::parse($presentation['updated_at'])->timezone(config('app.operational_timezone'))->format('H:i:s') : 'not available' }}</span>
                 </header>
 
                 <div class="cc-floor-shell">
@@ -90,7 +90,7 @@
             <aside class="cc-rail" aria-label="Incident intelligence">
                 <div class="cc-rail-state">
                     <span class="cc-state-dot" aria-hidden="true"></span>
-                    <div><small>Area state</small><h2>{{ $stateLabel }}</h2></div>
+                    <div><small>Room state</small><h2>{{ $stateLabel }}</h2></div>
                     @if(($presentation['source'] ?? null) === 'simulation')<strong>SIMULATION</strong>@endif
                 </div>
 

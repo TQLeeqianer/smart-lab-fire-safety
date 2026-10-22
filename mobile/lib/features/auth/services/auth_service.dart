@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -9,12 +11,14 @@ class AuthSession {
     required this.email,
     required this.fullName,
     required this.roleName,
+    required this.permissions,
   });
 
   final String token;
   final String email;
   final String fullName;
   final String roleName;
+  final Set<String> permissions;
 }
 
 class AuthException implements Exception {
@@ -29,7 +33,7 @@ abstract class AuthService {
 
 class LaravelAuthService implements AuthService {
   LaravelAuthService({Dio? dio, FlutterSecureStorage? storage})
-    : _dio = dio ?? Dio(BaseOptions(baseUrl: ApiConfig.baseUrl)),
+    : _dio = dio ?? ApiConfig.createClient(),
       _storage = storage ?? const FlutterSecureStorage();
 
   final Dio _dio;
@@ -62,9 +66,16 @@ class LaravelAuthService implements AuthService {
         roleName:
             (user['role'] as Map<String, dynamic>?)?['role_name'] as String? ??
             'Unassigned',
+        permissions: ((user['permissions'] as List<dynamic>?) ?? const [])
+            .cast<String>()
+            .toSet(),
       );
       await _storage.write(key: 'auth_token', value: session.token);
       await _storage.write(key: 'auth_role_name', value: session.roleName);
+      await _storage.write(
+        key: 'auth_permissions',
+        value: jsonEncode(session.permissions.toList()..sort()),
+      );
 
       return session;
     } on DioException catch (error) {

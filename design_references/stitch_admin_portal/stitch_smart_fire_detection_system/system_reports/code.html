@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>SafeLab Sentinel - Reports</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "surface-bright": "#f7f9fb",
+                      "on-primary-fixed": "#131b2e",
+                      "primary": "#000000",
+                      "text-main": "#1E293B",
+                      "primary-fixed": "#dae2fd",
+                      "surface-container": "#eceef0",
+                      "on-error-container": "#93000a",
+                      "error-container": "#ffdad6",
+                      "danger-critical": "#DC2626",
+                      "outline": "#76777d",
+                      "surface-tint": "#565e74",
+                      "primary-container": "#131b2e",
+                      "tertiary-fixed-dim": "#6bd8cb",
+                      "tertiary-fixed": "#89f5e7",
+                      "on-primary-fixed-variant": "#3f465c",
+                      "on-primary": "#ffffff",
+                      "error": "#ba1a1a",
+                      "warning-amber": "#D97706",
+                      "on-tertiary-fixed": "#00201d",
+                      "tertiary-container": "#00201d",
+                      "surface-container-low": "#f2f4f6",
+                      "surface-container-lowest": "#ffffff",
+                      "on-surface": "#191c1e",
+                      "secondary-fixed": "#dbe1ff",
+                      "on-tertiary": "#ffffff",
+                      "surface-container-highest": "#e0e3e5",
+                      "on-background": "#191c1e",
+                      "surface-dim": "#d8dadc",
+                      "tertiary": "#000000",
+                      "on-secondary-container": "#fefcff",
+                      "primary-fixed-dim": "#bec6e0",
+                      "on-tertiary-fixed-variant": "#005049",
+                      "inverse-on-surface": "#eff1f3",
+                      "on-surface-variant": "#45464d",
+                      "surface-border": "#E2E8F0",
+                      "background": "#f7f9fb",
+                      "on-tertiary-container": "#0c9488",
+                      "inverse-primary": "#bec6e0",
+                      "secondary-container": "#316bf3",
+                      "surface": "#f7f9fb",
+                      "success-emerald": "#059669",
+                      "outline-variant": "#c6c6cd",
+                      "surface-variant": "#e0e3e5",
+                      "on-secondary-fixed-variant": "#003ea8",
+                      "secondary": "#0051d5",
+                      "on-error": "#ffffff",
+                      "secondary-fixed-dim": "#b4c5ff",
+                      "inverse-surface": "#2d3133",
+                      "on-secondary-fixed": "#00174b",
+                      "surface-container-high": "#e6e8ea",
+                      "text-muted": "#64748B",
+                      "on-primary-container": "#7c839b",
+                      "on-secondary": "#ffffff"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.125rem",
+                      "lg": "0.25rem",
+                      "xl": "0.5rem",
+                      "full": "0.75rem"
+              },
+              "spacing": {
+                      "stack-lg": "24px",
+                      "sidebar-width": "260px",
+                      "stack-md": "16px",
+                      "stack-sm": "8px",
+                      "utility-bar-height": "64px",
+                      "container-padding": "32px",
+                      "gutter": "24px"
+              },
+              "fontFamily": {
+                      "label-caps": ["Inter"],
+                      "mono-data": ["Inter"],
+                      "display-lg": ["Inter"],
+                      "title-md": ["Inter"],
+                      "body-sm": ["Inter"],
+                      "body-md": ["Inter"],
+                      "headline-sm": ["Inter"]
+              },
+              "fontSize": {
+                      "label-caps": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "700"}],
+                      "mono-data": ["14px", {"lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "500"}],
+                      "display-lg": ["36px", {"lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                      "title-md": ["18px", {"lineHeight": "24px", "fontWeight": "600"}],
+                      "body-sm": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+                      "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                      "headline-sm": ["24px", {"lineHeight": "32px", "fontWeight": "600"}]
+              }
+            }
+          }
+        }
+    </script>
+<style>
+        body { font-family: 'Inter', sans-serif; background-color: #f7f9fb; }
+        .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+        .material-symbols-outlined.filled { font-variation-settings: 'FILL' 1; }
+    </style>
+</head>
+<body class="bg-background text-text-main flex min-h-screen">
+<!-- SideNavBar -->
+<aside class="w-[260px] h-screen fixed left-0 top-0 border-r border-surface-border bg-surface-container-lowest flex flex-col p-stack-md gap-stack-sm z-20">
+<div class="mb-stack-lg flex items-center gap-3 px-4">
+<div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-on-primary">
+<span class="material-symbols-outlined">security</span>
+</div>
+<div>
+<h1 class="font-headline-sm text-headline-sm font-bold text-primary truncate">SafeLab Sentinel</h1>
+<p class="font-label-caps text-label-caps text-on-surface-variant">Admin Console</p>
+</div>
+</div>
+<nav class="flex-1 flex flex-col gap-1 overflow-y-auto">
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg group" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="font-label-caps text-label-caps">Dashboard</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg group" href="#">
+<span class="material-symbols-outlined">warning</span>
+<span class="font-label-caps text-label-caps">Alerts</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg group" href="#">
+<span class="material-symbols-outlined">sensors</span>
+<span class="font-label-caps text-label-caps">Sensor Nodes</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg group" href="#">
+<span class="material-symbols-outlined">inventory_2</span>
+<span class="font-label-caps text-label-caps">Assets</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg group" href="#">
+<span class="material-symbols-outlined">calendar_today</span>
+<span class="font-label-caps text-label-caps">Duty Roster</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg group" href="#">
+<span class="material-symbols-outlined">group</span>
+<span class="font-label-caps text-label-caps">Users &amp; Roles</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg group" href="#">
+<span class="material-symbols-outlined">history_edu</span>
+<span class="font-label-caps text-label-caps">Notification Logs</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 bg-secondary-container text-on-secondary-container rounded-lg font-semibold transition-all duration-200 ease-in-out" href="#">
+<span class="material-symbols-outlined">assessment</span>
+<span class="font-label-caps text-label-caps">Reports</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg group" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span class="font-label-caps text-label-caps">System Settings</span>
+</a>
+</nav>
+<div class="mt-auto border-t border-surface-border pt-stack-sm flex flex-col gap-1">
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg group" href="#">
+<span class="material-symbols-outlined">account_circle</span>
+<span class="font-label-caps text-label-caps">Admin Profile</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg group text-danger-critical" href="#">
+<span class="material-symbols-outlined">logout</span>
+<span class="font-label-caps text-label-caps">Logout</span>
+</a>
+</div>
+</aside>
+<!-- Main Content Area -->
+<main class="ml-[260px] flex-1 flex flex-col min-h-screen pt-[64px]">
+<!-- TopNavBar -->
+<header class="h-[64px] fixed top-0 right-0 left-[260px] z-10 border-b border-surface-border bg-surface-bright flex justify-between items-center px-container-padding w-full h-full">
+<div class="flex items-center gap-4 flex-1">
+<div class="relative w-64">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline">search</span>
+<input class="w-full bg-surface-container-lowest border border-surface-border rounded-lg pl-10 pr-4 py-2 font-body-sm text-body-sm focus:border-secondary-container focus:ring-1 focus:ring-secondary-container outline-none transition-colors" placeholder="Search reports..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-6">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Last sync: 2 mins ago</span>
+<div class="flex items-center gap-3">
+<button class="p-2 text-on-surface-variant hover:text-primary hover:bg-surface-container-low rounded-full transition-colors cursor-pointer active:opacity-70">
+<span class="material-symbols-outlined">refresh</span>
+</button>
+<button class="p-2 text-on-surface-variant hover:text-primary hover:bg-surface-container-low rounded-full transition-colors relative cursor-pointer active:opacity-70">
+<span class="material-symbols-outlined">notifications</span>
+<span class="absolute top-1.5 right-1.5 w-2 h-2 bg-danger-critical rounded-full"></span>
+</button>
+</div>
+<div class="h-8 w-px bg-surface-border mx-2"></div>
+<div class="w-8 h-8 rounded-full bg-primary-fixed-dim overflow-hidden border border-surface-border flex items-center justify-center cursor-pointer">
+<span class="font-label-caps text-label-caps text-primary-container">AU</span>
+</div>
+</div>
+</header>
+<!-- Page Content -->
+<div class="p-container-padding max-w-[1440px] mx-auto w-full flex flex-col gap-stack-lg">
+<!-- Page Header & Filters -->
+<div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+<div>
+<h2 class="font-display-lg text-display-lg text-primary">Reports &amp; Analytics</h2>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">System-wide performance and incident metrics.</p>
+</div>
+<div class="flex flex-wrap items-center gap-3">
+<div class="flex items-center bg-surface-container-lowest border border-surface-border rounded-lg p-1">
+<select class="bg-transparent border-none font-body-sm text-body-sm text-text-main focus:ring-0 cursor-pointer py-1.5 pl-3 pr-8">
+<option>Last 7 Days</option>
+<option>Last 30 Days</option>
+<option>This Quarter</option>
+<option>Custom Range...</option>
+</select>
+</div>
+<div class="flex items-center bg-surface-container-lowest border border-surface-border rounded-lg p-1">
+<select class="bg-transparent border-none font-body-sm text-body-sm text-text-main focus:ring-0 cursor-pointer py-1.5 pl-3 pr-8">
+<option>All Sensor Nodes</option>
+<option>Sector Alpha</option>
+<option>Sector Beta</option>
+<option>Sector Gamma</option>
+</select>
+</div>
+<div class="h-8 w-px bg-surface-border mx-1"></div>
+<button class="flex items-center gap-2 px-4 py-2 bg-surface-container-lowest border border-surface-border rounded-lg hover:bg-surface-container-low transition-colors font-body-sm text-body-sm text-text-main font-medium">
+<span class="material-symbols-outlined text-[18px]">picture_as_pdf</span>
+                        Export PDF
+                    </button>
+<button class="flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded-lg hover:bg-primary-container transition-colors font-body-sm text-body-sm font-medium">
+<span class="material-symbols-outlined text-[18px]">download</span>
+                        Export Excel
+                    </button>
+</div>
+</div>
+<!-- Summary KPI Cards -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-gutter">
+<div class="bg-surface-container-lowest border border-surface-border p-stack-md rounded-xl hover:shadow-[0_4px_20px_rgba(0,0,0,0.05)] transition-shadow">
+<div class="flex justify-between items-start mb-2">
+<span class="font-label-caps text-label-caps text-on-surface-variant">Total Alerts</span>
+<span class="material-symbols-outlined text-danger-critical bg-error-container p-1 rounded-md text-[18px]">warning</span>
+</div>
+<div class="font-display-lg text-display-lg text-primary">1,248</div>
+<div class="mt-2 flex items-center gap-1 font-body-sm text-body-sm">
+<span class="text-danger-critical flex items-center"><span class="material-symbols-outlined text-[14px]">arrow_upward</span> 12%</span>
+<span class="text-text-muted">vs last period</span>
+</div>
+</div>
+<div class="bg-surface-container-lowest border border-surface-border p-stack-md rounded-xl hover:shadow-[0_4px_20px_rgba(0,0,0,0.05)] transition-shadow">
+<div class="flex justify-between items-start mb-2">
+<span class="font-label-caps text-label-caps text-on-surface-variant">Avg Response Time</span>
+<span class="material-symbols-outlined text-primary bg-surface-container p-1 rounded-md text-[18px]">timer</span>
+</div>
+<div class="font-display-lg text-display-lg text-primary">4m 12s</div>
+<div class="mt-2 flex items-center gap-1 font-body-sm text-body-sm">
+<span class="text-success-emerald flex items-center"><span class="material-symbols-outlined text-[14px]">arrow_downward</span> 8%</span>
+<span class="text-text-muted">vs last period</span>
+</div>
+</div>
+<div class="bg-surface-container-lowest border border-surface-border p-stack-md rounded-xl hover:shadow-[0_4px_20px_rgba(0,0,0,0.05)] transition-shadow">
+<div class="flex justify-between items-start mb-2">
+<span class="font-label-caps text-label-caps text-on-surface-variant">Active Sensors</span>
+<span class="material-symbols-outlined text-success-emerald bg-success-emerald/10 p-1 rounded-md text-[18px]">sensors</span>
+</div>
+<div class="font-display-lg text-display-lg text-primary">98.5%</div>
+<div class="mt-2 flex items-center gap-1 font-body-sm text-body-sm">
+<span class="text-text-muted flex items-center"><span class="material-symbols-outlined text-[14px]">horizontal_rule</span> 0%</span>
+<span class="text-text-muted">vs last period</span>
+</div>
+</div>
+<div class="bg-surface-container-lowest border border-surface-border p-stack-md rounded-xl hover:shadow-[0_4px_20px_rgba(0,0,0,0.05)] transition-shadow">
+<div class="flex justify-between items-start mb-2">
+<span class="font-label-caps text-label-caps text-on-surface-variant">Critical Incidents</span>
+<span class="material-symbols-outlined text-on-error-container bg-error-container p-1 rounded-md text-[18px]">local_fire_department</span>
+</div>
+<div class="font-display-lg text-display-lg text-primary">3</div>
+<div class="mt-2 flex items-center gap-1 font-body-sm text-body-sm">
+<span class="text-danger-critical flex items-center"><span class="material-symbols-outlined text-[14px]">arrow_upward</span> 1</span>
+<span class="text-text-muted">vs last period</span>
+</div>
+</div>
+</div>
+<!-- Charts Bento Grid -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-gutter">
+<!-- Main Trend Chart (Spans 2 columns) -->
+<div class="lg:col-span-2 bg-surface-container-lowest border border-surface-border p-stack-lg rounded-xl">
+<div class="flex justify-between items-center mb-6">
+<div>
+<h3 class="font-title-md text-title-md text-primary">Alert Volume Trend</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Daily alerts recorded across all sectors.</p>
+</div>
+<button class="p-2 hover:bg-surface-container-low rounded-lg transition-colors text-outline">
+<span class="material-symbols-outlined">more_vert</span>
+</button>
+</div>
+<!-- Faux Line Chart Area -->
+<div class="w-full h-[300px] relative border-b border-l border-surface-border">
+<!-- Y-Axis Labels -->
+<div class="absolute -left-8 top-0 h-full flex flex-col justify-between font-label-caps text-[10px] text-text-muted py-2">
+<span>150</span><span>100</span><span>50</span><span>0</span>
+</div>
+<!-- Grid Lines -->
+<div class="absolute inset-0 flex flex-col justify-between pointer-events-none">
+<div class="w-full h-px bg-surface-border/50"></div>
+<div class="w-full h-px bg-surface-border/50"></div>
+<div class="w-full h-px bg-surface-border/50"></div>
+<div class="w-full h-px bg-surface-border/50"></div>
+</div>
+<!-- SVG Line (Placeholder for actual chart) -->
+<svg class="absolute inset-0 w-full h-full overflow-visible" preserveaspectratio="none" viewbox="0 0 100 100">
+<!-- Trend Line -->
+<path class="drop-shadow-md" d="M 0,80 Q 10,75 20,60 T 40,40 T 60,70 T 80,30 T 100,20" fill="none" stroke="#316bf3" stroke-width="2"></path>
+<!-- Area Fill under line -->
+<path d="M 0,80 Q 10,75 20,60 T 40,40 T 60,70 T 80,30 T 100,20 L 100,100 L 0,100 Z" fill="url(#blueGradient)" opacity="0.2"></path>
+<defs>
+<lineargradient id="blueGradient" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0%" stop-color="#316bf3" stop-opacity="1"></stop>
+<stop offset="100%" stop-color="#316bf3" stop-opacity="0"></stop>
+</lineargradient>
+</defs>
+<!-- Data Points -->
+<circle cx="20" cy="60" fill="#ffffff" r="1.5" stroke="#316bf3" stroke-width="1"></circle>
+<circle cx="40" cy="40" fill="#ffffff" r="1.5" stroke="#316bf3" stroke-width="1"></circle>
+<circle cx="60" cy="70" fill="#ffffff" r="1.5" stroke="#316bf3" stroke-width="1"></circle>
+<circle cx="80" cy="30" fill="#ffffff" r="1.5" stroke="#316bf3" stroke-width="1"></circle>
+</svg>
+</div>
+<!-- X-Axis Labels -->
+<div class="flex justify-between mt-2 font-label-caps text-[10px] text-text-muted px-2">
+<span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+</div>
+</div>
+<!-- Donut Chart -->
+<div class="bg-surface-container-lowest border border-surface-border p-stack-lg rounded-xl flex flex-col">
+<div class="flex justify-between items-center mb-6">
+<h3 class="font-title-md text-title-md text-primary">Alerts by Severity</h3>
+<button class="p-2 hover:bg-surface-container-low rounded-lg transition-colors text-outline">
+<span class="material-symbols-outlined text-[18px]">info</span>
+</button>
+</div>
+<div class="flex-1 flex flex-col justify-center items-center relative">
+<!-- Faux Donut SVG -->
+<div class="w-[180px] h-[180px] relative">
+<svg class="w-full h-full -rotate-90" viewbox="0 0 100 100">
+<!-- Critical (Red) -->
+<circle class="transition-all hover:stroke-[20px] cursor-pointer" cx="50" cy="50" fill="transparent" r="40" stroke="#DC2626" stroke-dasharray="25 251.2" stroke-width="16"></circle>
+<!-- High (Amber) -->
+<circle class="transition-all hover:stroke-[20px] cursor-pointer" cx="50" cy="50" fill="transparent" r="40" stroke="#D97706" stroke-dasharray="60 251.2" stroke-dashoffset="-25" stroke-width="16"></circle>
+<!-- Normal (Blue) -->
+<circle class="transition-all hover:stroke-[20px] cursor-pointer" cx="50" cy="50" fill="transparent" r="40" stroke="#316bf3" stroke-dasharray="166.2 251.2" stroke-dashoffset="-85" stroke-width="16"></circle>
+</svg>
+<div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+<span class="font-display-lg text-display-lg text-primary">1.2k</span>
+<span class="font-label-caps text-[10px] text-text-muted">TOTAL</span>
+</div>
+</div>
+</div>
+<!-- Legend -->
+<div class="mt-6 flex flex-col gap-2 font-body-sm text-body-sm">
+<div class="flex justify-between items-center">
+<div class="flex items-center gap-2">
+<div class="w-3 h-3 rounded-full bg-danger-critical"></div>
+<span class="text-on-surface-variant">Critical</span>
+</div>
+<span class="font-mono-data font-medium">10%</span>
+</div>
+<div class="flex justify-between items-center">
+<div class="flex items-center gap-2">
+<div class="w-3 h-3 rounded-full bg-warning-amber"></div>
+<span class="text-on-surface-variant">High</span>
+</div>
+<span class="font-mono-data font-medium">24%</span>
+</div>
+<div class="flex justify-between items-center">
+<div class="flex items-center gap-2">
+<div class="w-3 h-3 rounded-full bg-secondary-container"></div>
+<span class="text-on-surface-variant">Normal</span>
+</div>
+<span class="font-mono-data font-medium">66%</span>
+</div>
+</div>
+</div>
+<!-- Bar Chart: Sensor Stability -->
+<div class="lg:col-span-3 bg-surface-container-lowest border border-surface-border p-stack-lg rounded-xl">
+<div class="flex justify-between items-center mb-6">
+<div>
+<h3 class="font-title-md text-title-md text-primary">Sensor Stability by Sector</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Uptime percentage across operational zones.</p>
+</div>
+<div class="flex items-center gap-4 font-label-caps text-label-caps text-text-muted">
+<div class="flex items-center gap-2"><div class="w-3 h-3 bg-success-emerald rounded-sm"></div>Uptime</div>
+<div class="flex items-center gap-2"><div class="w-3 h-3 bg-surface-variant rounded-sm"></div>Downtime</div>
+</div>
+</div>
+<div class="flex flex-col gap-4">
+<!-- Bar 1 -->
+<div>
+<div class="flex justify-between mb-1 font-body-sm text-body-sm">
+<span class="text-text-main font-medium">Sector Alpha</span>
+<span class="font-mono-data">99.8%</span>
+</div>
+<div class="w-full bg-surface-variant rounded-full h-2.5 overflow-hidden">
+<div class="bg-success-emerald h-2.5 rounded-full" style="width: 99.8%"></div>
+</div>
+</div>
+<!-- Bar 2 -->
+<div>
+<div class="flex justify-between mb-1 font-body-sm text-body-sm">
+<span class="text-text-main font-medium">Sector Beta</span>
+<span class="font-mono-data">97.5%</span>
+</div>
+<div class="w-full bg-surface-variant rounded-full h-2.5 overflow-hidden">
+<div class="bg-warning-amber h-2.5 rounded-full" style="width: 97.5%"></div>
+</div>
+</div>
+<!-- Bar 3 -->
+<div>
+<div class="flex justify-between mb-1 font-body-sm text-body-sm">
+<span class="text-text-main font-medium">Sector Gamma</span>
+<span class="font-mono-data">99.1%</span>
+</div>
+<div class="w-full bg-surface-variant rounded-full h-2.5 overflow-hidden">
+<div class="bg-success-emerald h-2.5 rounded-full" style="width: 99.1%"></div>
+</div>
+</div>
+<!-- Bar 4 -->
+<div>
+<div class="flex justify-between mb-1 font-body-sm text-body-sm">
+<span class="text-text-main font-medium">Sector Delta (Maintenance)</span>
+<span class="font-mono-data">82.4%</span>
+</div>
+<div class="w-full bg-surface-variant rounded-full h-2.5 overflow-hidden">
+<div class="bg-danger-critical h-2.5 rounded-full" style="width: 82.4%"></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</body></html>

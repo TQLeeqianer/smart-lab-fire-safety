@@ -214,7 +214,11 @@ final class IncidentReplayService
                 'resolution-'.$alert->id,
                 'resolution',
                 $alert->resolved_at,
-                $alert->resolution_type === 'False Alarm' ? 'Marked as false alarm' : 'Incident resolved',
+                match ($alert->resolution_type) {
+                    'False Alarm' => 'Marked as false alarm',
+                    'Cleared' => 'Readings returned to normal',
+                    default => 'Incident resolved',
+                },
                 'resolved',
                 [
                     'actor' => $alert->resolver?->full_name ?: 'Former or unavailable user',
@@ -374,6 +378,12 @@ final class IncidentReplayService
         }
         if ($reading->flame_detected) {
             $conditions[] = 'Flame detected';
+        }
+        if (isset($thresholds['rate_of_rise']['temperature_rise_per_minute'])) {
+            $conditions[] = sprintf('temperature rising %.1f C a minute', $thresholds['rate_of_rise']['temperature_rise_per_minute']);
+        }
+        if (isset($thresholds['rate_of_rise']['smoke_rise'])) {
+            $conditions[] = sprintf('smoke up %d in %d seconds', $thresholds['rate_of_rise']['smoke_rise'], $thresholds['rate_of_rise']['over_seconds']);
         }
 
         return [

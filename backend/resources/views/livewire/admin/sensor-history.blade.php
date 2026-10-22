@@ -1,0 +1,28 @@
+<div class="apple-directory-page sensor-history" @if($live) wire:poll.5s @endif>
+    <header class="apple-page-header"><div><x-admin.breadcrumb :items="[['All sensors', auth()->user()?->hasPermission('sensor.manage') ? route('admin.sensor-nodes') : null], [$sensorNode->node_code, null]]" /><h1>{{ $sensorNode->node_code }} history</h1><p>Temperature and smoke over time, with the alarm levels and every alert this sensor raised.@if($sensorNode->area) {{ $sensorNode->area->name }}@if($sensorNode->location && $sensorNode->location !== $sensorNode->area->name) &middot; {{ $sensorNode->location }}@endif.@endif</p></div></header>
+    <div class="sensor-history__controls">
+        <div class="apple-log-tabs" role="tablist" aria-label="Period">@foreach($ranges as $key => [$label])<button type="button" role="tab" aria-selected="{{ $range === $key ? 'true' : 'false' }}" class="{{ $range === $key ? 'is-active' : '' }}" wire:click="setRange('{{ $key }}')">{{ $label }}</button>@endforeach</div>
+        @if($live)<span class="sensor-history__live"><i></i>Live, updates every 5 seconds</span>@endif
+    </div>
+    <section class="apple-summary-grid sensor-history__summary">
+        <article><p>Latest reading</p><strong>{{ $latest ? rtrim(rtrim(number_format((float) $latest->temperature, 1), '0'), '.').' °C · '.$latest->smoke_level : '--' }}</strong><small>{{ $latest ? $latest->recorded_at->local()->format('d M, H:i:s') : 'No reading yet' }}</small></article>
+        <article><p>Highest temperature</p><strong>{{ $peakTemperature !== null ? rtrim(rtrim(number_format((float) $peakTemperature, 1), '0'), '.').' °C' : '--' }}</strong><small>Alarm at {{ rtrim(rtrim(number_format((float) $thresholds['temperature_threshold'], 1), '0'), '.') }} °C</small></article>
+        <article><p>Highest smoke</p><strong>{{ $peakSmoke ?? '--' }}</strong><small>Alarm at {{ $thresholds['smoke_threshold'] }}</small></article>
+        <article><p>Alerts in this period</p><strong>{{ $alerts->count() }}</strong><small>{{ number_format($readingCount) }} readings</small></article>
+    </section>
+    @if($readingCount === 0)
+        <section class="apple-panel sensor-history__empty"><p class="apple-empty-state">No readings in the last {{ $ranges[$range][0] }}. @if($range !== '7d')<button type="button" class="device-sim__link" wire:click="setRange('7d')">Show 7 days</button>@endif</p></section>
+    @else
+        <section class="apple-panel sensor-history__charts">
+            <x-admin.history-chart :chart="$temperatureChart" title="Temperature" kind="temperature" />
+            <x-admin.history-chart :chart="$smokeChart" title="Smoke" kind="smoke" />
+            <p class="sensor-history__legend"><span><i class="history-chart__key is-danger"></i>Alert</span><span><i class="history-chart__key is-warning"></i>Early warning</span><span><i class="history-chart__key is-flame"></i>Flame seen</span><span>A break in the line means the sensor sent nothing for a while.</span>@if(auth()->user()?->hasPermission('sensor.manage'))<a wire:navigate href="{{ route('admin.threshold-trial', ['sensor' => $sensorNode->id]) }}">Too many false alarms? Try other thresholds</a>@endif</p>
+        </section>
+    @endif
+    @if($alerts->isNotEmpty())
+        <section class="apple-panel sensor-history__alerts">
+            <h2>Alerts in this period</h2>
+            <ol>@foreach($alerts->sortByDesc('triggered_at') as $alert)<li><span class="sensor-history__pill {{ in_array($alert->alert_type, \App\Services\HazardEvaluationService::PRE_ALARM_TYPES, true) ? 'admin-status-warning' : 'admin-status-danger' }}">{{ $alert->severity_level }}</span><a wire:navigate href="{{ route('admin.alerts', ['alert' => $alert->id, 'status' => 'All']) }}">{{ $alert->alert_type }}</a><time>{{ $alert->triggered_at->local()->format('d M, H:i:s') }}</time><small>{{ $alert->resolution_type ?: $alert->alert_status }}</small></li>@endforeach</ol>
+        </section>
+    @endif
+</div>

@@ -50,7 +50,7 @@ class AreaDigitalTwin extends Component
         $user = auth()->user();
         abort_unless($user?->hasPermission('dashboard.view') || $user?->hasPermission('settings.manage'), 403);
         $this->canManage = $user->hasPermission('settings.manage');
-        abort_unless($this->canManage || FloorPlan::query()->coveringArea($area)->where('status', 'Published')->exists(), 403, 'No published digital twin is available for this area.');
+        abort_unless($this->canManage || FloorPlan::resolveForArea($area, $user), 403, 'No published digital twin is available for this area.');
         $this->area = $area;
         $this->replayAlertId = $replayAlertId;
         $this->drillId = $drillId;
@@ -70,10 +70,7 @@ class AreaDigitalTwin extends Component
             abort_unless($alert, 404);
             abort_if($alert->safetyDrill && ! $user->hasPermission('drill.view'), 403);
 
-            $plan = FloorPlan::query()->coveringArea($area)
-                ->when(! $this->canManage, fn ($query) => $query->where('status', 'Published'))
-                ->latest()
-                ->first();
+            $plan = FloorPlan::resolveForArea($area, $user);
             abort_if(! $plan && ! $this->canManage, 403, 'No published digital twin is available for this incident.');
             $this->replay = app(IncidentReplayService::class)->forAlert($area, $plan, $alert);
         }
@@ -113,8 +110,10 @@ class AreaDigitalTwin extends Component
         if (! $valid) {
             throw ValidationException::withMessages(['zonePoints' => 'Use at least three points inside the floor plan.']);
         }
-        $plan = $this->area->floorPlans()->latest()->firstOrFail();
+        $plan = $this->currentPlan();
+        abort_unless($plan, 404);
         $zone = $plan->zones()->create([
+            'area_id' => $this->area->id,
             'name' => trim($name) ?: 'New Zone',
             'baseline_risk_level' => in_array($risk, ['Low', 'Medium', 'High', 'Critical'], true) ? $risk : 'Low',
             'polygon' => array_map(fn ($point) => [(float) $point[0], (float) $point[1]], $points),
@@ -131,11 +130,11 @@ class AreaDigitalTwin extends Component
         }
         $entity = $kind === 'sensor' ? SensorNode::query()->findOrFail($id) : Asset::query()->findOrFail($id);
         if ($entity->area_id !== $this->area->id) {
-            throw ValidationException::withMessages(['placement' => 'The selected item belongs to another area.']);
+            throw ValidationException::withMessages(['placement' => 'The selected item belongs to another room.']);
         }
-        $zone = $zoneId ? FloorPlanZone::query()->findOrFail($zoneId) : $this->zoneAt($x, $y);
-        if ($zone && $zone->floorPlan?->area_id !== $this->area->id) {
-            throw ValidationException::withMessages(['placement' => 'The selected zone belongs to another area.']);
+        $zone = $zoneId ? $this->currentPlan()?->zonesForArea($this->area)->find($zoneId) : $this->zoneAt($x, $y);
+        if ($zoneId && ! $zone) {
+            throw ValidationException::withMessages(['placement' => 'The selected zone belongs to another room.']);
         }
         $before = $entity->only(['floor_plan_zone_id', 'map_x', 'map_y']);
         $entity->update(['map_x' => $x, 'map_y' => $y, 'floor_plan_zone_id' => $zone?->id]);
@@ -144,8 +143,8 @@ class AreaDigitalTwin extends Component
 
     public function selectEntity(string $kind, int $id): void
     {
-        $this->selectedKind = $kind;
-        $this->selectedId = $id;
+        $this->selectedKind = in_array($kind, ['asset', 'sensor'], true) ? $kind : null;
+        $this->selectedId = $this->selectedKind ? $id : null;
     }
 
     public function updateZone(int $id, string $name, string $risk, ActivityLogger $logger): void
@@ -182,12 +181,12 @@ class AreaDigitalTwin extends Component
                 ->where('area_id', $this->area->id)
                 ->findOrFail($this->drillId)
             : null;
-        $plan = $drill?->floorPlan ?? FloorPlan::query()->coveringArea($this->area)->with('zones')->when(! $this->canManage, fn ($query) => $query->where('status', 'Published'))->latest()->first();
+        $plan = $drill?->floorPlan ?? $this->currentPlan();
         $assets = $this->area->assets()->with(['assetType', 'floorPlanZone'])->get();
         $nodes = $this->area->sensorNodes()->with(['latestReading', 'floorPlanZone'])->get();
         $health = app(SensorHealthService::class);
         $nodes->each(fn (SensorNode $node) => $node->setAttribute('health_status', $health->status($node)));
-        $alerts = AlertEvent::query()->with(['sensorNode', 'triggerReading', 'assetSnapshots'])->whereIn('node_id', $nodes->pluck('id'))->whereIn('alert_status', ['New', 'Acknowledged'])->latest('triggered_at')->get();
+        $alerts = AlertEvent::query()->with(['sensorNode', 'triggerReading', 'assetSnapshots'])->whereIn('node_id', $nodes->pluck('id'))->whereIn('alert_status', ['New', 'Acknowledged'])->mostUrgentFirst()->get();
         $alertZoneIds = $alerts->pluck('sensorNode.floor_plan_zone_id')->filter()->unique();
         $alert = $alerts->first();
         $triggerDescription = $alert ? $this->triggerDescription($alert) : null;
@@ -197,6 +196,11 @@ class AreaDigitalTwin extends Component
         $selected = $this->selectedKind === 'asset' ? $assets->firstWhere('id', $this->selectedId) : ($this->selectedKind === 'sensor' ? $nodes->firstWhere('id', $this->selectedId) : null);
         $presentation = $plan ? app(DigitalTwinPresentationService::class)->forArea($this->area, $plan, $drill?->alertEvent) : null;
         $drillPresentation = $drill ? app(SafetyDrillPresentationService::class)->forDrill($drill) : null;
+        if ($plan && ! $drill) {
+            // The page shows and edits only this area's zones, even on a shared building floor plan.
+            $plan->setRelation('zones', $plan->zonesForArea($this->area)->orderBy('id')->get());
+        }
+        $viewport = $plan && ! $drill ? $plan->viewportForArea($this->area) : null;
         $presentationAlert = $presentation && $presentation['incident_id']
             ? AlertEvent::query()->with(['sensorNode.floorPlanZone', 'triggerReading', 'assetSnapshots', 'acknowledgements.user', 'resolver'])
                 ->whereIn('node_id', $nodes->pluck('id'))
@@ -215,28 +219,35 @@ class AreaDigitalTwin extends Component
         $presentationReading = $presentationAlert?->triggerReading ?? $presentationNode?->latestReading;
         $canAcknowledge = (bool) auth()->user()?->hasPermission('alert.acknowledge');
 
-        $allAreas = Area::query()->where('status', '!=', 'Inactive')
-            ->when(! $this->canManage, fn ($query) => $query->whereHas('floorPlans', fn ($plans) => $plans->where('status', 'Published')))
-            ->orderBy('name')->get();
+        $allAreas = Area::query()->where('status', '!=', 'Inactive')->orderBy('name')->get()
+            ->when(! $this->canManage, fn ($areas) => $areas->filter(fn (Area $option) => $option->is($this->area) || FloorPlan::resolveForArea($option, auth()->user()))->values());
 
-        return view('livewire.admin.area-digital-twin', compact('plan', 'assets', 'nodes', 'alerts', 'alertZoneIds', 'alert', 'triggerDescription', 'affected', 'affectedSource', 'selected', 'allAreas', 'presentation', 'drillPresentation', 'presentationAlert', 'presentationAffected', 'presentationAffectedSource', 'presentationNode', 'presentationReading', 'canAcknowledge'));
+        return view('livewire.admin.area-digital-twin', compact('plan', 'assets', 'nodes', 'alerts', 'alertZoneIds', 'alert', 'triggerDescription', 'affected', 'affectedSource', 'selected', 'allAreas', 'presentation', 'drillPresentation', 'presentationAlert', 'presentationAffected', 'presentationAffectedSource', 'presentationNode', 'presentationReading', 'canAcknowledge', 'viewport'));
     }
 
     private function zoneAt(float $x, float $y): ?FloorPlanZone
     {
-        $zones = $this->area->floorPlans()->latest()->first()?->zones ?? collect();
+        $zones = $this->currentPlan()?->zonesForArea($this->area)->get() ?? collect();
 
         return $zones->first(fn (FloorPlanZone $zone) => $this->pointInPolygon($x, $y, $zone->polygon));
     }
 
     private function zoneForArea(int $id): FloorPlanZone
     {
-        return FloorPlanZone::query()->whereHas('floorPlan', fn ($query) => $query->where('area_id', $this->area->id))->findOrFail($id);
+        $zone = $this->currentPlan()?->zonesForArea($this->area)->find($id);
+        abort_unless($zone, 404);
+
+        return $zone;
+    }
+
+    private function currentPlan(): ?FloorPlan
+    {
+        return FloorPlan::resolveForArea($this->area, auth()->user());
     }
 
     private function syncZoneFields(): void
     {
-        $zones = $this->area->floorPlans()->when(! $this->canManage, fn ($query) => $query->where('status', 'Published'))->latest()->first()?->zones ?? collect();
+        $zones = $this->currentPlan()?->zonesForArea($this->area)->orderBy('id')->get() ?? collect();
         $this->zoneNames = $zones->pluck('name', 'id')->all();
         $this->zoneRisks = $zones->pluck('baseline_risk_level', 'id')->all();
     }
@@ -260,6 +271,10 @@ class AreaDigitalTwin extends Component
             'High Smoke Level' => isset($thresholds['smoke_threshold'])
                 ? sprintf('Smoke level %d exceeds the %d threshold', $reading->smoke_level, $thresholds['smoke_threshold']) : null,
             'Flame Detected' => $reading->flame_detected ? 'Flame was detected by the sensor.' : null,
+            'Rapid Temperature Rise' => isset($thresholds['rate_of_rise']['temperature_rise_per_minute'])
+                ? sprintf('Rising about %.1f C a minute, still below the %.1f C threshold', $thresholds['rate_of_rise']['temperature_rise_per_minute'], $thresholds['temperature_threshold']) : null,
+            'Smoke Rising' => isset($thresholds['rate_of_rise']['smoke_rise'])
+                ? sprintf('Smoke rose by %d in %d seconds, still below the %d threshold', $thresholds['rate_of_rise']['smoke_rise'], $thresholds['rate_of_rise']['over_seconds'], $thresholds['smoke_threshold']) : null,
             default => null,
         };
     }

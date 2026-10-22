@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\FloorPlanResource;
 use App\Models\Area;
+use App\Models\Asset;
 use App\Models\Building;
 use App\Models\FloorPlan;
+use App\Models\SensorNode;
 use App\Services\ActivityLogger;
 use App\Services\TwinReadinessService;
 use Illuminate\Http\JsonResponse;
@@ -115,8 +117,10 @@ class FloorPlanController extends Controller
             if ($floorPlan->image_path) {
                 Storage::disk('public')->delete($oldImagePath);
             }
-            $floorPlan->area->sensorNodes()->update(['floor_plan_zone_id' => null, 'map_x' => null, 'map_y' => null]);
-            $floorPlan->area->assets()->update(['floor_plan_zone_id' => null, 'map_x' => null, 'map_y' => null]);
+            $areaIds = $floorPlan->zones()->whereNotNull('area_id')->pluck('area_id')
+                ->push($floorPlan->area_id)->filter()->unique();
+            SensorNode::query()->whereIn('area_id', $areaIds)->update(['floor_plan_zone_id' => null, 'map_x' => null, 'map_y' => null]);
+            Asset::query()->whereIn('area_id', $areaIds)->update(['floor_plan_zone_id' => null, 'map_x' => null, 'map_y' => null]);
             $data['status'] = 'Draft';
         }
         $floorPlan->update($data);

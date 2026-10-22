@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Notification Logs - SafeLab Sentinel</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "surface-bright": "#f7f9fb",
+                        "on-primary-fixed": "#131b2e",
+                        "primary": "#000000",
+                        "text-main": "#1E293B",
+                        "primary-fixed": "#dae2fd",
+                        "surface-container": "#eceef0",
+                        "on-error-container": "#93000a",
+                        "error-container": "#ffdad6",
+                        "danger-critical": "#DC2626",
+                        "outline": "#76777d",
+                        "surface-tint": "#565e74",
+                        "primary-container": "#131b2e",
+                        "tertiary-fixed-dim": "#6bd8cb",
+                        "tertiary-fixed": "#89f5e7",
+                        "on-primary-fixed-variant": "#3f465c",
+                        "on-primary": "#ffffff",
+                        "error": "#ba1a1a",
+                        "warning-amber": "#D97706",
+                        "on-tertiary-fixed": "#00201d",
+                        "tertiary-container": "#00201d",
+                        "surface-container-low": "#f2f4f6",
+                        "surface-container-lowest": "#ffffff",
+                        "on-surface": "#191c1e",
+                        "secondary-fixed": "#dbe1ff",
+                        "on-tertiary": "#ffffff",
+                        "surface-container-highest": "#e0e3e5",
+                        "on-background": "#191c1e",
+                        "surface-dim": "#d8dadc",
+                        "tertiary": "#000000",
+                        "on-secondary-container": "#fefcff",
+                        "primary-fixed-dim": "#bec6e0",
+                        "on-tertiary-fixed-variant": "#005049",
+                        "inverse-on-surface": "#eff1f3",
+                        "on-surface-variant": "#45464d",
+                        "surface-border": "#E2E8F0",
+                        "background": "#f7f9fb",
+                        "on-tertiary-container": "#0c9488",
+                        "inverse-primary": "#bec6e0",
+                        "secondary-container": "#316bf3",
+                        "surface": "#f7f9fb",
+                        "success-emerald": "#059669",
+                        "outline-variant": "#c6c6cd",
+                        "surface-variant": "#e0e3e5",
+                        "on-secondary-fixed-variant": "#003ea8",
+                        "secondary": "#0051d5",
+                        "on-error": "#ffffff",
+                        "secondary-fixed-dim": "#b4c5ff",
+                        "inverse-surface": "#2d3133",
+                        "on-secondary-fixed": "#00174b",
+                        "surface-container-high": "#e6e8ea",
+                        "text-muted": "#64748B",
+                        "on-primary-container": "#7c839b",
+                        "on-secondary": "#ffffff"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "stack-lg": "24px",
+                        "sidebar-width": "260px",
+                        "stack-md": "16px",
+                        "stack-sm": "8px",
+                        "utility-bar-height": "64px",
+                        "container-padding": "32px",
+                        "gutter": "24px"
+                    },
+                    "fontFamily": {
+                        "label-caps": ["Inter"],
+                        "mono-data": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "title-md": ["Inter"],
+                        "body-sm": ["Inter"],
+                        "body-md": ["Inter"],
+                        "headline-sm": ["Inter"]
+                    },
+                    "fontSize": {
+                        "label-caps": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "700" }],
+                        "mono-data": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "500" }],
+                        "display-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "title-md": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+                        "body-sm": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+                        "headline-sm": ["24px", { "lineHeight": "32px", "fontWeight": "600" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        .drawer-open { transform: translateX(0); }
+        .drawer-closed { transform: translateX(100%); }
+    </style>
+</head>
+<body class="bg-background text-text-main font-body-md antialiased overflow-hidden">
+<!-- Top Navigation -->
+<header class="h-[64px] fixed top-0 right-0 left-[260px] z-10 border-b border-surface-border bg-surface-bright flex justify-between items-center px-container-padding w-full h-full">
+<!-- Search left -->
+<div class="flex items-center gap-2 text-on-surface-variant">
+<span class="material-symbols-outlined" data-icon="search">search</span>
+<input class="bg-transparent border-none focus:ring-0 font-body-sm w-64 text-text-main placeholder-text-muted" placeholder="Search logs..." type="text"/>
+</div>
+<!-- Trailing actions -->
+<div class="flex items-center gap-stack-lg">
+<span class="font-body-sm text-text-muted">Last sync: 2 mins ago</span>
+<div class="flex items-center gap-4">
+<button class="text-on-surface-variant hover:text-primary transition-colors cursor-pointer active:opacity-70">
+<span class="material-symbols-outlined" data-icon="refresh">refresh</span>
+</button>
+<button class="text-on-surface-variant hover:text-primary transition-colors cursor-pointer active:opacity-70 relative">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+<span class="absolute top-0 right-0 w-2 h-2 bg-danger-critical rounded-full"></span>
+</button>
+<div class="w-8 h-8 rounded-full overflow-hidden border border-surface-border cursor-pointer">
+<img alt="Admin User Avatar" class="w-full h-full object-cover" data-alt="A small circular avatar image showing a professional administrator in a bright, modern corporate setting. The lighting is clean and high-key. Deep blacks and pristine whites with subtle red accents in the background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBj9d8ZyLhd2LsLDeaeukNInfCnri2uOt15bjOneeXw0DJOn0IqdDKlswq7rptQCazTXR7zDWphghSk7YYsyZs5N-amUReoSFl0EYDiwQSq_abP1ABAuG8AVsDkDoalnML4chBi5l9xCOVNJyisMvot_ygTF8232HxsXtyFtTqLSmmM5ox5y703_XMiBSPFpSm2571XPeb8-yu15CuJGL6vgZcEU-w_hanEndB2KYkmf8a0mptC1LTM1w"/>
+</div>
+</div>
+</div>
+</header>
+<!-- Side Navigation -->
+<nav class="w-[260px] h-screen fixed left-0 top-0 border-r border-surface-border bg-surface-container-lowest flex flex-col h-full p-stack-md gap-stack-sm z-20">
+<!-- Brand -->
+<div class="mb-stack-lg px-2 flex items-center gap-3">
+<div class="w-8 h-8 bg-primary rounded flex items-center justify-center text-on-primary font-bold">
+                 S
+             </div>
+<div>
+<h1 class="font-headline-sm text-headline-sm font-bold text-primary dark:text-primary">SafeLab Sentinel</h1>
+<p class="font-label-caps text-label-caps text-text-muted mt-1">Admin Console</p>
+</div>
+</div>
+<!-- Main Nav -->
+<div class="flex-1 flex flex-col gap-1">
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg transition-all duration-200 ease-in-out" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span class="font-body-sm">Dashboard</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg transition-all duration-200 ease-in-out" href="#">
+<span class="material-symbols-outlined" data-icon="warning">warning</span>
+<span class="font-body-sm">Alerts</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg transition-all duration-200 ease-in-out" href="#">
+<span class="material-symbols-outlined" data-icon="sensors">sensors</span>
+<span class="font-body-sm">Sensor Nodes</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg transition-all duration-200 ease-in-out" href="#">
+<span class="material-symbols-outlined" data-icon="inventory_2">inventory_2</span>
+<span class="font-body-sm">Assets</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg transition-all duration-200 ease-in-out" href="#">
+<span class="material-symbols-outlined" data-icon="calendar_today">calendar_today</span>
+<span class="font-body-sm">Duty Roster</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg transition-all duration-200 ease-in-out" href="#">
+<span class="material-symbols-outlined" data-icon="group">group</span>
+<span class="font-body-sm">Users &amp; Roles</span>
+</a>
+<!-- Active Nav -->
+<a class="flex items-center gap-3 px-4 py-3 bg-secondary-container text-on-secondary-container rounded-lg font-semibold transition-all duration-200 ease-in-out shadow-sm" href="#">
+<span class="material-symbols-outlined" data-icon="history_edu">history_edu</span>
+<span class="font-body-sm">Notification Logs</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg transition-all duration-200 ease-in-out" href="#">
+<span class="material-symbols-outlined" data-icon="assessment">assessment</span>
+<span class="font-body-sm">Reports</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg transition-all duration-200 ease-in-out" href="#">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+<span class="font-body-sm">System Settings</span>
+</a>
+</div>
+<!-- Footer Nav -->
+<div class="mt-auto border-t border-surface-border pt-4 flex flex-col gap-1">
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg transition-all duration-200 ease-in-out" href="#">
+<span class="material-symbols-outlined" data-icon="account_circle">account_circle</span>
+<span class="font-body-sm">Admin Profile</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg transition-all duration-200 ease-in-out text-danger-critical hover:bg-error-container/20" href="#">
+<span class="material-symbols-outlined" data-icon="logout">logout</span>
+<span class="font-body-sm">Logout</span>
+</a>
+</div>
+</nav>
+<!-- Main Content Canvas -->
+<main class="ml-[260px] mt-[64px] h-[calc(100vh-64px)] overflow-y-auto p-container-padding relative">
+<div class="max-w-[1440px] mx-auto">
+<!-- Page Header & Filters -->
+<div class="flex justify-between items-end mb-stack-lg">
+<div>
+<h2 class="font-headline-sm text-headline-sm font-semibold text-text-main">Notification Logs</h2>
+<p class="font-body-sm text-text-muted mt-1">Audit trail of all automated and manual system dispatches.</p>
+</div>
+<div class="flex gap-4 items-center">
+<div class="flex items-center gap-2 bg-surface-container-lowest border border-surface-border rounded p-1">
+<select class="border-none bg-transparent font-body-sm text-text-main py-1 pl-3 pr-8 focus:ring-0 cursor-pointer">
+<option>All Channels</option>
+<option>Telegram</option>
+<option>SMS</option>
+<option>Email</option>
+</select>
+</div>
+<div class="flex items-center gap-2 bg-surface-container-lowest border border-surface-border rounded p-1">
+<select class="border-none bg-transparent font-body-sm text-text-main py-1 pl-3 pr-8 focus:ring-0 cursor-pointer">
+<option>All Statuses</option>
+<option>Sent</option>
+<option>Pending</option>
+<option>Failed</option>
+</select>
+</div>
+<button class="bg-surface-container-lowest border border-surface-border text-on-surface-variant p-2 rounded hover:bg-surface-container-low transition-colors flex items-center">
+<span class="material-symbols-outlined" data-icon="filter_list">filter_list</span>
+</button>
+</div>
+</div>
+<!-- Data Table Card -->
+<div class="bg-surface-container-lowest border border-surface-border rounded-lg overflow-hidden shadow-sm">
+<table class="w-full text-left border-collapse">
+<thead class="bg-surface-container-low border-b border-surface-border sticky top-0">
+<tr>
+<th class="px-6 py-3 font-label-caps text-label-caps text-text-muted">Notification ID</th>
+<th class="px-6 py-3 font-label-caps text-label-caps text-text-muted">Alert ID</th>
+<th class="px-6 py-3 font-label-caps text-label-caps text-text-muted">Channel</th>
+<th class="px-6 py-3 font-label-caps text-label-caps text-text-muted">Recipient</th>
+<th class="px-6 py-3 font-label-caps text-label-caps text-text-muted">Status</th>
+<th class="px-6 py-3 font-label-caps text-label-caps text-text-muted">Sent At</th>
+<th class="px-6 py-3 font-label-caps text-label-caps text-text-muted text-right">Actions</th>
+</tr>
+</thead>
+<tbody class="font-mono-data text-mono-data">
+<!-- Row 1: Sent -->
+<tr class="border-b border-surface-border hover:bg-surface-container-lowest transition-colors cursor-pointer group" onclick="toggleDrawer(true)">
+<td class="px-6 py-3 text-text-main group-hover:text-secondary">NTF-8832-A</td>
+<td class="px-6 py-3 text-text-muted">ALT-991</td>
+<td class="px-6 py-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px] text-[#0088cc]" data-icon="send">send</span>
+<span>Telegram</span>
+</div>
+</td>
+<td class="px-6 py-3">Duty Group Alpha</td>
+<td class="px-6 py-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-success-emerald/10 text-success-emerald font-label-caps text-label-caps gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-success-emerald"></span> Sent
+                                </span>
+</td>
+<td class="px-6 py-3 text-text-muted">10:42:05 AM</td>
+<td class="px-6 py-3 text-right">
+<button class="text-on-surface-variant hover:text-primary p-1 rounded hover:bg-surface-container-low transition-colors">
+<span class="material-symbols-outlined text-[20px]" data-icon="visibility">visibility</span>
+</button>
+</td>
+</tr>
+<!-- Row 2: Failed -->
+<tr class="border-b border-surface-border hover:bg-surface-container-lowest transition-colors cursor-pointer group bg-error-container/5" onclick="toggleDrawer(true)">
+<td class="px-6 py-3 text-text-main group-hover:text-secondary">NTF-8833-B</td>
+<td class="px-6 py-3 text-text-muted">ALT-992</td>
+<td class="px-6 py-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px] text-[#0088cc]" data-icon="send">send</span>
+<span>Telegram</span>
+</div>
+</td>
+<td class="px-6 py-3">John Doe (Direct)</td>
+<td class="px-6 py-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-danger-critical/10 text-danger-critical font-label-caps text-label-caps gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-danger-critical"></span> Failed
+                                </span>
+</td>
+<td class="px-6 py-3 text-text-muted">10:45:12 AM</td>
+<td class="px-6 py-3 text-right">
+<button class="text-on-surface-variant hover:text-primary p-1 rounded hover:bg-surface-container-low transition-colors">
+<span class="material-symbols-outlined text-[20px]" data-icon="visibility">visibility</span>
+</button>
+</td>
+</tr>
+<!-- Row 3: Pending -->
+<tr class="border-b border-surface-border hover:bg-surface-container-lowest transition-colors cursor-pointer group" onclick="toggleDrawer(true)">
+<td class="px-6 py-3 text-text-main group-hover:text-secondary">NTF-8834-C</td>
+<td class="px-6 py-3 text-text-muted">ALT-993</td>
+<td class="px-6 py-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px] text-text-main" data-icon="mail">mail</span>
+<span>Email</span>
+</div>
+</td>
+<td class="px-6 py-3">External Partners</td>
+<td class="px-6 py-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-warning-amber/10 text-warning-amber font-label-caps text-label-caps gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-warning-amber animate-pulse"></span> Pending
+                                </span>
+</td>
+<td class="px-6 py-3 text-text-muted">10:50:00 AM</td>
+<td class="px-6 py-3 text-right">
+<button class="text-on-surface-variant hover:text-primary p-1 rounded hover:bg-surface-container-low transition-colors">
+<span class="material-symbols-outlined text-[20px]" data-icon="visibility">visibility</span>
+</button>
+</td>
+</tr>
+<!-- Row 4: Sent -->
+<tr class="border-b border-surface-border hover:bg-surface-container-lowest transition-colors cursor-pointer group" onclick="toggleDrawer(true)">
+<td class="px-6 py-3 text-text-main group-hover:text-secondary">NTF-8835-A</td>
+<td class="px-6 py-3 text-text-muted">ALT-990</td>
+<td class="px-6 py-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px] text-text-main" data-icon="sms">sms</span>
+<span>SMS</span>
+</div>
+</td>
+<td class="px-6 py-3">On-Call Engineer</td>
+<td class="px-6 py-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-success-emerald/10 text-success-emerald font-label-caps text-label-caps gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-success-emerald"></span> Sent
+                                </span>
+</td>
+<td class="px-6 py-3 text-text-muted">09:15:22 AM</td>
+<td class="px-6 py-3 text-right">
+<button class="text-on-surface-variant hover:text-primary p-1 rounded hover:bg-surface-container-low transition-colors">
+<span class="material-symbols-outlined text-[20px]" data-icon="visibility">visibility</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+<div class="px-6 py-4 flex items-center justify-between bg-surface-container-lowest">
+<span class="font-body-sm text-text-muted">Showing 1-4 of 1,248</span>
+<div class="flex gap-2">
+<button class="px-3 py-1 border border-surface-border rounded text-on-surface-variant font-body-sm hover:bg-surface-container-low disabled:opacity-50" disabled="">Prev</button>
+<button class="px-3 py-1 border border-surface-border rounded text-on-surface-variant font-body-sm hover:bg-surface-container-low">Next</button>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- Side Drawer (Details) -->
+<div class="fixed inset-0 bg-primary/40 z-30 hidden transition-opacity duration-300 opacity-0" id="drawer-overlay" onclick="toggleDrawer(false)"></div>
+<div class="fixed top-0 right-0 h-screen w-[400px] max-w-full bg-surface-container-lowest shadow-2xl z-40 border-l border-surface-border drawer-closed transition-transform duration-300 ease-in-out flex flex-col" id="details-drawer">
+<!-- Drawer Header -->
+<div class="p-6 border-b border-surface-border flex justify-between items-start bg-surface-bright">
+<div>
+<h3 class="font-title-md text-title-md text-text-main">Log Details</h3>
+<p class="font-mono-data text-mono-data text-text-muted mt-1">NTF-8833-B</p>
+</div>
+<button class="text-on-surface-variant hover:text-primary p-1 rounded hover:bg-surface-container-low transition-colors" onclick="toggleDrawer(false)">
+<span class="material-symbols-outlined" data-icon="close">close</span>
+</button>
+</div>
+<!-- Drawer Content -->
+<div class="p-6 flex-1 overflow-y-auto">
+<!-- Status Header -->
+<div class="flex items-center justify-between mb-8 pb-4 border-b border-surface-border">
+<div class="flex items-center gap-3">
+<span class="inline-flex items-center px-2.5 py-1 rounded-full bg-danger-critical/10 text-danger-critical font-label-caps text-label-caps gap-1">
+<span class="w-2 h-2 rounded-full bg-danger-critical"></span> Failed to Deliver
+                    </span>
+</div>
+<div class="text-right">
+<p class="font-label-caps text-label-caps text-text-muted">Timestamp</p>
+<p class="font-mono-data text-mono-data text-text-main mt-0.5">2023-10-27 10:45:12 AM</p>
+</div>
+</div>
+<!-- Meta Data Grid -->
+<div class="grid grid-cols-2 gap-y-6 gap-x-4 mb-8">
+<div>
+<p class="font-label-caps text-label-caps text-text-muted mb-1">Alert Reference</p>
+<a class="font-mono-data text-mono-data text-secondary hover:underline flex items-center gap-1" href="#">
+                        ALT-992 <span class="material-symbols-outlined text-[14px]" data-icon="open_in_new">open_in_new</span>
+</a>
+</div>
+<div>
+<p class="font-label-caps text-label-caps text-text-muted mb-1">Recipient</p>
+<p class="font-body-sm text-text-main">John Doe (Direct)</p>
+</div>
+<div>
+<p class="font-label-caps text-label-caps text-text-muted mb-1">Channel</p>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px] text-[#0088cc]" data-icon="send">send</span>
+<span class="font-body-sm text-text-main">Telegram API</span>
+</div>
+</div>
+<div>
+<p class="font-label-caps text-label-caps text-text-muted mb-1">Error Code</p>
+<p class="font-mono-data text-mono-data text-danger-critical">403_FORBIDDEN</p>
+</div>
+</div>
+<!-- Message Preview -->
+<div>
+<p class="font-label-caps text-label-caps text-text-muted mb-2">Message Payload Preview</p>
+<div class="bg-surface-container-low border border-surface-border rounded-lg p-4 font-mono-data text-mono-data text-text-main whitespace-pre-wrap leading-relaxed shadow-inner">🚨 CRITICAL ALERT: ALT-992
+Sensor Node: SN-Z4-North
+Status: Temperature Exceeded Threshold (85°C)
+Action Required: Inspect cooling unit immediately.
+Reply ACK to acknowledge.</div>
+</div>
+<div class="mt-6">
+<p class="font-label-caps text-label-caps text-text-muted mb-2">System Diagnostics</p>
+<div class="bg-primary text-on-primary rounded p-3 font-mono-data text-[12px] whitespace-pre-wrap leading-tight shadow-inner">Attempt 1: Failed at 10:45:12 (Timeout)
+Attempt 2: Failed at 10:45:20 (Bot blocked by user)
+Max retries reached. Aborting sequence.</div>
+</div>
+</div>
+<!-- Drawer Footer / Actions -->
+<div class="p-6 border-t border-surface-border bg-surface-bright flex gap-3">
+<button class="flex-1 bg-secondary text-on-secondary py-2.5 rounded font-title-md text-body-sm shadow-sm hover:opacity-90 transition-opacity flex justify-center items-center gap-2" onclick="alert('Retrying dispatch...')">
+<span class="material-symbols-outlined text-[18px]" data-icon="refresh">refresh</span>
+                Force Retry Send
+            </button>
+<button class="px-4 border border-surface-border text-on-surface-variant py-2.5 rounded font-title-md text-body-sm hover:bg-surface-container-low transition-colors">
+                Escalate
+            </button>
+</div>
+</div>
+<script>
+        function toggleDrawer(open) {
+            const drawer = document.getElementById('details-drawer');
+            const overlay = document.getElementById('drawer-overlay');
+            
+            if (open) {
+                overlay.classList.remove('hidden');
+                // small delay to allow display block to render before opacity transition
+                setTimeout(() => {
+                    overlay.classList.remove('opacity-0');
+                    overlay.classList.add('opacity-100');
+                }, 10);
+                
+                drawer.classList.remove('drawer-closed');
+                drawer.classList.add('drawer-open');
+            } else {
+                overlay.classList.remove('opacity-100');
+                overlay.classList.add('opacity-0');
+                
+                drawer.classList.remove('drawer-open');
+                drawer.classList.add('drawer-closed');
+                
+                setTimeout(() => {
+                    overlay.classList.add('hidden');
+                }, 300); // match transition duration
+            }
+        }
+    </script>
+</body></html>

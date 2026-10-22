@@ -6,17 +6,21 @@ use App\Models\Area;
 use App\Models\AssetType;
 use App\Models\Building;
 use App\Models\FloorPlan;
+use App\Models\FloorPlanZone;
 use App\Models\MaintenanceTicket;
 use App\Models\NotificationRecipient;
 use App\Models\ScheduledReport;
 use App\Models\SensorNode;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\AssetAppearanceService;
+use App\Services\AssetPhotoRecognitionService;
 use App\Services\SensorHealthService;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -24,7 +28,32 @@ class OperationsManagement extends Component
 {
     use WithFileUploads;
 
+    #[Url(except: 'floor-plans')]
     public string $tab = 'floor-plans';
+
+    /** Set when one section is shown as its own page (e.g. Equipment kinds), without the Operations tabs. */
+    public bool $standalone = false;
+
+    /** Sections that have their own page, with the menu group they belong to. */
+    public const STANDALONE_PAGES = [
+        'asset-types' => ['title' => 'Equipment kinds', 'subtitle' => 'The kinds of equipment you keep and how each looks in 3D. Adding an item from a photo creates its kind for you.', 'group' => 'Places'],
+        'maintenance' => ['title' => 'Repairs', 'subtitle' => 'Sensor inspections and repair work, from reported to done.', 'group' => 'Response'],
+        'recipients' => ['title' => 'Notifications', 'subtitle' => 'Who gets Telegram alerts, and the messages that were sent.', 'item' => 'Notifications'],
+        'scheduled-reports' => ['title' => 'Scheduled reports', 'subtitle' => 'Reports that are created and sent automatically.', 'item' => 'Reports'],
+    ];
+
+    public function mount(?string $page = null): void
+    {
+        if ($page !== null && isset(self::STANDALONE_PAGES[$page])) {
+            $this->standalone = true;
+            $this->tab = $page;
+        }
+    }
+
+    public function updatingTab(string $value): void
+    {
+        abort_if($this->standalone, 403);
+    }
 
     public ?int $floorPlanId = null;
 
@@ -66,6 +95,16 @@ class OperationsManagement extends Component
 
     public string $assetTypeRisk = 'Low';
 
+    public string $assetTypeShape = '';
+
+    public string $assetTypeColor = '';
+
+    public $assetTypePhoto;
+
+    public ?string $assetTypePhotoPath = null;
+
+    public string $assetTypeRecognition = '';
+
     public ?int $planAreaId = null;
 
     public ?int $planBuildingId = null;
@@ -95,6 +134,8 @@ class OperationsManagement extends Component
     public string $recipientName = '';
 
     public string $recipientChatId = '';
+
+    public ?int $recipientUserId = null;
 
     public string $recipientMinimumSeverity = 'Warning';
 
@@ -172,7 +213,7 @@ class OperationsManagement extends Component
             'areaCode' => ['required', 'string', 'max:50', Rule::unique('areas', 'code')->ignore($this->areaId)],
             'areaName' => ['required', 'string', 'max:255'],
             'areaType' => ['required', 'in:Laboratory,Storage,Server Room,Workshop,Other'],
-            'areaFloor' => ['nullable', 'string', 'max:100'],
+            'areaFloor' => ['required', 'string', 'max:100'],
             'areaRoomCode' => [
                 'required',
                 'string',
@@ -182,7 +223,7 @@ class OperationsManagement extends Component
             'areaStatus' => ['required', 'in:Active,Restricted,Inactive'],
         ]);
         $building = Building::query()->findOrFail($data['buildingId']);
-        $attributes = ['building_id' => $building->id, 'code' => strtoupper($data['areaCode']), 'name' => $data['areaName'], 'area_type' => $data['areaType'], 'building' => $building->name, 'floor' => $data['areaFloor'] ?: null, 'room_code' => strtoupper($data['areaRoomCode']), 'status' => $data['areaStatus']];
+        $attributes = ['building_id' => $building->id, 'code' => strtoupper($data['areaCode']), 'name' => $data['areaName'], 'area_type' => $data['areaType'], 'building' => $building->name, 'floor' => trim($data['areaFloor']), 'room_code' => strtoupper($data['areaRoomCode']), 'status' => $data['areaStatus']];
         $editing = $this->areaId !== null;
         $before = $editing ? Area::query()->findOrFail($this->areaId)->only(array_keys($attributes)) : null;
         $area = $editing ? tap(Area::query()->findOrFail($this->areaId))->update($attributes) : Area::query()->create($attributes);
@@ -222,34 +263,78 @@ class OperationsManagement extends Component
         $this->successMessage = 'Empty room deleted.';
     }
 
-    public function saveAssetType(ActivityLogger $logger): void
+    public function saveAssetType(ActivityLogger $logger, AssetAppearanceService $appearances): void
     {
-        $data = $this->validate(['assetTypeName' => ['required', 'string', 'max:255', 'unique:asset_types,name,'.($this->assetTypeId ?? 'NULL')], 'assetTypeCategory' => ['required', 'in:Chemical,Laboratory Equipment,Electrical / IT,Safety Equipment,General'], 'assetTypeRisk' => ['required', 'in:Low,Medium,High,Critical']]);
+        $data = $this->validate([
+            'assetTypeName' => ['required', 'string', 'max:255', 'unique:asset_types,name,'.($this->assetTypeId ?? 'NULL')],
+            'assetTypeCategory' => ['required', 'in:Chemical,Laboratory Equipment,Electrical / IT,Safety Equipment,General'],
+            'assetTypeRisk' => ['required', 'in:Low,Medium,High,Critical'],
+            'assetTypeShape' => ['nullable', Rule::in(array_keys(AssetAppearanceService::SHAPES))],
+            'assetTypeColor' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'assetTypePhoto' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:5120'],
+        ]);
         $editing = $this->assetTypeId !== null;
         $attributes = ['name' => $data['assetTypeName'], 'category' => $data['assetTypeCategory'], 'default_risk_level' => $data['assetTypeRisk'], 'is_active' => true];
         $before = $editing ? AssetType::query()->findOrFail($this->assetTypeId)->only(array_keys($attributes)) : null;
         $type = $editing ? tap(AssetType::query()->findOrFail($this->assetTypeId))->update($attributes) : AssetType::query()->create($attributes);
-        $logger->record($editing ? 'asset_type.updated' : 'asset_type.created', $type, ['before' => $before, 'after' => $type->only(array_keys($attributes))]);
-        $this->reset('assetTypeId', 'assetTypeName');
-        $this->assetTypeCategory = 'Laboratory Equipment';
-        $this->assetTypeRisk = 'Low';
+        $photoPath = $this->assetTypePhoto ? $this->assetTypePhoto->store('asset-type-photos', 'public') : $this->assetTypePhotoPath;
+        $appearances->save($type, $this->assetTypeShape ?: null, $this->assetTypeColor ?: null, $photoPath, auth()->id());
+        $appearance = $appearances->forType($type);
+        $logger->record($editing ? 'asset_type.updated' : 'asset_type.created', $type, ['before' => $before, 'after' => $type->only(array_keys($attributes)) + ['appearance' => ['shape' => $appearance['shape'], 'color' => $appearance['color'], 'custom' => $appearance['custom']]]]);
+        $this->resetAssetTypeForm();
         $this->successMessage = $editing ? 'Asset type updated.' : 'Asset type created.';
     }
 
-    public function editAssetType(int $id): void
+    public function editAssetType(int $id, AssetAppearanceService $appearances): void
     {
         $type = AssetType::query()->findOrFail($id);
+        $this->resetAssetTypeForm();
         $this->assetTypeId = $type->id;
         $this->assetTypeName = $type->name;
         $this->assetTypeCategory = $type->category;
         $this->assetTypeRisk = $type->default_risk_level;
+        $appearance = $appearances->forType($type);
+        $this->assetTypeShape = $appearance['custom'] ? $appearance['shape'] : '';
+        $this->assetTypeColor = $appearance['custom'] ? $appearance['color'] : '';
+        $this->assetTypePhotoPath = $appearance['photoPath'];
     }
 
-    public function deleteAssetType(int $id, ActivityLogger $logger): void
+    public function cancelAssetTypeEdit(): void
+    {
+        $this->resetAssetTypeForm();
+    }
+
+    /** A new photo is recognised straight away so the shape and colour are filled in before the type is saved. */
+    public function updatedAssetTypePhoto(): void
+    {
+        $this->assetTypeRecognition = '';
+        $this->validateOnly('assetTypePhoto', ['assetTypePhoto' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:5120']]);
+        if (! $this->assetTypePhoto) {
+            return;
+        }
+        $result = app(AssetPhotoRecognitionService::class)->recognize($this->assetTypePhoto->getRealPath(), (string) $this->assetTypePhoto->getMimeType());
+        if (isset($result['error'])) {
+            $this->addError('assetTypePhoto', $result['error']);
+
+            return;
+        }
+        $this->assetTypeShape = $result['shape'];
+        $this->assetTypeColor = $result['color'];
+        $this->assetTypeRecognition = "Recognised as {$result['object']}: ".AssetAppearanceService::SHAPES[$result['shape']].'.';
+    }
+
+    public function updatedAssetTypeShape(): void
+    {
+        $this->assetTypeColor = AssetAppearanceService::SHAPE_COLORS[$this->assetTypeShape] ?? '';
+        $this->assetTypeRecognition = '';
+    }
+
+    public function deleteAssetType(int $id, ActivityLogger $logger, AssetAppearanceService $appearances): void
     {
         $type = AssetType::query()->withCount('assets')->findOrFail($id);
         abort_if($type->assets_count > 0, 409, 'This type is assigned to assets and cannot be deleted.');
         $logger->record('asset_type.deleted', $type, ['name' => $type->name]);
+        $appearances->forget($type, auth()->id());
         $type->delete();
     }
 
@@ -268,30 +353,34 @@ class OperationsManagement extends Component
         $before = $plan?->only(['building_id', 'name', 'floor_label', 'location', 'image_path', 'scan_source', 'status']);
         $oldImagePath = $plan?->image_path;
         $path = $this->planImage->store('floor-plans', 'public');
-        $attributes = ['building_id' => $building->id, 'area_id' => null, 'name' => $building->name.' '.$data['planFloorLabel'].' Floor Plan', 'floor_label' => $data['planFloorLabel'], 'location' => $building->name, 'image_path' => $path, 'scan_source' => 'manual', 'status' => 'Ready', 'created_by' => auth()->id()];
+        $attributes = ['building_id' => $building->id, 'area_id' => null, 'name' => $building->name.' '.$data['planFloorLabel'].' Floor Plan', 'floor_label' => $data['planFloorLabel'], 'location' => $building->name, 'image_path' => $path, 'scan_source' => 'manual', 'status' => FloorPlan::STATUS_DRAFT, 'created_by' => auth()->id()];
         $plan = $plan ? tap($plan)->update($attributes) : FloorPlan::query()->create($attributes);
         if ($oldImagePath) {
             Storage::disk('public')->delete($oldImagePath);
         }
         $logger->record('floor_plan.image_uploaded', $plan, ['building_id' => $building->id, 'before' => $before, 'after' => $plan->only(array_keys($attributes))]);
         $this->reset('planBuildingId', 'planFloorLabel', 'planImage', 'planReplacementConfirmed');
-        $this->successMessage = 'Floor plan uploaded. Open the twin to map zones and equipment.';
+        $this->successMessage = ($before['status'] ?? null) === FloorPlan::STATUS_PUBLISHED
+            ? 'Floor plan replaced and moved back to Draft. Check the markers, then publish it again.'
+            : 'Floor plan uploaded as a draft. Map the rooms, then publish it.';
     }
 
     public function setFloorPlanStatus(int $id, string $status, ActivityLogger $logger): void
     {
-        abort_unless(in_array($status, ['Draft', 'Ready', 'Published'], true), 422);
+        abort_unless(in_array($status, [FloorPlan::STATUS_DRAFT, FloorPlan::STATUS_PUBLISHED], true), 422);
         $plan = FloorPlan::query()->withCount('zones')->findOrFail($id);
-        if ($status !== 'Draft' && ! $plan->image_path) {
-            throw ValidationException::withMessages(['floorPlanStatus' => 'Upload a floor plan image before marking it ready.']);
+        if ($status === FloorPlan::STATUS_PUBLISHED && ! $plan->image_path) {
+            throw ValidationException::withMessages(['floorPlanStatus' => 'Upload a floor plan image before publishing it.']);
         }
-        if ($status === 'Published' && $plan->zones_count < 1) {
+        if ($status === FloorPlan::STATUS_PUBLISHED && $plan->zones_count < 1) {
             throw ValidationException::withMessages(['floorPlanStatus' => 'Add at least one zone before publishing the twin.']);
         }
         $before = $plan->status;
         $plan->update(['status' => $status]);
         $logger->record('floor_plan.status_changed', $plan, ['area_id' => $plan->area_id, 'before' => ['status' => $before], 'after' => ['status' => $status]]);
-        $this->successMessage = "Floor plan marked {$status}.";
+        $this->successMessage = $status === FloorPlan::STATUS_PUBLISHED
+            ? "{$plan->name} published. Viewers can now open its rooms."
+            : "{$plan->name} moved back to Draft. Only managers can see it.";
     }
 
     public function saveFloorPlan(ActivityLogger $logger): void
@@ -351,8 +440,8 @@ class OperationsManagement extends Component
 
     public function saveRecipient(ActivityLogger $logger): void
     {
-        $data = $this->validate(['recipientName' => ['required', 'string', 'max:255'], 'recipientChatId' => ['required', 'string', 'max:100', 'unique:notification_recipients,telegram_chat_id,'.($this->recipientId ?? 'NULL')], 'recipientMinimumSeverity' => ['required', 'in:Low,Warning,High,Critical'], 'recipientEscalationsOnly' => ['boolean'], 'recipientActive' => ['boolean']]);
-        $attributes = ['display_name' => $data['recipientName'], 'telegram_chat_id' => $data['recipientChatId'], 'minimum_severity' => $data['recipientMinimumSeverity'], 'receive_escalations_only' => $data['recipientEscalationsOnly'], 'is_active' => $data['recipientActive']];
+        $data = $this->validate(['recipientName' => ['required', 'string', 'max:255'], 'recipientChatId' => ['required', 'string', 'max:100', 'unique:notification_recipients,telegram_chat_id,'.($this->recipientId ?? 'NULL')], 'recipientUserId' => ['nullable', 'integer', 'exists:users,id'], 'recipientMinimumSeverity' => ['required', 'in:Low,Warning,High,Critical'], 'recipientEscalationsOnly' => ['boolean'], 'recipientActive' => ['boolean']]);
+        $attributes = ['display_name' => $data['recipientName'], 'telegram_chat_id' => $data['recipientChatId'], 'user_id' => $data['recipientUserId'], 'minimum_severity' => $data['recipientMinimumSeverity'], 'receive_escalations_only' => $data['recipientEscalationsOnly'], 'is_active' => $data['recipientActive']];
         $editing = $this->recipientId !== null;
         $recipient = $editing ? tap(NotificationRecipient::findOrFail($this->recipientId))->update($attributes) : NotificationRecipient::create($attributes);
         $logger->record($editing ? 'notification_recipient.updated' : 'notification_recipient.created', $recipient, ['minimum_severity' => $recipient->minimum_severity]);
@@ -365,6 +454,7 @@ class OperationsManagement extends Component
         $this->recipientId = $recipient->id;
         $this->recipientName = $recipient->display_name;
         $this->recipientChatId = $recipient->telegram_chat_id;
+        $this->recipientUserId = $recipient->user_id;
         $this->recipientMinimumSeverity = $recipient->minimum_severity;
         $this->recipientEscalationsOnly = $recipient->receive_escalations_only;
         $this->recipientActive = $recipient->is_active;
@@ -409,22 +499,45 @@ class OperationsManagement extends Component
     public function render(): View
     {
         $sensorHealth = app(SensorHealthService::class);
+        $appearances = app(AssetAppearanceService::class);
+        $assetTypes = AssetType::query()->orderBy('name')->get();
         $areas = Area::query()->with(['floorPlans' => fn ($query) => $query->latest(), 'sensorNodes'])->withCount(['assets', 'sensorNodes'])->orderBy('name')->get();
         $areas->each(fn (Area $area) => $area->sensorNodes->each(
             fn (SensorNode $node) => $node->setAttribute('computed_health_status', $sensorHealth->status($node))
         ));
 
         return view('livewire.admin.operations-management', [
+            'standalonePages' => self::STANDALONE_PAGES,
             'buildings' => Building::query()->withCount(['rooms', 'floorPlans'])->orderBy('name')->get(),
             'areas' => $areas,
-            'assetTypes' => AssetType::query()->orderBy('name')->get(),
+            // Most rooms are mapped on their building's floor plan, so ask the shared resolver instead of the room's own plans.
+            'floorLabels' => FloorPlan::query()->whereNotNull('floor_label')->pluck('floor_label')->merge($areas->pluck('floor'))->filter()->unique()->sort()->values(),
+            'twinAreaIds' => $areas->filter(fn (Area $area) => FloorPlan::resolveForArea($area) !== null)->pluck('id'),
+            'assetTypes' => $assetTypes,
+            'assetShapes' => AssetAppearanceService::SHAPES,
+            'assetTypeAppearances' => $assetTypes->mapWithKeys(fn (AssetType $type): array => [$type->id => $appearances->forType($type)]),
+            'assetTypePreview' => $this->assetTypeShape !== ''
+                ? ['shape' => $this->assetTypeShape, 'color' => $this->assetTypeColor ?: AssetAppearanceService::SHAPE_COLORS[$this->assetTypeShape] ?? '#8F9AA0']
+                : $appearances->defaultFor($this->assetTypeCategory),
             'floorPlans' => FloorPlan::withCount('zones')->latest()->get(),
+            'buildingPlans' => FloorPlan::query()->with('building')->whereNull('area_id')->whereNotNull('building_id')
+                ->withCount(['zones as mapped_rooms_count' => fn ($query) => $query->where('geometry_role', FloorPlanZone::ROLE_ROOM_BOUNDARY)])
+                ->orderBy('building_id')->orderBy('floor_label')->get(),
             'tickets' => MaintenanceTicket::with(['sensorNode', 'assignee'])->latest()->get(),
-            'recipients' => NotificationRecipient::orderBy('display_name')->get(),
+            'recipients' => NotificationRecipient::with('user:id,full_name')->orderBy('display_name')->get(),
+            'recipientStaff' => User::query()->dutyEligible()->orderBy('full_name')->get(['id', 'full_name']),
             'scheduledReports' => ScheduledReport::with(['sensorNode', 'runs' => fn ($query) => $query->latest()->limit(1)])->latest()->get(),
             'nodes' => SensorNode::orderBy('node_code')->get(),
             'personnel' => User::where('user_status', 'Active')->orderBy('full_name')->get(),
         ]);
+    }
+
+    private function resetAssetTypeForm(): void
+    {
+        $this->reset('assetTypeId', 'assetTypeName', 'assetTypeShape', 'assetTypeColor', 'assetTypePhoto', 'assetTypePhotoPath', 'assetTypeRecognition');
+        $this->assetTypeCategory = 'Laboratory Equipment';
+        $this->assetTypeRisk = 'Low';
+        $this->resetValidation(['assetTypePhoto', 'assetTypeShape', 'assetTypeColor']);
     }
 
     private function resetTicket(): void
@@ -436,7 +549,7 @@ class OperationsManagement extends Component
 
     private function resetRecipient(): void
     {
-        $this->reset('recipientId', 'recipientName', 'recipientChatId');
+        $this->reset('recipientId', 'recipientName', 'recipientChatId', 'recipientUserId');
         $this->recipientMinimumSeverity = 'Warning';
         $this->recipientEscalationsOnly = false;
         $this->recipientActive = true;

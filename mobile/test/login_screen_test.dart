@@ -18,7 +18,7 @@ void main() {
       MaterialApp(home: LoginScreen(authService: _FailingAuthService())),
     );
 
-    await tester.tap(find.text('Log in'));
+    await tester.tap(find.text('Log In'));
     await tester.pumpAndSettle();
 
     expect(find.text('Invalid credentials.'), findsOneWidget);

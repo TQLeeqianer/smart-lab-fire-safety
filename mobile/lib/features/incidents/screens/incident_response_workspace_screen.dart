@@ -277,11 +277,7 @@ class _WorkspaceEmpty extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
-            Icons.task_alt_outlined,
-            size: 48,
-            color: AppColors.success,
-          ),
+          Icon(Icons.task_alt_outlined, size: 48, color: AppColors.success),
           const SizedBox(height: 16),
           Text(
             'No active incident',
@@ -308,11 +304,7 @@ class _WorkspaceFailure extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
-            Icons.cloud_off_outlined,
-            size: 48,
-            color: AppColors.danger,
-          ),
+          Icon(Icons.cloud_off_outlined, size: 48, color: AppColors.danger),
           const SizedBox(height: 16),
           Text(
             message,

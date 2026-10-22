@@ -22,7 +22,7 @@ abstract class MonitoringService {
 
 class LaravelMonitoringService implements MonitoringService {
   LaravelMonitoringService({Dio? dio, FlutterSecureStorage? storage})
-    : _dio = dio ?? Dio(BaseOptions(baseUrl: ApiConfig.baseUrl)),
+    : _dio = dio ?? ApiConfig.createClient(),
       _storage = storage ?? const FlutterSecureStorage();
   final Dio _dio;
   final FlutterSecureStorage _storage;

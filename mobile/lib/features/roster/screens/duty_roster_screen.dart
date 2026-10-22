@@ -1,17 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/status_badge.dart';
-import '../../../mock/mock_data.dart';
-import '../../auth/models/app_user.dart';
 import '../models/duty_roster.dart';
 import '../services/duty_roster_service.dart';
 
 class DutyRosterScreen extends StatefulWidget {
-  const DutyRosterScreen({super.key, this.rosterService});
+  const DutyRosterScreen({
+    super.key,
+    this.rosterService,
+    this.onCall,
+    this.now,
+  });
 
   final DutyRosterService? rosterService;
+  final Future<void> Function(String phoneNumber)? onCall;
+  final DateTime Function()? now;
 
   @override
   State<DutyRosterScreen> createState() => _DutyRosterScreenState();
@@ -20,11 +26,26 @@ class DutyRosterScreen extends StatefulWidget {
 class _DutyRosterScreenState extends State<DutyRosterScreen> {
   late List<DutyRoster> _rosters;
   late final DutyRosterService _rosterService;
+  String? _loadError;
+  _RosterFilter _selectedFilter = _RosterFilter.today;
+
+  List<DutyRoster> get _filteredRosters {
+    final today = DateUtils.dateOnly(widget.now?.call() ?? DateTime.now());
+    return switch (_selectedFilter) {
+      _RosterFilter.all => _rosters,
+      _RosterFilter.today =>
+        _rosters
+            .where((roster) => DateUtils.isSameDay(roster.shiftDate, today))
+            .toList(),
+      _RosterFilter.upcoming =>
+        _rosters.where((roster) => roster.shiftDate.isAfter(today)).toList(),
+    };
+  }
 
   @override
   void initState() {
     super.initState();
-    _rosters = List.of(mockDutyRosters);
+    _rosters = const [];
     _rosterService = widget.rosterService ?? LaravelDutyRosterService();
     _loadRosters();
   }
@@ -33,32 +54,17 @@ class _DutyRosterScreenState extends State<DutyRosterScreen> {
     try {
       final rosters = await _rosterService.fetchRosters();
       if (mounted) setState(() => _rosters = rosters);
-    } on DutyRosterException {
-      // Mock data remains visible while the API is unavailable.
+    } on DutyRosterException catch (error) {
+      if (mounted) setState(() => _loadError = error.message);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('SafeLab Monitor'),
-        actions: [
-          IconButton(
-            tooltip: 'Assign shift',
-            icon: const Icon(Icons.add_circle_outline),
-            onPressed: _openForm,
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        tooltip: 'Assign shift',
-        onPressed: _openForm,
-        icon: const Icon(Icons.add),
-        label: const Text('Assign shift'),
-      ),
+      appBar: AppBar(title: const Text('SafeLab Monitor')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 96),
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 104),
         children: [
           Text(
             'Duty Roster',
@@ -66,53 +72,86 @@ class _DutyRosterScreenState extends State<DutyRosterScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Upcoming shifts and assigned emergency personnel.',
+            'Today, ${DateFormat('d MMM').format(widget.now?.call() ?? DateTime.now())} - Safety Operations',
             style: Theme.of(
               context,
             ).textTheme.bodyLarge?.copyWith(color: AppColors.textMuted),
           ),
-          const SizedBox(height: 20),
-          ..._rosters.map(
-            (roster) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _RosterCard(roster: roster),
-            ),
+          const SizedBox(height: 24),
+          _RosterFilters(
+            selected: _selectedFilter,
+            onSelected: (filter) => setState(() => _selectedFilter = filter),
           ),
+          const SizedBox(height: 32),
+          if (_loadError != null) ...[
+            Text(_loadError!, style: TextStyle(color: AppColors.danger)),
+            const SizedBox(height: 12),
+          ],
+          if (_filteredRosters.isEmpty && _loadError == null)
+            const _EmptyRoster()
+          else
+            ..._filteredRosters.map(
+              (roster) => Padding(
+                padding: const EdgeInsets.only(bottom: 18),
+                child: _RosterCard(roster: roster, onCall: _callPersonnel),
+              ),
+            ),
         ],
       ),
     );
   }
 
-  void _openForm() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ShiftFormScreen(
-          rosterService: _rosterService,
-          onSave: (roster) => setState(() => _rosters.add(roster)),
+  Future<void> _callPersonnel(String phoneNumber) async {
+    if (widget.onCall != null) {
+      await widget.onCall!(phoneNumber);
+      return;
+    }
+    final opened = await launchUrl(Uri(scheme: 'tel', path: phoneNumber));
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No calling app is available on this device.'),
         ),
-      ),
-    );
+      );
+    }
   }
 }
 
 class _RosterCard extends StatelessWidget {
-  const _RosterCard({required this.roster});
+  const _RosterCard({required this.roster, required this.onCall});
   final DutyRoster roster;
+  final Future<void> Function(String phoneNumber) onCall;
 
   @override
   Widget build(BuildContext context) => Card(
     child: Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.schedule, color: AppColors.primary),
-              const SizedBox(width: 10),
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Center(
+                  child: Text(
+                    roster.startTime,
+                    style: TextStyle(
+                      color: AppColors.onPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
               Expanded(
                 child: Text(
-                  DateFormat('EEE, d MMM yyyy').format(roster.shiftDate),
+                  _shiftName(roster.startTime),
                   style: Theme.of(
                     context,
                   ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
@@ -126,159 +165,67 @@ class _RosterCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          Text(
+            DateFormat('EEE, d MMM yyyy').format(roster.shiftDate),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyLarge?.copyWith(color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 4),
           Text(
             '${roster.startTime} - ${roster.endTime}',
-            style: Theme.of(context).textTheme.headlineSmall,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              const Icon(Icons.person_outline, size: 20),
-              const SizedBox(width: 8),
-              Text(roster.fullName),
-            ],
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class ShiftFormScreen extends StatefulWidget {
-  const ShiftFormScreen({
-    super.key,
-    required this.onSave,
-    required this.rosterService,
-  });
-
-  final ValueChanged<DutyRoster> onSave;
-  final DutyRosterService rosterService;
-
-  @override
-  State<ShiftFormScreen> createState() => _ShiftFormScreenState();
-}
-
-class _ShiftFormScreenState extends State<ShiftFormScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _dateController = TextEditingController(text: '2026-07-22');
-  final _startController = TextEditingController(text: '08:00');
-  final _endController = TextEditingController(text: '16:00');
-  late List<AppUser> _personnel;
-  late int _userId;
-
-  @override
-  void initState() {
-    super.initState();
-    _personnel = List.of(mockUsers);
-    _userId = _personnel.last.id;
-    _loadPersonnel();
-  }
-
-  Future<void> _loadPersonnel() async {
-    try {
-      final personnel = await widget.rosterService.fetchPersonnel();
-      if (!mounted || personnel.isEmpty) return;
-      setState(() {
-        _personnel = personnel;
-        _userId = personnel.first.id;
-      });
-    } on DutyRosterException {
-      // Mock personnel remains available while the API is unavailable.
-    }
-  }
-
-  @override
-  void dispose() {
-    _dateController.dispose();
-    _startController.dispose();
-    _endController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Assign Shift')),
-    body: Form(
-      key: _formKey,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Shift details',
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: 20),
-                  TextFormField(
-                    controller: _dateController,
-                    decoration: const InputDecoration(
-                      labelText: 'Shift date (YYYY-MM-DD)',
-                    ),
-                    validator: (value) => DateTime.tryParse(value ?? '') == null
-                        ? 'Shift date is required'
-                        : null,
-                  ),
-                  const SizedBox(height: 16),
-                  DropdownButtonFormField<int>(
-                    initialValue: _userId,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Assigned personnel',
-                    ),
-                    items: [
-                      for (final user in _personnel)
-                        DropdownMenuItem(
-                          value: user.id,
-                          child: Text(
-                            user.fullName,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceLow,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: AppColors.secondarySoft,
+                  child: Icon(Icons.person_outline, color: AppColors.primary),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        roster.fullName,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      Text(
+                        [
+                              if (roster.jobTitle.isNotEmpty) roster.jobTitle,
+                              if (roster.department.isNotEmpty)
+                                roster.department,
+                            ].join(' · ').isEmpty
+                            ? 'Assigned duty personnel'
+                            : [
+                                if (roster.jobTitle.isNotEmpty) roster.jobTitle,
+                                if (roster.department.isNotEmpty)
+                                  roster.department,
+                              ].join(' · '),
+                      ),
                     ],
-                    onChanged: (value) => setState(() => _userId = value!),
                   ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    key: const Key('shift-start'),
-                    controller: _startController,
-                    decoration: const InputDecoration(
-                      labelText: 'Start time (HH:MM)',
-                    ),
-                    validator: _validTime,
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    key: const Key('shift-end'),
-                    controller: _endController,
-                    decoration: const InputDecoration(
-                      labelText: 'End time (HH:MM)',
-                    ),
-                    validator: (value) {
-                      final formatError = _validTime(value);
-                      if (formatError != null) return formatError;
-                      return (value ?? '').compareTo(_startController.text) <= 0
-                          ? 'End time must be later than start time'
-                          : null;
-                    },
-                  ),
-                  const SizedBox(height: 24),
-                  SizedBox(
-                    height: 56,
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: _save,
-                      icon: const Icon(Icons.save_outlined),
-                      label: const Text('Save shift'),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+                IconButton(
+                  tooltip: 'Call ${roster.fullName}',
+                  onPressed: roster.phoneNumber.isEmpty
+                      ? null
+                      : () => onCall(roster.phoneNumber),
+                  icon: const Icon(Icons.phone_outlined),
+                  color: AppColors.primary,
+                ),
+              ],
             ),
           ),
         ],
@@ -286,34 +233,44 @@ class _ShiftFormScreenState extends State<ShiftFormScreen> {
     ),
   );
 
-  String? _validTime(String? value) =>
-      RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(value ?? '')
-      ? null
-      : 'Use HH:MM time';
-
-  Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
-    final user = _personnel.firstWhere((item) => item.id == _userId);
-    try {
-      final roster = await widget.rosterService.createRoster(
-        DutyRoster(
-          id: DateTime.now().millisecondsSinceEpoch,
-          userId: user.id,
-          fullName: user.fullName,
-          shiftDate: DateTime.parse(_dateController.text),
-          startTime: _startController.text,
-          endTime: _endController.text,
-          rosterStatus: 'Active',
-        ),
-      );
-      if (!mounted) return;
-      widget.onSave(roster);
-      Navigator.of(context).pop();
-    } on DutyRosterException catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.message)));
-    }
+  String _shiftName(String startTime) {
+    final hour = int.tryParse(startTime.split(':').first) ?? 0;
+    if (hour < 12) return 'Morning Patrol';
+    if (hour < 20) return 'Evening Watch';
+    return 'Night Shift';
   }
+}
+
+enum _RosterFilter { all, today, upcoming }
+
+class _RosterFilters extends StatelessWidget {
+  const _RosterFilters({required this.selected, required this.onSelected});
+
+  final _RosterFilter selected;
+  final ValueChanged<_RosterFilter> onSelected;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: SegmentedButton<_RosterFilter>(
+      showSelectedIcon: false,
+      segments: const [
+        ButtonSegment(value: _RosterFilter.all, label: Text('All Shifts')),
+        ButtonSegment(value: _RosterFilter.today, label: Text('Today')),
+        ButtonSegment(value: _RosterFilter.upcoming, label: Text('Upcoming')),
+      ],
+      selected: {selected},
+      onSelectionChanged: (value) => onSelected(value.first),
+    ),
+  );
+}
+
+class _EmptyRoster extends StatelessWidget {
+  const _EmptyRoster();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(vertical: 56),
+    child: Center(child: Text('No shifts are scheduled yet.')),
+  );
 }

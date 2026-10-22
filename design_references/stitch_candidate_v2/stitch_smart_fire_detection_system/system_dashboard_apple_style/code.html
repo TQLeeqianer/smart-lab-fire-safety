@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>SafeLab Sentinel - Dashboard</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-primary-container": "#fefcff",
+                        "surface-container-low": "#f4f3f8",
+                        "surface-container-lowest": "#ffffff",
+                        "primary": "#0058bc",
+                        "on-primary-fixed-variant": "#004493",
+                        "on-surface-variant": "#414755",
+                        "surface-bright": "#faf9fe",
+                        "error": "#ba1a1a",
+                        "secondary-container": "#6664e4",
+                        "primary-fixed": "#d8e2ff",
+                        "surface-container-highest": "#e3e2e7",
+                        "inverse-primary": "#adc6ff",
+                        "on-tertiary-fixed": "#40000c",
+                        "inverse-surface": "#2f3034",
+                        "on-tertiary": "#ffffff",
+                        "surface-container-high": "#e9e7ed",
+                        "on-surface": "#1a1b1f",
+                        "secondary-fixed": "#e2dfff",
+                        "on-error-container": "#93000a",
+                        "on-primary": "#ffffff",
+                        "surface": "#faf9fe",
+                        "on-secondary": "#ffffff",
+                        "surface-variant": "#e3e2e7",
+                        "background": "#faf9fe",
+                        "on-secondary-container": "#fffbff",
+                        "tertiary-fixed-dim": "#ffb3b5",
+                        "primary-container": "#0070eb",
+                        "primary-fixed-dim": "#adc6ff",
+                        "on-background": "#1a1b1f",
+                        "tertiary-fixed": "#ffdada",
+                        "inverse-on-surface": "#f1f0f5",
+                        "tertiary-container": "#e51245",
+                        "on-tertiary-fixed-variant": "#920027",
+                        "surface-tint": "#005bc1",
+                        "secondary-fixed-dim": "#c2c1ff",
+                        "on-error": "#ffffff",
+                        "secondary": "#4c4aca",
+                        "outline-variant": "#c1c6d7",
+                        "on-secondary-fixed-variant": "#3631b4",
+                        "on-primary-fixed": "#001a41",
+                        "surface-container": "#eeedf3",
+                        "on-tertiary-container": "#fffbff",
+                        "tertiary": "#ba0034",
+                        "outline": "#717786",
+                        "error-container": "#ffdad6",
+                        "on-secondary-fixed": "#0c006a",
+                        "surface-dim": "#dad9df"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "margin-mobile": "20px",
+                        "unit": "8px",
+                        "container-max-width": "1200px",
+                        "section-gap": "80px",
+                        "margin-desktop": "64px",
+                        "gutter": "24px"
+                    },
+                    "fontFamily": {
+                        "headline-lg": ["Inter"],
+                        "label-md": ["Inter"],
+                        "body-md": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "display-lg-mobile": ["Inter"],
+                        "label-sm": ["Inter"]
+                    },
+                    "fontSize": {
+                        "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+                        "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+                        "body-md": ["15px", { "lineHeight": "21px", "letterSpacing": "-0.005em", "fontWeight": "400" }],
+                        "headline-md": ["24px", { "lineHeight": "30px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "body-lg": ["17px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "400" }],
+                        "display-lg": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.022em", "fontWeight": "700" }],
+                        "display-lg-mobile": ["34px", { "lineHeight": "41px", "letterSpacing": "-0.011em", "fontWeight": "700" }],
+                        "label-sm": ["11px", { "lineHeight": "13px", "letterSpacing": "0.03em", "fontWeight": "600" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #faf9fe;
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .ambient-shadow {
+            box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.05);
+        }
+        .pulse-ring {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: .5; transform: scale(1.05); }
+        }
+    </style>
+</head>
+<body class="bg-background text-on-surface h-screen overflow-hidden flex font-body-md">
+<!-- SideNavBar -->
+<nav class="hidden md:flex flex-col p-6 gap-2 bg-white/70 backdrop-blur-3xl fixed left-0 top-0 h-full w-[280px] border-r border-white/20 z-50 shadow-none">
+<div class="flex items-center gap-4 mb-8 px-4">
+<img alt="SafeLab Sentinel Logo" class="h-10 w-10 object-contain" src="https://lh3.googleusercontent.com/aida-public/AB6AXuA8IQX-kzRfI8TcL-FrxE66fvCdU4xmNmyy_uziGC8g3QS19oh4TBs0wy5T4gkiivjfVyWhMLEBqxnCJgVWdWxBV5QWBfIL-sE0lka61VB2Q8TAwrlcu_mLhMKsZBmfJ8ou8AVbtownIxsMVrPo5J8BuvFFhed16RvfmZVpSTDcfiSZahqSQieLeqJM0YLnAvb65042Z0JRgY6E07GOHLfQPhblyl27_LWqNP_l0qUnHnZPxtkJWisYsw"/>
+<div>
+<h1 class="font-headline-md text-headline-md font-bold text-on-surface">SafeLab Sentinel</h1>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Safety Operations Portal</p>
+</div>
+</div>
+<div class="flex flex-col gap-1 w-full">
+<a class="flex items-center gap-3 px-4 py-3 bg-secondary-fixed-dim/30 text-on-secondary-fixed-variant rounded-xl font-semibold scale-98 active:scale-95 transition-transform" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">dashboard</span>
+<span>Dashboard</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-high/50 rounded-xl transition-all duration-200" href="#">
+<span class="material-symbols-outlined">notifications_active</span>
+<span>Alerts</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-high/50 rounded-xl transition-all duration-200" href="#">
+<span class="material-symbols-outlined">sensors</span>
+<span>Sensor Nodes</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-high/50 rounded-xl transition-all duration-200" href="#">
+<span class="material-symbols-outlined">inventory_2</span>
+<span>Assets</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-high/50 rounded-xl transition-all duration-200" href="#">
+<span class="material-symbols-outlined">assignment_ind</span>
+<span>Duty Roster</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-high/50 rounded-xl transition-all duration-200" href="#">
+<span class="material-symbols-outlined">group</span>
+<span>Users &amp; Roles</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-high/50 rounded-xl transition-all duration-200" href="#">
+<span class="material-symbols-outlined">history_edu</span>
+<span>Logs</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-high/50 rounded-xl transition-all duration-200" href="#">
+<span class="material-symbols-outlined">assessment</span>
+<span>Reports</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-high/50 rounded-xl transition-all duration-200 mt-auto" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span>Settings</span>
+</a>
+</div>
+</nav>
+<!-- TopNavBar -->
+<header class="fixed top-0 right-0 left-0 md:left-[280px] h-16 bg-surface/60 backdrop-blur-xl border-b border-white/10 shadow-sm flex justify-between items-center px-8 w-full z-40">
+<div class="flex-1 max-w-md">
+<div class="relative flex items-center">
+<span class="material-symbols-outlined absolute left-3 text-on-surface-variant">search</span>
+<input class="w-full bg-surface-container-low border-none rounded-full py-2 pl-10 pr-4 text-label-md focus:ring-2 focus:ring-primary transition-all text-on-surface" placeholder="Search system..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-6">
+<button class="text-on-surface-variant hover:text-primary transition-colors opacity-80 hover:opacity-100">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<button class="text-on-surface-variant hover:text-primary transition-colors opacity-80 hover:opacity-100">
+<span class="material-symbols-outlined">account_circle</span>
+</button>
+</div>
+</header>
+<!-- Main Content -->
+<main class="flex-1 md:ml-[280px] mt-16 p-8 overflow-y-auto w-full max-w-[1400px] mx-auto">
+<div class="mb-8 flex justify-between items-end">
+<div>
+<h2 class="font-display-lg-mobile md:font-display-lg text-display-lg-mobile md:text-display-lg font-bold text-on-surface mb-2">System Dashboard</h2>
+<p class="font-body-lg text-body-lg text-on-surface-variant">Overview of operations and facility status.</p>
+</div>
+<button class="bg-primary text-on-primary px-6 py-3 rounded-full font-label-md text-label-md shadow-sm hover:bg-primary/90 transition-all shadow-[0_4px_12px_rgba(0,88,188,0.2)]">
+                Generate Report
+            </button>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-12 gap-8">
+<!-- Global Integrity & KPIs -->
+<div class="col-span-1 md:col-span-8 flex flex-col gap-8">
+<!-- Status Banner -->
+<div class="bg-surface-container-lowest rounded-[24px] p-8 flex items-center justify-between ambient-shadow border border-white/50">
+<div class="flex items-center gap-6">
+<div class="relative w-16 h-16 flex items-center justify-center rounded-full bg-primary/10">
+<div class="absolute inset-0 rounded-full border-4 border-primary/20 pulse-ring"></div>
+<span class="material-symbols-outlined text-primary text-3xl" style="font-variation-settings: 'FILL' 1;">security</span>
+</div>
+<div>
+<h3 class="font-headline-lg text-headline-lg text-on-surface">Global System Integrity</h3>
+<p class="text-primary font-medium mt-1">Status: Secure / Normal</p>
+</div>
+</div>
+<div class="text-right">
+<p class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider mb-1">Last Checked</p>
+<p class="font-body-md text-body-md font-medium">Just now</p>
+</div>
+</div>
+<!-- KPIs -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+<div class="bg-surface-container-lowest rounded-2xl p-6 ambient-shadow border border-white/50 flex flex-col">
+<div class="flex justify-between items-start mb-4">
+<span class="material-symbols-outlined text-error bg-error/10 p-2 rounded-lg">error</span>
+<span class="bg-error/10 text-error px-2 py-1 rounded-full text-label-sm font-semibold">+2</span>
+</div>
+<h4 class="font-body-md text-body-md text-on-surface-variant mb-1">Open Alerts</h4>
+<p class="font-headline-lg text-headline-lg text-on-surface">14</p>
+</div>
+<div class="bg-surface-container-lowest rounded-2xl p-6 ambient-shadow border border-white/50 flex flex-col">
+<div class="flex justify-between items-start mb-4">
+<span class="material-symbols-outlined text-primary bg-primary/10 p-2 rounded-lg">sensors</span>
+<span class="bg-emerald-500/10 text-emerald-600 px-2 py-1 rounded-full text-label-sm font-semibold">99.8% Online</span>
+</div>
+<h4 class="font-body-md text-body-md text-on-surface-variant mb-1">Active Sensors</h4>
+<p class="font-headline-lg text-headline-lg text-on-surface">1,248</p>
+</div>
+<div class="bg-surface-container-lowest rounded-2xl p-6 ambient-shadow border border-white/50 flex flex-col">
+<div class="flex justify-between items-start mb-4">
+<span class="material-symbols-outlined text-secondary bg-secondary/10 p-2 rounded-lg">badge</span>
+<span class="bg-surface-variant text-on-surface-variant px-2 py-1 rounded-full text-label-sm font-semibold">Shift A</span>
+</div>
+<h4 class="font-body-md text-body-md text-on-surface-variant mb-1">Personnel on Duty</h4>
+<p class="font-headline-lg text-headline-lg text-on-surface">32</p>
+</div>
+</div>
+<!-- Active Alerts -->
+<div class="bg-surface-container-lowest rounded-[24px] p-8 ambient-shadow border border-white/50">
+<div class="flex justify-between items-center mb-6">
+<h3 class="font-headline-md text-headline-md text-on-surface">Active Alerts</h3>
+<button class="text-primary font-label-md text-label-md hover:underline">View All</button>
+</div>
+<div class="flex flex-col gap-4">
+<div class="flex items-center justify-between p-4 bg-surface-container-low rounded-xl">
+<div class="flex items-center gap-4">
+<span class="bg-error/10 text-error px-3 py-1 rounded-full text-label-sm font-semibold border border-error/20">Critical</span>
+<div>
+<p class="font-body-md text-body-md font-medium text-on-surface">Temperature Spike - Lab B4</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Sensor T-402 • 2 mins ago</p>
+</div>
+</div>
+<button class="px-4 py-2 bg-white rounded-lg text-label-md font-medium text-on-surface shadow-sm hover:bg-surface-variant transition-colors">Review</button>
+</div>
+<div class="flex items-center justify-between p-4 bg-surface-container-low rounded-xl">
+<div class="flex items-center gap-4">
+<span class="bg-amber-500/10 text-amber-700 px-3 py-1 rounded-full text-label-sm font-semibold border border-amber-500/20">Warning</span>
+<div>
+<p class="font-body-md text-body-md font-medium text-on-surface">Motion Detected - Restricted Zone 2</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Camera C-12 • 15 mins ago</p>
+</div>
+</div>
+<button class="px-4 py-2 bg-white rounded-lg text-label-md font-medium text-on-surface shadow-sm hover:bg-surface-variant transition-colors">Review</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Sidebar Content -->
+<div class="col-span-1 md:col-span-4 flex flex-col gap-8">
+<!-- Sensor Performance -->
+<div class="bg-surface-container-lowest rounded-[24px] p-6 ambient-shadow border border-white/50">
+<h3 class="font-headline-md text-headline-md text-on-surface mb-6">Network Stability</h3>
+<div class="h-32 flex items-end gap-2 mb-4">
+<div class="flex-1 bg-primary/20 rounded-t-sm h-[90%] hover:bg-primary transition-colors cursor-pointer relative group">
+<div class="absolute -top-8 left-1/2 -translate-x-1/2 bg-on-surface text-white text-label-sm px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity">90%</div>
+</div>
+<div class="flex-1 bg-primary/20 rounded-t-sm h-[95%] hover:bg-primary transition-colors cursor-pointer relative group">
+<div class="absolute -top-8 left-1/2 -translate-x-1/2 bg-on-surface text-white text-label-sm px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity">95%</div>
+</div>
+<div class="flex-1 bg-primary/20 rounded-t-sm h-[85%] hover:bg-primary transition-colors cursor-pointer relative group">
+<div class="absolute -top-8 left-1/2 -translate-x-1/2 bg-on-surface text-white text-label-sm px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity">85%</div>
+</div>
+<div class="flex-1 bg-primary/20 rounded-t-sm h-[99%] hover:bg-primary transition-colors cursor-pointer relative group">
+<div class="absolute -top-8 left-1/2 -translate-x-1/2 bg-on-surface text-white text-label-sm px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity">99%</div>
+</div>
+<div class="flex-1 bg-primary rounded-t-sm h-[98%] cursor-pointer relative group">
+<div class="absolute -top-8 left-1/2 -translate-x-1/2 bg-on-surface text-white text-label-sm px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity">98%</div>
+</div>
+</div>
+<div class="flex justify-between text-label-sm text-on-surface-variant">
+<span>08:00</span>
+<span>Now</span>
+</div>
+</div>
+<!-- Recent Activity -->
+<div class="bg-surface-container-lowest rounded-[24px] p-6 ambient-shadow border border-white/50 flex-1">
+<h3 class="font-headline-md text-headline-md text-on-surface mb-6">Recent Activity</h3>
+<div class="relative border-l-2 border-surface-variant ml-3 space-y-6">
+<div class="relative pl-6">
+<div class="absolute w-3 h-3 bg-primary rounded-full -left-[7px] top-1.5 border-2 border-white"></div>
+<p class="font-body-md text-body-md text-on-surface">System Backup Completed</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant">10:45 AM • Automated</p>
+</div>
+<div class="relative pl-6">
+<div class="absolute w-3 h-3 bg-surface-variant rounded-full -left-[7px] top-1.5 border-2 border-white"></div>
+<p class="font-body-md text-body-md text-on-surface">Access Granted: Dr. Vance</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant">09:12 AM • Main Gate</p>
+</div>
+<div class="relative pl-6">
+<div class="absolute w-3 h-3 bg-surface-variant rounded-full -left-[7px] top-1.5 border-2 border-white"></div>
+<p class="font-body-md text-body-md text-on-surface">Maintenance Log Updated</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant">08:30 AM • Tech Team</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</body></html>

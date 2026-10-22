@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Duty Roster - FireGuard Pro</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700&amp;family=Inter:wght@500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "outline": "#717786",
+                        "surface-container-highest": "#e4e2e4",
+                        "error": "#ba1a1a",
+                        "on-secondary": "#ffffff",
+                        "primary-fixed-dim": "#adc6ff",
+                        "on-secondary-container": "#616267",
+                        "on-surface": "#1b1b1d",
+                        "surface-container-high": "#eae7ea",
+                        "on-tertiary-fixed": "#1a1c1f",
+                        "surface-dim": "#dcd9dc",
+                        "on-tertiary-container": "#fdfcff",
+                        "surface-container-lowest": "#ffffff",
+                        "secondary-container": "#dfdfe4",
+                        "on-secondary-fixed": "#1a1c1f",
+                        "on-primary": "#ffffff",
+                        "tertiary": "#5a5c60",
+                        "on-secondary-fixed-variant": "#45474b",
+                        "on-background": "#1b1b1d",
+                        "primary-fixed": "#d8e2ff",
+                        "on-surface-variant": "#414755",
+                        "primary": "#0058bc",
+                        "error-container": "#ffdad6",
+                        "secondary": "#5d5e63",
+                        "primary-container": "#0070eb",
+                        "on-primary-fixed-variant": "#004493",
+                        "outline-variant": "#c1c6d7",
+                        "tertiary-container": "#737479",
+                        "on-tertiary": "#ffffff",
+                        "on-tertiary-fixed-variant": "#45474b",
+                        "surface-container-low": "#f6f3f5",
+                        "surface-variant": "#e4e2e4",
+                        "surface-tint": "#005bc1",
+                        "on-error-container": "#93000a",
+                        "surface-container": "#f0edef",
+                        "inverse-surface": "#303032",
+                        "on-primary-container": "#fefcff",
+                        "on-primary-fixed": "#001a41",
+                        "inverse-primary": "#adc6ff",
+                        "secondary-fixed": "#e2e2e7",
+                        "tertiary-fixed": "#e2e2e7",
+                        "on-error": "#ffffff",
+                        "tertiary-fixed-dim": "#c6c6cb",
+                        "surface": "#fcf8fb",
+                        "secondary-fixed-dim": "#c6c6cb",
+                        "surface-bright": "#fcf8fb",
+                        "inverse-on-surface": "#f3f0f2",
+                        "background": "#fcf8fb"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "stack-sm": "8px",
+                        "unit": "4px",
+                        "margin-mobile": "20px",
+                        "gutter-mobile": "16px",
+                        "stack-lg": "32px",
+                        "stack-md": "16px",
+                        "section-gap": "48px"
+                    },
+                    "fontFamily": {
+                        "body-lg": ["Hanken Grotesk"],
+                        "label-md": ["Inter"],
+                        "body-md": ["Hanken Grotesk"],
+                        "display": ["Hanken Grotesk"],
+                        "headline-lg": ["Hanken Grotesk"],
+                        "headline-md": ["Hanken Grotesk"],
+                        "label-sm": ["Inter"]
+                    },
+                    "fontSize": {
+                        "body-lg": ["17px", { "lineHeight": "24px", "fontWeight": "400" }],
+                        "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.1px", "fontWeight": "500" }],
+                        "body-md": ["15px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "display": ["34px", { "lineHeight": "41px", "letterSpacing": "-0.5px", "fontWeight": "700" }],
+                        "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.4px", "fontWeight": "700" }],
+                        "headline-md": ["22px", { "lineHeight": "28px", "fontWeight": "600" }],
+                        "label-sm": ["11px", { "lineHeight": "13px", "letterSpacing": "0.2px", "fontWeight": "600" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        body { background-color: #fcf8fb; }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(0, 0, 0, 0.05);
+            box-shadow: 0 4px 24px -2px rgba(0, 0, 0, 0.04);
+        }
+        .timeline-line::before {
+            content: '';
+            position: absolute;
+            left: 23px;
+            top: 40px;
+            bottom: -20px;
+            width: 2px;
+            background-color: #dfdfe4;
+            z-index: 0;
+        }
+        .timeline-item:last-child .timeline-line::before {
+            display: none;
+        }
+    </style>
+</head>
+<body class="text-on-background font-body-md antialiased pb-24 pt-20">
+<!-- TopAppBar -->
+<header class="fixed top-0 w-full z-50 bg-surface/80 dark:bg-surface-dim/80 backdrop-blur-xl border-b border-on-surface/10 shadow-sm flex justify-between items-center px-margin-mobile h-16">
+<button aria-label="Notifications" class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-surface-variant transition-colors text-primary dark:text-primary-fixed-dim">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+</button>
+<h1 class="text-headline-md font-headline-md font-bold text-on-surface dark:text-on-surface">FireGuard Pro</h1>
+<button aria-label="User profile" class="w-10 h-10 rounded-full overflow-hidden border border-outline-variant hover:opacity-80 transition-opacity">
+<img alt="User profile avatar" class="w-full h-full object-cover" data-alt="A professional headshot of a female security officer in a neat, modern uniform. The lighting is bright and corporate, conveying trust and reliability. Set against a clean, light-mode suitable white background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCy1na1iI2RaM0Jq4wcPRf3pEJzcqOEoXnvqeakpkiQPdB9rdReKAKi5FLLLOVsrOXkwthbkJhes1QC032mdeAW575S2Ss64WtJTvHd4eeUChHpICVMIcxVs23oBcY7z5n8LeU_b9T4ckOY4seRfgRI6NEL_lUKraqnXLYpAJS-heRGiCiJKKPosRgwpZbgHraEqqmouqeNAJnn18jClxsJOXenywd6yy7eWGMl4cIcYQzOjUzm2l6FSw"/>
+</button>
+</header>
+<!-- Main Content Canvas -->
+<main class="px-margin-mobile max-w-3xl mx-auto space-y-section-gap">
+<!-- Header Section -->
+<section class="mt-stack-lg">
+<h2 class="font-headline-lg text-headline-lg text-on-surface mb-stack-sm">Duty Roster</h2>
+<p class="font-body-lg text-body-lg text-on-surface-variant">Today, Oct 24 • Central Command</p>
+<div class="flex gap-3 mt-stack-md overflow-x-auto pb-2 hide-scrollbar">
+<button class="px-5 py-2 rounded-full bg-primary text-on-primary font-label-md text-label-md whitespace-nowrap shadow-sm">All Shifts</button>
+<button class="px-5 py-2 rounded-full bg-surface-container-high text-on-surface-variant font-label-md text-label-md whitespace-nowrap border border-outline-variant/30">My Sector</button>
+<button class="px-5 py-2 rounded-full bg-surface-container-high text-on-surface-variant font-label-md text-label-md whitespace-nowrap border border-outline-variant/30">Upcoming</button>
+</div>
+</section>
+<!-- Timeline Roster -->
+<section class="space-y-6">
+<!-- Active Shift -->
+<div class="relative timeline-item">
+<div class="timeline-line relative z-10 flex gap-gutter-mobile">
+<div class="flex flex-col items-center pt-1">
+<div class="w-12 h-12 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-label-md text-label-md font-bold shadow-sm z-10 ring-4 ring-background">
+                            08:00
+                        </div>
+</div>
+<div class="flex-1">
+<div class="glass-card rounded-2xl p-stack-md relative overflow-hidden">
+<!-- Status Indicator -->
+<div class="absolute top-4 right-4 flex items-center gap-1.5 bg-error-container/50 text-on-error-container px-3 py-1 rounded-full">
+<div class="w-2 h-2 rounded-full bg-error animate-pulse"></div>
+<span class="font-label-sm text-label-sm uppercase tracking-wide">Active</span>
+</div>
+<h3 class="font-headline-md text-headline-md text-on-surface mb-1">Morning Patrol</h3>
+<p class="font-body-md text-body-md text-on-surface-variant flex items-center gap-1 mb-stack-md">
+<span class="material-symbols-outlined text-[18px]">location_on</span>
+                                Sector Alpha • Perimeter
+                            </p>
+<div class="bg-surface-container-low rounded-xl p-3 flex items-center gap-3 border border-outline-variant/20">
+<img alt="Officer Chen" class="w-10 h-10 rounded-full object-cover" data-alt="A small, circular avatar of a male security guard with short dark hair, wearing a dark blue uniform shirt. The image is brightly lit, corporate style, against a neutral white background suitable for a clean light-mode interface." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCB8yBF4qvVQ47stAyFd7g1UKGBPxACRKHLxafTibzlywEyQIVrLWmt3q926QZb9u1Pk5wgwDfX5cKXKYTZFRYjaZS4U146GrdEhkaSsMjSdmB7IM58kYYG_0G-FmVZDWaR6LOqu9jXUQ9dv5HyEJzV-Y63PPonLYdSHdYH5LABQT6nqJqeo50M3p5oMSduWyqj4ZQSe2r7fcgwEM4N8Pl2f_0uVMB5TCu2W7v3Gi0XX8vYFkSDiwwwLA"/>
+<div>
+<p class="font-label-md text-label-md text-on-surface">Officer J. Chen</p>
+<p class="font-label-sm text-label-sm text-outline">Lead Supervisor</p>
+</div>
+<button class="ml-auto w-8 h-8 flex items-center justify-center rounded-full bg-surface hover:bg-surface-variant transition-colors border border-outline-variant/30 text-primary">
+<span class="material-symbols-outlined text-[20px]">call</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Upcoming Shift 1 -->
+<div class="relative timeline-item">
+<div class="timeline-line relative z-10 flex gap-gutter-mobile">
+<div class="flex flex-col items-center pt-1">
+<div class="w-12 h-12 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center font-label-md text-label-md font-bold border border-outline-variant/30 z-10 ring-4 ring-background">
+                            16:00
+                        </div>
+</div>
+<div class="flex-1 opacity-90">
+<div class="glass-card rounded-2xl p-stack-md border-transparent hover:border-outline-variant/30 transition-colors">
+<h3 class="font-headline-md text-headline-md text-on-surface mb-1">Evening Watch</h3>
+<p class="font-body-md text-body-md text-on-surface-variant flex items-center gap-1 mb-stack-md">
+<span class="material-symbols-outlined text-[18px]">location_on</span>
+                                Sector Bravo • Main Gates
+                            </p>
+<div class="flex gap-2">
+<div class="bg-surface-container-low rounded-xl p-2 px-3 flex items-center gap-2 border border-outline-variant/20">
+<img alt="Officer Smith" class="w-8 h-8 rounded-full object-cover" data-alt="Avatar portrait of a female security officer with glasses, looking professional and attentive. Bright, clean lighting against a soft gray background, fitting a modern light-mode dashboard aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuA9ZE0oVrWYkz2UHocK-z9caYcoQ5J637knY9bVC6eQuw-E3vM04CVNcFN4RQsluA3eqEINx1J5Nc8d97369ajTs7oL1S4tC3bXPeZ1HTWzfbvX_LgIYt178rlywE1z9iEDins7JO6rDgGVTgOSi3y19ZXF9iA1XLZnWtEMXjnenPTTDWcQghW213poUhCt8p-50DuY6hgDIL285nb0MZGRhu2UpDkTcaum7na2ASfjmKPsin55S7a4zQ"/>
+<span class="font-label-md text-label-md text-on-surface">S. Smith</span>
+</div>
+<div class="bg-surface-container-low rounded-xl p-2 px-3 flex items-center gap-2 border border-outline-variant/20">
+<div class="w-8 h-8 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center font-label-sm text-label-sm">
+                                        +2
+                                    </div>
+<span class="font-label-md text-label-md text-on-surface">Team</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Upcoming Shift 2 -->
+<div class="relative timeline-item">
+<div class="timeline-line relative z-10 flex gap-gutter-mobile">
+<div class="flex flex-col items-center pt-1">
+<div class="w-12 h-12 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center font-label-md text-label-md font-bold border border-outline-variant/30 z-10 ring-4 ring-background">
+                            00:00
+                        </div>
+</div>
+<div class="flex-1 opacity-70">
+<div class="glass-card rounded-2xl p-stack-md border-transparent hover:border-outline-variant/30 transition-colors">
+<h3 class="font-headline-md text-headline-md text-on-surface mb-1">Night Shift</h3>
+<p class="font-body-md text-body-md text-on-surface-variant flex items-center gap-1">
+<span class="material-symbols-outlined text-[18px]">location_on</span>
+                                All Sectors • Skeleton Crew
+                            </p>
+</div>
+</div>
+</div>
+</div>
+</section>
+</main>
+<!-- BottomNavBar -->
+<nav class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 pb-6 pt-2 bg-surface/80 dark:bg-surface-dim/80 backdrop-blur-xl border-t border-on-surface/10 rounded-t-xl shadow-lg md:hidden">
+<a class="flex flex-col items-center justify-center text-outline dark:text-outline-variant hover:bg-secondary-container/50 dark:hover:bg-secondary-fixed-dim/20 rounded-xl transition-all w-16 h-14" href="#">
+<span class="material-symbols-outlined mb-1 text-[24px]" data-icon="dashboard">dashboard</span>
+<span class="font-label-sm text-label-sm">Dashboard</span>
+</a>
+<a class="flex flex-col items-center justify-center text-outline dark:text-outline-variant hover:bg-secondary-container/50 dark:hover:bg-secondary-fixed-dim/20 rounded-xl transition-all w-16 h-14" href="#">
+<span class="material-symbols-outlined mb-1 text-[24px]" data-icon="warning">warning</span>
+<span class="font-label-sm text-label-sm">Alerts</span>
+</a>
+<a class="flex flex-col items-center justify-center text-primary dark:text-primary-fixed-dim font-bold hover:bg-secondary-container/50 dark:hover:bg-secondary-fixed-dim/20 rounded-xl transition-all w-16 h-14 scale-90 duration-150" href="#">
+<span class="material-symbols-outlined mb-1 text-[24px]" data-icon="inventory_2" style="font-variation-settings: 'FILL' 1;">inventory_2</span>
+<span class="font-label-sm text-label-sm">Assets</span> <!-- Semantic mapping: Roster ~ Personnel Assets/Management -->
+</a>
+<a class="flex flex-col items-center justify-center text-outline dark:text-outline-variant hover:bg-secondary-container/50 dark:hover:bg-secondary-fixed-dim/20 rounded-xl transition-all w-16 h-14" href="#">
+<span class="material-symbols-outlined mb-1 text-[24px]" data-icon="description">description</span>
+<span class="font-label-sm text-label-sm">Reports</span>
+</a>
+<a class="flex flex-col items-center justify-center text-outline dark:text-outline-variant hover:bg-secondary-container/50 dark:hover:bg-secondary-fixed-dim/20 rounded-xl transition-all w-16 h-14" href="#">
+<span class="material-symbols-outlined mb-1 text-[24px]" data-icon="person">person</span>
+<span class="font-label-sm text-label-sm">Profile</span>
+</a>
+</nav>
+</body></html>

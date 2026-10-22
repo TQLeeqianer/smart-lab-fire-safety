@@ -6,8 +6,8 @@ void main() {
     await tester.pumpWidget(const SmartLabApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Smart Lab Fire Safety'), findsOneWidget);
+    expect(find.text('SafeLab Monitor'), findsOneWidget);
     expect(find.text('Authorized Personnel Only'), findsOneWidget);
-    expect(find.text('Log in'), findsOneWidget);
+    expect(find.text('Log In'), findsOneWidget);
   });
 }

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/auth/session_controller.dart';
+import '../../../core/notifications/safety_notification_service.dart';
 import '../services/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -46,6 +48,9 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await _authService.login(email: email, password: password);
       if (!mounted) return;
+      appSession.markAuthenticated();
+      await safetyNotificationService.registerCurrentDevice();
+      if (!mounted) return;
       context.go('/dashboard');
     } on AuthException catch (error) {
       if (mounted) setState(() => _errorMessage = error.message);
@@ -66,25 +71,34 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 children: [
                   Container(
-                    width: 64,
-                    height: 64,
-                    decoration: const BoxDecoration(
-                      color: AppColors.primary,
-                      shape: BoxShape.circle,
+                    width: 88,
+                    height: 88,
+                    decoration: BoxDecoration(
+                      color: AppColors.danger,
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.danger.withValues(alpha: 0.3),
+                          blurRadius: 28,
+                          offset: const Offset(0, 10),
+                        ),
+                      ],
                     ),
                     child: const Icon(
-                      Icons.shield_outlined,
+                      Icons.local_fire_department_rounded,
                       color: Colors.white,
-                      size: 36,
+                      size: 48,
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 28),
                   Text(
-                    'Smart Lab Fire Safety',
+                    'SafeLab Monitor',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       color: AppColors.text,
+                      fontSize: 28,
                       fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -94,7 +108,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       color: AppColors.textMuted,
                     ),
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 52),
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
@@ -109,7 +123,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               prefixIcon: Icon(Icons.mail_outline),
                             ),
                           ),
-                          const SizedBox(height: 18),
+                          const SizedBox(height: 20),
                           TextField(
                             controller: _passwordController,
                             obscureText: _obscurePassword,
@@ -139,13 +153,12 @@ class _LoginScreenState extends State<LoginScreen> {
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
                                 color: AppColors.dangerSoft,
-                                border: Border.all(color: AppColors.danger),
-                                borderRadius: BorderRadius.circular(6),
+                                borderRadius: BorderRadius.circular(12),
                               ),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     Icons.error_outline,
                                     color: AppColors.danger,
                                   ),
@@ -163,7 +176,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                           ],
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 28),
                           FilledButton.icon(
                             onPressed: _isSubmitting ? null : _login,
                             icon: _isSubmitting
@@ -174,8 +187,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                       strokeWidth: 2,
                                     ),
                                   )
-                                : const Icon(Icons.login),
-                            label: Text(_isSubmitting ? 'Signing in...' : 'Log in'),
+                                : const Icon(Icons.arrow_forward),
+                            label: Text(
+                              _isSubmitting ? 'Signing in...' : 'Log In',
+                            ),
                           ),
                         ],
                       ),
@@ -185,7 +200,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.lock_outline,
                         size: 16,
                         color: AppColors.textMuted,

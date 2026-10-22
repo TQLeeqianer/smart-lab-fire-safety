@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/ios_components.dart';
 
 class OperationsScreen extends StatefulWidget {
   const OperationsScreen({super.key, this.permissions});
@@ -140,6 +141,14 @@ class _OperationsGroup extends StatelessWidget {
   final String title;
   final List<_OperationItem> items;
 
+  Color get _tone => switch (title) {
+    'RESPONSE' => AppColors.danger,
+    'MONITORING' => AppColors.live,
+    'TRAINING' => AppColors.warning,
+    'WORKFORCE' => AppColors.success,
+    _ => AppColors.primary,
+  };
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -157,28 +166,17 @@ class _OperationsGroup extends StatelessWidget {
               ),
             ),
           ),
-          Container(
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.outlineVariant),
-            ),
-            child: Column(
-              children: [
-                for (var index = 0; index < items.length; index++) ...[
-                  ListTile(
-                    minTileHeight: 68,
-                    leading: Icon(items[index].icon, color: AppColors.primary),
-                    title: Text(items[index].label),
-                    subtitle: Text(items[index].description),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => context.go(items[index].path),
-                  ),
-                  if (index != items.length - 1)
-                    const Divider(height: 1, indent: 56),
-                ],
-              ],
-            ),
+          IosGroupedCard(
+            children: [
+              for (final item in items)
+                IosRow(
+                  icon: item.icon,
+                  iconColor: _tone,
+                  title: item.label,
+                  subtitle: item.description,
+                  onTap: () => context.go(item.path),
+                ),
+            ],
           ),
         ],
       ),

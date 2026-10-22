@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Area;
 use App\Models\Asset;
 use App\Models\Building;
+use App\Models\FloorPlan;
 use App\Models\FloorPlanZone;
 use App\Models\Permission;
 use App\Models\Role;
@@ -71,7 +72,7 @@ class FloorPlanApiTest extends TestCase
         ])->assertCreated()
             ->assertJsonPath('area_id', $area->id)
             ->assertJsonPath('location', 'Main Laboratory')
-            ->assertJsonPath('status', 'Ready');
+            ->assertJsonPath('status', 'Draft');
     }
 
     public function test_legacy_zone_creation_defaults_to_operational_when_type_is_omitted(): void
@@ -123,6 +124,52 @@ class FloorPlanApiTest extends TestCase
         $this->assertNull($asset->fresh()->map_y);
         $this->assertSame('Draft', $plan->fresh()->status);
         $this->assertDatabaseHas('activity_logs', ['action' => 'floor_plan.updated']);
+    }
+
+    public function test_replacing_a_building_plan_image_clears_positions_for_every_mapped_room(): void
+    {
+        Storage::fake('public');
+        Sanctum::actingAs($this->manager());
+        $building = Building::query()->create(['code' => 'BLD-REPLACE', 'name' => 'Replacement Block']);
+        $first = Area::query()->create(['building_id' => $building->id, 'code' => 'ROOM-R01', 'name' => 'Room R01', 'area_type' => 'Laboratory']);
+        $second = Area::query()->create(['building_id' => $building->id, 'code' => 'ROOM-R02', 'name' => 'Room R02', 'area_type' => 'Laboratory']);
+        Storage::disk('public')->put('floor-plans/building-old.png', 'old');
+        $plan = FloorPlan::query()->create([
+            'building_id' => $building->id,
+            'area_id' => null,
+            'name' => 'Building Ground Floor',
+            'location' => $building->name,
+            'image_path' => 'floor-plans/building-old.png',
+            'scan_source' => 'manual',
+            'status' => 'Ready',
+        ]);
+        $firstZone = $plan->zones()->create(['area_id' => $first->id, 'name' => 'R01', 'polygon' => [[.1, .1], [.4, .1], [.4, .4]]]);
+        $secondZone = $plan->zones()->create(['area_id' => $second->id, 'name' => 'R02', 'polygon' => [[.6, .1], [.9, .1], [.9, .4]]]);
+        $firstNode = SensorNode::query()->create([
+            'area_id' => $first->id, 'floor_plan_zone_id' => $firstZone->id, 'map_x' => .2, 'map_y' => .2,
+            'node_code' => 'NODE-R01', 'location' => $first->name, 'smoke_threshold' => 450,
+            'temperature_threshold' => 45, 'flame_threshold' => true, 'node_status' => 'Active',
+        ]);
+        $secondNode = SensorNode::query()->create([
+            'area_id' => $second->id, 'floor_plan_zone_id' => $secondZone->id, 'map_x' => .7, 'map_y' => .2,
+            'node_code' => 'NODE-R02', 'location' => $second->name, 'smoke_threshold' => 450,
+            'temperature_threshold' => 45, 'flame_threshold' => true, 'node_status' => 'Active',
+        ]);
+        $asset = Asset::query()->create([
+            'node_id' => $firstNode->id, 'area_id' => $first->id, 'floor_plan_zone_id' => $firstZone->id,
+            'map_x' => .25, 'map_y' => .25, 'asset_name' => 'R01 Asset', 'asset_type' => 'Equipment',
+            'location' => $first->name, 'asset_status' => 'Active',
+        ]);
+
+        $this->putJson("/api/floor-plans/{$plan->id}", [
+            'image' => UploadedFile::fake()->create('building-new.png', 20, 'image/png'),
+            'confirm_image_replacement' => true,
+        ])->assertOk();
+
+        $this->assertNull($firstNode->fresh()->floor_plan_zone_id);
+        $this->assertNull($secondNode->fresh()->map_x);
+        $this->assertNull($asset->fresh()->map_y);
+        $this->assertSame('Draft', $plan->fresh()->status);
     }
 
     public function test_zone_rejects_invalid_normalized_polygon_and_cross_area_sensor(): void

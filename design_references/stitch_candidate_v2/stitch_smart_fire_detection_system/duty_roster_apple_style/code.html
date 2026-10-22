@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>SafeLab Sentinel - Duty Roster</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "on-primary-fixed-variant": "#004493",
+                    "on-tertiary": "#ffffff",
+                    "on-tertiary-fixed": "#40000c",
+                    "on-secondary-container": "#fffbff",
+                    "primary-fixed": "#d8e2ff",
+                    "error-container": "#ffdad6",
+                    "on-error": "#ffffff",
+                    "tertiary-container": "#e51245",
+                    "on-surface-variant": "#414755",
+                    "on-tertiary-fixed-variant": "#920027",
+                    "primary": "#0058bc",
+                    "outline": "#717786",
+                    "on-background": "#1a1b1f",
+                    "inverse-primary": "#adc6ff",
+                    "background": "#faf9fe",
+                    "surface-container-highest": "#e3e2e7",
+                    "on-primary": "#ffffff",
+                    "tertiary-fixed": "#ffdada",
+                    "on-error-container": "#93000a",
+                    "surface-container-low": "#f4f3f8",
+                    "inverse-on-surface": "#f1f0f5",
+                    "surface-container": "#eeedf3",
+                    "primary-fixed-dim": "#adc6ff",
+                    "tertiary": "#ba0034",
+                    "surface-variant": "#e3e2e7",
+                    "surface-dim": "#dad9df",
+                    "primary-container": "#0070eb",
+                    "on-tertiary-container": "#fffbff",
+                    "on-secondary-fixed-variant": "#3631b4",
+                    "on-primary-fixed": "#001a41",
+                    "outline-variant": "#c1c6d7",
+                    "surface-container-lowest": "#ffffff",
+                    "on-primary-container": "#fefcff",
+                    "surface": "#faf9fe",
+                    "on-surface": "#1a1b1f",
+                    "inverse-surface": "#2f3034",
+                    "surface-bright": "#faf9fe",
+                    "tertiary-fixed-dim": "#ffb3b5",
+                    "secondary-fixed-dim": "#c2c1ff",
+                    "error": "#ba1a1a",
+                    "secondary-container": "#6664e4",
+                    "on-secondary": "#ffffff",
+                    "surface-container-high": "#e9e7ed",
+                    "secondary-fixed": "#e2dfff",
+                    "surface-tint": "#005bc1",
+                    "secondary": "#4c4aca",
+                    "on-secondary-fixed": "#0c006a"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.25rem",
+                    "lg": "0.5rem",
+                    "xl": "0.75rem",
+                    "full": "9999px"
+            },
+            "spacing": {
+                    "container-max-width": "1200px",
+                    "margin-desktop": "64px",
+                    "section-gap": "80px",
+                    "gutter": "24px",
+                    "margin-mobile": "20px",
+                    "unit": "8px"
+            },
+            "fontFamily": {
+                    "display-lg-mobile": ["Inter"],
+                    "headline-md": ["Inter"],
+                    "display-lg": ["Inter"],
+                    "body-md": ["Inter"],
+                    "label-sm": ["Inter"],
+                    "headline-lg": ["Inter"],
+                    "body-lg": ["Inter"],
+                    "label-md": ["Inter"]
+            },
+            "fontSize": {
+                    "display-lg-mobile": ["34px", {"lineHeight": "41px", "letterSpacing": "-0.011em", "fontWeight": "700"}],
+                    "headline-md": ["24px", {"lineHeight": "30px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                    "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.022em", "fontWeight": "700"}],
+                    "body-md": ["15px", {"lineHeight": "21px", "letterSpacing": "-0.005em", "fontWeight": "400"}],
+                    "label-sm": ["11px", {"lineHeight": "13px", "letterSpacing": "0.03em", "fontWeight": "600"}],
+                    "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.015em", "fontWeight": "600"}],
+                    "body-lg": ["17px", {"lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "400"}],
+                    "label-md": ["13px", {"lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500"}]
+            }
+          }
+        }
+      }
+    </script>
+<style>
+        .ambient-shadow {
+            box-shadow: 0 20px 40px rgba(0,0,0,0.04), 0 1px 3px rgba(0,0,0,0.02);
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 0.5px solid rgba(255, 255, 255, 0.5);
+        }
+    </style>
+</head>
+<body class="bg-background text-on-background min-h-screen flex font-body-md">
+<!-- SideNavBar -->
+<nav class="hidden md:flex flex-col h-screen w-[280px] sticky top-0 left-0 bg-white/70 backdrop-blur-[30px] border-r-[0.5px] border-white/30 shadow-xl p-6 z-50">
+<div class="mb-12">
+<h1 class="font-headline-md text-headline-md font-bold text-on-surface">IgnisGuard</h1>
+<p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Admin Portal</p>
+</div>
+<div class="flex flex-col gap-2 flex-grow">
+<!-- Inactive -->
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 rounded-xl hover:bg-surface-container-high/50" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">dashboard</span>
+<span class="font-label-md text-label-md">Dashboard</span>
+</a>
+<!-- Inactive -->
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 rounded-xl hover:bg-surface-container-high/50" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">notification_important</span>
+<span class="font-label-md text-label-md">Alerts</span>
+</a>
+<!-- Inactive -->
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 rounded-xl hover:bg-surface-container-high/50" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">sensors</span>
+<span class="font-label-md text-label-md">Sensor Nodes</span>
+</a>
+<!-- Inactive -->
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 rounded-xl hover:bg-surface-container-high/50" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">inventory_2</span>
+<span class="font-label-md text-label-md">Assets</span>
+</a>
+<!-- Active -->
+<a class="flex items-center gap-3 bg-primary-container/20 text-primary font-semibold rounded-xl px-4 py-3 scale-[0.98] transition-transform duration-150" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">assignment_ind</span>
+<span class="font-label-md text-label-md">Duty Roster</span>
+</a>
+<!-- Inactive -->
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 rounded-xl hover:bg-surface-container-high/50" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">group</span>
+<span class="font-label-md text-label-md">Users &amp; Roles</span>
+</a>
+<!-- Inactive -->
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 rounded-xl hover:bg-surface-container-high/50" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">list_alt</span>
+<span class="font-label-md text-label-md">Logs</span>
+</a>
+<!-- Inactive -->
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 rounded-xl hover:bg-surface-container-high/50" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">assessment</span>
+<span class="font-label-md text-label-md">Reports</span>
+</a>
+<!-- Inactive -->
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 rounded-xl hover:bg-surface-container-high/50 mt-auto" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">settings</span>
+<span class="font-label-md text-label-md">Settings</span>
+</a>
+</div>
+</nav>
+<!-- Main Content Area -->
+<main class="flex-1 flex flex-col min-w-0">
+<!-- TopAppBar -->
+<header class="w-full h-16 sticky top-0 z-40 bg-background/80 backdrop-blur-md flex justify-between items-center px-8">
+<div class="flex items-center md:hidden">
+<h1 class="font-headline-md text-headline-md font-bold text-on-surface">IgnisGuard Safety</h1>
+</div>
+<div class="hidden md:flex items-center bg-surface-container-low rounded-full px-4 py-2 focus-within:ring-2 focus-within:ring-primary transition-all">
+<span class="material-symbols-outlined text-on-surface-variant mr-2">search</span>
+<input class="bg-transparent border-none focus:outline-none focus:ring-0 text-body-md font-body-md text-on-surface w-64 placeholder:text-on-surface-variant/50" placeholder="Search..." type="text"/>
+</div>
+<div class="flex items-center gap-4">
+<button class="p-2 rounded-full hover:bg-surface-container-low transition-colors text-on-surface">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<button class="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-label-md font-bold">
+                    JS
+                </button>
+</div>
+</header>
+<!-- Canvas -->
+<div class="p-8 lg:p-12 max-w-container-max-width mx-auto w-full flex-grow">
+<!-- Page Header -->
+<div class="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-6">
+<div>
+<h2 class="font-display-lg text-display-lg text-on-surface mb-2">Duty Roster</h2>
+<p class="font-body-lg text-body-lg text-on-surface-variant">October 16 - 22, 2023</p>
+</div>
+<div class="flex gap-3">
+<button class="px-6 py-3 rounded-full bg-surface-container hover:bg-surface-container-high transition-colors text-on-surface font-label-md text-label-md flex items-center gap-2">
+<span class="material-symbols-outlined">chevron_left</span>
+                        Previous
+                    </button>
+<button class="px-6 py-3 rounded-full bg-surface-container hover:bg-surface-container-high transition-colors text-on-surface font-label-md text-label-md flex items-center gap-2">
+                        Next
+                        <span class="material-symbols-outlined">chevron_right</span>
+</button>
+<button class="px-6 py-3 rounded-full bg-primary text-on-primary shadow-lg shadow-primary/20 hover:bg-primary/90 transition-colors font-label-md text-label-md flex items-center gap-2 ml-4">
+<span class="material-symbols-outlined">add</span>
+                        Assign Personnel
+                    </button>
+</div>
+</div>
+<!-- Roster Grid Container -->
+<div class="bg-surface-container-lowest rounded-2xl ambient-shadow p-6 overflow-x-auto">
+<!-- Grid Header (Days) -->
+<div class="grid grid-cols-8 gap-4 min-w-[1000px] mb-4">
+<div class="col-span-1"></div> <!-- Spacer for time labels -->
+<div class="text-center font-label-md text-label-md text-on-surface-variant pb-4 border-b border-surface-variant">
+                        Mon 16
+                    </div>
+<div class="text-center font-label-md text-label-md text-on-surface-variant pb-4 border-b border-surface-variant">
+                        Tue 17
+                    </div>
+<div class="text-center font-label-md text-label-md text-on-surface-variant pb-4 border-b border-surface-variant">
+                        Wed 18
+                    </div>
+<div class="text-center font-label-md text-label-md text-primary font-bold pb-4 border-b-2 border-primary">
+                        Thu 19
+                    </div>
+<div class="text-center font-label-md text-label-md text-on-surface-variant pb-4 border-b border-surface-variant">
+                        Fri 20
+                    </div>
+<div class="text-center font-label-md text-label-md text-on-surface-variant pb-4 border-b border-surface-variant">
+                        Sat 21
+                    </div>
+<div class="text-center font-label-md text-label-md text-on-surface-variant pb-4 border-b border-surface-variant">
+                        Sun 22
+                    </div>
+</div>
+<!-- Grid Body -->
+<div class="grid grid-cols-8 gap-4 min-w-[1000px] relative h-[600px]">
+<!-- Time Column -->
+<div class="col-span-1 flex flex-col justify-between text-right pr-4 font-label-sm text-label-sm text-on-surface-variant">
+<div class="h-20 border-t border-surface-variant/30 flex items-start justify-end pt-2">08:00</div>
+<div class="h-20 border-t border-surface-variant/30 flex items-start justify-end pt-2">12:00</div>
+<div class="h-20 border-t border-surface-variant/30 flex items-start justify-end pt-2">16:00</div>
+<div class="h-20 border-t border-surface-variant/30 flex items-start justify-end pt-2">20:00</div>
+<div class="h-20 border-t border-surface-variant/30 flex items-start justify-end pt-2">00:00</div>
+<div class="h-20 border-t border-surface-variant/30 flex items-start justify-end pt-2">04:00</div>
+</div>
+<!-- Background Grid Lines -->
+<div class="absolute inset-0 left-[12.5%] right-0 pointer-events-none flex flex-col justify-between">
+<div class="h-20 border-t border-surface-variant/30 w-full"></div>
+<div class="h-20 border-t border-surface-variant/30 w-full"></div>
+<div class="h-20 border-t border-surface-variant/30 w-full"></div>
+<div class="h-20 border-t border-surface-variant/30 w-full"></div>
+<div class="h-20 border-t border-surface-variant/30 w-full"></div>
+<div class="h-20 border-t border-surface-variant/30 w-full"></div>
+</div>
+<!-- Shift Cards (Absolute positioned over the grid columns) -->
+<!-- Monday -->
+<div class="col-span-1 relative h-full">
+<div class="absolute top-0 w-full bg-primary-fixed-dim/20 border border-primary-fixed-dim/50 rounded-xl p-3 h-40 cursor-pointer hover:shadow-md transition-shadow">
+<div class="flex justify-between items-start mb-2">
+<span class="font-label-sm text-label-sm text-on-primary-fixed-variant bg-white/50 px-2 py-0.5 rounded-full">Alpha Team</span>
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+</div>
+<h4 class="font-label-md text-label-md text-on-surface font-semibold truncate">Dr. S. Reynolds</h4>
+<p class="font-label-sm text-label-sm text-on-surface-variant mt-1">08:00 - 16:00</p>
+</div>
+</div>
+<!-- Tuesday -->
+<div class="col-span-1 relative h-full">
+<div class="absolute top-20 w-full bg-tertiary-fixed-dim/20 border border-tertiary-fixed-dim/50 rounded-xl p-3 h-40 cursor-pointer hover:shadow-md transition-shadow">
+<div class="flex justify-between items-start mb-2">
+<span class="font-label-sm text-label-sm text-on-tertiary-fixed-variant bg-white/50 px-2 py-0.5 rounded-full">Beta Team</span>
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+</div>
+<h4 class="font-label-md text-label-md text-on-surface font-semibold truncate">J. Martinez</h4>
+<p class="font-label-sm text-label-sm text-on-surface-variant mt-1">12:00 - 20:00</p>
+</div>
+</div>
+<!-- Wednesday (Conflict) -->
+<div class="col-span-1 relative h-full">
+<!-- Shift 1 -->
+<div class="absolute top-40 w-11/12 bg-secondary-fixed-dim/20 border border-error rounded-xl p-3 h-40 cursor-pointer shadow-sm z-10">
+<div class="absolute -top-2 -right-2 bg-error text-on-error w-5 h-5 rounded-full flex items-center justify-center">
+<span class="material-symbols-outlined text-[14px]">warning</span>
+</div>
+<div class="flex justify-between items-start mb-2">
+<span class="font-label-sm text-label-sm text-on-secondary-fixed-variant bg-white/50 px-2 py-0.5 rounded-full">Gamma Team</span>
+</div>
+<h4 class="font-label-md text-label-md text-on-surface font-semibold truncate">L. Chen</h4>
+<p class="font-label-sm text-label-sm text-on-surface-variant mt-1">16:00 - 00:00</p>
+</div>
+<!-- Shift 2 (Overlapping) -->
+<div class="absolute top-[11.5rem] w-11/12 right-0 bg-primary-fixed-dim/20 border border-error rounded-xl p-3 h-40 cursor-pointer shadow-sm z-0 opacity-80 hover:z-20 hover:opacity-100 transition-all">
+<div class="flex justify-between items-start mb-2">
+<span class="font-label-sm text-label-sm text-on-primary-fixed-variant bg-white/50 px-2 py-0.5 rounded-full">Alpha Team</span>
+</div>
+<h4 class="font-label-md text-label-md text-on-surface font-semibold truncate">M. O'Conner</h4>
+<p class="font-label-sm text-label-sm text-on-surface-variant mt-1">18:00 - 02:00</p>
+</div>
+</div>
+<!-- Thursday -->
+<div class="col-span-1 relative h-full">
+<div class="absolute top-0 w-full bg-primary-fixed-dim/20 border border-primary-fixed-dim/50 rounded-xl p-3 h-40 cursor-pointer hover:shadow-md transition-shadow">
+<div class="flex justify-between items-start mb-2">
+<span class="font-label-sm text-label-sm text-on-primary-fixed-variant bg-white/50 px-2 py-0.5 rounded-full">Alpha Team</span>
+<span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+</div>
+<h4 class="font-label-md text-label-md text-on-surface font-semibold truncate">Dr. S. Reynolds</h4>
+<p class="font-label-sm text-label-sm text-on-surface-variant mt-1">08:00 - 16:00</p>
+</div>
+<div class="absolute top-40 w-full bg-secondary-fixed-dim/20 border border-secondary-fixed-dim/50 rounded-xl p-3 h-40 cursor-pointer hover:shadow-md transition-shadow">
+<div class="flex justify-between items-start mb-2">
+<span class="font-label-sm text-label-sm text-on-secondary-fixed-variant bg-white/50 px-2 py-0.5 rounded-full">Gamma Team</span>
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+</div>
+<h4 class="font-label-md text-label-md text-on-surface font-semibold truncate">K. Patel</h4>
+<p class="font-label-sm text-label-sm text-on-surface-variant mt-1">16:00 - 00:00</p>
+</div>
+</div>
+<!-- Friday -->
+<div class="col-span-1 relative h-full">
+<div class="absolute top-20 w-full bg-tertiary-fixed-dim/20 border border-tertiary-fixed-dim/50 rounded-xl p-3 h-40 cursor-pointer hover:shadow-md transition-shadow">
+<div class="flex justify-between items-start mb-2">
+<span class="font-label-sm text-label-sm text-on-tertiary-fixed-variant bg-white/50 px-2 py-0.5 rounded-full">Beta Team</span>
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+</div>
+<h4 class="font-label-md text-label-md text-on-surface font-semibold truncate">J. Martinez</h4>
+<p class="font-label-sm text-label-sm text-on-surface-variant mt-1">12:00 - 20:00</p>
+</div>
+</div>
+<!-- Saturday -->
+<div class="col-span-1 relative h-full">
+<div class="absolute top-[20rem] w-full bg-surface-variant/50 border border-outline-variant/50 rounded-xl p-3 h-40 cursor-pointer hover:shadow-md transition-shadow">
+<div class="flex justify-between items-start mb-2">
+<span class="font-label-sm text-label-sm text-on-surface-variant bg-white/50 px-2 py-0.5 rounded-full">Standby</span>
+<span class="w-2 h-2 rounded-full bg-outline"></span>
+</div>
+<h4 class="font-label-md text-label-md text-on-surface font-semibold truncate">A. Davis</h4>
+<p class="font-label-sm text-label-sm text-on-surface-variant mt-1">00:00 - 08:00</p>
+</div>
+</div>
+<!-- Sunday -->
+<div class="col-span-1 relative h-full">
+<!-- Empty Day -->
+</div>
+</div>
+</div>
+</div>
+</main>
+</body></html>

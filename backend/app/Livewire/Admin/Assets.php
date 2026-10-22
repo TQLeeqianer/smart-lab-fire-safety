@@ -9,12 +9,16 @@ use App\Models\Building;
 use App\Models\SensorNode;
 use App\Services\ActivityLogger;
 use App\Services\AssetStatusService;
+use App\Services\ChemicalStorage;
+use App\Support\RoomLinks;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 class Assets extends Component
 {
+    #[Url(except: '')]
     public string $search = '';
 
     public string $status = 'All';
@@ -26,6 +30,13 @@ class Assets extends Component
     public ?int $roomId = null;
 
     public string $category = 'All';
+
+    /** Shown after a save that put chemicals together that must be kept apart. */
+    public ?string $storageWarning = null;
+
+    public string $assetCategory = '';
+
+    public string $viewMode = 'table';
 
     public bool $showDeleted = false;
 
@@ -54,7 +65,8 @@ class Assets extends Component
         return [
             'buildingId' => ['required', 'exists:buildings,id'],
             'areaId' => ['required', Rule::exists('areas', 'id')->where('building_id', $this->buildingId)],
-            'assetTypeId' => ['required', 'exists:asset_types,id'],
+            'assetCategory' => ['required', 'string', 'max:255'],
+            'assetTypeId' => ['required', Rule::exists('asset_types', 'id')->where('category', $this->assetCategory)],
             'nodeId' => ['required', Rule::exists('sensor_nodes', 'id')->where('area_id', $this->areaId)],
             'assetName' => ['required', 'max:255'],
             'estimatedValue' => ['required', 'numeric', 'min:0'],
@@ -80,6 +92,18 @@ class Assets extends Component
         $this->nodeId = null;
     }
 
+    public function updatedAssetCategory(): void
+    {
+        $this->assetTypeId = null;
+    }
+
+    public function updatedViewMode(string $mode): void
+    {
+        if (! in_array($mode, ['table', 'tree'], true)) {
+            $this->viewMode = 'table';
+        }
+    }
+
     public function edit(int $id): void
     {
         $asset = Asset::findOrFail($id);
@@ -88,6 +112,7 @@ class Assets extends Component
         $this->nodeId = $asset->node_id;
         $this->areaId = $asset->area_id;
         $this->assetTypeId = $asset->asset_type_id;
+        $this->assetCategory = $asset->assetType?->category ?? '';
         $this->assetName = $asset->asset_name;
         $this->assetType = $asset->asset_type;
         $this->location = $asset->location;
@@ -108,6 +133,7 @@ class Assets extends Component
             'node_id' => $data['nodeId'],
             'area_id' => $area->id,
             'asset_type_id' => $type->id,
+            'asset_code' => $existing?->asset_code ?? Asset::nextCodeFor($type),
             'asset_name' => $data['assetName'],
             'asset_type' => $type->name,
             'location' => $area->name,
@@ -123,6 +149,8 @@ class Assets extends Component
         $activityLogger->record($this->editingId ? 'asset.updated' : 'asset.created', $asset, ['area_id' => $asset->area_id, 'before' => $before, 'after' => $asset->only(['area_id', 'asset_type_id', 'node_id', 'floor_plan_zone_id', 'map_x', 'map_y', 'asset_name', 'estimated_value', 'asset_status'])]);
         $this->resetForm();
         $this->showForm = false;
+        $clashes = app(ChemicalStorage::class)->clashesWith($asset);
+        $this->storageWarning = $clashes === [] ? null : 'Saved. '.collect($clashes)->map(fn (array $clash) => $clash['a']->asset_name.' and '.$clash['b']->asset_name.' are both in '.$area->name.'. '.$clash['why'].' '.$clash['fix'])->join(' ');
     }
 
     public function delete(int $id, ActivityLogger $activityLogger): void
@@ -164,11 +192,15 @@ class Assets extends Component
         $visibleAssets->each(fn (Asset $asset) => $asset->setAttribute('building_name', $buildingNames->get($asset->area?->building_id, 'Unassigned')));
 
         return view('livewire.admin.assets', [
+            'storageClashes' => app(ChemicalStorage::class)->rooms()->when($this->buildingId, fn ($rooms, $id) => $rooms->where('room.building_id', $id))->values(),
+            'roomLinks' => RoomLinks::for(auth()->user()),
             'assets' => $visibleAssets,
             'nodes' => SensorNode::when($this->areaId, fn ($query) => $query->where('area_id', $this->areaId))->orderBy('node_code')->get(),
             'buildings' => $buildings,
             'areas' => Area::query()->when($this->buildingId, fn ($query, $id) => $query->where('building_id', $id))->where('status', '!=', 'Inactive')->orderBy('name')->get(),
             'assetTypes' => AssetType::query()->where('is_active', true)->orderBy('category')->orderBy('name')->get(),
+            'formAssetTypes' => AssetType::query()->where('is_active', true)->when($this->assetCategory !== '', fn ($query) => $query->where('category', $this->assetCategory))->orderBy('name')->get(),
+            'taxonomyGroups' => $visibleAssets->groupBy(fn (Asset $asset) => $asset->assetType?->category ?? $asset->asset_type)->map(fn ($categoryAssets) => $categoryAssets->groupBy(fn (Asset $asset) => $asset->assetType?->name ?? $asset->asset_type)),
             'labs' => Asset::query()->select('location')->distinct()->orderBy('location')->pluck('location'),
             'categories' => AssetType::query()->where('is_active', true)->select('category')->distinct()->orderBy('category')->pluck('category'),
             'labSummaries' => Asset::query()->selectRaw('location, COUNT(*) as total')->groupBy('location')->orderBy('location')->get(),
@@ -179,7 +211,7 @@ class Assets extends Component
 
     private function resetForm(): void
     {
-        $this->reset('editingId', 'nodeId', 'areaId', 'assetTypeId', 'assetName', 'assetType', 'location');
+        $this->reset('editingId', 'nodeId', 'areaId', 'assetTypeId', 'assetCategory', 'assetName', 'assetType', 'location');
         $this->estimatedValue = 0;
         $this->assetStatus = 'Active';
         $this->resetValidation();

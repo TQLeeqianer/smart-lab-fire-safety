@@ -38,25 +38,25 @@
 **Files:**
 - Create: `artifacts/smart-floor-plan-3d-room/demo/science-block-ground-floor.png`
 - Create: `artifacts/smart-floor-plan-3d-room/demo/science-block-ground-floor-source.svg`
-- Create: `artifacts/smart-floor-plan-3d-room/video/smart-floor-plan-to-3d-concept.mp4`
+- Create: `artifacts/smart-floor-plan-3d-room/video/SafeLab_Diorama_3D_Twin_Design_Simulation.mp4`
 - Reference: `.superpowers/brainstorm/2048-1792173026/content/room-3d-concept.html`
 
 **Interfaces:**
 - Produces: 一张可稳定识别的双 Room 平面图，以及一段不依赖正式产品代码的完整流程视频。
 
-- [ ] **Step 1: 建立双 Room Demo 平面图**
+- [x] **Step 1: 建立双 Room Demo 平面图**
 
   图像固定包含 `R01 Chemical Preparation Room`、`R02 Instrument Room`、走廊、两扇门与一个 Emergency Exit；墙线使用纯黑、背景纯白、无阴影、无文字穿越墙线。
 
-- [ ] **Step 2: 渲染并检查 PNG**
+- [x] **Step 2: 渲染并检查 PNG**
 
   Verify: PNG 可在 100% 缩放下清楚看到两个闭合 Room；分辨率至少 `1600x900`，没有透明背景。
 
-- [ ] **Step 3: 录制完整概念视频**
+- [x] **Step 3: 录制完整概念视频**
 
   视频依次展示 Upload、两个 Proposal、Confirm、Generate 3D、进入 R01、Risk、返回并进入 R02；长度目标 `60-90 seconds`。
 
-- [ ] **Step 4: 视觉 QA**
+- [x] **Step 4: 视觉 QA**
 
   Verify: 视频中没有 Canvas 空白、控件重叠、CDN 加载提示或把 `Affected Zone Visualization` 称为物理预测的文案。
 
@@ -71,7 +71,7 @@ git add artifacts/smart-floor-plan-3d-room
 git commit -m "docs: add floor plan to 3d demo proof"
 ```
 
-### Task 1: 统一 Building FloorPlan 查询、发布与权限
+### Task 1: 统一 Building FloorPlan 查询、发布与权限 ✅
 
 **Files:**
 - Modify: `backend/app/Models/FloorPlan.php`
@@ -108,7 +108,7 @@ git add backend/app/Models/FloorPlan.php backend/app/Livewire/Admin/AreaTwinBuil
 git commit -m "fix: unify building floor plan access"
 ```
 
-### Task 2: 3D Room 与 Floor Plan Feature 数据结构
+### Task 2: 3D Room 与 Floor Plan Feature 数据结构 ✅
 
 **Files:**
 - Create: `backend/database/migrations/2026_10_17_000000_add_3d_room_geometry.php`
@@ -142,7 +142,7 @@ git add backend/database/migrations/2026_10_17_000000_add_3d_room_geometry.php b
 git commit -m "feat: add 3d room geometry data"
 ```
 
-### Task 3: 浏览器端 Floor Plan 轮廓 Proposal 引擎
+### Task 3: 浏览器端 Floor Plan 轮廓 Proposal 引擎 ✅
 
 **Files:**
 - Create: `backend/resources/js/floor-plan-contour-detector.js`

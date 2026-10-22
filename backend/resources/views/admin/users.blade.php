@@ -1,2 +1,2 @@
-@extends('layouts.admin', ['title' => 'Users & Roles | SafeLab Sentinel'])
+@extends('layouts.admin', ['title' => 'People | SafeLab Sentinel'])
 @section('content')<livewire:admin.users-roles />@endsection

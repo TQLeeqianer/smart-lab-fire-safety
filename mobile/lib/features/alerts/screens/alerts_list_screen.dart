@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/ios_components.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../models/alert_event.dart';
 import '../services/alert_service.dart';
@@ -127,10 +128,7 @@ class _AlertsListScreenState extends State<AlertsListScreen> {
             ),
             const SizedBox(height: 20),
             if (_loadError != null) ...[
-              Text(
-                _loadError!,
-                style: const TextStyle(color: AppColors.danger),
-              ),
+              Text(_loadError!, style: TextStyle(color: AppColors.danger)),
               const SizedBox(height: 12),
             ],
             SingleChildScrollView(
@@ -205,7 +203,7 @@ class _AlertCard extends StatelessWidget {
     };
     final accent = switch (severity) {
       StatusSeverity.danger => AppColors.danger,
-      StatusSeverity.warning => const Color(0xFFA76600),
+      StatusSeverity.warning => AppColors.warning,
       _ => AppColors.secondary,
     };
 
@@ -213,24 +211,17 @@ class _AlertCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border(left: BorderSide(color: accent, width: 4)),
-          ),
-          padding: const EdgeInsets.all(20),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.14),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(_iconFor(alert.alertType), color: accent),
+              IosIconTile(
+                icon: _iconFor(alert.alertType),
+                color: accent,
+                size: 40,
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -238,44 +229,54 @@ class _AlertCard extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: StatusBadge(
-                            label: alert.severityLevel,
-                            severity: severity,
+                          child: Text(
+                            alert.alertType,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  color: AppColors.text,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w600,
+                                ),
                           ),
                         ),
                         Text(
                           DateFormat('d MMM, HH:mm').format(alert.triggeredAt),
-                          style: Theme.of(context).textTheme.labelMedium,
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(color: AppColors.textMuted),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      alert.alertType,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
                       '$nodeLocation - $nodeCode',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppColors.textMuted,
+                        fontSize: 14,
                       ),
                     ),
                     const SizedBox(height: 10),
-                    StatusBadge(
-                      label: alert.alertStatus,
-                      severity: alert.isOpen
-                          ? (alert.alertStatus == 'New'
-                                ? StatusSeverity.danger
-                                : StatusSeverity.warning)
-                          : StatusSeverity.success,
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        StatusBadge(
+                          label: alert.severityLevel,
+                          severity: severity,
+                        ),
+                        StatusBadge(
+                          label: alert.alertStatus,
+                          severity: alert.isOpen
+                              ? (alert.alertStatus == 'New'
+                                    ? StatusSeverity.danger
+                                    : StatusSeverity.warning)
+                              : StatusSeverity.success,
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right),
+              Icon(Icons.chevron_right, color: AppColors.outline),
             ],
           ),
         ),
@@ -299,11 +300,7 @@ class _EmptyAlerts extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 48),
       child: Column(
         children: [
-          const Icon(
-            Icons.inbox_outlined,
-            size: 40,
-            color: AppColors.secondary,
-          ),
+          Icon(Icons.inbox_outlined, size: 40, color: AppColors.secondary),
           const SizedBox(height: 12),
           Text(
             'No alerts in this status.',

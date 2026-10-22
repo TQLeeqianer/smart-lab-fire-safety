@@ -1,8 +1,8 @@
 # ESP32 Sensor Node
 
-Install the Arduino `DHT sensor library` and `Adafruit Unified Sensor` libraries, then set the WiFi and Laravel server values in `esp32_sensor_node.ino` before uploading.
+Install the Arduino `DHT sensor library`, `Adafruit Unified Sensor`, and `ArduinoJson 7` libraries. `Preferences` is included with the ESP32 core. Then set the Wi-Fi, Laravel server, device key, and node code values in `esp32_sensor_node.ino`.
 
-Set the same `DEVICE_API_KEY` value in Laravel `.env` and `deviceApiKey` in the firmware before a real deployment.
+Each ESP32 must use the one-time key generated for its matching node in the Admin Portal.
 
 ## Pins
 
@@ -14,6 +14,10 @@ Set the same `DEVICE_API_KEY` value in Laravel `.env` and `deviceApiKey` in the 
 | Buzzer | GPIO 26 |
 | LED | GPIO 2 |
 
-The firmware reads every 15 seconds. Flame detection, smoke level, or temperature above the local threshold activates the buzzer and LED even when the network is unavailable. WiFi retry has a 10-second timeout so a network failure does not stop local monitoring. Readings are sent by HTTP to `POST /api/device/readings` whenever WiFi is available.
+The firmware reads every 15 seconds and retrieves current thresholds from `GET /api/device/configuration` every five minutes. Cached thresholds continue to control the local buzzer and LED when the network is unavailable.
 
-After WiFi connects, the firmware synchronizes local UTC+08:00 time using `pool.ntp.org` and sends `recorded_at` as an ISO timestamp. Confirm the final timezone and NTP reachability when the device is deployed.
+Readings are sent to `POST /api/device/readings` with a monotonically increasing `device_sequence_number`. The sequence is stored in ESP32 non-volatile preferences, so it remains monotonic after a restart. Laravel treats a repeated sequence as the same reading, so retries cannot create duplicate alerts. Failed uploads use bounded exponential backoff.
+
+The device synchronizes UTC+08:00 time with `pool.ntp.org` before sending ISO timestamps. Confirm network access and final pin assignments when the hardware is commissioned.
+
+See the [ESP32 commissioning guide](../../docs/hardware/esp32-commissioning-guide.md) for the bill of materials, safe MQ-2 voltage division, wiring, and commissioning steps.

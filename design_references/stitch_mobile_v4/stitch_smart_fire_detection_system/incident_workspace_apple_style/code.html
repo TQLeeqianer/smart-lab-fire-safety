@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>FireGuard Pro - Incident Workspace</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700&amp;family=Inter:wght@500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "outline": "#717786",
+                        "surface-container-highest": "#e4e2e4",
+                        "error": "#ba1a1a",
+                        "on-secondary": "#ffffff",
+                        "primary-fixed-dim": "#adc6ff",
+                        "on-secondary-container": "#616267",
+                        "on-surface": "#1b1b1d",
+                        "surface-container-high": "#eae7ea",
+                        "on-tertiary-fixed": "#1a1c1f",
+                        "surface-dim": "#dcd9dc",
+                        "on-tertiary-container": "#fdfcff",
+                        "surface-container-lowest": "#ffffff",
+                        "secondary-container": "#dfdfe4",
+                        "on-secondary-fixed": "#1a1c1f",
+                        "on-primary": "#ffffff",
+                        "tertiary": "#5a5c60",
+                        "on-secondary-fixed-variant": "#45474b",
+                        "on-background": "#1b1b1d",
+                        "primary-fixed": "#d8e2ff",
+                        "on-surface-variant": "#414755",
+                        "primary": "#0058bc",
+                        "error-container": "#ffdad6",
+                        "secondary": "#5d5e63",
+                        "primary-container": "#0070eb",
+                        "on-primary-fixed-variant": "#004493",
+                        "outline-variant": "#c1c6d7",
+                        "tertiary-container": "#737479",
+                        "on-tertiary": "#ffffff",
+                        "on-tertiary-fixed-variant": "#45474b",
+                        "surface-container-low": "#f6f3f5",
+                        "surface-variant": "#e4e2e4",
+                        "surface-tint": "#005bc1",
+                        "on-error-container": "#93000a",
+                        "surface-container": "#f0edef",
+                        "inverse-surface": "#303032",
+                        "on-primary-container": "#fefcff",
+                        "on-primary-fixed": "#001a41",
+                        "inverse-primary": "#adc6ff",
+                        "secondary-fixed": "#e2e2e7",
+                        "tertiary-fixed": "#e2e2e7",
+                        "on-error": "#ffffff",
+                        "tertiary-fixed-dim": "#c6c6cb",
+                        "surface": "#fcf8fb",
+                        "secondary-fixed-dim": "#c6c6cb",
+                        "surface-bright": "#fcf8fb",
+                        "inverse-on-surface": "#f3f0f2",
+                        "background": "#fcf8fb"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "stack-sm": "8px",
+                        "unit": "4px",
+                        "margin-mobile": "20px",
+                        "gutter-mobile": "16px",
+                        "stack-lg": "32px",
+                        "stack-md": "16px",
+                        "section-gap": "48px"
+                    },
+                    "fontFamily": {
+                        "body-lg": ["Hanken Grotesk"],
+                        "label-md": ["Inter"],
+                        "body-md": ["Hanken Grotesk"],
+                        "display": ["Hanken Grotesk"],
+                        "headline-lg": ["Hanken Grotesk"],
+                        "headline-md": ["Hanken Grotesk"],
+                        "label-sm": ["Inter"]
+                    },
+                    "fontSize": {
+                        "body-lg": ["17px", { "lineHeight": "24px", "fontWeight": "400" }],
+                        "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.1px", "fontWeight": "500" }],
+                        "body-md": ["15px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "display": ["34px", { "lineHeight": "41px", "letterSpacing": "-0.5px", "fontWeight": "700" }],
+                        "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.4px", "fontWeight": "700" }],
+                        "headline-md": ["22px", { "lineHeight": "28px", "fontWeight": "600" }],
+                        "label-sm": ["11px", { "lineHeight": "13px", "letterSpacing": "0.2px", "fontWeight": "600" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(0, 0, 0, 0.05);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.04);
+        }
+        .text-gradient {
+            background: linear-gradient(135deg, var(--tw-colors-primary) 0%, var(--tw-colors-error) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        /* Custom map styling to look modern and integrated */
+        .map-overlay {
+            background: linear-gradient(180deg, rgba(252,248,251,0) 0%, rgba(252,248,251,1) 100%);
+        }
+    </style>
+</head>
+<body class="bg-background text-on-background min-h-screen pb-24 font-body-md selection:bg-primary-container selection:text-on-primary-container">
+<!-- TopAppBar -->
+<header class="fixed top-0 w-full z-50 bg-surface/80 dark:bg-surface-dim/80 backdrop-blur-xl border-b border-on-surface/10 shadow-sm flex justify-between items-center px-margin-mobile h-16 transition-transform duration-300" id="top-nav">
+<button aria-label="Notifications" class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-surface-variant transition-colors text-primary dark:text-primary-fixed-dim">
+<span class="material-symbols-outlined" data-icon="notifications" data-weight="fill" style="font-variation-settings: 'FILL' 1;">notifications</span>
+<!-- Red dot indicator for active incident -->
+<span class="absolute top-2 right-2 w-2.5 h-2.5 bg-error rounded-full border-2 border-surface"></span>
+</button>
+<h1 class="text-headline-md font-headline-md font-bold text-on-surface dark:text-on-surface">FireGuard Pro</h1>
+<button aria-label="User Profile" class="w-10 h-10 rounded-full overflow-hidden border-2 border-surface-variant hover:border-primary transition-colors focus:outline-none focus:ring-2 focus:ring-primary">
+<img alt="User Profile" class="w-full h-full object-cover" data-alt="A professional headshot of an incident commander in a bright, modern control room setting. Crisp lighting, confident expression, high-resolution photography suitable for a corporate dashboard avatar." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBTB4pOF-pHoCeskXiTlC78GXSrUmGV9bN_LUY1o5Mw3dxIxwMyyovq1oHinbFPxZXNDt5odbC5K-fMJHOPPFBGFxe4en4-ZmNAgdYNUoZ0dkm6K_J2EWhQ-ugO4SWnvcymqCYiS2Nh9NyxGK6N8eT8ZRHGbrH1StH_csUx5uHQ5q4l5nJCU8KC07hS5VSJPUsKPsn4mLyFuRKH3hycMguKyiraxHNfO5B6f3TopYdc204_gAu_AfZubw"/>
+</button>
+</header>
+<!-- Main Content -->
+<main class="pt-20 px-margin-mobile max-w-md mx-auto space-y-stack-md">
+<!-- Incident Header & Quick Actions -->
+<section class="mb-stack-lg animate-fade-in-up">
+<div class="flex justify-between items-end mb-unit">
+<div>
+<span class="inline-flex items-center gap-1 bg-error-container text-on-error-container px-2 py-1 rounded-full font-label-sm text-label-sm uppercase tracking-wider mb-2">
+<span class="w-2 h-2 rounded-full bg-error animate-pulse"></span>
+                        Active Incident
+                    </span>
+<h2 class="text-headline-lg font-headline-lg text-on-surface">Sector 7-Alpha</h2>
+</div>
+<div class="text-right">
+<p class="text-body-md font-body-md text-on-surface-variant">00:14:22</p>
+<p class="text-label-sm font-label-sm text-outline">T-Zero</p>
+</div>
+</div>
+<div class="glass-panel rounded-2xl p-stack-sm flex gap-2 mt-stack-sm">
+<button class="flex-1 bg-primary text-on-primary py-3 rounded-xl font-label-md text-label-md flex items-center justify-center gap-2 shadow-sm hover:opacity-90 transition-opacity active:scale-95">
+<span class="material-symbols-outlined text-lg" data-icon="campaign" data-weight="fill" style="font-variation-settings: 'FILL' 1;">campaign</span>
+                    Evacuate Area
+                </button>
+<button aria-label="More Options" class="w-12 h-12 bg-surface-container-high text-on-surface py-3 rounded-xl flex items-center justify-center hover:bg-surface-variant transition-colors active:scale-95">
+<span class="material-symbols-outlined" data-icon="more_horiz">more_horiz</span>
+</button>
+</div>
+</section>
+<!-- Command Map Context -->
+<section class="relative h-64 rounded-3xl overflow-hidden shadow-sm border border-surface-variant mb-stack-lg isolate">
+<div class="absolute inset-0 bg-surface-container-low" data-alt="A highly detailed, modern topographical map interface in light mode. Soft contour lines, subtle elevation shading in light grays and pale blues. Clean, minimalist aesthetic suitable for a high-end command center dashboard." style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuDNe5l83Zk9jIytenFXD8iVMXGf9fGwUQf18muxWDAvAspPhkJhdAhwbIYEd0zE32tt17x-KNYH2gOQiRNlmit3azEsoIamnSD6NnSjBYE9MiFk13yRwTZamWTQWUIZCw2AslRLC_-McqhRdG7NZOK1cgCGvuZk3VZWISbMYVJcexvLuGbflCzyUxdEYg99PyWhxUrjBGesIfKjLn5XBxMymx0jKtgA_1md_Pp45htbZky2n-jB99lFhQ')"></div>
+<!-- Gradient overlay for readability -->
+<div class="absolute inset-0 bg-gradient-to-t from-background/90 via-background/20 to-transparent"></div>
+<!-- Map Markers -->
+<div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 flex items-center justify-center">
+<div class="relative w-12 h-12">
+<div class="absolute inset-0 bg-error/30 rounded-full animate-ping"></div>
+<div class="absolute inset-2 bg-error/50 rounded-full"></div>
+<div class="absolute inset-3 bg-error rounded-full flex items-center justify-center shadow-lg">
+<span class="material-symbols-outlined text-on-error text-sm" data-icon="local_fire_department">local_fire_department</span>
+</div>
+</div>
+</div>
+<!-- Floating Info -->
+<div class="absolute bottom-4 left-4 right-4 glass-panel rounded-xl p-3 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-full bg-surface-variant flex items-center justify-center">
+<span class="material-symbols-outlined text-on-surface-variant text-sm" data-icon="explore">explore</span>
+</div>
+<div>
+<p class="font-label-sm text-label-sm text-outline uppercase tracking-wide">Origin Point</p>
+<p class="font-label-md text-label-md text-on-surface">34.0522° N, 118.2437° W</p>
+</div>
+</div>
+</div>
+</section>
+<!-- Asset Assessment Bento Grid -->
+<section class="mb-stack-lg">
+<h3 class="font-headline-md text-headline-md text-on-surface mb-stack-sm">Asset Assessment</h3>
+<div class="grid grid-cols-2 gap-gutter-mobile">
+<!-- Personnel Risk Card -->
+<div class="glass-panel rounded-2xl p-4 flex flex-col justify-between aspect-square border-l-4 border-l-error">
+<div class="flex justify-between items-start">
+<span class="material-symbols-outlined text-error" data-icon="groups">groups</span>
+<span class="bg-error/10 text-error px-2 py-0.5 rounded-full font-label-sm text-label-sm">High Risk</span>
+</div>
+<div>
+<p class="font-display text-display text-on-surface">14</p>
+<p class="font-label-md text-label-md text-outline">Personnel in Sector</p>
+</div>
+</div>
+<!-- Critical Assets Card -->
+<div class="glass-panel rounded-2xl p-4 flex flex-col justify-between aspect-square border-l-4 border-l-primary">
+<div class="flex justify-between items-start">
+<span class="material-symbols-outlined text-primary" data-icon="precision_manufacturing">precision_manufacturing</span>
+<span class="bg-primary/10 text-primary px-2 py-0.5 rounded-full font-label-sm text-label-sm">Securing</span>
+</div>
+<div>
+<p class="font-display text-display text-on-surface">3</p>
+<p class="font-label-md text-label-md text-outline">Critical Assets</p>
+</div>
+</div>
+<!-- Thermal Gradient Trend (Spans full width) -->
+<div class="col-span-2 glass-panel rounded-2xl p-4">
+<div class="flex justify-between items-center mb-4">
+<h4 class="font-label-md text-label-md text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-error text-sm" data-icon="thermostat">thermostat</span>
+                            Thermal Gradient
+                        </h4>
+<span class="font-label-md text-label-md text-error">+42°C/hr</span>
+</div>
+<!-- Faux Line Chart using SVG for performance and exact styling -->
+<div class="h-16 w-full relative">
+<svg class="w-full h-full overflow-visible" preserveaspectratio="none" viewbox="0 0 100 40">
+<!-- Gradient Definition -->
+<defs>
+<lineargradient id="lineGrad" x1="0%" x2="100%" y1="0%" y2="0%">
+<stop offset="0%" stop-color="var(--tw-colors-primary-fixed-dim)"></stop>
+<stop offset="50%" stop-color="var(--tw-colors-primary)"></stop>
+<stop offset="100%" stop-color="var(--tw-colors-error)"></stop>
+</lineargradient>
+<lineargradient id="fillGrad" x1="0%" x2="0%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="var(--tw-colors-error)" stop-opacity="0.2"></stop>
+<stop offset="100%" stop-color="var(--tw-colors-error)" stop-opacity="0"></stop>
+</lineargradient>
+</defs>
+<!-- Area Fill -->
+<path d="M0,35 Q20,30 40,25 T80,10 L100,5 L100,40 L0,40 Z" fill="url(#fillGrad)"></path>
+<!-- Line -->
+<path d="M0,35 Q20,30 40,25 T80,10 L100,5" fill="none" stroke="url(#lineGrad)" stroke-linecap="round" stroke-width="2"></path>
+<!-- Current Point -->
+<circle class="animate-pulse" cx="100" cy="5" fill="var(--tw-colors-error)" r="3"></circle>
+</svg>
+</div>
+</div>
+</div>
+</section>
+<!-- Duty Dispatch -->
+<section class="mb-stack-lg">
+<div class="flex justify-between items-end mb-stack-sm">
+<h3 class="font-headline-md text-headline-md text-on-surface">Duty Dispatch</h3>
+<button class="text-primary font-label-md text-label-md flex items-center gap-1 hover:underline">
+                    View All <span class="material-symbols-outlined text-sm" data-icon="chevron_right">chevron_right</span>
+</button>
+</div>
+<div class="space-y-unit">
+<!-- Dispatch Item 1 -->
+<div class="glass-panel rounded-xl p-3 flex items-center gap-4 hover:bg-surface-variant/50 transition-colors cursor-pointer">
+<div class="relative w-12 h-12 rounded-full overflow-hidden border-2 border-surface">
+<img alt="Sarah Jenkins" class="w-full h-full object-cover" data-alt="Close up professional portrait of a female first responder in a modern safety uniform. Crisp lighting, resolute expression, light grey background suitable for a corporate dashboard." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDvq9qdFl_swCBchqZZ12tb6TVjFHS3FbN-KI5vV3ZE8Omlg60JO6-_huCr7Y-5yFB-TpJVpDold_TSIZ7p7cz8XDj3Ia6n_lP9rkwE21pSY33JZWglOhyqIgyuL7KkIYwDxndglZt6KNw3JpBGgxK6k8R_SKIfSLSs8_iDaiqE-lBl4tLy-5x9ZjAjuNXWYwA2p1hMaTVxZoTNTNtDdDC3v3qYKa_pwkxb3MTzaZ4o_Jg3xF4Bc5tJgA"/>
+<div class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-surface"></div>
+</div>
+<div class="flex-1">
+<p class="font-label-md text-label-md text-on-surface">Team Alpha - S. Jenkins</p>
+<p class="font-body-md text-body-md text-outline text-sm">En route - ETA 2m</p>
+</div>
+<button class="w-10 h-10 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center">
+<span class="material-symbols-outlined" data-icon="call" data-weight="fill" style="font-variation-settings: 'FILL' 1;">call</span>
+</button>
+</div>
+<!-- Dispatch Item 2 -->
+<div class="glass-panel rounded-xl p-3 flex items-center gap-4 hover:bg-surface-variant/50 transition-colors cursor-pointer">
+<div class="relative w-12 h-12 rounded-full overflow-hidden border-2 border-surface">
+<img alt="Mike Chen" class="w-full h-full object-cover" data-alt="Close up professional portrait of a male engineer in a high-vis vest and hard hat. Crisp lighting, focused expression, light grey background suitable for a corporate dashboard." src="https://lh3.googleusercontent.com/aida-public/AB6AXuA6chc7iy-MRq7nM-IPz7jIGNLkvFQPiXnHS-SXdoKg1lo-fHuc7_LM6VZY6f98W_fiK4bmNMDNP1pY75RnBpYHaK9Kf4yybtEljQD6dkPyfM1fFHQK7_nI-KbUSZlP9fWw3urpIHilekwzVQekxbxEvtiKMWx6jEhVrdnK39TbJT79pHItT6fkBOwU5fMS_WUVBh0jjE5cVi8ENncoeKHhWJ_Y7StnJMKIV6IBDafmtTQmbNxE9XIzTQ"/>
+<div class="absolute bottom-0 right-0 w-3 h-3 bg-yellow-500 rounded-full border-2 border-surface"></div>
+</div>
+<div class="flex-1">
+<p class="font-label-md text-label-md text-on-surface">Hazmat - M. Chen</p>
+<p class="font-body-md text-body-md text-outline text-sm">Staging Area B</p>
+</div>
+<button class="w-10 h-10 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center">
+<span class="material-symbols-outlined" data-icon="chat" data-weight="fill" style="font-variation-settings: 'FILL' 1;">chat</span>
+</button>
+</div>
+</div>
+</section>
+<!-- Sensor Wall (Node List) -->
+<section class="mb-stack-lg">
+<h3 class="font-headline-md text-headline-md text-on-surface mb-stack-sm">Sensor Wall</h3>
+<div class="glass-panel rounded-2xl overflow-hidden">
+<!-- Node 1 -->
+<div class="p-4 border-b border-surface-variant flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-error-container text-on-error-container flex items-center justify-center">
+<span class="material-symbols-outlined text-error" data-icon="sensors_off">sensors_off</span>
+</div>
+<div>
+<p class="font-label-md text-label-md text-on-surface">Node 7A-12</p>
+<p class="font-label-sm text-label-sm text-error">Signal Lost</p>
+</div>
+</div>
+<span class="font-body-md text-body-md text-outline text-sm">00:10:45 ago</span>
+</div>
+<!-- Node 2 -->
+<div class="p-4 border-b border-surface-variant flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-primary-container/20 text-primary flex items-center justify-center">
+<span class="material-symbols-outlined" data-icon="sensors">sensors</span>
+</div>
+<div>
+<p class="font-label-md text-label-md text-on-surface">Node 7A-13</p>
+<p class="font-label-sm text-label-sm text-outline">Temp: 84°C</p>
+</div>
+</div>
+<div class="flex items-center gap-1 text-primary">
+<span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+<span class="font-body-md text-body-md text-sm">Active</span>
+</div>
+</div>
+<!-- Node 3 -->
+<div class="p-4 flex items-center justify-between bg-surface-variant/30">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-surface-container-high text-on-surface flex items-center justify-center">
+<span class="material-symbols-outlined" data-icon="videocam">videocam</span>
+</div>
+<div>
+<p class="font-label-md text-label-md text-on-surface">Cam 4 (Thermal)</p>
+<p class="font-label-sm text-label-sm text-outline">Obscured</p>
+</div>
+</div>
+<button class="px-3 py-1 rounded-full bg-surface-container-highest text-on-surface text-sm font-label-md text-label-md">View Feed</button>
+</div>
+</div>
+</section>
+</main>
+<!-- BottomNavBar (Semantic Match: "Alerts" due to Active Incident context) -->
+<nav class="fixed bottom-0 w-full z-50 rounded-t-xl bg-surface/80 dark:bg-surface-dim/80 backdrop-blur-xl border-t border-on-surface/10 shadow-lg flex justify-around items-center px-4 pb-6 pt-2">
+<button class="flex flex-col items-center justify-center text-outline dark:text-outline-variant hover:bg-secondary-container/50 dark:hover:bg-secondary-fixed-dim/20 rounded-xl transition-all w-16 py-2">
+<span class="material-symbols-outlined mb-1" data-icon="dashboard">dashboard</span>
+<span class="font-label-sm text-label-sm">Dashboard</span>
+</button>
+<!-- Active Tab: Alerts -->
+<button class="flex flex-col items-center justify-center text-primary dark:text-primary-fixed-dim font-bold scale-90 transition-transform duration-150 w-16 py-2 relative">
+<!-- Active Indicator Pill -->
+<div class="absolute -top-1 w-8 h-1 bg-primary rounded-full"></div>
+<span class="material-symbols-outlined mb-1" data-icon="warning" data-weight="fill" style="font-variation-settings: 'FILL' 1;">warning</span>
+<span class="font-label-sm text-label-sm">Alerts</span>
+</button>
+<button class="flex flex-col items-center justify-center text-outline dark:text-outline-variant hover:bg-secondary-container/50 dark:hover:bg-secondary-fixed-dim/20 rounded-xl transition-all w-16 py-2">
+<span class="material-symbols-outlined mb-1" data-icon="inventory_2">inventory_2</span>
+<span class="font-label-sm text-label-sm">Assets</span>
+</button>
+<button class="flex flex-col items-center justify-center text-outline dark:text-outline-variant hover:bg-secondary-container/50 dark:hover:bg-secondary-fixed-dim/20 rounded-xl transition-all w-16 py-2">
+<span class="material-symbols-outlined mb-1" data-icon="description">description</span>
+<span class="font-label-sm text-label-sm">Reports</span>
+</button>
+<button class="flex flex-col items-center justify-center text-outline dark:text-outline-variant hover:bg-secondary-container/50 dark:hover:bg-secondary-fixed-dim/20 rounded-xl transition-all w-16 py-2">
+<span class="material-symbols-outlined mb-1" data-icon="person">person</span>
+<span class="font-label-sm text-label-sm">Profile</span>
+</button>
+</nav>
+<!-- Simple JS for micro-interactions (Top Nav hide on scroll) -->
+<script>
+        let lastScrollY = window.scrollY;
+        const topNav = document.getElementById('top-nav');
+
+        window.addEventListener('scroll', () => {
+            if (window.scrollY > 50) {
+                if (window.scrollY > lastScrollY) {
+                    // Scrolling down
+                    topNav.style.transform = 'translateY(-100%)';
+                } else {
+                    // Scrolling up
+                    topNav.style.transform = 'translateY(0)';
+                }
+            } else {
+                topNav.style.transform = 'translateY(0)';
+            }
+            lastScrollY = window.scrollY;
+        }, { passive: true });
+    </script>
+</body></html>

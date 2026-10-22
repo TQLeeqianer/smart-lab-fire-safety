@@ -72,6 +72,8 @@
 ### 5.1 Building View
 
 - 维持现有楼层平面图和 Room Polygon。
+- 3D Building 可使用鼠标左键拖动旋转、滚轮缩放、右键拖动平移，并提供 Reset View。
+- 提供 `Show roof / Hide roof` 控制；隐藏屋顶后显示 Room Boundary、Asset 与 Sensor，不把屋顶动画当作真实建筑状态。
 - 点击 Room 后突出该 Room，并出现 `Enter 3D Room`。
 - 进入时使用短镜头过渡，不做过长动画。
 - Room 未确认轮廓时显示 `3D layout not generated`，并提供 Builder 入口。
@@ -83,6 +85,7 @@
 - 右侧：Room 状态、资产价值、Sensor、Alert 和选中 Asset 的详细资料。
 - 顶部：`Live / Assets / Risk` segmented control、Reset View 和 2D/3D 切换。
 - 拖动旋转、滚轮缩放、点击 Asset/Sensor 查看详情。
+- 触控板与触屏使用等价的单指旋转、双指缩放/平移操作；界面不要求拖动 Asset 才能完成查看。
 
 ### 5.3 三种模式
 
@@ -151,6 +154,10 @@ Demo 预载 R01 和 R02、Asset、Sensor 与一个 R01 模拟 Alert。现场上�
 
 在修改正式产品代码前，先提供一段完整概念视频，至少展示：上传平面图、两个轮廓 Proposal、确认、生成 3D、进入 R01、切换 Risk、进入 R02。用户确认视频中的流程、节奏与 UI 后才进入正式实施计划。
 
+本轮待批准视频为 `artifacts/smart-floor-plan-3d-room/video/SafeLab_Diorama_3D_Twin_Design_Simulation.mp4`。视频必须持续显示 `DESIGN SIMULATION · NOT YET IMPLEMENTED`，并展示 Floor Plan Proposal、厚底座、Room Structure、实验室 Asset、Sensor、Room Label 与 Removable Roof 的组装过程，以及 Building 拖动旋转、屋顶显示/隐藏和 `Live / Assets / Risk` 模式变化。
+
+最终视觉采用已确认的实体微缩模型方向：温白色留白画布、厚实分层底座、低多边形实验室设备、开放式剖面房间和右侧紧凑控制面板。默认隐藏屋顶，保证两个 Room 与 Asset 一眼可读；只有用户操作屋顶开关时才把屋顶装回。加载过程由模型本体从底座逐层建立，不使用机器人、深色指挥中心或照片级建筑渲染。
+
 ## 13. 已采用的设计选择
 
 - 使用整层平面图，不使用普通房间照片。
@@ -163,6 +170,8 @@ Demo 预载 R01 和 R02、Asset、Sensor 与一个 R01 模拟 Alert。现场上�
 - Room Boundary 与内部 Hazard Zone 保持两层结构。
 - Door 与 Emergency Exit 第一版使用 Marker，不建立真正门洞。
 - 风险范围统一称为 `Affected Zone Visualization`，不宣称为物理传播预测。
+- 视觉语言使用独立的实体微缩模型，而不是嵌在普通后台卡片里的白色几何方块。
+- 3D 模型是实际 Three.js Canvas；拖动、缩放、模式切换和屋顶开关必须真实响应，不以预录视频冒充互动。
 
 ## 14. 已批准的第一版边界
 

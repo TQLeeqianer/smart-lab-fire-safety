@@ -14,7 +14,7 @@ class MaintenanceTicketService
         $ticket = MaintenanceTicket::query()->firstOrCreate(
             ['sensor_node_id' => $node->id, 'status' => 'Open', 'title' => 'Sensor node offline'],
             [
-                'description' => 'No device reading has been received for at least five minutes.',
+                'description' => 'No heartbeat or reading has been received for more than '.app(SensorPolicyService::class)->cadence()['offline_after_seconds'].' seconds.',
                 'priority' => 'High',
             ],
         );
@@ -23,5 +23,20 @@ class MaintenanceTicketService
         }
 
         return $ticket;
+    }
+
+    /** Closes the automatic offline ticket once the node is heard from again; tickets people opened stay as they are. */
+    public function resolveForRecoveredNode(SensorNode $node): void
+    {
+        MaintenanceTicket::query()
+            ->where('sensor_node_id', $node->id)
+            ->where('title', 'Sensor node offline')
+            ->whereIn('status', ['Open', 'In Progress'])
+            ->whereNull('reported_by')
+            ->get()
+            ->each(function (MaintenanceTicket $ticket): void {
+                $ticket->update(['status' => 'Resolved', 'resolved_at' => now()]);
+                $this->activityLogger->record('maintenance_ticket.resolved', $ticket, ['reason' => 'Sensor node back online']);
+            });
     }
 }

@@ -1,6 +1,6 @@
 <div class="apple-settings-page">
     <header class="apple-page-header">
-        <div><span>SAFETY DRILL EVIDENCE</span><h1>Demo Rating</h1><p>{{ $drill->reference }} @if($drill->alert_event_id)&bull; ALT-{{ str_pad((string) $drill->alert_event_id, 4, '0', STR_PAD_LEFT) }}@endif &bull; {{ ucfirst(str_replace('_', ' ', $drill->scenario)) }} &bull; {{ strtoupper($drill->source) }}</p></div>
+        <div><x-admin.breadcrumb :items="[['Drills', route('admin.drills')], [$drill->reference, null]]" /><span>SAFETY DRILL EVIDENCE</span><h1>Demo Rating</h1><p>{{ $drill->reference }} @if($drill->alert_event_id)&bull; ALT-{{ str_pad((string) $drill->alert_event_id, 4, '0', STR_PAD_LEFT) }}@endif &bull; {{ ucfirst(str_replace('_', ' ', $drill->scenario)) }} &bull; {{ strtoupper($drill->source) }}</p></div>
         <a class="apple-filter-button" href="{{ route('admin.areas.twin', $drill->area_id).'?presentation=1&drill='.$drill->id }}"><i data-lucide="scan-line"></i>Open Command Centre</a>
     </header>
     <section class="drill-score-summary">

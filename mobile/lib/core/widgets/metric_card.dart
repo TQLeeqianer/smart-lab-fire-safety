@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import 'ios_components.dart';
 import 'status_badge.dart';
 
 class MetricCard extends StatelessWidget {
@@ -21,37 +22,41 @@ class MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = switch (severity) {
+      StatusSeverity.success => AppColors.success,
+      StatusSeverity.warning => AppColors.warning,
+      StatusSeverity.danger => AppColors.danger,
+      StatusSeverity.neutral => AppColors.primary,
+    };
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(icon, color: AppColors.secondary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    label.toUpperCase(),
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: AppColors.secondary,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
+            IosIconTile(icon: icon, color: tone, size: 34),
+            const SizedBox(height: 14),
             Text(
-              value,
-              style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                color: AppColors.text,
-                fontWeight: FontWeight.w800,
-                height: 1,
+              label,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: AppColors.textMuted,
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 2),
+            Text(
+              value,
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                color: AppColors.text,
+                fontSize: 32,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.5,
+                height: 1.15,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(height: 10),
             StatusBadge(label: status, severity: severity),
           ],
         ),

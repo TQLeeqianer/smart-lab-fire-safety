@@ -2,15 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/ios_components.dart';
 import '../../../core/widgets/status_badge.dart';
-import '../../../mock/mock_data.dart';
 import '../../dashboard/models/sensor_reading.dart';
+import '../../sensors/models/sensor_node.dart';
+import '../../sensors/services/sensor_node_service.dart';
 import '../services/report_service.dart';
 
 class ReportsScreen extends StatefulWidget {
-  const ReportsScreen({super.key, this.reportService});
+  const ReportsScreen({super.key, this.reportService, this.sensorNodeService});
 
   final ReportService? reportService;
+  final SensorNodeService? sensorNodeService;
   @override
   State<ReportsScreen> createState() => _ReportsScreenState();
 }
@@ -18,67 +21,88 @@ class ReportsScreen extends StatefulWidget {
 class _ReportsScreenState extends State<ReportsScreen> {
   int _tab = 0;
   int? _nodeId;
-  late ReportSummary _summary;
-  late List<SensorReading> _readings;
+  ReportSummary _summary = const ReportSummary(
+    totalAlerts: 0,
+    openAlerts: 0,
+    mostFrequentAlertType: null,
+    assetsAtRisk: 0,
+  );
+  List<SensorReading> _readings = const [];
+  List<SensorNode> _nodes = const [];
   late final ReportService _reportService;
+  late final SensorNodeService _sensorNodeService;
+  String? _loadError;
+  int _readingPage = 1;
+  int _readingTotal = 0;
+  bool _hasMoreReadings = false;
 
   @override
   void initState() {
     super.initState();
-    _summary = ReportSummary(
-      totalAlerts: mockAlerts.length,
-      openAlerts: mockAlerts.where((alert) => alert.isOpen).length,
-      mostFrequentAlertType: mockAlerts.first.alertType,
-      assetsAtRisk: mockAssets
-          .where((asset) => asset.assetStatus == 'High Risk')
-          .length,
-    );
     _reportService = widget.reportService ?? LaravelReportService();
+    _sensorNodeService = widget.sensorNodeService ?? LaravelSensorNodeService();
     _loadSummary();
-    _readings = List.of(mockSensorReadings);
     _loadReadings();
+    _loadNodes();
   }
 
   Future<void> _loadSummary() async {
     try {
       final summary = await _reportService.fetchSummary();
       if (mounted) setState(() => _summary = summary);
-    } on ReportException {
-      // Mock data remains visible while the API is unavailable.
+    } on ReportException catch (error) {
+      if (mounted) setState(() => _loadError = error.message);
     }
   }
 
-  Future<void> _loadReadings() async {
+  Future<void> _loadReadings({bool append = false}) async {
     final requestedNodeId = _nodeId;
     try {
-      final readings = await _reportService.fetchReadings(
-        nodeId: requestedNodeId,
-      );
-      if (mounted && _nodeId == requestedNodeId) {
-        setState(() => _readings = readings);
-      }
-    } on ReportException {
-      // Mock data remains visible while the API is unavailable.
+      final requestedPage = append ? _readingPage + 1 : 1;
+      final result = _reportService is PaginatedReportService
+          ? await (_reportService as PaginatedReportService).fetchReadingPage(
+              nodeId: requestedNodeId,
+              page: requestedPage,
+            )
+          : await _legacyReadingPage(requestedNodeId, requestedPage);
       if (mounted && _nodeId == requestedNodeId) {
         setState(() {
-          _readings = requestedNodeId == null
-              ? List.of(mockSensorReadings)
-              : mockSensorReadings
-                    .where((reading) => reading.nodeId == requestedNodeId)
-                    .toList();
+          _readings = append ? [..._readings, ...result.items] : result.items;
+          _readingPage = requestedPage;
+          _readingTotal = result.total;
+          _hasMoreReadings = result.hasMore;
         });
       }
+    } on ReportException catch (error) {
+      if (mounted && _nodeId == requestedNodeId) {
+        setState(() => _loadError = error.message);
+      }
+    }
+  }
+
+  Future<ReadingPage> _legacyReadingPage(int? nodeId, int page) async {
+    final items = await _reportService.fetchReadings(nodeId: nodeId);
+    final hasMore = items.length == 50;
+    return ReadingPage(
+      items: items,
+      total: hasMore ? (page * 50) + 1 : ((page - 1) * 50) + items.length,
+      hasMore: hasMore,
+    );
+  }
+
+  Future<void> _loadNodes() async {
+    try {
+      final nodes = await _sensorNodeService.fetchNodes();
+      if (mounted) setState(() => _nodes = nodes);
+    } on SensorNodeException catch (error) {
+      if (mounted) setState(() => _loadError ??= error.message);
     }
   }
 
   void _selectNode(int? nodeId) {
     setState(() {
       _nodeId = nodeId;
-      _readings = nodeId == null
-          ? List.of(mockSensorReadings)
-          : mockSensorReadings
-                .where((reading) => reading.nodeId == nodeId)
-                .toList();
+      _readings = const [];
     });
     _loadReadings();
   }
@@ -87,11 +111,33 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('SafeLab Monitor')),
     body: ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 104),
       children: [
-        Text('Reports', style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Analytics',
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'System performance and alert trends',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyLarge?.copyWith(color: AppColors.textMuted),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 28),
         SegmentedButton<int>(
+          showSelectedIcon: false,
           segments: const [
             ButtonSegment(value: 0, label: Text('Logs')),
             ButtonSegment(value: 1, label: Text('Analytics')),
@@ -100,6 +146,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
           onSelectionChanged: (value) => setState(() => _tab = value.first),
         ),
         const SizedBox(height: 20),
+        if (_loadError != null) ...[
+          Text(_loadError!, style: TextStyle(color: AppColors.danger)),
+          const SizedBox(height: 12),
+        ],
         if (_tab == 0) _logs(context) else _analytics(context),
       ],
     ),
@@ -125,7 +175,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 onSelected: (_) => _selectNode(null),
               ),
               const SizedBox(width: 8),
-              for (final node in mockSensorNodes)
+              for (final node in _nodes)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
@@ -138,28 +188,38 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        ...readings.map(
-          (reading) => Card(
-            child: ListTile(
-              leading: const Icon(
-                Icons.sensors_outlined,
-                color: AppColors.secondary,
-              ),
-              title: Text(
-                '${reading.temperature.toStringAsFixed(1)} C   |   ${reading.humidity.toStringAsFixed(1)}%',
-              ),
-              subtitle: Text(
-                'Smoke ${reading.smokeLevel} ppm - ${DateFormat('d MMM, HH:mm').format(reading.recordedAt)}',
-              ),
-              trailing: StatusBadge(
-                label: reading.flameDetected ? 'Flame' : 'Normal',
-                severity: reading.flameDetected
-                    ? StatusSeverity.danger
-                    : StatusSeverity.success,
-              ),
-            ),
+        if (readings.isNotEmpty)
+          IosGroupedCard(
+            children: [
+              for (final reading in readings)
+                IosRow(
+                  icon: Icons.sensors_outlined,
+                  iconColor: reading.flameDetected
+                      ? AppColors.danger
+                      : AppColors.primary,
+                  title:
+                      '${reading.temperature.toStringAsFixed(1)} C   |   ${reading.humidity.toStringAsFixed(1)}%',
+                  subtitle:
+                      'Smoke ${reading.smokeLevel} ppm - ${DateFormat('d MMM, HH:mm').format(reading.recordedAt)}',
+                  trailing: StatusBadge(
+                    label: reading.flameDetected ? 'Flame' : 'Normal',
+                    severity: reading.flameDetected
+                        ? StatusSeverity.danger
+                        : StatusSeverity.success,
+                  ),
+                ),
+            ],
           ),
-        ),
+        if (readings.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Center(child: Text('${readings.length} of $_readingTotal readings')),
+          if (_hasMoreReadings)
+            TextButton.icon(
+              onPressed: () => _loadReadings(append: true),
+              icon: const Icon(Icons.expand_more),
+              label: const Text('Load more'),
+            ),
+        ],
       ],
     );
   }
@@ -173,6 +233,37 @@ class _ReportsScreenState extends State<ReportsScreen> {
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'TOTAL ALERTS',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelLarge?.copyWith(color: AppColors.textMuted),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '${_summary.totalAlerts}',
+                  style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${_summary.openAlerts} open alert(s)',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: AppColors.danger),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
         Row(
           children: [
             Expanded(
@@ -194,51 +285,32 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(22),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Most recent alert',
+                  'Alert Trends',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
                 Text(_summary.mostFrequentAlertType ?? 'No alerts recorded'),
                 const SizedBox(height: 16),
                 Text(
-                  'Sensor reading trend',
+                  'Sensor Stability',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  height: 72,
-                  child: CustomPaint(painter: _TrendPainter()),
+                const SizedBox(height: 8),
+                Text(
+                  _readings.isEmpty
+                      ? 'No historical readings are available for the selected sensor.'
+                      : '${_readings.length} recorded reading(s) are available in Historical Data Logs.',
                 ),
               ],
             ),
-          ),
-        ),
-        const SizedBox(height: 20),
-        SizedBox(
-          height: 56,
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: () => _export(context, ReportExportFormat.pdf),
-            icon: const Icon(Icons.picture_as_pdf_outlined),
-            label: const Text('Export PDF'),
-          ),
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 56,
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: () => _export(context, ReportExportFormat.excel),
-            icon: const Icon(Icons.table_chart_outlined),
-            label: const Text('Export Excel'),
           ),
         ),
       ],
@@ -252,50 +324,31 @@ class _ReportsScreenState extends State<ReportsScreen> {
     IconData icon,
   ) => Card(
     child: Padding(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: AppColors.primary),
-          const SizedBox(height: 12),
-          Text(value, style: Theme.of(context).textTheme.headlineMedium),
-          Text(label, style: Theme.of(context).textTheme.labelMedium),
+          IosIconTile(icon: icon, size: 34),
+          const SizedBox(height: 14),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: AppColors.textMuted,
+              fontSize: 15,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              color: AppColors.text,
+              fontSize: 30,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
         ],
       ),
     ),
   );
-  Future<void> _export(BuildContext context, ReportExportFormat format) async {
-    try {
-      final path = await _reportService.downloadExport(format);
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${format.name.toUpperCase()} saved to $path')),
-      );
-    } on ReportException catch (error) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.message)));
-    }
-  }
-}
-
-class _TrendPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = AppColors.primary
-      ..strokeWidth = 3
-      ..style = PaintingStyle.stroke;
-    final path = Path()
-      ..moveTo(0, size.height * .75)
-      ..lineTo(size.width * .25, size.height * .55)
-      ..lineTo(size.width * .5, size.height * .65)
-      ..lineTo(size.width * .75, size.height * .25)
-      ..lineTo(size.width, size.height * .4);
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

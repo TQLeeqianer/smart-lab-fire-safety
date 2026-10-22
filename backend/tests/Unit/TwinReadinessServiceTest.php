@@ -76,6 +76,40 @@ class TwinReadinessServiceTest extends TestCase
         $this->assertSame(FloorPlanZone::TYPE_OPERATIONAL, $zone->zone_type);
     }
 
+    public function test_three_d_readiness_requires_room_boundary_not_internal_hazard_zone(): void
+    {
+        [$area, $plan, $zone] = $this->readyTwin('3D-ROLE');
+        $zone->update(['geometry_role' => FloorPlanZone::ROLE_INTERNAL_ZONE, 'zone_type' => FloorPlanZone::TYPE_HAZARD]);
+
+        $result = app(TwinReadinessService::class)->evaluateThreeDRoom($area, $plan);
+        $this->assertFalse($result['is_ready']);
+        $this->assertContains('room_boundary.missing', array_column($result['checks'], 'code'));
+
+        $zone->update(['geometry_role' => FloorPlanZone::ROLE_ROOM_BOUNDARY]);
+        $this->assertTrue(app(TwinReadinessService::class)->evaluateThreeDRoom($area, $plan)['is_ready']);
+    }
+
+    public function test_internal_overlay_does_not_require_a_second_sensor_when_room_boundary_is_monitored(): void
+    {
+        [$area, $plan, $boundary] = $this->readyTwin('OVERLAY');
+        $boundary->update([
+            'area_id' => $area->id,
+            'geometry_role' => FloorPlanZone::ROLE_ROOM_BOUNDARY,
+        ]);
+        $plan->zones()->create([
+            'area_id' => $area->id,
+            'name' => 'Affected Zone Visualization',
+            'zone_type' => FloorPlanZone::TYPE_HAZARD,
+            'geometry_role' => FloorPlanZone::ROLE_INTERNAL_ZONE,
+            'polygon' => [[0.2, 0.2], [0.35, 0.2], [0.35, 0.35], [0.2, 0.35]],
+        ]);
+
+        $result = app(TwinReadinessService::class)->evaluate($area, $plan);
+
+        $this->assertTrue($result['is_ready']);
+        $this->assertNotContains('zone.sensor_missing', array_column($result['checks'], 'code'));
+    }
+
     /** @return array{Area, FloorPlan, FloorPlanZone, SensorNode} */
     private function readyTwin(string $suffix): array
     {

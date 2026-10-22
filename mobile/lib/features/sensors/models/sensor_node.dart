@@ -1,3 +1,5 @@
+import '../../dashboard/models/sensor_reading.dart';
+
 class SensorNode {
   const SensorNode({
     required this.id,
@@ -7,6 +9,8 @@ class SensorNode {
     required this.temperatureThreshold,
     required this.flameThreshold,
     required this.nodeStatus,
+    this.healthStatus,
+    this.latestReading,
   });
 
   final int id;
@@ -16,6 +20,8 @@ class SensorNode {
   final double temperatureThreshold;
   final bool flameThreshold;
   final String nodeStatus;
+  final String? healthStatus;
+  final SensorReading? latestReading;
 
   factory SensorNode.fromJson(Map<String, dynamic> json) {
     return SensorNode(
@@ -28,6 +34,12 @@ class SensorNode {
       ),
       flameThreshold: json['flame_threshold'] as bool,
       nodeStatus: json['node_status'] as String,
+      healthStatus: json['health_status'] as String?,
+      latestReading: json['latest_reading'] is Map<String, dynamic>
+          ? SensorReading.fromJson(
+              json['latest_reading'] as Map<String, dynamic>,
+            )
+          : null,
     );
   }
 

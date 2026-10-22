@@ -5,6 +5,7 @@ namespace Tests\Feature\Web;
 use App\Livewire\Admin\AreaTwinBuilder;
 use App\Models\Area;
 use App\Models\Asset;
+use App\Models\Building;
 use App\Models\FloorPlan;
 use App\Models\FloorPlanZone;
 use App\Models\Permission;
@@ -84,6 +85,42 @@ class AreaTwinBuilderTest extends TestCase
             ->call('goToStep', 3)
             ->assertHasErrors(['step'])
             ->assertSet('currentStep', 2);
+    }
+
+    public function test_builder_saves_a_room_zone_on_a_building_level_floor_plan(): void
+    {
+        $building = Building::query()->create(['code' => 'BLD-BUILDER', 'name' => 'Builder Block']);
+        $area = Area::query()->create([
+            'building_id' => $building->id,
+            'code' => 'ROOM-B01',
+            'room_code' => 'B01',
+            'name' => 'Builder Laboratory',
+            'area_type' => 'Laboratory',
+            'floor' => 'Ground',
+        ]);
+        $plan = FloorPlan::query()->create([
+            'building_id' => $building->id,
+            'area_id' => null,
+            'name' => 'Builder Ground Floor',
+            'floor_label' => 'Ground',
+            'location' => $building->name,
+            'image_path' => 'floor-plans/building.png',
+            'scan_source' => 'manual',
+            'status' => 'Draft',
+        ]);
+        $manager = $this->userWithPermissions(['settings.manage']);
+
+        Livewire::actingAs($manager)
+            ->test(AreaTwinBuilder::class, ['area' => $area])
+            ->set('zoneName', 'Builder Laboratory')
+            ->call('saveZone', [[0.1, 0.1], [0.8, 0.1], [0.8, 0.8], [0.1, 0.8]])
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('floor_plan_zones', [
+            'floor_plan_id' => $plan->id,
+            'area_id' => $area->id,
+            'name' => 'Builder Laboratory',
+        ]);
     }
 
     public function test_publish_returns_grouped_readiness_failures(): void
@@ -175,10 +212,14 @@ class AreaTwinBuilderTest extends TestCase
 
     private function area(string $suffix): Area
     {
+        $building = Building::query()->create(['code' => 'BLD-'.$suffix, 'name' => 'Block '.$suffix]);
+
         return Area::query()->create([
+            'building_id' => $building->id,
             'code' => 'LAB-'.$suffix,
             'name' => 'Laboratory '.$suffix,
             'area_type' => 'Laboratory',
+            'floor' => 'Ground',
         ]);
     }
 
@@ -186,7 +227,9 @@ class AreaTwinBuilderTest extends TestCase
     private function readyTwin(string $suffix): array
     {
         $area = $this->area($suffix);
-        $plan = $area->floorPlans()->create([
+        $plan = FloorPlan::query()->create([
+            'building_id' => $area->building_id,
+            'floor_label' => 'Ground',
             'name' => 'Plan '.$suffix,
             'location' => $area->name,
             'image_path' => 'floor-plans/'.$suffix.'.png',
@@ -194,6 +237,7 @@ class AreaTwinBuilderTest extends TestCase
             'status' => 'Ready',
         ]);
         $zone = $plan->zones()->create([
+            'area_id' => $area->id,
             'name' => 'Operational Zone',
             'zone_type' => FloorPlanZone::TYPE_OPERATIONAL,
             'polygon' => [[0.1, 0.1], [0.45, 0.1], [0.45, 0.45]],

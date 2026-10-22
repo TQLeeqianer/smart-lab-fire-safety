@@ -44,6 +44,7 @@ class AdminProfileTest extends TestCase
         Livewire::test('admin.profile')
             ->set('fullName', 'Ason Lee')
             ->set('email', 'ason@safelab.test')
+            ->set('emailPassword', 'password')
             ->set('phoneNumber', '+60 12-345 6789')
             ->set('staffId', 'SL-ADM-0007')
             ->set('department', 'Laboratory Safety')

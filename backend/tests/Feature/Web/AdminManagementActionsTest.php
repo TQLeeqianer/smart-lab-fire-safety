@@ -56,7 +56,7 @@ class AdminManagementActionsTest extends TestCase
         Livewire::test('admin.duty-roster')
             ->call('openForm')
             ->set('userId', $user->id)
-            ->set('shiftDate', today()->toDateString())
+            ->set('shiftDate', today()->addDay()->toDateString())
             ->set('startTime', '08:00')
             ->set('endTime', '16:00')
             ->call('save')
@@ -64,7 +64,7 @@ class AdminManagementActionsTest extends TestCase
 
         $this->assertTrue(DutyRoster::query()
             ->where('user_id', $user->id)
-            ->whereDate('shift_date', today())
+            ->whereDate('shift_date', today()->addDay())
             ->where('roster_status', 'Scheduled')
             ->exists());
         $this->assertDatabaseHas('activity_logs', ['action' => 'roster.created']);
@@ -101,7 +101,7 @@ class AdminManagementActionsTest extends TestCase
             ->assertSet('showForm', true)
             ->assertSee('Assign Personnel')
             ->set('userId', $user->id)
-            ->set('shiftDate', today()->toDateString())
+            ->set('shiftDate', today()->addDay()->toDateString())
             ->set('startTime', '08:00')
             ->set('endTime', '16:00')
             ->call('save')
@@ -114,7 +114,7 @@ class AdminManagementActionsTest extends TestCase
         $user = User::factory()->create(['role_id' => $this->role('Duty Personnel')->id, 'user_status' => 'Active']);
         $roster = DutyRoster::query()->create([
             'user_id' => $user->id,
-            'shift_date' => today(),
+            'shift_date' => today()->addDay(),
             'start_time' => '08:00:00',
             'end_time' => '16:00:00',
             'roster_status' => 'Scheduled',
@@ -131,7 +131,7 @@ class AdminManagementActionsTest extends TestCase
         $this->assertDatabaseHas('duty_rosters', [
             'id' => $roster->id,
             'roster_status' => 'Scheduled',
-            'end_time' => '17:00',
+            'end_time' => '17:00:00',
         ]);
     }
 

@@ -7,6 +7,9 @@ class DutyRoster {
     required this.startTime,
     required this.endTime,
     required this.rosterStatus,
+    this.phoneNumber = '',
+    this.department = '',
+    this.jobTitle = '',
   });
 
   final int id;
@@ -16,6 +19,9 @@ class DutyRoster {
   final String startTime;
   final String endTime;
   final String rosterStatus;
+  final String phoneNumber;
+  final String department;
+  final String jobTitle;
 
   factory DutyRoster.fromJson(Map<String, dynamic> json) {
     final user = json['user'] as Map<String, dynamic>?;
@@ -30,6 +36,9 @@ class DutyRoster {
       startTime: startTime.substring(0, 5),
       endTime: endTime.substring(0, 5),
       rosterStatus: json['roster_status'] as String,
+      phoneNumber: user?['phone_number'] as String? ?? '',
+      department: user?['department'] as String? ?? '',
+      jobTitle: user?['job_title'] as String? ?? '',
     );
   }
 }

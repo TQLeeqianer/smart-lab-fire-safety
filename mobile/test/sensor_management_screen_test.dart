@@ -3,7 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/features/sensors/models/sensor_node.dart';
 import 'package:mobile/features/sensors/screens/sensor_management_screen.dart';
 import 'package:mobile/features/sensors/services/sensor_node_service.dart';
-import 'package:mobile/mock/mock_data.dart';
+
+import 'support/test_fixtures.dart';
 
 class _InMemorySensorNodeService implements SensorNodeService {
   _InMemorySensorNodeService([List<SensorNode>? nodes]) : _nodes = [...?nodes];
@@ -26,11 +27,17 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: SensorManagementScreen(
-          sensorNodeService: _InMemorySensorNodeService(mockSensorNodes),
+          sensorNodeService: _InMemorySensorNodeService(testSensorNodes),
         ),
       ),
     );
+    await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('sensor-search')),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.enterText(find.byKey(const Key('sensor-search')), 'Chemical');
     await tester.pumpAndSettle();
 
@@ -45,10 +52,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: SensorManagementScreen(
-          sensorNodeService: _InMemorySensorNodeService(mockSensorNodes),
+          sensorNodeService: _InMemorySensorNodeService(testSensorNodes),
         ),
       ),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('NODE-001'));
     await tester.pumpAndSettle();
 
@@ -66,10 +74,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: SensorManagementScreen(
-          sensorNodeService: _InMemorySensorNodeService(mockSensorNodes),
+          sensorNodeService: _InMemorySensorNodeService(testSensorNodes),
         ),
       ),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('NODE-001'));
     await tester.pumpAndSettle();
 
@@ -103,6 +112,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.text('NODE-009'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('NODE-009'), findsOneWidget);
   });
 }

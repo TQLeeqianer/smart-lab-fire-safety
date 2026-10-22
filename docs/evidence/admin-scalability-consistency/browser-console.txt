@@ -1,0 +1,80 @@
+Total messages: 2 (Errors: 0, Warnings: 2)
+Returning 77 messages for level "warning"
+
+[WARNING] The resource http://127.0.0.1:8000/build/assets/app-C06KZIQG.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://127.0.0.1:8000/admin/dashboard:0
+[WARNING] The resource http://127.0.0.1:8000/build/assets/app-C06KZIQG.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://127.0.0.1:8000/admin/alerts:0
+[WARNING] The resource http://127.0.0.1:8000/build/assets/app-C06KZIQG.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://127.0.0.1:8000/admin/alerts:0
+[WARNING] The resource http://127.0.0.1:8000/build/assets/app-C06KZIQG.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://127.0.0.1:8000/admin/duty-roster:0
+[WARNING] The resource http://127.0.0.1:8000/build/assets/app-C06KZIQG.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://127.0.0.1:8000/admin/duty-roster:0
+[WARNING] The resource http://127.0.0.1:8000/build/assets/app-C06KZIQG.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://127.0.0.1:8000/admin/duty-roster:0
+[WARNING] The resource http://127.0.0.1:8000/build/assets/app-C06KZIQG.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://127.0.0.1:8000/admin/sensor-nodes:0
+[WARNING] The resource http://127.0.0.1:8000/build/assets/app-C06KZIQG.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://127.0.0.1:8000/admin/sensor-nodes:0
+[WARNING] The resource http://127.0.0.1:8000/build/assets/app-C06KZIQG.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://127.0.0.1:8000/admin/assets:0
+[WARNING] The resource http://127.0.0.1:8000/build/assets/app-C06KZIQG.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://127.0.0.1:8000/admin/assets:0
+[WARNING] The resource http://127.0.0.1:8000/build/assets/app-C06KZIQG.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://127.0.0.1:8000/admin/assets:0
+[WARNING] The resource http://127.0.0.1:8000/build/assets/app-C06KZIQG.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://127.0.0.1:8000/admin/assets:0
+[WARNING] The resource http://127.0.0.1:8000/build/assets/app-C06KZIQG.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://127.0.0.1:8000/admin/assets:0
+[WARNING] The resource http://127.0.0.1:8000/build/assets/app-C06KZIQG.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://127.0.0.1:8000/admin/assets:0
+[WARNING] The resource http://127.0.0.1:8000/build/assets/app-C06KZIQG.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://127.0.0.1:8000/admin/users:0
+[WARNING] The resource http://127.0.0.1:8000/build/assets/app-C06KZIQG.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://127.0.0.1:8000/admin/access-requests:0
+[WARNING] The resource http://127.0.0.1:8000/build/assets/app-C06KZIQG.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://127.0.0.1:8000/admin/notification-logs:0
+[WARNING] The resource http://127.0.0.1:8000/build/assets/app-C06KZIQG.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://127.0.0.1:8000/admin/reports:0
+[WARNING] <i data-lucide="door-open"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="power"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="power"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] The resource http://127.0.0.1:8000/build/assets/app-C06KZIQG.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://127.0.0.1:8000/admin/operations:0
+[WARNING] The resource http://127.0.0.1:8000/build/assets/app-C06KZIQG.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://127.0.0.1:8000/admin/settings:0
+[WARNING] The resource http://127.0.0.1:8000/build/assets/app-C06KZIQG.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://127.0.0.1:8000/admin/demo-simulator:0
+[WARNING] The resource http://127.0.0.1:8000/build/assets/app-C06KZIQG.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://127.0.0.1:8000/admin/profile:0
+[WARNING] <i data-lucide="table-2"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="network"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="table-2"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="network"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="table-2"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="network"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="calendar-days"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="calendar-range"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="list"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="calendar-days"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="calendar-range"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="list"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="calendar-days"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="calendar-range"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="list"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="cpu"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="filter"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="filter"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="table-2"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="network"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="table-2"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="network"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="table-2"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="network"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="calendar-days"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="calendar-range"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="list"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="calendar-days"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="calendar-range"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="list"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="calendar-days"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="calendar-range"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="list"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="filter"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="filter"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="table-2"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="network"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="table-2"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="network"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="table-2"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="network"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="calendar-days"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="calendar-range"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="list"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="calendar-days"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="calendar-range"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="list"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="calendar-days"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="calendar-range"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="list"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="filter"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43
+[WARNING] <i data-lucide="filter"></i> icon name was not found in the provided icons object. @ http://127.0.0.1:8000/build/assets/app-B7_PIRzh.js:43

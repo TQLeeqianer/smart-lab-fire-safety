@@ -7,8 +7,11 @@ use App\Models\AlertEvent;
 use App\Models\DutyRoster;
 use App\Models\MaintenanceTicket;
 use App\Models\SensorHealthEvent;
+use App\Models\SensorNode;
 use App\Models\SensorReading;
+use App\Services\AlertAnalytics;
 use App\Services\AssetStatusService;
+use App\Services\EarlyWarningImpact;
 use Dompdf\Dompdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,15 +23,15 @@ class ReportController extends Controller
 {
     public function summary(AssetStatusService $assetStatus): JsonResponse
     {
-        $mostFrequentAlertType = AlertEvent::query()
+        $mostFrequentAlertType = AlertEvent::query()->fromDevices()
             ->selectRaw('alert_type, count(*) as total')
             ->groupBy('alert_type')
             ->orderByDesc('total')
             ->value('alert_type');
 
         return response()->json([
-            'total_alerts' => AlertEvent::query()->count(),
-            'open_alerts' => AlertEvent::query()->whereIn('alert_status', ['New', 'Acknowledged'])->count(),
+            'total_alerts' => AlertEvent::query()->fromDevices()->count(),
+            'open_alerts' => AlertEvent::query()->fromDevices()->whereIn('alert_status', ['New', 'Acknowledged'])->count(),
             'most_frequent_alert_type' => $mostFrequentAlertType,
             'assets_at_risk' => $assetStatus->atRiskCount(),
         ]);
@@ -46,6 +49,37 @@ class ReportController extends Controller
             });
             fclose($output);
         }, 'smart-lab-readings.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function alertsCsv(Request $request): StreamedResponse
+    {
+        $filters = $this->validatedFilters($request);
+        $alerts = AlertEvent::query()->fromDevices()
+            ->with(['sensorNode', 'resolver'])
+            ->when($filters['node_id'] ?? null, fn ($query, $nodeId) => $query->where('node_id', $nodeId))
+            ->triggeredBetweenOperationalDates($filters['start_date'] ?? null, $filters['end_date'] ?? null)
+            ->orderByDesc('triggered_at');
+
+        return response()->streamDownload(function () use ($alerts): void {
+            $output = fopen('php://output', 'w');
+            fputcsv($output, ['Alert ID', 'Node Code', 'Location', 'Alert Type', 'Severity', 'Status', 'Triggered At', 'Resolved At', 'Resolved By', 'Resolution Type', 'Resolution Remarks']);
+            $alerts->each(function (AlertEvent $alert) use ($output): void {
+                fputcsv($output, [
+                    $alert->id,
+                    $alert->sensorNode?->node_code,
+                    $alert->sensorNode?->location,
+                    $alert->alert_type,
+                    $alert->severity_level,
+                    $alert->alert_status,
+                    $alert->triggered_at?->timezone(config('app.operational_timezone')),
+                    $alert->resolved_at?->timezone(config('app.operational_timezone')),
+                    $alert->resolver?->full_name,
+                    $alert->resolution_type,
+                    $alert->resolution_remarks,
+                ]);
+            });
+            fclose($output);
+        }, 'smart-lab-alerts.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function dutyCsv(Request $request): StreamedResponse
@@ -73,7 +107,7 @@ class ReportController extends Controller
                     $roster->attendance_status,
                     $roster->attendanceEvents->firstWhere('event_type', 'Clock In')?->occurred_at?->timezone(config('app.operational_timezone')),
                     $roster->attendanceEvents->firstWhere('event_type', 'Clock Out')?->occurred_at?->timezone(config('app.operational_timezone')),
-                    AlertEvent::query()->whereBetween('triggered_at', [$start, $end])->count(),
+                    AlertEvent::query()->fromDevices()->whereBetween('triggered_at', [$start, $end])->count(),
                     MaintenanceTicket::query()->whereBetween('created_at', [$start, $end])->count(),
                     $roster->handovers->pluck('notes')->implode(' | '),
                 ]);
@@ -142,18 +176,29 @@ class ReportController extends Controller
         }, 'smart-lab-sensor-health.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    public function pdf(Request $request, AssetStatusService $assetStatus): Response
+    public function pdf(Request $request, AssetStatusService $assetStatus, EarlyWarningImpact $earlyWarning, AlertAnalytics $analytics): Response
     {
         $filters = $this->validatedFilters($request);
-        $alerts = AlertEvent::query()
-            ->when($filters['node_id'] ?? null, fn ($query, $nodeId) => $query->where('node_id', $nodeId))
-            ->when($filters['start_date'] ?? null, fn ($query, $date) => $query->where('triggered_at', '>=', $this->utcBoundary($date)))
-            ->when($filters['end_date'] ?? null, fn ($query, $date) => $query->where('triggered_at', '<', $this->utcBoundary($date, true)));
-        $totalAlerts = (clone $alerts)->count();
-        $openAlerts = (clone $alerts)->whereIn('alert_status', ['New', 'Acknowledged'])->count();
-        $riskAssets = $assetStatus->atRiskCount($filters['node_id'] ?? null);
+        $start = $filters['start_date'] ?? null;
+        $end = $filters['end_date'] ?? null;
+        $nodeId = $filters['node_id'] ?? null;
+        $alerts = AlertEvent::query()->fromDevices()
+            ->when($nodeId, fn ($query, $id) => $query->where('node_id', $id))
+            ->triggeredBetweenOperationalDates($start, $end);
         $dompdf = new Dompdf;
-        $dompdf->loadHtml("<h1>Smart Lab Safety Report</h1><p>Total alerts: {$totalAlerts}</p><p>Open alerts: {$openAlerts}</p><p>Assets at risk: {$riskAssets}</p>");
+        $dompdf->loadHtml(view('pdf.safety-report', [
+            'start' => $start,
+            'end' => $end,
+            'node' => $nodeId ? SensorNode::query()->find($nodeId) : null,
+            'totalAlerts' => (clone $alerts)->count(),
+            'openAlerts' => (clone $alerts)->whereIn('alert_status', ['New', 'Acknowledged'])->count(),
+            'riskAssets' => $assetStatus->atRiskCount($nodeId),
+            'ew' => $earlyWarning->summarize($start, $end, $nodeId),
+            'a' => $analytics->summarize($start, $end, $nodeId),
+            'generatedAt' => now(),
+            'generatedBy' => $request->user()?->full_name,
+        ])->render());
+        $dompdf->setPaper('A4');
         $dompdf->render();
 
         return response($dompdf->output(), 200, [
@@ -174,7 +219,7 @@ class ReportController extends Controller
 
     private function filteredReadings(array $filters)
     {
-        return SensorReading::query()
+        return SensorReading::query()->fromDevices()
             ->when($filters['node_id'] ?? null, fn ($query, $nodeId) => $query->where('node_id', $nodeId))
             ->when($filters['start_date'] ?? null, fn ($query, $date) => $query->where('recorded_at', '>=', $this->utcBoundary($date)))
             ->when($filters['end_date'] ?? null, fn ($query, $date) => $query->where('recorded_at', '<', $this->utcBoundary($date, true)));

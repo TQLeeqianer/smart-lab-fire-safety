@@ -2,6 +2,8 @@
 
 namespace App\Livewire\Admin;
 
+use App\Models\AccessRequest;
+use App\Models\DutyRoster;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
@@ -13,10 +15,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 class UsersRoles extends Component
 {
+    #[Url(except: '')]
     public string $search = '';
 
     public string $status = 'All';
@@ -72,6 +76,9 @@ class UsersRoles extends Component
             'invitationPhone' => ['nullable', 'string', 'max:30'],
             'invitationRoleId' => ['required', 'exists:roles,id'],
         ]);
+        if (Role::query()->whereKey($data['invitationRoleId'])->value('is_super_admin') && ! auth()->user()?->isSuperAdmin()) {
+            throw ValidationException::withMessages(['invitationRoleId' => 'Only a Super Admin can invite another Super Admin.']);
+        }
         $existing = UserInvitation::query()->where('email', $data['invitationEmail'])->first();
         if ($existing && $existing->accepted_at === null && $existing->expires_at->isFuture()) {
             throw ValidationException::withMessages(['invitationEmail' => 'A valid invitation already exists for this email address.']);
@@ -174,7 +181,8 @@ class UsersRoles extends Component
             'phoneNumber' => ['nullable', 'string', 'max:30'],
         ]);
 
-        $user = User::query()->findOrFail($this->editingUserId);
+        $user = User::query()->with('role')->findOrFail($this->editingUserId);
+        $this->guardAccessChange($user, Role::query()->findOrFail($data['roleId']), $data['userStatus']);
         $user->update([
             'role_id' => $data['roleId'],
             'user_status' => $data['userStatus'],
@@ -183,24 +191,71 @@ class UsersRoles extends Component
             'job_title' => $data['jobTitle'] ?: null,
             'phone_number' => $data['phoneNumber'] ?: null,
         ]);
+        $cancelledShifts = 0;
         if ($data['userStatus'] === 'Inactive') {
             $user->tokens()->delete();
+            $cancelledShifts = $this->releaseUpcomingShifts($user);
         }
-        $activityLogger->record('user.access_updated', $user, ['role_id' => $data['roleId'], 'user_status' => $data['userStatus']]);
+        $activityLogger->record('user.access_updated', $user, ['role_id' => $data['roleId'], 'user_status' => $data['userStatus'], 'cancelled_shifts' => $cancelledShifts]);
 
         $this->reset('editingUserId', 'roleId', 'staffId', 'department', 'jobTitle', 'phoneNumber');
         $this->userStatus = 'Active';
+        $this->successMessage = $cancelledShifts > 0
+            ? "User deactivated. {$cancelledShifts} upcoming shift(s) were cancelled; reassign them in Duty Roster."
+            : null;
+    }
+
+    /** Deactivated staff cannot cover shifts that have not started yet. */
+    private function releaseUpcomingShifts(User $user): int
+    {
+        $now = now(config('app.operational_timezone'));
+        $upcoming = fn () => DutyRoster::query()
+            ->where('roster_status', 'Scheduled')
+            ->where(fn ($query) => $query->whereDate('shift_date', '>', $now->toDateString())
+                ->orWhere(fn ($query) => $query->whereDate('shift_date', $now->toDateString())->whereTime('start_time', '>', $now->format('H:i:s'))));
+
+        $upcoming()->where('substitute_user_id', $user->id)->update(['substitute_user_id' => null]);
+
+        return $upcoming()->where('user_id', $user->id)->update(['roster_status' => 'Inactive']);
+    }
+
+    private function guardAccessChange(User $user, Role $newRole, string $newStatus): void
+    {
+        $actor = auth()->user();
+        $roleChanged = (int) $user->role_id !== (int) $newRole->id;
+
+        if (($newRole->is_super_admin || $user->isSuperAdmin()) && ($roleChanged || $newStatus !== $user->user_status) && ! $actor?->isSuperAdmin()) {
+            throw ValidationException::withMessages(['roleId' => 'Only a Super Admin can change Super Admin access.']);
+        }
+
+        if ($user->is($actor) && ($roleChanged || $newStatus !== 'Active')) {
+            throw ValidationException::withMessages(['roleId' => 'You cannot change your own role or deactivate your own account.']);
+        }
+
+        $losesSuperAdmin = $user->isSuperAdmin() && $user->user_status === 'Active' && (! $newRole->is_super_admin || $newStatus !== 'Active');
+        $otherActiveSuperAdmins = User::query()->whereKeyNot($user->id)->where('user_status', 'Active')
+            ->whereHas('role', fn ($roles) => $roles->where('is_super_admin', true))->exists();
+        if ($losesSuperAdmin && ! $otherActiveSuperAdmins) {
+            throw ValidationException::withMessages(['roleId' => 'At least one active Super Admin must remain.']);
+        }
     }
 
     public function render(): View
     {
         return view('livewire.admin.users-roles', [
+            'pendingRequests' => AccessRequest::query()->where('status', 'Pending')->count(),
             'users' => User::query()->with('role')
                 ->when($this->status !== 'All', fn ($query) => $query->where('user_status', $this->status))
                 ->when($this->search !== '', fn ($query) => $query->where(fn ($users) => $users->where('full_name', 'like', "%{$this->search}%")->orWhere('email', 'like', "%{$this->search}%")))
                 ->orderBy('full_name')->get(),
             'roles' => Role::query()->orderBy('role_name')->get(),
+            'assignableRoles' => Role::query()
+                ->when(! auth()->user()?->isSuperAdmin(), fn ($roles) => $roles->where(fn ($query) => $query
+                    ->where('is_super_admin', false)
+                    ->orWhere('id', User::query()->whereKey($this->editingUserId)->value('role_id'))))
+                ->orderBy('role_name')->get(),
             'permissions' => Permission::query()->orderBy('name')->get(),
+            'editingUserStatus' => $this->editingUserId ? User::query()->whereKey($this->editingUserId)->value('user_status') : null,
         ]);
     }
 }

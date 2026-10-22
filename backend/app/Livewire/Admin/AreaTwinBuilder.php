@@ -56,6 +56,10 @@ class AreaTwinBuilder extends Component
     {
         $this->authorizeManagement();
         $plan = $this->latestPlan();
+        if ($plan?->area_id !== null && $this->planImage) {
+            // A room-only plan from an older version is kept as is; a new image starts the shared floor plan instead.
+            $plan = null;
+        }
         $this->validate([
             'planName' => ['required', 'string', 'max:255'],
             'planImage' => [$plan ? 'nullable' : 'required', 'image', 'max:10240'],
@@ -69,8 +73,13 @@ class AreaTwinBuilder extends Component
         }
 
         $before = $plan?->only(['name', 'image_path', 'status']);
+        if (! $plan && (! $this->area->building_id || ! $this->area->floor)) {
+            $this->addError('planImage', 'Set this room\'s building and floor in Buildings & Rooms first, so the plan can be shared by the whole floor.');
+
+            return;
+        }
         if (! $plan) {
-            $buildingName = $this->area->building()->value('name') ?? $this->area->building ?? $this->area->name;
+            $buildingName = $this->area->buildingName() ?? $this->area->name;
             $plan = FloorPlan::query()->create([
                 'building_id' => $this->area->building_id,
                 'area_id' => null,
@@ -90,8 +99,10 @@ class AreaTwinBuilder extends Component
                 $oldImagePath = $plan->image_path;
                 $data['image_path'] = $this->planImage->store('floor-plans', 'public');
                 $data['status'] = 'Draft';
-                $this->area->sensorNodes()->update(['floor_plan_zone_id' => null, 'map_x' => null, 'map_y' => null]);
-                $this->area->assets()->update(['floor_plan_zone_id' => null, 'map_x' => null, 'map_y' => null]);
+                // The image is shared by every room mapped on this plan, so clear all of their positions.
+                $areaIds = $plan->zones()->whereNotNull('area_id')->pluck('area_id')->push($this->area->id)->unique()->all();
+                SensorNode::query()->whereIn('area_id', $areaIds)->update(['floor_plan_zone_id' => null, 'map_x' => null, 'map_y' => null]);
+                Asset::query()->whereIn('area_id', $areaIds)->update(['floor_plan_zone_id' => null, 'map_x' => null, 'map_y' => null]);
                 if ($oldImagePath) {
                     Storage::disk('public')->delete($oldImagePath);
                 }
@@ -186,7 +197,7 @@ class AreaTwinBuilder extends Component
         }
         $entity = $kind === 'sensor' ? SensorNode::query()->findOrFail($id) : Asset::query()->findOrFail($id);
         if ((int) $entity->area_id !== (int) $this->area->id) {
-            throw ValidationException::withMessages(['placement' => 'The selected item belongs to another area.']);
+            throw ValidationException::withMessages(['placement' => 'The selected item belongs to another room.']);
         }
         $zone = $zoneId ? $this->zoneForCurrentPlan($zoneId) : $this->zoneAt($x, $y);
         $before = $entity->only(['floor_plan_zone_id', 'map_x', 'map_y']);
@@ -232,12 +243,17 @@ class AreaTwinBuilder extends Component
     public function render(): View
     {
         $plan = $this->latestPlan();
-        $zones = $plan?->zones()->orderBy('id')->get() ?? collect();
+        $zones = $plan?->zonesForArea($this->area)->orderBy('id')->get() ?? collect();
+        $sharedRoomCount = $plan && $plan->area_id === null
+            ? $plan->zones()->whereNotNull('area_id')->where('area_id', '!=', $this->area->id)->distinct()->count('area_id')
+            : 0;
         $sensors = $this->area->sensorNodes()->orderBy('node_code')->get();
         $assets = $this->area->assets()->orderBy('asset_name')->get();
         $groupedChecks = collect($this->readiness['checks'] ?? [])->groupBy('group');
+        $viewport = $plan?->viewportForArea($this->area);
+        $roomOnlyPlan = $plan !== null && $plan->area_id !== null;
 
-        return view('livewire.admin.area-twin-builder', compact('plan', 'zones', 'sensors', 'assets', 'groupedChecks'));
+        return view('livewire.admin.area-twin-builder', compact('plan', 'zones', 'sensors', 'assets', 'groupedChecks', 'sharedRoomCount', 'viewport', 'roomOnlyPlan'));
     }
 
     private function authorizeManagement(): void
@@ -247,26 +263,12 @@ class AreaTwinBuilder extends Component
 
     private function latestPlan(): ?FloorPlan
     {
-        if ($this->area->building_id !== null) {
-            $query = FloorPlan::query()->where('building_id', $this->area->building_id);
-            if ($this->area->floor !== null) {
-                $query->where(function ($query): void {
-                    $query->where('floor_label', $this->area->floor)->orWhereNull('floor_label');
-                });
-            }
-
-            $plan = $query->latest()->first();
-            if ($plan !== null) {
-                return $plan;
-            }
-        }
-
-        return $this->area->floorPlans()->latest()->first();
+        return FloorPlan::resolveForArea($this->area);
     }
 
     private function latestPlanOrFail(): FloorPlan
     {
-        return $this->area->floorPlans()->latest()->firstOrFail();
+        return FloorPlan::query()->findOrFail($this->latestPlan()?->id);
     }
 
     private function refreshReadiness(): void
@@ -300,7 +302,7 @@ class AreaTwinBuilder extends Component
 
     private function zoneForCurrentPlan(int $zoneId): FloorPlanZone
     {
-        $zone = $this->latestPlanOrFail()->zones()->find($zoneId);
+        $zone = $this->latestPlanOrFail()->zonesForArea($this->area)->find($zoneId);
         abort_unless($zone, 404);
 
         return $zone;
@@ -308,7 +310,7 @@ class AreaTwinBuilder extends Component
 
     private function zoneAt(float $x, float $y): ?FloorPlanZone
     {
-        return $this->latestPlanOrFail()->zones->first(
+        return $this->latestPlanOrFail()->zonesForArea($this->area)->get()->first(
             fn (FloorPlanZone $zone): bool => $this->pointInPolygon($x, $y, $zone->polygon),
         );
     }

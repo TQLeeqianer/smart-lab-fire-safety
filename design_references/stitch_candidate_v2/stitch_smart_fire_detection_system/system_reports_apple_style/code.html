@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>IgnisGuard - Reports</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-primary-fixed-variant": "#004493",
+                        "on-tertiary": "#ffffff",
+                        "on-tertiary-fixed": "#40000c",
+                        "on-secondary-container": "#fffbff",
+                        "primary-fixed": "#d8e2ff",
+                        "error-container": "#ffdad6",
+                        "on-error": "#ffffff",
+                        "tertiary-container": "#e51245",
+                        "on-surface-variant": "#414755",
+                        "on-tertiary-fixed-variant": "#920027",
+                        "primary": "#0058bc",
+                        "outline": "#717786",
+                        "on-background": "#1a1b1f",
+                        "inverse-primary": "#adc6ff",
+                        "background": "#faf9fe",
+                        "surface-container-highest": "#e3e2e7",
+                        "on-primary": "#ffffff",
+                        "tertiary-fixed": "#ffdada",
+                        "on-error-container": "#93000a",
+                        "surface-container-low": "#f4f3f8",
+                        "inverse-on-surface": "#f1f0f5",
+                        "surface-container": "#eeedf3",
+                        "primary-fixed-dim": "#adc6ff",
+                        "tertiary": "#ba0034",
+                        "surface-variant": "#e3e2e7",
+                        "surface-dim": "#dad9df",
+                        "primary-container": "#0070eb",
+                        "on-tertiary-container": "#fffbff",
+                        "on-secondary-fixed-variant": "#3631b4",
+                        "on-primary-fixed": "#001a41",
+                        "outline-variant": "#c1c6d7",
+                        "surface-container-lowest": "#ffffff",
+                        "on-primary-container": "#fefcff",
+                        "surface": "#faf9fe",
+                        "on-surface": "#1a1b1f",
+                        "inverse-surface": "#2f3034",
+                        "surface-bright": "#faf9fe",
+                        "tertiary-fixed-dim": "#ffb3b5",
+                        "secondary-fixed-dim": "#c2c1ff",
+                        "error": "#ba1a1a",
+                        "secondary-container": "#6664e4",
+                        "on-secondary": "#ffffff",
+                        "surface-container-high": "#e9e7ed",
+                        "secondary-fixed": "#e2dfff",
+                        "surface-tint": "#005bc1",
+                        "secondary": "#4c4aca",
+                        "on-secondary-fixed": "#0c006a"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "container-max-width": "1200px",
+                        "margin-desktop": "64px",
+                        "section-gap": "80px",
+                        "gutter": "24px",
+                        "margin-mobile": "20px",
+                        "unit": "8px"
+                    },
+                    "fontFamily": {
+                        "display-lg-mobile": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "body-md": ["Inter"],
+                        "label-sm": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "label-md": ["Inter"]
+                    },
+                    "fontSize": {
+                        "display-lg-mobile": ["34px", { "lineHeight": "41px", "letterSpacing": "-0.011em", "fontWeight": "700" }],
+                        "headline-md": ["24px", { "lineHeight": "30px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "display-lg": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.022em", "fontWeight": "700" }],
+                        "body-md": ["15px", { "lineHeight": "21px", "letterSpacing": "-0.005em", "fontWeight": "400" }],
+                        "label-sm": ["11px", { "lineHeight": "13px", "letterSpacing": "0.03em", "fontWeight": "600" }],
+                        "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+                        "body-lg": ["17px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "400" }],
+                        "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        body { font-family: 'Inter', sans-serif; }
+        .ambient-shadow { box-shadow: 0 20px 40px -15px rgba(0,0,0,0.05); }
+        .glass-panel { backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+    </style>
+</head>
+<body class="bg-background text-on-background min-h-screen flex overflow-hidden">
+<!-- SideNavBar (Hidden on Mobile) -->
+<nav class="hidden md:flex flex-col bg-white/70 backdrop-blur-[30px] border-r-[0.5px] border-white/30 shadow-xl w-[280px] h-screen sticky top-0 left-0 p-6 z-50">
+<div class="flex items-center gap-4 mb-10">
+<div class="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-on-primary font-bold shadow-sm">
+                IG
+            </div>
+<div>
+<h1 class="font-headline-md text-headline-md text-on-surface">IgnisGuard</h1>
+<p class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Admin Portal</p>
+</div>
+</div>
+<ul class="flex flex-col gap-2 flex-grow">
+<li><a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 rounded-xl hover:bg-surface-container-high/50 scale-[0.98] transition-transform duration-150" href="#"><span class="material-symbols-outlined font-light">dashboard</span><span class="font-body-md text-body-md">Dashboard</span></a></li>
+<li><a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 rounded-xl hover:bg-surface-container-high/50 scale-[0.98] transition-transform duration-150" href="#"><span class="material-symbols-outlined font-light">notification_important</span><span class="font-body-md text-body-md">Alerts</span></a></li>
+<li><a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 rounded-xl hover:bg-surface-container-high/50 scale-[0.98] transition-transform duration-150" href="#"><span class="material-symbols-outlined font-light">sensors</span><span class="font-body-md text-body-md">Sensor Nodes</span></a></li>
+<li><a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 rounded-xl hover:bg-surface-container-high/50 scale-[0.98] transition-transform duration-150" href="#"><span class="material-symbols-outlined font-light">inventory_2</span><span class="font-body-md text-body-md">Assets</span></a></li>
+<li><a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 rounded-xl hover:bg-surface-container-high/50 scale-[0.98] transition-transform duration-150" href="#"><span class="material-symbols-outlined font-light">assignment_ind</span><span class="font-body-md text-body-md">Duty Roster</span></a></li>
+<li><a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 rounded-xl hover:bg-surface-container-high/50 scale-[0.98] transition-transform duration-150" href="#"><span class="material-symbols-outlined font-light">group</span><span class="font-body-md text-body-md">Users &amp; Roles</span></a></li>
+<li><a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 rounded-xl hover:bg-surface-container-high/50 scale-[0.98] transition-transform duration-150" href="#"><span class="material-symbols-outlined font-light">list_alt</span><span class="font-body-md text-body-md">Logs</span></a></li>
+<li><a class="flex items-center gap-3 bg-primary-container/20 text-primary font-semibold rounded-xl px-4 py-3 scale-[0.98] transition-transform duration-150" href="#"><span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">assessment</span><span class="font-body-md text-body-md">Reports</span></a></li>
+<li class="mt-auto"><a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 rounded-xl hover:bg-surface-container-high/50 scale-[0.98] transition-transform duration-150" href="#"><span class="material-symbols-outlined font-light">settings</span><span class="font-body-md text-body-md">Settings</span></a></li>
+</ul>
+</nav>
+<!-- Main Content Area -->
+<main class="flex-1 flex flex-col h-screen overflow-y-auto bg-surface-container-lowest">
+<!-- TopAppBar -->
+<header class="w-full h-16 sticky top-0 z-40 bg-background/80 backdrop-blur-md flex justify-between items-center px-8 border-b border-surface-container">
+<div class="flex items-center gap-4">
+<div class="md:hidden flex items-center">
+<button class="text-on-surface p-2 hover:bg-surface-container-low rounded-full transition-colors">
+<span class="material-symbols-outlined">menu</span>
+</button>
+<span class="font-headline-md text-headline-md ml-2 font-bold text-on-surface">IgnisGuard Safety</span>
+</div>
+<div class="hidden md:flex relative focus-within:ring-2 focus-within:ring-primary rounded-full bg-surface-container-low w-64 items-center px-4 py-2 transition-all">
+<span class="material-symbols-outlined text-on-surface-variant text-sm mr-2">search</span>
+<input class="bg-transparent border-none focus:ring-0 text-body-md p-0 w-full text-on-surface placeholder:text-on-surface-variant/60" placeholder="Search reports..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<button class="text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors rounded-full p-2 relative">
+<span class="material-symbols-outlined">notifications</span>
+<span class="absolute top-2 right-2 w-2 h-2 bg-error rounded-full"></span>
+</button>
+<button class="w-9 h-9 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-label-md text-label-md shadow-sm border border-white/20">
+                    JS
+                </button>
+</div>
+</header>
+<!-- Content Canvas -->
+<div class="p-6 md:p-12 max-w-7xl mx-auto w-full">
+<div class="flex flex-col md:flex-row justify-between items-start md:items-end mb-10 gap-6">
+<div>
+<h2 class="font-display-lg text-display-lg text-on-surface mb-2 tracking-tight">System Reports</h2>
+<p class="font-body-lg text-body-lg text-on-surface-variant">Analytical overview of facility safety metrics and sensor data.</p>
+</div>
+<div class="flex gap-4">
+<button class="flex items-center gap-2 px-6 py-3 bg-surface-container text-on-surface rounded-full font-label-md text-label-md hover:bg-surface-variant transition-colors shadow-sm">
+<span class="material-symbols-outlined text-[18px]">download</span>
+                        Export PDF
+                    </button>
+<button class="flex items-center gap-2 px-6 py-3 bg-primary text-on-primary rounded-full font-label-md text-label-md hover:bg-primary/90 transition-colors shadow-lg shadow-primary/20">
+<span class="material-symbols-outlined text-[18px]">table_view</span>
+                        Export Excel
+                    </button>
+</div>
+</div>
+<!-- KPIs -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+<div class="bg-white rounded-[24px] p-6 ambient-shadow border border-surface-container-highest/30 relative overflow-hidden group">
+<div class="absolute top-0 right-0 w-32 h-32 bg-error-container/20 rounded-full blur-2xl -mr-10 -mt-10 transition-transform group-hover:scale-110"></div>
+<div class="flex items-center gap-4 mb-4">
+<div class="w-12 h-12 rounded-2xl bg-error-container text-error flex items-center justify-center">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">warning</span>
+</div>
+<span class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Total Alerts (24h)</span>
+</div>
+<div class="flex items-end gap-3">
+<span class="font-display-lg text-display-lg text-on-surface leading-none">14</span>
+<span class="font-label-md text-label-md text-error flex items-center mb-1"><span class="material-symbols-outlined text-[14px]">arrow_upward</span> +2</span>
+</div>
+</div>
+<div class="bg-white rounded-[24px] p-6 ambient-shadow border border-surface-container-highest/30 relative overflow-hidden group">
+<div class="absolute top-0 right-0 w-32 h-32 bg-primary-container/20 rounded-full blur-2xl -mr-10 -mt-10 transition-transform group-hover:scale-110"></div>
+<div class="flex items-center gap-4 mb-4">
+<div class="w-12 h-12 rounded-2xl bg-primary-container/20 text-primary flex items-center justify-center">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">timer</span>
+</div>
+<span class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Avg Response Time</span>
+</div>
+<div class="flex items-end gap-3">
+<span class="font-display-lg text-display-lg text-on-surface leading-none">2.4m</span>
+<span class="font-label-md text-label-md text-primary flex items-center mb-1"><span class="material-symbols-outlined text-[14px]">arrow_downward</span> -0.3m</span>
+</div>
+</div>
+<div class="bg-white rounded-[24px] p-6 ambient-shadow border border-surface-container-highest/30 relative overflow-hidden group">
+<div class="absolute top-0 right-0 w-32 h-32 bg-surface-container/50 rounded-full blur-2xl -mr-10 -mt-10 transition-transform group-hover:scale-110"></div>
+<div class="flex items-center gap-4 mb-4">
+<div class="w-12 h-12 rounded-2xl bg-surface-container text-on-surface flex items-center justify-center">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">router</span>
+</div>
+<span class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Active Nodes</span>
+</div>
+<div class="flex items-end gap-3">
+<span class="font-display-lg text-display-lg text-on-surface leading-none">1,248</span>
+<span class="font-label-md text-label-md text-on-surface-variant flex items-center mb-1">/ 1250 total</span>
+</div>
+</div>
+</div>
+<!-- Bento Grid Charts -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+<!-- Sensor Trends (Large Area) -->
+<div class="lg:col-span-2 bg-white rounded-[32px] p-8 ambient-shadow border border-surface-container-highest/30 flex flex-col h-[400px]">
+<div class="flex justify-between items-center mb-6">
+<h3 class="font-headline-md text-headline-md text-on-surface">Sensor Reading Trends</h3>
+<div class="flex gap-2">
+<span class="px-3 py-1 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm cursor-pointer hover:bg-surface-variant">24H</span>
+<span class="px-3 py-1 rounded-full bg-primary text-on-primary font-label-sm text-label-sm shadow-sm">7D</span>
+<span class="px-3 py-1 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm cursor-pointer hover:bg-surface-variant">30D</span>
+</div>
+</div>
+<div class="flex-1 relative w-full rounded-2xl bg-surface-container-lowest flex items-end overflow-hidden group border border-surface-container-lowest">
+<!-- Simulated Chart Grid -->
+<div class="absolute inset-0 flex flex-col justify-between opacity-10 pointer-events-none p-4">
+<div class="border-b border-on-surface w-full h-0"></div>
+<div class="border-b border-on-surface w-full h-0"></div>
+<div class="border-b border-on-surface w-full h-0"></div>
+<div class="border-b border-on-surface w-full h-0"></div>
+</div>
+<!-- Simulated Line Chart -->
+<div class="relative w-full h-full flex items-end px-4 pb-4">
+<svg class="w-full h-[80%] absolute bottom-4 left-4 right-4" preserveaspectratio="none" viewbox="0 0 100 50">
+<path class="opacity-80" d="M0,40 C10,35 20,45 30,25 C40,5 50,30 60,15 C70,0 80,20 100,10" fill="none" stroke="#0058bc" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+<path d="M0,40 C10,35 20,45 30,25 C40,5 50,30 60,15 C70,0 80,20 100,10 L100,50 L0,50 Z" fill="url(#blue-gradient)" opacity="0.2"></path>
+<path class="opacity-60 stroke-dasharray-[4,4]" d="M0,45 C15,45 25,35 35,40 C45,45 55,25 65,30 C75,35 85,15 100,25" fill="none" stroke="#ba1a1a" stroke-width="1.5"></path>
+<defs>
+<lineargradient id="blue-gradient" x1="0%" x2="0%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="#0058bc" stop-opacity="1"></stop>
+<stop offset="100%" stop-color="#0058bc" stop-opacity="0"></stop>
+</lineargradient>
+</defs>
+</svg>
+<!-- X Axis labels -->
+<div class="absolute bottom-0 left-4 right-4 flex justify-between text-on-surface-variant font-label-sm text-[10px] opacity-60">
+<span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Alert Severity (Donut) -->
+<div class="bg-white rounded-[32px] p-8 ambient-shadow border border-surface-container-highest/30 flex flex-col h-[400px]">
+<h3 class="font-headline-md text-headline-md text-on-surface mb-6">Alert Severity</h3>
+<div class="flex-1 relative flex items-center justify-center">
+<!-- Simulated Donut Chart using SVG -->
+<svg class="w-48 h-48 transform -rotate-90" viewbox="0 0 100 100">
+<!-- Low (Green/Surface Tint) -->
+<circle class="opacity-30" cx="50" cy="50" fill="transparent" r="40" stroke="#005bc1" stroke-dasharray="251.2" stroke-dashoffset="0" stroke-width="12"></circle>
+<!-- Medium (Yellow/Warning) -->
+<circle cx="50" cy="50" fill="transparent" r="40" stroke="#ffb400" stroke-dasharray="251.2" stroke-dashoffset="100" stroke-width="12"></circle>
+<!-- High (Red/Error) -->
+<circle cx="50" cy="50" fill="transparent" r="40" stroke="#ba1a1a" stroke-dasharray="251.2" stroke-dashoffset="200" stroke-width="12"></circle>
+</svg>
+<div class="absolute inset-0 flex flex-col items-center justify-center">
+<span class="font-display-lg-mobile text-display-lg-mobile text-on-surface">14</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Total Alerts</span>
+</div>
+</div>
+<div class="flex flex-col gap-3 mt-6">
+<div class="flex justify-between items-center">
+<div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full bg-error"></div><span class="font-body-md text-body-md text-on-surface">Critical</span></div>
+<span class="font-label-md text-label-md text-on-surface font-semibold">3 (21%)</span>
+</div>
+<div class="flex justify-between items-center">
+<div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full bg-[#ffb400]"></div><span class="font-body-md text-body-md text-on-surface">Warning</span></div>
+<span class="font-label-md text-label-md text-on-surface font-semibold">5 (36%)</span>
+</div>
+<div class="flex justify-between items-center">
+<div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full bg-surface-tint opacity-50"></div><span class="font-body-md text-body-md text-on-surface">Info</span></div>
+<span class="font-label-md text-label-md text-on-surface font-semibold">6 (43%)</span>
+</div>
+</div>
+</div>
+<!-- Most Active Zones (Bar) -->
+<div class="lg:col-span-3 bg-white rounded-[32px] p-8 ambient-shadow border border-surface-container-highest/30">
+<h3 class="font-headline-md text-headline-md text-on-surface mb-8">Most Active Zones</h3>
+<div class="flex flex-col gap-6">
+<!-- Bar 1 -->
+<div>
+<div class="flex justify-between text-body-md mb-2">
+<span class="font-medium text-on-surface">Sector 4 - Server Room A</span>
+<span class="text-on-surface-variant">42 Incidents</span>
+</div>
+<div class="w-full bg-surface-container rounded-full h-3 overflow-hidden">
+<div class="bg-primary h-3 rounded-full" style="width: 85%"></div>
+</div>
+</div>
+<!-- Bar 2 -->
+<div>
+<div class="flex justify-between text-body-md mb-2">
+<span class="font-medium text-on-surface">Sector 2 - Main Lab</span>
+<span class="text-on-surface-variant">28 Incidents</span>
+</div>
+<div class="w-full bg-surface-container rounded-full h-3 overflow-hidden">
+<div class="bg-primary/80 h-3 rounded-full" style="width: 65%"></div>
+</div>
+</div>
+<!-- Bar 3 -->
+<div>
+<div class="flex justify-between text-body-md mb-2">
+<span class="font-medium text-on-surface">Sector 1 - Lobby / Entrance</span>
+<span class="text-on-surface-variant">15 Incidents</span>
+</div>
+<div class="w-full bg-surface-container rounded-full h-3 overflow-hidden">
+<div class="bg-primary/60 h-3 rounded-full" style="width: 35%"></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</body></html>

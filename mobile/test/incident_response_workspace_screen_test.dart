@@ -113,9 +113,6 @@ class _FakeDutyRosterService implements DutyRosterService {
 
   @override
   Future<List<DutyRoster>> fetchRosters() async => rosters;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {

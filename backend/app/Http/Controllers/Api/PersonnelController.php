@@ -23,8 +23,7 @@ class PersonnelController extends Controller
                     'job_title',
                 ])
                 ->with('role:id,role_name')
-                ->where('user_status', 'Active')
-                ->whereHas('role', fn ($query) => $query->where('role_name', 'Duty Personnel'))
+                ->dutyEligible()
                 ->orderBy('full_name')
                 ->get(),
         ]);

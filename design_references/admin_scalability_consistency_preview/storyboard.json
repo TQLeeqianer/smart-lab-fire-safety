@@ -1,0 +1,18 @@
+[
+  {"id":"overview","seconds":7,"caption":"同一套页面骨架，让后台看起来属于同一个系统"},
+  {"id":"asset-table","seconds":7,"caption":"Table View 是快速搜索与日常维护的默认入口"},
+  {"id":"asset-tree","seconds":8,"caption":"Table 负责效率，Tree 负责结构与展示"},
+  {"id":"asset-create","seconds":7,"caption":"固定三级分类，不把 Building 与 Room 混入 Asset Tree"},
+  {"id":"roster-week","seconds":7,"caption":"Week Timeline 负责班次时段与冲突检查"},
+  {"id":"roster-month","seconds":7,"caption":"Month Grid 负责整月覆盖与人员密度"},
+  {"id":"roster-list","seconds":7,"caption":"List View 负责搜索、排序、分页与手机操作"},
+  {"id":"sensor","seconds":8,"caption":"Building 到 Searchable Room，支持一百个以上房间"},
+  {"id":"sensor-success","seconds":7,"caption":"注册成功后 Device Key 只显示一次"},
+  {"id":"roles","seconds":7,"caption":"Role、Protection 与 Actions 回到清楚稳定的表格"},
+  {"id":"access","seconds":7,"caption":"Access Requests 可分类、搜索、过滤与分页"},
+  {"id":"access-reviewed","seconds":7,"caption":"审批完成后保留筛选条件并更新分类计数"},
+  {"id":"filters","seconds":8,"caption":"Alerts、Logs 与 Reports 使用统一 Toolbar 与 Date Range"},
+  {"id":"states","seconds":7,"caption":"Loading 与 Empty 使用相同的共享状态语言"},
+  {"id":"settings","seconds":7,"caption":"System Settings 延续 Admin Profile 的视觉语言"},
+  {"id":"responsive","seconds":7,"caption":"桌面、平板与手机都保留清楚的操作关系"}
+]

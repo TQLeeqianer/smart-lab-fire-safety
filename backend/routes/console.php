@@ -2,22 +2,32 @@
 
 use App\Services\AlertEscalationService;
 use App\Services\DutyAttendanceService;
+use App\Services\ShiftHandoverService;
+use App\Support\SchedulerStatus;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+
+Artisan::command('safety:shift-handovers', function (ShiftHandoverService $handovers) {
+    $this->info('Handovers made: '.$handovers->generateDue());
+})->purpose('Make the handover sheet for rostered shifts that have ended');
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+// Lets the device simulator page show whether these background checks are running.
+Schedule::call(fn () => SchedulerStatus::markRun())->name('scheduler:heartbeat')->everyMinute();
 Schedule::command('safety:detect-stale-nodes')->everyMinute()->withoutOverlapping();
 Schedule::call(fn () => app(AlertEscalationService::class)->escalateOutstandingAlerts())
     ->name('safety:escalate-alerts')
     ->everyMinute()
     ->withoutOverlapping();
 Schedule::command('safety:prune-readings')->dailyAt('02:00')->withoutOverlapping();
-Schedule::command('reports:run-scheduled')->dailyAt('06:00')->withoutOverlapping();
+Schedule::command('reports:run-scheduled')->dailyAt('06:00')->timezone(config('app.operational_timezone'))->withoutOverlapping();
 Schedule::call(fn () => app(DutyAttendanceService::class)->markOverdueShiftsAbsent())
     ->name('safety:check-roster-attendance')
     ->everyMinute()
     ->withoutOverlapping();
+// The next shift finds the handover ready within a few minutes of the last one ending.
+Schedule::command('safety:shift-handovers')->everyFiveMinutes()->withoutOverlapping();

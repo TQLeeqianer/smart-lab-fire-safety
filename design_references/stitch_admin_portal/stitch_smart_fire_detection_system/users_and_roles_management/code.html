@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Users &amp; Roles - SafeLab Sentinel</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "surface-bright": "#f7f9fb",
+                        "on-primary-fixed": "#131b2e",
+                        "primary": "#000000",
+                        "text-main": "#1E293B",
+                        "primary-fixed": "#dae2fd",
+                        "surface-container": "#eceef0",
+                        "on-error-container": "#93000a",
+                        "error-container": "#ffdad6",
+                        "danger-critical": "#DC2626",
+                        "outline": "#76777d",
+                        "surface-tint": "#565e74",
+                        "primary-container": "#131b2e",
+                        "tertiary-fixed-dim": "#6bd8cb",
+                        "tertiary-fixed": "#89f5e7",
+                        "on-primary-fixed-variant": "#3f465c",
+                        "on-primary": "#ffffff",
+                        "error": "#ba1a1a",
+                        "warning-amber": "#D97706",
+                        "on-tertiary-fixed": "#00201d",
+                        "tertiary-container": "#00201d",
+                        "surface-container-low": "#f2f4f6",
+                        "surface-container-lowest": "#ffffff",
+                        "on-surface": "#191c1e",
+                        "secondary-fixed": "#dbe1ff",
+                        "on-tertiary": "#ffffff",
+                        "surface-container-highest": "#e0e3e5",
+                        "on-background": "#191c1e",
+                        "surface-dim": "#d8dadc",
+                        "tertiary": "#000000",
+                        "on-secondary-container": "#fefcff",
+                        "primary-fixed-dim": "#bec6e0",
+                        "on-tertiary-fixed-variant": "#005049",
+                        "inverse-on-surface": "#eff1f3",
+                        "on-surface-variant": "#45464d",
+                        "surface-border": "#E2E8F0",
+                        "background": "#f7f9fb",
+                        "on-tertiary-container": "#0c9488",
+                        "inverse-primary": "#bec6e0",
+                        "secondary-container": "#316bf3",
+                        "surface": "#f7f9fb",
+                        "success-emerald": "#059669",
+                        "outline-variant": "#c6c6cd",
+                        "surface-variant": "#e0e3e5",
+                        "on-secondary-fixed-variant": "#003ea8",
+                        "secondary": "#0051d5",
+                        "on-error": "#ffffff",
+                        "secondary-fixed-dim": "#b4c5ff",
+                        "inverse-surface": "#2d3133",
+                        "on-secondary-fixed": "#00174b",
+                        "surface-container-high": "#e6e8ea",
+                        "text-muted": "#64748B",
+                        "on-primary-container": "#7c839b",
+                        "on-secondary": "#ffffff"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "stack-lg": "24px",
+                        "sidebar-width": "260px",
+                        "stack-md": "16px",
+                        "stack-sm": "8px",
+                        "utility-bar-height": "64px",
+                        "container-padding": "32px",
+                        "gutter": "24px"
+                    },
+                    "fontFamily": {
+                        "label-caps": ["Inter"],
+                        "mono-data": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "title-md": ["Inter"],
+                        "body-sm": ["Inter"],
+                        "body-md": ["Inter"],
+                        "headline-sm": ["Inter"]
+                    },
+                    "fontSize": {
+                        "label-caps": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "700" }],
+                        "mono-data": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "500" }],
+                        "display-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "title-md": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+                        "body-sm": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+                        "headline-sm": ["24px", { "lineHeight": "32px", "fontWeight": "600" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        body { font-family: 'Inter', sans-serif; background-color: #f7f9fb; }
+        .material-symbols-outlined {
+            font-family: 'Material Symbols Outlined';
+            font-weight: normal;
+            font-style: normal;
+            font-size: 24px;
+            line-height: 1;
+            letter-spacing: normal;
+            text-transform: none;
+            display: inline-block;
+            white-space: nowrap;
+            word-wrap: normal;
+            direction: ltr;
+            -webkit-font-feature-settings: 'liga';
+            -webkit-font-smoothing: antialiased;
+        }
+        /* Hide scrollbar for clean enterprise look */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #E2E8F0; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #cbd5e1; }
+    </style>
+</head>
+<body class="bg-background text-on-background min-h-screen flex overflow-hidden">
+<!-- SideNavBar -->
+<aside class="w-[260px] h-screen fixed left-0 top-0 border-r border-surface-border bg-surface-container-lowest z-20 flex flex-col p-stack-md gap-stack-sm transition-all duration-200 ease-in-out hidden md:flex">
+<div class="mb-8 flex items-center gap-3">
+<span class="material-symbols-outlined text-primary text-[32px]">shield</span>
+<div>
+<h1 class="font-headline-sm text-headline-sm font-bold text-primary dark:text-primary">SafeLab Sentinel</h1>
+<p class="font-label-caps text-label-caps text-on-surface-variant">Admin Console</p>
+</div>
+</div>
+<nav class="flex-1 flex flex-col gap-1 overflow-y-auto">
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg font-body-sm text-body-sm" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+                Dashboard
+            </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg font-body-sm text-body-sm" href="#">
+<span class="material-symbols-outlined">warning</span>
+                Alerts
+            </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg font-body-sm text-body-sm" href="#">
+<span class="material-symbols-outlined">sensors</span>
+                Sensor Nodes
+            </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg font-body-sm text-body-sm" href="#">
+<span class="material-symbols-outlined">inventory_2</span>
+                Assets
+            </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg font-body-sm text-body-sm" href="#">
+<span class="material-symbols-outlined">calendar_today</span>
+                Duty Roster
+            </a>
+<a class="flex items-center gap-3 px-4 py-3 bg-secondary-container text-on-secondary-container rounded-lg font-semibold font-body-sm text-body-sm" href="#">
+<span class="material-symbols-outlined">group</span>
+                Users &amp; Roles
+            </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg font-body-sm text-body-sm" href="#">
+<span class="material-symbols-outlined">history_edu</span>
+                Notification Logs
+            </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg font-body-sm text-body-sm" href="#">
+<span class="material-symbols-outlined">assessment</span>
+                Reports
+            </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg font-body-sm text-body-sm" href="#">
+<span class="material-symbols-outlined">settings</span>
+                System Settings
+            </a>
+</nav>
+<div class="mt-auto pt-4 border-t border-surface-border flex flex-col gap-1">
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg font-body-sm text-body-sm" href="#">
+<span class="material-symbols-outlined">account_circle</span>
+                Admin Profile
+            </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg font-body-sm text-body-sm" href="#">
+<span class="material-symbols-outlined">logout</span>
+                Logout
+            </a>
+</div>
+</aside>
+<!-- Main Content Wrapper -->
+<div class="flex-1 flex flex-col md:ml-[260px] h-screen overflow-hidden">
+<!-- TopNavBar -->
+<header class="h-[64px] shrink-0 bg-surface-bright dark:bg-surface-bright border-b border-surface-border flex justify-between items-center px-container-padding w-full z-10 hidden md:flex">
+<div class="flex-1 flex items-center gap-4">
+<div class="relative w-64">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[20px]">search</span>
+<input class="w-full h-10 pl-10 pr-4 bg-surface-container-lowest border border-surface-border rounded focus:border-secondary focus:ring-1 focus:ring-secondary outline-none font-body-sm text-body-sm text-on-surface transition-colors" placeholder="Search users, roles..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-6">
+<span class="font-label-caps text-label-caps text-on-surface-variant">Last sync: 2 mins ago</span>
+<div class="flex items-center gap-4">
+<button class="text-on-surface-variant hover:text-primary transition-colors cursor-pointer active:opacity-70 flex items-center justify-center p-2 rounded hover:bg-surface-container-low">
+<span class="material-symbols-outlined">refresh</span>
+</button>
+<button class="relative text-on-surface-variant hover:text-primary transition-colors cursor-pointer active:opacity-70 flex items-center justify-center p-2 rounded hover:bg-surface-container-low">
+<span class="material-symbols-outlined">notifications</span>
+<span class="absolute top-1.5 right-1.5 w-2 h-2 bg-danger-critical rounded-full"></span>
+</button>
+<div class="w-8 h-8 rounded bg-primary-fixed flex items-center justify-center text-on-primary-fixed font-title-md text-title-md cursor-pointer ml-2">
+                        AD
+                    </div>
+</div>
+</div>
+</header>
+<!-- Page Content -->
+<main class="flex-1 overflow-y-auto p-container-padding">
+<div class="max-w-[1440px] mx-auto space-y-gutter">
+<!-- Page Header -->
+<div class="flex justify-between items-end pb-4 border-b border-surface-border">
+<div>
+<h2 class="font-display-lg text-display-lg text-primary">Users &amp; Roles Management</h2>
+<p class="font-body-md text-body-md text-on-surface-variant mt-2">Manage access control, configure permissions, and monitor user accounts.</p>
+</div>
+<button class="bg-primary text-on-primary px-4 py-2 rounded flex items-center gap-2 hover:bg-surface-tint transition-colors font-mono-data text-mono-data">
+<span class="material-symbols-outlined text-[20px]">person_add</span>
+                        Add User
+                    </button>
+</div>
+<!-- Bento Grid Layout -->
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-gutter">
+<!-- Roles Summary (1 column) -->
+<div class="xl:col-span-1 space-y-gutter">
+<!-- Role Card: System Administrator -->
+<div class="bg-surface-container-lowest border border-surface-border rounded-lg p-6 shadow-sm">
+<div class="flex justify-between items-start mb-4">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-danger-critical text-[28px]" style="font-variation-settings: 'FILL' 1;">admin_panel_settings</span>
+<h3 class="font-title-md text-title-md text-on-surface">System Administrator</h3>
+</div>
+<span class="bg-surface-container-low text-on-surface-variant font-label-caps text-label-caps px-2 py-1 rounded">3 USERS</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-4">Full access to all system settings, user management, and critical infrastructure controls.</p>
+<div class="space-y-2 font-body-sm text-body-sm text-on-surface">
+<div class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-success-emerald">check</span> User Management</div>
+<div class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-success-emerald">check</span> Sensor Configuration</div>
+<div class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-success-emerald">check</span> Alert Overrides</div>
+</div>
+<button class="mt-6 w-full py-2 border border-surface-border rounded text-on-surface font-mono-data text-mono-data hover:bg-surface-container-low transition-colors">Edit Permissions</button>
+</div>
+<!-- Role Card: Duty Personnel -->
+<div class="bg-surface-container-lowest border border-surface-border rounded-lg p-6 shadow-sm">
+<div class="flex justify-between items-start mb-4">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-secondary text-[28px]" style="font-variation-settings: 'FILL' 1;">security</span>
+<h3 class="font-title-md text-title-md text-on-surface">Duty Personnel</h3>
+</div>
+<span class="bg-surface-container-low text-on-surface-variant font-label-caps text-label-caps px-2 py-1 rounded">12 USERS</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-4">Operational access for monitoring alerts, acknowledging incidents, and viewing reports.</p>
+<div class="space-y-2 font-body-sm text-body-sm text-on-surface">
+<div class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-success-emerald">check</span> View Alerts</div>
+<div class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-success-emerald">check</span> Acknowledge Incidents</div>
+<div class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-outline">close</span> System Configuration</div>
+</div>
+<button class="mt-6 w-full py-2 border border-surface-border rounded text-on-surface font-mono-data text-mono-data hover:bg-surface-container-low transition-colors">Edit Permissions</button>
+</div>
+</div>
+<!-- Users Table (2 columns) -->
+<div class="xl:col-span-2 bg-surface-container-lowest border border-surface-border rounded-lg shadow-sm overflow-hidden flex flex-col h-full">
+<div class="p-4 border-b border-surface-border flex justify-between items-center bg-surface-bright">
+<h3 class="font-title-md text-title-md text-on-surface">User Directory</h3>
+<div class="flex gap-2">
+<button class="p-2 border border-surface-border rounded text-on-surface-variant hover:bg-surface-container-low transition-colors">
+<span class="material-symbols-outlined text-[20px]">filter_list</span>
+</button>
+<button class="p-2 border border-surface-border rounded text-on-surface-variant hover:bg-surface-container-low transition-colors">
+<span class="material-symbols-outlined text-[20px]">download</span>
+</button>
+</div>
+</div>
+<div class="overflow-x-auto flex-1">
+<table class="w-full text-left border-collapse min-w-[800px]">
+<thead class="bg-surface-bright border-b border-surface-border sticky top-0 z-10">
+<tr>
+<th class="px-4 py-3 font-label-caps text-label-caps text-on-surface-variant">Full Name</th>
+<th class="px-4 py-3 font-label-caps text-label-caps text-on-surface-variant">Email &amp; Phone</th>
+<th class="px-4 py-3 font-label-caps text-label-caps text-on-surface-variant">Role</th>
+<th class="px-4 py-3 font-label-caps text-label-caps text-on-surface-variant">Status</th>
+<th class="px-4 py-3 font-label-caps text-label-caps text-on-surface-variant text-right">Actions</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-border font-body-sm text-body-sm text-on-surface">
+<!-- User Row 1 -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="px-4 py-3 flex items-center gap-3">
+<div class="w-8 h-8 rounded bg-surface-variant flex items-center justify-center text-on-surface font-title-md text-title-md">JD</div>
+<span class="font-mono-data text-mono-data">John Doe</span>
+</td>
+<td class="px-4 py-3">
+<div class="text-on-surface">j.doe@safelab.int</div>
+<div class="text-on-surface-variant text-[12px]">+1 (555) 019-2831</div>
+</td>
+<td class="px-4 py-3">
+<span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-danger-critical">admin_panel_settings</span> System Admin</span>
+</td>
+<td class="px-4 py-3">
+<span class="bg-[#dcfce7] text-[#166534] px-2 py-0.5 rounded font-label-caps text-[10px]">ACTIVE</span>
+</td>
+<td class="px-4 py-3 text-right space-x-2">
+<button class="text-on-surface-variant hover:text-primary transition-colors p-1" title="Edit User"><span class="material-symbols-outlined text-[20px]">edit</span></button>
+<button class="text-on-surface-variant hover:text-danger-critical transition-colors p-1" onclick="document.getElementById('reset-modal').classList.remove('hidden')" title="Reset Password"><span class="material-symbols-outlined text-[20px]">key</span></button>
+</td>
+</tr>
+<!-- User Row 2 -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="px-4 py-3 flex items-center gap-3">
+<div class="w-8 h-8 rounded bg-surface-variant flex items-center justify-center text-on-surface font-title-md text-title-md">SM</div>
+<span class="font-mono-data text-mono-data">Sarah Miller</span>
+</td>
+<td class="px-4 py-3">
+<div class="text-on-surface">s.miller@safelab.int</div>
+<div class="text-on-surface-variant text-[12px]">+1 (555) 012-9844</div>
+</td>
+<td class="px-4 py-3">
+<span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-secondary">security</span> Duty Personnel</span>
+</td>
+<td class="px-4 py-3">
+<span class="bg-[#dcfce7] text-[#166534] px-2 py-0.5 rounded font-label-caps text-[10px]">ACTIVE</span>
+</td>
+<td class="px-4 py-3 text-right space-x-2">
+<button class="text-on-surface-variant hover:text-primary transition-colors p-1" title="Edit User"><span class="material-symbols-outlined text-[20px]">edit</span></button>
+<button class="text-on-surface-variant hover:text-danger-critical transition-colors p-1" onclick="document.getElementById('reset-modal').classList.remove('hidden')" title="Reset Password"><span class="material-symbols-outlined text-[20px]">key</span></button>
+</td>
+</tr>
+<!-- User Row 3 (Inactive) -->
+<tr class="hover:bg-surface-container-low transition-colors opacity-75 bg-surface-bright">
+<td class="px-4 py-3 flex items-center gap-3">
+<div class="w-8 h-8 rounded bg-surface-border flex items-center justify-center text-outline font-title-md text-title-md">RJ</div>
+<span class="font-mono-data text-mono-data text-outline">Robert Jones</span>
+</td>
+<td class="px-4 py-3">
+<div class="text-outline">r.jones@safelab.int</div>
+<div class="text-outline text-[12px]">+1 (555) 018-3321</div>
+</td>
+<td class="px-4 py-3 text-outline">
+<span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px]">security</span> Duty Personnel</span>
+</td>
+<td class="px-4 py-3">
+<span class="bg-surface-container-high text-on-surface-variant px-2 py-0.5 rounded font-label-caps text-[10px]">INACTIVE</span>
+</td>
+<td class="px-4 py-3 text-right space-x-2">
+<button class="text-on-surface-variant hover:text-primary transition-colors p-1" title="Edit User"><span class="material-symbols-outlined text-[20px]">edit</span></button>
+<button class="text-on-surface-variant hover:text-danger-critical transition-colors p-1" onclick="document.getElementById('reset-modal').classList.remove('hidden')" title="Reset Password"><span class="material-symbols-outlined text-[20px]">key</span></button>
+</td>
+</tr>
+<!-- User Row 4 -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="px-4 py-3 flex items-center gap-3">
+<div class="w-8 h-8 rounded bg-surface-variant flex items-center justify-center text-on-surface font-title-md text-title-md">AL</div>
+<span class="font-mono-data text-mono-data">Amanda Lee</span>
+</td>
+<td class="px-4 py-3">
+<div class="text-on-surface">a.lee@safelab.int</div>
+<div class="text-on-surface-variant text-[12px]">+1 (555) 011-4567</div>
+</td>
+<td class="px-4 py-3">
+<span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-secondary">security</span> Duty Personnel</span>
+</td>
+<td class="px-4 py-3">
+<span class="bg-[#dcfce7] text-[#166534] px-2 py-0.5 rounded font-label-caps text-[10px]">ACTIVE</span>
+</td>
+<td class="px-4 py-3 text-right space-x-2">
+<button class="text-on-surface-variant hover:text-primary transition-colors p-1" title="Edit User"><span class="material-symbols-outlined text-[20px]">edit</span></button>
+<button class="text-on-surface-variant hover:text-danger-critical transition-colors p-1" onclick="document.getElementById('reset-modal').classList.remove('hidden')" title="Reset Password"><span class="material-symbols-outlined text-[20px]">key</span></button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="p-4 border-t border-surface-border bg-surface-bright flex justify-between items-center">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Showing 1-4 of 15 users</span>
+<div class="flex gap-1">
+<button class="px-3 py-1 border border-surface-border rounded bg-surface-container-lowest text-on-surface-variant disabled:opacity-50">Prev</button>
+<button class="px-3 py-1 border border-surface-border rounded bg-surface-container-lowest text-on-surface-variant">Next</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+<!-- Password Reset Confirmation Modal (Hidden by default) -->
+<div class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" id="reset-modal">
+<!-- Backdrop -->
+<div class="absolute inset-0 bg-primary/40 backdrop-blur-sm" onclick="document.getElementById('reset-modal').classList.add('hidden')"></div>
+<!-- Modal Content -->
+<div class="relative bg-surface-container-lowest rounded-xl shadow-lg w-full max-w-md overflow-hidden flex flex-col">
+<div class="p-6">
+<div class="w-12 h-12 rounded-full bg-error-container text-danger-critical flex items-center justify-center mb-4">
+<span class="material-symbols-outlined text-[24px]">warning</span>
+</div>
+<h3 class="font-title-md text-title-md text-on-surface mb-2">Reset User Password?</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mb-6">
+                    Are you sure you want to trigger a password reset for <strong class="text-on-surface">John Doe</strong>? This will invalidate their current session and email them a secure reset link. This action cannot be undone.
+                </p>
+<div class="flex gap-3 justify-end">
+<button class="px-4 py-2 rounded border border-surface-border text-on-surface font-mono-data text-mono-data hover:bg-surface-container-low transition-colors" onclick="document.getElementById('reset-modal').classList.add('hidden')">Cancel</button>
+<button class="px-4 py-2 rounded bg-danger-critical text-on-error font-mono-data text-mono-data hover:bg-error transition-colors flex items-center gap-2" onclick="document.getElementById('reset-modal').classList.add('hidden')">
+<span class="material-symbols-outlined text-[18px]">key</span>
+                        Trigger Reset
+                    </button>
+</div>
+</div>
+</div>
+</div>
+</body></html>

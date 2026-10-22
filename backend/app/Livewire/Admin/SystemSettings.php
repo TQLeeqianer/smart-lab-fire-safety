@@ -56,8 +56,9 @@ class SystemSettings extends Component
             'geminiApiKey' => ['nullable', 'string', 'min:10'],
         ]);
         $existing = TelegramBotSetting::query()->active()->latest('id')->first();
-        if (! $existing && ($data['telegramBotToken'] === '' || $data['geminiApiKey'] === '')) {
-            $this->addError('telegramBotToken', 'Bot token and Gemini API key are required for the first setup.');
+        // Gemini only powers optional AI replies; alerts need just the bot token.
+        if (! $existing && $data['telegramBotToken'] === '') {
+            $this->addError('telegramBotToken', 'A bot token is required for the first setup.');
 
             return;
         }

@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+
+<html class="h-full" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Notification Logs - IgnisGuard</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-primary-fixed-variant": "#004493",
+                        "on-tertiary": "#ffffff",
+                        "on-tertiary-fixed": "#40000c",
+                        "on-secondary-container": "#fffbff",
+                        "primary-fixed": "#d8e2ff",
+                        "error-container": "#ffdad6",
+                        "on-error": "#ffffff",
+                        "tertiary-container": "#e51245",
+                        "on-surface-variant": "#414755",
+                        "on-tertiary-fixed-variant": "#920027",
+                        "primary": "#0058bc",
+                        "outline": "#717786",
+                        "on-background": "#1a1b1f",
+                        "inverse-primary": "#adc6ff",
+                        "background": "#faf9fe",
+                        "surface-container-highest": "#e3e2e7",
+                        "on-primary": "#ffffff",
+                        "tertiary-fixed": "#ffdada",
+                        "on-error-container": "#93000a",
+                        "surface-container-low": "#f4f3f8",
+                        "inverse-on-surface": "#f1f0f5",
+                        "surface-container": "#eeedf3",
+                        "primary-fixed-dim": "#adc6ff",
+                        "tertiary": "#ba0034",
+                        "surface-variant": "#e3e2e7",
+                        "surface-dim": "#dad9df",
+                        "primary-container": "#0070eb",
+                        "on-tertiary-container": "#fffbff",
+                        "on-secondary-fixed-variant": "#3631b4",
+                        "on-primary-fixed": "#001a41",
+                        "outline-variant": "#c1c6d7",
+                        "surface-container-lowest": "#ffffff",
+                        "on-primary-container": "#fefcff",
+                        "surface": "#faf9fe",
+                        "on-surface": "#1a1b1f",
+                        "inverse-surface": "#2f3034",
+                        "surface-bright": "#faf9fe",
+                        "tertiary-fixed-dim": "#ffb3b5",
+                        "secondary-fixed-dim": "#c2c1ff",
+                        "error": "#ba1a1a",
+                        "secondary-container": "#6664e4",
+                        "on-secondary": "#ffffff",
+                        "surface-container-high": "#e9e7ed",
+                        "secondary-fixed": "#e2dfff",
+                        "surface-tint": "#005bc1",
+                        "secondary": "#4c4aca",
+                        "on-secondary-fixed": "#0c006a"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "container-max-width": "1200px",
+                        "margin-desktop": "64px",
+                        "section-gap": "80px",
+                        "gutter": "24px",
+                        "margin-mobile": "20px",
+                        "unit": "8px"
+                    },
+                    "fontFamily": {
+                        "display-lg-mobile": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "body-md": ["Inter"],
+                        "label-sm": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "label-md": ["Inter"]
+                    },
+                    "fontSize": {
+                        "display-lg-mobile": ["34px", { "lineHeight": "41px", "letterSpacing": "-0.011em", "fontWeight": "700" }],
+                        "headline-md": ["24px", { "lineHeight": "30px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "display-lg": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.022em", "fontWeight": "700" }],
+                        "body-md": ["15px", { "lineHeight": "21px", "letterSpacing": "-0.005em", "fontWeight": "400" }],
+                        "label-sm": ["11px", { "lineHeight": "13px", "letterSpacing": "0.03em", "fontWeight": "600" }],
+                        "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+                        "body-lg": ["17px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "400" }],
+                        "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        body {
+            background-color: theme('colors.background');
+            color: theme('colors.on-surface');
+            -webkit-font-smoothing: antialiased;
+        }
+        .ambient-shadow {
+            box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.05), 0 10px 20px -5px rgba(0, 0, 0, 0.02);
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 0.5px solid rgba(255, 255, 255, 0.4);
+        }
+        
+        /* Drawer Transition */
+        #detailDrawer {
+            transform: translateX(100%);
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        #detailDrawer.open {
+            transform: translateX(0);
+        }
+        
+        /* Row Hover */
+        .table-row-interactive {
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        .table-row-interactive:hover {
+            background-color: theme('colors.surface-container-low');
+            transform: scale(0.998);
+        }
+    </style>
+</head>
+<body class="h-full flex overflow-hidden font-body-md text-body-md">
+<!-- SideNavBar -->
+<nav class="hidden md:flex flex-col w-[280px] h-screen sticky top-0 left-0 border-r border-white/20 bg-white/70 backdrop-blur-3xl shadow-xl z-30 backdrop-blur-[30px] border-r-[0.5px] border-white/30 p-6">
+<div class="mb-8 flex items-center gap-3">
+<div class="w-10 h-10 rounded-xl bg-primary-container flex items-center justify-center text-on-primary-container">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">local_fire_department</span>
+</div>
+<div>
+<h1 class="font-headline-md text-headline-md font-bold text-on-surface">IgnisGuard</h1>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Admin Portal</p>
+</div>
+</div>
+<ul class="flex flex-col gap-2 flex-grow">
+<li>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/50 transition-all duration-200 px-4 py-3 rounded-xl scale-[0.98]" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+                    Dashboard
+                </a>
+</li>
+<li>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/50 transition-all duration-200 px-4 py-3 rounded-xl scale-[0.98]" href="#">
+<span class="material-symbols-outlined">notification_important</span>
+                    Alerts
+                </a>
+</li>
+<li>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/50 transition-all duration-200 px-4 py-3 rounded-xl scale-[0.98]" href="#">
+<span class="material-symbols-outlined">sensors</span>
+                    Sensor Nodes
+                </a>
+</li>
+<li>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/50 transition-all duration-200 px-4 py-3 rounded-xl scale-[0.98]" href="#">
+<span class="material-symbols-outlined">inventory_2</span>
+                    Assets
+                </a>
+</li>
+<li>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/50 transition-all duration-200 px-4 py-3 rounded-xl scale-[0.98]" href="#">
+<span class="material-symbols-outlined">assignment_ind</span>
+                    Duty Roster
+                </a>
+</li>
+<li>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/50 transition-all duration-200 px-4 py-3 rounded-xl scale-[0.98]" href="#">
+<span class="material-symbols-outlined">group</span>
+                    Users &amp; Roles
+                </a>
+</li>
+<li>
+<a class="flex items-center gap-3 bg-primary-container/20 text-primary font-semibold rounded-xl px-4 py-3 scale-[0.98] transition-transform duration-150" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">list_alt</span>
+                    Logs
+                </a>
+</li>
+<li>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/50 transition-all duration-200 px-4 py-3 rounded-xl scale-[0.98]" href="#">
+<span class="material-symbols-outlined">assessment</span>
+                    Reports
+                </a>
+</li>
+<li>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/50 transition-all duration-200 px-4 py-3 rounded-xl scale-[0.98]" href="#">
+<span class="material-symbols-outlined">settings</span>
+                    Settings
+                </a>
+</li>
+</ul>
+<div class="mt-auto pt-6 border-t border-surface-variant flex items-center gap-3">
+<img class="w-10 h-10 rounded-full object-cover shadow-sm" data-alt="A small, circular avatar portrait of a professional woman in her 30s with dark hair, wearing a navy blazer against a plain white background. Bright, even lighting. Professional, corporate aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD6Syfqcqu449osbnwcQLkPNun31URLRJw0ZReUOJi1Xh07VaGY_75-D5KkDf_8m6glwry3sd9c9Iu1edRgDMlOD_I4U1PX8n1xqVssw8l7aYk5vDiGXgyKtJQ_RhlgM-WXaB0W2bLP7etkBRgCqa3S2u9xfeC8CPF4IHxl2Y87NKqbUnsjaVYvX5H-cavoGgMTXp_n_YNTLxf7O_vn4imNx6X16cxcO8SIH4rZ3ZhZrYWGPJwKTQAzZg"/>
+<div>
+<p class="font-label-md text-label-md font-semibold text-on-surface">Jane Smith</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant">System Admin</p>
+</div>
+</div>
+</nav>
+<!-- Main Content Area -->
+<main class="flex-1 flex flex-col h-screen overflow-hidden relative">
+<!-- TopAppBar (Mobile Only - usually, but included as per shared component logic for full width layout) -->
+<header class="md:hidden w-full h-16 sticky top-0 z-40 bg-background/80 backdrop-blur-md bg-transparent flex justify-between items-center px-8 w-full border-b border-surface-variant/30">
+<h1 class="font-headline-md text-headline-md font-bold text-on-surface">IgnisGuard Safety</h1>
+<div class="flex items-center gap-4">
+<button class="text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-full p-2 focus-within:ring-2 focus-within:ring-primary">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<button class="text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-full p-2 focus-within:ring-2 focus-within:ring-primary">
+<span class="material-symbols-outlined">account_circle</span>
+</button>
+</div>
+</header>
+<!-- Page Canvas -->
+<div class="flex-1 overflow-y-auto p-gutter md:p-margin-desktop bg-[#FBFBFB]">
+<div class="max-w-[container-max-width] mx-auto">
+<header class="mb-10 flex justify-between items-end">
+<div>
+<h2 class="font-display-lg text-display-lg text-on-surface mb-2">Notification Logs</h2>
+<p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl">Real-time status of all dispatched alerts via Telegram.</p>
+</div>
+<!-- Filter/Search Actions -->
+<div class="flex gap-4">
+<div class="relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant/70 text-[20px]">search</span>
+<input class="pl-10 pr-4 py-2.5 rounded-full bg-surface-container-low border-none focus:ring-2 focus:ring-primary text-body-md font-body-md w-64 transition-all" placeholder="Search logs..." type="text"/>
+</div>
+<button class="px-4 py-2.5 rounded-full border border-outline-variant text-on-surface font-label-md text-label-md flex items-center gap-2 hover:bg-surface-container-low transition-colors">
+<span class="material-symbols-outlined text-[18px]">filter_list</span>
+                            Filter
+                        </button>
+</div>
+</header>
+<!-- Data Table Card -->
+<div class="bg-white rounded-[16px] ambient-shadow overflow-hidden border border-surface-container-highest/20">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-bright border-b border-surface-container-highest/30">
+<th class="py-4 px-6 font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">Notification ID</th>
+<th class="py-4 px-6 font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">Alert ID</th>
+<th class="py-4 px-6 font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">Recipient</th>
+<th class="py-4 px-6 font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">Channel</th>
+<th class="py-4 px-6 font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">Status</th>
+<th class="py-4 px-6 font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold text-right">Timestamp</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-container-highest/20 text-body-md font-body-md text-on-surface" id="logTableBody">
+<!-- Row 1 -->
+<tr class="table-row-interactive" onclick="openDrawer('LOG-9923', 'ALT-104', 'Floor 3 Warden Group', 'Sent', 'Today, 14:32:05', '🔥 FIRE ALARM ACTIVATED: Zone 3 (East Wing). Evacuate immediately according to protocol Alpha. Ensure all clear before reporting.')">
+<td class="py-4 px-6 font-mono text-sm text-on-surface-variant">LOG-9923</td>
+<td class="py-4 px-6 font-mono text-sm text-primary">ALT-104</td>
+<td class="py-4 px-6 font-medium">Floor 3 Warden Group</td>
+<td class="py-4 px-6">
+<div class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px]">send</span>
+                                            Telegram
+                                        </div>
+</td>
+<td class="py-4 px-6">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                            Sent
+                                        </span>
+</td>
+<td class="py-4 px-6 text-right text-on-surface-variant">Today, 14:32:05</td>
+</tr>
+<!-- Row 2 -->
+<tr class="table-row-interactive" onclick="openDrawer('LOG-9922', 'ALT-104', 'Building Manager', 'Failed', 'Today, 14:32:04', '🔥 FIRE ALARM ACTIVATED: Zone 3 (East Wing). Evacuate immediately according to protocol Alpha. Ensure all clear before reporting.')">
+<td class="py-4 px-6 font-mono text-sm text-on-surface-variant">LOG-9922</td>
+<td class="py-4 px-6 font-mono text-sm text-primary">ALT-104</td>
+<td class="py-4 px-6 font-medium">Building Manager</td>
+<td class="py-4 px-6">
+<div class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px]">send</span>
+                                            Telegram
+                                        </div>
+</td>
+<td class="py-4 px-6">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-50 text-red-700 font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                                            Failed
+                                        </span>
+</td>
+<td class="py-4 px-6 text-right text-on-surface-variant">Today, 14:32:04</td>
+</tr>
+<!-- Row 3 -->
+<tr class="table-row-interactive" onclick="openDrawer('LOG-9921', 'ALT-103', 'Maintenance Team', 'Sent', 'Today, 09:15:22', '⚠️ SENSOR WARNING: Smoke detector maintenance required in Server Room B. Battery level critical.')">
+<td class="py-4 px-6 font-mono text-sm text-on-surface-variant">LOG-9921</td>
+<td class="py-4 px-6 font-mono text-sm text-primary">ALT-103</td>
+<td class="py-4 px-6 font-medium">Maintenance Team</td>
+<td class="py-4 px-6">
+<div class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px]">send</span>
+                                            Telegram
+                                        </div>
+</td>
+<td class="py-4 px-6">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                            Sent
+                                        </span>
+</td>
+<td class="py-4 px-6 text-right text-on-surface-variant">Today, 09:15:22</td>
+</tr>
+<!-- Row 4 -->
+<tr class="table-row-interactive" onclick="openDrawer('LOG-9920', 'ALT-103', 'System Admin', 'Pending', 'Today, 09:15:21', '⚠️ SENSOR WARNING: Smoke detector maintenance required in Server Room B. Battery level critical.')">
+<td class="py-4 px-6 font-mono text-sm text-on-surface-variant">LOG-9920</td>
+<td class="py-4 px-6 font-mono text-sm text-primary">ALT-103</td>
+<td class="py-4 px-6 font-medium">System Admin</td>
+<td class="py-4 px-6">
+<div class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px]">send</span>
+                                            Telegram
+                                        </div>
+</td>
+<td class="py-4 px-6">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                                            Pending
+                                        </span>
+</td>
+<td class="py-4 px-6 text-right text-on-surface-variant">Today, 09:15:21</td>
+</tr>
+<!-- More Rows placeholder -->
+<tr class="table-row-interactive" onclick="openDrawer('LOG-9919', 'ALT-102', 'All Staff', 'Sent', 'Yesterday, 18:00:00', 'ℹ️ SYSTEM NOTICE: Scheduled fire drill completed successfully. Thank you for your cooperation.')">
+<td class="py-4 px-6 font-mono text-sm text-on-surface-variant">LOG-9919</td>
+<td class="py-4 px-6 font-mono text-sm text-primary">ALT-102</td>
+<td class="py-4 px-6 font-medium">All Staff</td>
+<td class="py-4 px-6">
+<div class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px]">send</span>
+                                            Telegram
+                                        </div>
+</td>
+<td class="py-4 px-6">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                            Sent
+                                        </span>
+</td>
+<td class="py-4 px-6 text-right text-on-surface-variant">Yesterday, 18:00:00</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Pagination (Simplified) -->
+<div class="px-6 py-4 border-t border-surface-container-highest/20 flex items-center justify-between bg-surface-bright">
+<span class="font-body-md text-on-surface-variant text-sm">Showing 1 to 5 of 1,245 logs</span>
+<div class="flex gap-2">
+<button class="p-2 rounded-lg border border-outline-variant text-on-surface-variant hover:bg-surface-container-low transition-colors disabled:opacity-50" disabled="">
+<span class="material-symbols-outlined text-[18px]">chevron_left</span>
+</button>
+<button class="p-2 rounded-lg border border-outline-variant text-on-surface-variant hover:bg-surface-container-low transition-colors">
+<span class="material-symbols-outlined text-[18px]">chevron_right</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Detail Drawer (Glassmorphic) -->
+<div class="absolute inset-0 bg-black/5 backdrop-blur-sm z-40 hidden opacity-0 transition-opacity duration-300" id="drawerOverlay" onclick="closeDrawer()"></div>
+<aside class="absolute top-0 right-0 h-full w-[400px] glass-panel shadow-2xl z-50 flex flex-col" id="detailDrawer">
+<div class="p-6 border-b border-white/40 flex justify-between items-center">
+<h3 class="font-headline-md text-headline-md text-on-surface">Log Details</h3>
+<button class="p-2 rounded-full hover:bg-surface-container-high/50 text-on-surface-variant transition-colors" onclick="closeDrawer()">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+<div class="flex-1 overflow-y-auto p-6 space-y-8">
+<!-- Status Header -->
+<div class="flex items-center gap-4 p-4 rounded-xl bg-white/50 border border-white/60">
+<div class="w-12 h-12 rounded-full flex items-center justify-center" id="drawerIconBg">
+<span class="material-symbols-outlined text-[24px]" id="drawerIcon">check_circle</span>
+</div>
+<div>
+<p class="font-headline-md text-lg text-on-surface" id="drawerStatusText">Delivered</p>
+<p class="font-body-md text-sm text-on-surface-variant" id="drawerTimestamp">Today, 14:32:05</p>
+</div>
+</div>
+<!-- Meta Info -->
+<div class="space-y-4">
+<h4 class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">Metadata</h4>
+<div class="grid grid-cols-2 gap-y-4 gap-x-2 text-sm">
+<div class="text-on-surface-variant">Notification ID</div>
+<div class="font-mono text-on-surface font-medium text-right" id="drawerLogId">LOG-9923</div>
+<div class="text-on-surface-variant">Related Alert</div>
+<div class="font-mono text-primary font-medium text-right cursor-pointer hover:underline" id="drawerAlertId">ALT-104</div>
+<div class="text-on-surface-variant">Recipient</div>
+<div class="text-on-surface font-medium text-right" id="drawerRecipient">Floor 3 Warden Group</div>
+<div class="text-on-surface-variant">Channel</div>
+<div class="text-on-surface font-medium text-right flex items-center justify-end gap-1">
+<span class="material-symbols-outlined text-[16px] text-[#229ED9]">send</span> Telegram
+                        </div>
+</div>
+</div>
+<!-- Message Preview -->
+<div class="space-y-4">
+<h4 class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-semibold">Message Preview</h4>
+<!-- Telegram Chat Bubble Mockup -->
+<div class="bg-[#E4F2FD] p-4 rounded-2xl rounded-tl-sm text-on-surface shadow-sm border border-[#D1E6F7] relative">
+<p class="font-body-md leading-relaxed whitespace-pre-wrap" id="drawerMessageBody">🔥 FIRE ALARM ACTIVATED: Zone 3 (East Wing). Evacuate immediately according to protocol Alpha. Ensure all clear before reporting.</p>
+<div class="mt-2 text-right text-[11px] text-on-surface-variant/70 flex justify-end items-center gap-1">
+<span id="drawerMsgTime">14:32</span>
+<span class="material-symbols-outlined text-[14px] text-[#229ED9]">done_all</span>
+</div>
+</div>
+</div>
+<!-- Action Buttons -->
+<div class="pt-6 border-t border-white/40 flex gap-3">
+<button class="flex-1 py-2.5 rounded-xl bg-white text-on-surface border border-outline-variant font-label-md hover:bg-surface-container-lowest transition-colors shadow-sm">
+                         View Related Alert
+                     </button>
+<button class="flex-1 py-2.5 rounded-xl bg-primary text-white font-label-md hover:bg-primary/90 transition-colors shadow-sm shadow-primary/20">
+                         Resend
+                     </button>
+</div>
+</div>
+</aside>
+</main>
+<script>
+        function openDrawer(logId, alertId, recipient, status, timestamp, message) {
+            const drawer = document.getElementById('detailDrawer');
+            const overlay = document.getElementById('drawerOverlay');
+            
+            // Populate data
+            document.getElementById('drawerLogId').textContent = logId;
+            document.getElementById('drawerAlertId').textContent = alertId;
+            document.getElementById('drawerRecipient').textContent = recipient;
+            document.getElementById('drawerTimestamp').textContent = timestamp;
+            document.getElementById('drawerMessageBody').textContent = message;
+            
+            // Extract just the time for the message bubble
+            const timeOnly = timestamp.split(', ')[1] || '12:00';
+            document.getElementById('drawerMsgTime').textContent = timeOnly.substring(0, 5);
+            
+            // Update styling based on status
+            const iconBg = document.getElementById('drawerIconBg');
+            const icon = document.getElementById('drawerIcon');
+            const statusText = document.getElementById('drawerStatusText');
+            
+            if (status === 'Sent') {
+                iconBg.className = 'w-12 h-12 rounded-full flex items-center justify-center bg-emerald-100 text-emerald-700';
+                icon.textContent = 'check_circle';
+                statusText.textContent = 'Delivered';
+                statusText.className = 'font-headline-md text-lg text-emerald-800';
+            } else if (status === 'Failed') {
+                iconBg.className = 'w-12 h-12 rounded-full flex items-center justify-center bg-red-100 text-red-700';
+                icon.textContent = 'error';
+                statusText.textContent = 'Delivery Failed';
+                statusText.className = 'font-headline-md text-lg text-red-800';
+            } else {
+                iconBg.className = 'w-12 h-12 rounded-full flex items-center justify-center bg-amber-100 text-amber-700';
+                icon.textContent = 'schedule';
+                statusText.textContent = 'Pending';
+                statusText.className = 'font-headline-md text-lg text-amber-800';
+            }
+
+            // Show drawer
+            overlay.classList.remove('hidden');
+            // Small delay to allow display:block to apply before animating opacity
+            setTimeout(() => {
+                overlay.classList.remove('opacity-0');
+            }, 10);
+            drawer.classList.add('open');
+        }
+
+        function closeDrawer() {
+            const drawer = document.getElementById('detailDrawer');
+            const overlay = document.getElementById('drawerOverlay');
+            
+            drawer.classList.remove('open');
+            overlay.classList.add('opacity-0');
+            
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+            }, 300); // match transition duration
+        }
+    </script>
+</body></html>

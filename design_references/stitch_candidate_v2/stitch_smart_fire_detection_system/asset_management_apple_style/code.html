@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Asset Management - SafeLab Sentinel</title>
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Tailwind Configuration (Design System Tokens) -->
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-primary-fixed-variant": "#004493",
+                        "on-tertiary": "#ffffff",
+                        "on-tertiary-fixed": "#40000c",
+                        "on-secondary-container": "#fffbff",
+                        "primary-fixed": "#d8e2ff",
+                        "error-container": "#ffdad6",
+                        "on-error": "#ffffff",
+                        "tertiary-container": "#e51245",
+                        "on-surface-variant": "#414755",
+                        "on-tertiary-fixed-variant": "#920027",
+                        "primary": "#0058bc",
+                        "outline": "#717786",
+                        "on-background": "#1a1b1f",
+                        "inverse-primary": "#adc6ff",
+                        "background": "#faf9fe",
+                        "surface-container-highest": "#e3e2e7",
+                        "on-primary": "#ffffff",
+                        "tertiary-fixed": "#ffdada",
+                        "on-error-container": "#93000a",
+                        "surface-container-low": "#f4f3f8",
+                        "inverse-on-surface": "#f1f0f5",
+                        "surface-container": "#eeedf3",
+                        "primary-fixed-dim": "#adc6ff",
+                        "tertiary": "#ba0034",
+                        "surface-variant": "#e3e2e7",
+                        "surface-dim": "#dad9df",
+                        "primary-container": "#0070eb",
+                        "on-tertiary-container": "#fffbff",
+                        "on-secondary-fixed-variant": "#3631b4",
+                        "on-primary-fixed": "#001a41",
+                        "outline-variant": "#c1c6d7",
+                        "surface-container-lowest": "#ffffff",
+                        "on-primary-container": "#fefcff",
+                        "surface": "#faf9fe",
+                        "on-surface": "#1a1b1f",
+                        "inverse-surface": "#2f3034",
+                        "surface-bright": "#faf9fe",
+                        "tertiary-fixed-dim": "#ffb3b5",
+                        "secondary-fixed-dim": "#c2c1ff",
+                        "error": "#ba1a1a",
+                        "secondary-container": "#6664e4",
+                        "on-secondary": "#ffffff",
+                        "surface-container-high": "#e9e7ed",
+                        "secondary-fixed": "#e2dfff",
+                        "surface-tint": "#005bc1",
+                        "secondary": "#4c4aca",
+                        "on-secondary-fixed": "#0c006a"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "container-max-width": "1200px",
+                        "margin-desktop": "64px",
+                        "section-gap": "80px",
+                        "gutter": "24px",
+                        "margin-mobile": "20px",
+                        "unit": "8px"
+                    },
+                    "fontFamily": {
+                        "display-lg-mobile": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "body-md": ["Inter"],
+                        "label-sm": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "label-md": ["Inter"]
+                    },
+                    "fontSize": {
+                        "display-lg-mobile": ["34px", { "lineHeight": "41px", "letterSpacing": "-0.011em", "fontWeight": "700" }],
+                        "headline-md": ["24px", { "lineHeight": "30px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "display-lg": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.022em", "fontWeight": "700" }],
+                        "body-md": ["15px", { "lineHeight": "21px", "letterSpacing": "-0.005em", "fontWeight": "400" }],
+                        "label-sm": ["11px", { "lineHeight": "13px", "letterSpacing": "0.03em", "fontWeight": "600" }],
+                        "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+                        "body-lg": ["17px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "400" }],
+                        "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500" }]
+                    },
+                    "boxShadow": {
+                        "ambient-lg": "0 20px 40px -10px rgba(0, 0, 0, 0.04), 0 10px 20px -5px rgba(0, 0, 0, 0.02)",
+                        "button-primary": "0 4px 14px 0 rgba(0, 88, 188, 0.25)"
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        /* Base styles */
+        body { font-family: 'Inter', sans-serif; }
+        .glass-panel { backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); }
+        
+        /* Ambient shadows for cards */
+        .card-ambient { box-shadow: 0 20px 50px -10px rgba(0,0,0,0.05), 0 0 20px rgba(0,0,0,0.02); }
+        
+        /* Table row hover */
+        .table-row-hover:hover { background-color: rgba(244, 243, 248, 0.5); /* surface-container-low slightly transparent */ }
+    </style>
+</head>
+<body class="bg-background text-on-surface h-screen w-full overflow-hidden flex font-body-md text-body-md">
+<!-- Shared Component: SideNavBar -->
+<aside class="hidden md:flex flex-col w-[280px] h-screen sticky top-0 left-0 bg-white/70 backdrop-blur-3xl border-r-[0.5px] border-white/30 shadow-xl z-50">
+<div class="flex flex-col h-full p-6">
+<!-- Brand -->
+<div class="flex items-center gap-4 mb-12">
+<div class="w-10 h-10 rounded-lg bg-primary flex items-center justify-center text-on-primary font-bold shadow-button-primary">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">security</span>
+</div>
+<div>
+<h1 class="font-headline-md text-headline-md font-bold text-on-surface">IgnisGuard</h1>
+<p class="font-label-md text-label-md text-on-surface-variant">Admin Portal</p>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav class="flex-1 space-y-2">
+<!-- Dashboard -->
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 hover:bg-surface-container-high/50 transition-all duration-200 rounded-xl" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="font-label-md text-label-md">Dashboard</span>
+</a>
+<!-- Alerts -->
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 hover:bg-surface-container-high/50 transition-all duration-200 rounded-xl" href="#">
+<span class="material-symbols-outlined">notification_important</span>
+<span class="font-label-md text-label-md">Alerts</span>
+</a>
+<!-- Sensor Nodes -->
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 hover:bg-surface-container-high/50 transition-all duration-200 rounded-xl" href="#">
+<span class="material-symbols-outlined">sensors</span>
+<span class="font-label-md text-label-md">Sensor Nodes</span>
+</a>
+<!-- Assets (Active) -->
+<a class="flex items-center gap-3 bg-primary-container/20 text-primary font-semibold rounded-xl px-4 py-3 scale-[0.98] transition-transform duration-150" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">inventory_2</span>
+<span class="font-label-md text-label-md">Assets</span>
+</a>
+<!-- Duty Roster -->
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 hover:bg-surface-container-high/50 transition-all duration-200 rounded-xl" href="#">
+<span class="material-symbols-outlined">assignment_ind</span>
+<span class="font-label-md text-label-md">Duty Roster</span>
+</a>
+<!-- Users & Roles -->
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 hover:bg-surface-container-high/50 transition-all duration-200 rounded-xl" href="#">
+<span class="material-symbols-outlined">group</span>
+<span class="font-label-md text-label-md">Users & Roles</span>
+</a>
+<!-- Logs -->
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 hover:bg-surface-container-high/50 transition-all duration-200 rounded-xl" href="#">
+<span class="material-symbols-outlined">list_alt</span>
+<span class="font-label-md text-label-md">Logs</span>
+</a>
+<!-- Reports -->
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 hover:bg-surface-container-high/50 transition-all duration-200 rounded-xl" href="#">
+<span class="material-symbols-outlined">assessment</span>
+<span class="font-label-md text-label-md">Reports</span>
+</a>
+</nav>
+<!-- Bottom Settings -->
+<div class="pt-4 border-t border-surface-variant mt-auto">
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 hover:bg-surface-container-high/50 transition-all duration-200 rounded-xl" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span class="font-label-md text-label-md">Settings</span>
+</a>
+</div>
+</div>
+</aside>
+<!-- Main Content Area -->
+<div class="flex-1 flex flex-col h-screen overflow-hidden">
+<!-- Shared Component: TopAppBar -->
+<header class="w-full h-16 sticky top-0 z-40 bg-background/80 backdrop-blur-md bg-transparent flex justify-between items-center px-8">
+<div class="flex items-center gap-4">
+<!-- Mobile Menu Button (hidden on desktop) -->
+<button class="md:hidden text-on-surface-variant p-2 rounded-full hover:bg-surface-container-low transition-colors">
+<span class="material-symbols-outlined">menu</span>
+</button>
+<span class="font-label-md text-label-md text-on-surface font-bold text-primary md:hidden">IgnisGuard Safety</span>
+</div>
+<div class="flex items-center gap-4">
+<!-- Notifications -->
+<button class="text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-full p-2 relative group focus-within:ring-2 focus-within:ring-primary">
+<span class="material-symbols-outlined">notifications</span>
+<span class="absolute top-2 right-2 w-2 h-2 bg-error rounded-full ring-2 ring-background"></span>
+</button>
+<!-- Profile Avatar -->
+<button class="w-9 h-9 rounded-full bg-surface-container-high border border-outline-variant flex items-center justify-center overflow-hidden hover:ring-2 hover:ring-primary transition-all focus-within:ring-2 focus-within:ring-primary text-on-surface-variant font-label-sm text-label-sm font-bold">
+                    JS
+                </button>
+</div>
+</header>
+<!-- Canvas (Scrollable Content) -->
+<main class="flex-1 overflow-y-auto p-gutter lg:p-margin-desktop bg-surface pb-32">
+<!-- Page Header -->
+<div class="mb-gutter flex flex-col md:flex-row md:items-end justify-between gap-4">
+<div>
+<h2 class="font-display-lg-mobile text-display-lg-mobile md:font-display-lg md:text-display-lg text-on-surface mb-2">Asset Inventory</h2>
+<p class="font-body-lg text-body-lg text-on-surface-variant">Manage and monitor high-value physical assets and their linked sensors.</p>
+</div>
+</div>
+<!-- Summary Cards (Bento Style) -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-gutter mb-section-gap">
+<!-- Total Assets Card -->
+<div class="bg-surface-container-lowest rounded-xl p-8 card-ambient border-none flex flex-col justify-between h-40">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Total Active Assets</span>
+<div class="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined">inventory_2</span>
+</div>
+</div>
+<div class="mt-4">
+<span class="font-display-lg text-display-lg text-on-surface">1,248</span>
+</div>
+</div>
+<!-- Assets at Risk Card -->
+<div class="bg-surface-container-lowest rounded-xl p-8 card-ambient border-none flex flex-col justify-between h-40">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Assets at Risk</span>
+<div class="w-10 h-10 rounded-full bg-error/10 flex items-center justify-center text-error">
+<span class="material-symbols-outlined">warning</span>
+</div>
+</div>
+<div class="mt-4 flex items-end gap-3">
+<span class="font-display-lg text-display-lg text-error">12</span>
+<span class="font-body-md text-body-md text-on-surface-variant mb-2">requiring immediate attention</span>
+</div>
+</div>
+</div>
+<!-- Table Controls -->
+<div class="flex flex-col md:flex-row justify-between items-center gap-4 mb-6">
+<!-- Search & Filters -->
+<div class="flex w-full md:w-auto items-center gap-3">
+<!-- Search Input -->
+<div class="relative w-full md:w-80 group">
+<span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
+<input class="w-full bg-[#F2F2F7] focus:bg-white text-on-surface font-body-md text-body-md rounded-lg py-3 pl-12 pr-4 border-none focus:ring-2 focus:ring-primary transition-all shadow-sm placeholder:text-on-surface-variant/60" placeholder="Search asset name or location..." type="text"/>
+</div>
+<!-- Filter Button -->
+<button class="flex items-center gap-2 px-4 py-3 rounded-lg bg-surface-container border border-outline-variant hover:bg-surface-container-high transition-colors text-on-surface font-label-md text-label-md whitespace-nowrap">
+<span class="material-symbols-outlined text-[18px]">filter_list</span>
+                        Filters
+                    </button>
+</div>
+<!-- Primary Action -->
+<button class="w-full md:w-auto flex items-center justify-center gap-2 bg-primary text-on-primary font-label-md text-label-md px-6 py-3 rounded-lg shadow-button-primary hover:bg-primary/90 transition-all active:scale-[0.98]">
+<span class="material-symbols-outlined text-[18px]">add</span>
+                    Add Asset
+                </button>
+</div>
+<!-- Data Table (Glassmorphism Card) -->
+<div class="bg-surface-container-lowest rounded-xl card-ambient overflow-hidden">
+<div class="overflow-x-auto">
+<table class="w-full text-left font-body-md text-body-md border-collapse">
+<thead>
+<tr class="border-b border-surface-variant bg-surface-container-lowest">
+<th class="px-6 py-4 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider font-semibold">Asset Name</th>
+<th class="px-6 py-4 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider font-semibold">Type</th>
+<th class="px-6 py-4 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider font-semibold">Location</th>
+<th class="px-6 py-4 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider font-semibold">Linked Sensor</th>
+<th class="px-6 py-4 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider font-semibold text-right">Est. Value</th>
+<th class="px-6 py-4 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider font-semibold text-right">Status</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-variant/50">
+<!-- Row 1: Operational -->
+<tr class="table-row-hover transition-colors cursor-pointer">
+<td class="px-6 py-5 font-semibold text-on-surface">Main Generator Alpha</td>
+<td class="px-6 py-5 text-on-surface-variant">Power Infrastructure</td>
+<td class="px-6 py-5 text-on-surface-variant">Basement Level 2</td>
+<td class="px-6 py-5">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-container/20 text-secondary font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">sensors</span>
+                                        SN-9921
+                                    </span>
+</td>
+<td class="px-6 py-5 text-right font-medium text-on-surface">$145,000</td>
+<td class="px-6 py-5 text-right">
+<span class="inline-flex items-center gap-1.5 font-label-md text-label-md text-primary">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+                                        Operational
+                                    </span>
+</td>
+</tr>
+<!-- Row 2: At Risk -->
+<tr class="table-row-hover transition-colors cursor-pointer bg-error/5">
+<td class="px-6 py-5 font-semibold text-on-surface">Cooling Tower B</td>
+<td class="px-6 py-5 text-on-surface-variant">HVAC System</td>
+<td class="px-6 py-5 text-on-surface-variant">Roof Deck South</td>
+<td class="px-6 py-5">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-container/20 text-secondary font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">sensors</span>
+                                        SN-3410
+                                    </span>
+</td>
+<td class="px-6 py-5 text-right font-medium text-on-surface">$85,000</td>
+<td class="px-6 py-5 text-right">
+<span class="inline-flex items-center gap-1.5 font-label-md text-label-md text-error">
+<span class="material-symbols-outlined text-[16px]">warning</span>
+                                        At Risk
+                                    </span>
+</td>
+</tr>
+<!-- Row 3: Maintenance Due -->
+<tr class="table-row-hover transition-colors cursor-pointer">
+<td class="px-6 py-5 font-semibold text-on-surface">Server Rack Row 4</td>
+<td class="px-6 py-5 text-on-surface-variant">IT Infrastructure</td>
+<td class="px-6 py-5 text-on-surface-variant">Data Center Floor 3</td>
+<td class="px-6 py-5">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-container/20 text-secondary font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">sensors</span>
+                                        SN-1105
+                                    </span>
+</td>
+<td class="px-6 py-5 text-right font-medium text-on-surface">$320,000</td>
+<td class="px-6 py-5 text-right">
+<span class="inline-flex items-center gap-1.5 font-label-md text-label-md text-outline">
+<span class="material-symbols-outlined text-[16px]">build</span>
+                                        Maintenance Due
+                                    </span>
+</td>
+</tr>
+<!-- Row 4: Operational -->
+<tr class="table-row-hover transition-colors cursor-pointer">
+<td class="px-6 py-5 font-semibold text-on-surface">Chemical Storage Vat</td>
+<td class="px-6 py-5 text-on-surface-variant">Hazardous Materials</td>
+<td class="px-6 py-5 text-on-surface-variant">Lab Wing C</td>
+<td class="px-6 py-5">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-container/20 text-secondary font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">sensors</span>
+                                        SN-7782
+                                    </span>
+</td>
+<td class="px-6 py-5 text-right font-medium text-on-surface">$45,000</td>
+<td class="px-6 py-5 text-right">
+<span class="inline-flex items-center gap-1.5 font-label-md text-label-md text-primary">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+                                        Operational
+                                    </span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Table Footer / Pagination -->
+<div class="border-t border-surface-variant px-6 py-4 flex items-center justify-between bg-surface-container-lowest">
+<span class="font-body-md text-body-md text-on-surface-variant">Showing 1 to 4 of 1,248 entries</span>
+<div class="flex gap-2">
+<button class="w-8 h-8 flex items-center justify-center rounded border border-outline-variant text-on-surface-variant disabled:opacity-50" disabled="">
+<span class="material-symbols-outlined text-[18px]">chevron_left</span>
+</button>
+<button class="w-8 h-8 flex items-center justify-center rounded border border-outline-variant text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors">
+<span class="material-symbols-outlined text-[18px]">chevron_right</span>
+</button>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body></html>

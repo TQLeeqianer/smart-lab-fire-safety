@@ -22,7 +22,7 @@ class DigitalTwinService
         $plan->load('zones');
         $nodes = $area->sensorNodes()->with('latestReading')->orderBy('node_code')->get();
         $assets = $area->assets()->with(['assetType', 'sensorNode.alerts' => fn ($query) => $query->whereIn('alert_status', ['New', 'Acknowledged'])])->orderBy('asset_name')->get();
-        $alert = AlertEvent::query()->with(['sensorNode', 'triggerReading', 'assetSnapshots', 'acknowledgements.user', 'resolver'])->whereIn('node_id', $nodes->pluck('id'))->whereIn('alert_status', ['New', 'Acknowledged'])->latest('triggered_at')->first();
+        $alert = AlertEvent::query()->with(['sensorNode', 'triggerReading', 'assetSnapshots', 'acknowledgements.user', 'resolver'])->whereIn('node_id', $nodes->pluck('id'))->whereIn('alert_status', ['New', 'Acknowledged'])->mostUrgentFirst()->first();
 
         return [
             'area' => $area->only(['id', 'code', 'name', 'area_type', 'building', 'floor', 'room_code', 'status']),

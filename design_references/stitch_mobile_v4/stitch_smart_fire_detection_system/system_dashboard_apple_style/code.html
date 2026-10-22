@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Dashboard - FireGuard Pro</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700&amp;family=Inter:wght@500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "outline": "#717786",
+                        "surface-container-highest": "#e4e2e4",
+                        "error": "#ba1a1a",
+                        "on-secondary": "#ffffff",
+                        "primary-fixed-dim": "#adc6ff",
+                        "on-secondary-container": "#616267",
+                        "on-surface": "#1b1b1d",
+                        "surface-container-high": "#eae7ea",
+                        "on-tertiary-fixed": "#1a1c1f",
+                        "surface-dim": "#dcd9dc",
+                        "on-tertiary-container": "#fdfcff",
+                        "surface-container-lowest": "#ffffff",
+                        "secondary-container": "#dfdfe4",
+                        "on-secondary-fixed": "#1a1c1f",
+                        "on-primary": "#ffffff",
+                        "tertiary": "#5a5c60",
+                        "on-secondary-fixed-variant": "#45474b",
+                        "on-background": "#1b1b1d",
+                        "primary-fixed": "#d8e2ff",
+                        "on-surface-variant": "#414755",
+                        "primary": "#0058bc",
+                        "error-container": "#ffdad6",
+                        "secondary": "#5d5e63",
+                        "primary-container": "#0070eb",
+                        "on-primary-fixed-variant": "#004493",
+                        "outline-variant": "#c1c6d7",
+                        "tertiary-container": "#737479",
+                        "on-tertiary": "#ffffff",
+                        "on-tertiary-fixed-variant": "#45474b",
+                        "surface-container-low": "#f6f3f5",
+                        "surface-variant": "#e4e2e4",
+                        "surface-tint": "#005bc1",
+                        "on-error-container": "#93000a",
+                        "surface-container": "#f0edef",
+                        "inverse-surface": "#303032",
+                        "on-primary-container": "#fefcff",
+                        "on-primary-fixed": "#001a41",
+                        "inverse-primary": "#adc6ff",
+                        "secondary-fixed": "#e2e2e7",
+                        "tertiary-fixed": "#e2e2e7",
+                        "on-error": "#ffffff",
+                        "tertiary-fixed-dim": "#c6c6cb",
+                        "surface": "#fcf8fb",
+                        "secondary-fixed-dim": "#c6c6cb",
+                        "surface-bright": "#fcf8fb",
+                        "inverse-on-surface": "#f3f0f2",
+                        "background": "#fcf8fb"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "stack-sm": "8px",
+                        "unit": "4px",
+                        "margin-mobile": "20px",
+                        "gutter-mobile": "16px",
+                        "stack-lg": "32px",
+                        "stack-md": "16px",
+                        "section-gap": "48px"
+                    },
+                    "fontFamily": {
+                        "body-lg": ["Hanken Grotesk"],
+                        "label-md": ["Inter"],
+                        "body-md": ["Hanken Grotesk"],
+                        "display": ["Hanken Grotesk"],
+                        "headline-lg": ["Hanken Grotesk"],
+                        "headline-md": ["Hanken Grotesk"],
+                        "label-sm": ["Inter"]
+                    },
+                    "fontSize": {
+                        "body-lg": ["17px", { "lineHeight": "24px", "fontWeight": "400" }],
+                        "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.1px", "fontWeight": "500" }],
+                        "body-md": ["15px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "display": ["34px", { "lineHeight": "41px", "letterSpacing": "-0.5px", "fontWeight": "700" }],
+                        "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.4px", "fontWeight": "700" }],
+                        "headline-md": ["22px", { "lineHeight": "28px", "fontWeight": "600" }],
+                        "label-sm": ["11px", { "lineHeight": "13px", "letterSpacing": "0.2px", "fontWeight": "600" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        .glass-card {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(0, 0, 0, 0.05);
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.04);
+        }
+        
+        .pulse-ring {
+            animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(0.8); box-shadow: 0 0 0 0 rgba(0, 88, 188, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 20px rgba(0, 88, 188, 0); }
+            100% { transform: scale(0.8); box-shadow: 0 0 0 0 rgba(0, 88, 188, 0); }
+        }
+    </style>
+</head>
+<body class="bg-background text-on-background antialiased min-h-screen pb-24 selection:bg-primary-container selection:text-on-primary-container">
+<!-- TopAppBar -->
+<header class="fixed top-0 w-full z-50 bg-surface/80 dark:bg-surface-dim/80 backdrop-blur-xl border-b border-on-surface/10 shadow-sm flex justify-between items-center px-margin-mobile h-16 w-full">
+<button class="hover:opacity-80 transition-opacity Active: scale-95 duration-200">
+<span class="material-symbols-outlined text-on-surface" data-icon="notifications">notifications</span>
+</button>
+<h1 class="text-headline-md font-headline-md font-bold text-on-surface dark:text-on-surface">FireGuard Pro</h1>
+<button class="hover:opacity-80 transition-opacity Active: scale-95 duration-200 w-8 h-8 rounded-full overflow-hidden border border-outline-variant">
+<img alt="User profile avatar" class="w-full h-full object-cover" data-alt="A professional headshot of a corporate user, smiling subtly in a modern, brightly lit office environment with soft focus in the background, matching a premium glassmorphic aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC-VcYmaeUjUjdUbtGvTWlx4QmYNQJD63ZUEpyQ8TA_Pmwr3KKbH7qJ3nT-sE5Phgzp57QtfJGcaP16781giROHl93xlwGmapwGHEdH6uIv4PGtZ_-H3ol0BQ5QPI13eqhjIfQOly-wdE5gwbgHCjWqrc4IqXPPNOEYGzOazuHjM_zA-iPDqPffQkXcQbw04cd4_auN1nVQVKUev1qRsZlL5lzLIsfZH1Ewh8cObIjVPVj_blesHJU93g"/>
+</button>
+</header>
+<!-- Main Content -->
+<main class="pt-24 px-margin-mobile pb-section-gap max-w-7xl mx-auto space-y-stack-lg">
+<!-- Hero Status Card -->
+<section class="glass-card rounded-[24px] p-6 relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6">
+<div class="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl -mr-20 -mt-20 z-0 pointer-events-none"></div>
+<div class="z-10 flex-1">
+<p class="font-label-md text-label-md text-outline uppercase tracking-wider mb-2">System Status</p>
+<h2 class="font-display text-display text-on-surface mb-2">Global System Integrity</h2>
+<p class="font-body-md text-body-md text-on-surface-variant max-w-md">All sensor nodes are fully operational. Continuous monitoring active across all zones.</p>
+</div>
+<div class="z-10 flex flex-col items-center justify-center p-6 bg-surface-container-lowest rounded-[20px] shadow-sm border border-outline-variant/30 min-w-[160px]">
+<div class="relative w-16 h-16 flex items-center justify-center mb-3">
+<div class="absolute inset-0 rounded-full border-4 border-primary/20"></div>
+<div class="absolute inset-0 rounded-full border-4 border-primary border-t-transparent animate-spin" style="animation-duration: 3s;"></div>
+<div class="w-10 h-10 bg-primary rounded-full flex items-center justify-center pulse-ring shadow-[0_0_15px_rgba(0,88,188,0.5)]">
+<span class="material-symbols-outlined text-on-primary text-xl" data-icon="check_circle">check_circle</span>
+</div>
+</div>
+<span class="font-headline-md text-headline-md text-primary">Secure</span>
+</div>
+</section>
+<!-- Bento Grid Stats -->
+<section class="grid grid-cols-2 md:grid-cols-4 gap-gutter-mobile">
+<!-- Temp -->
+<div class="glass-card rounded-[20px] p-5 flex flex-col justify-between aspect-square hover:scale-[1.02] transition-transform duration-300">
+<div class="flex items-center gap-2 mb-4">
+<div class="w-8 h-8 rounded-full bg-secondary-container flex items-center justify-center">
+<span class="material-symbols-outlined text-on-secondary-container text-sm" data-icon="device_thermostat">device_thermostat</span>
+</div>
+<span class="font-label-md text-label-md text-outline">Temp</span>
+</div>
+<div>
+<div class="font-headline-lg text-headline-lg text-on-surface">22.4<span class="text-headline-md text-on-surface-variant">°C</span></div>
+<div class="font-label-sm text-label-sm text-primary mt-1 flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">arrow_downward</span> 0.2°C
+                    </div>
+</div>
+</div>
+<!-- Humidity -->
+<div class="glass-card rounded-[20px] p-5 flex flex-col justify-between aspect-square hover:scale-[1.02] transition-transform duration-300">
+<div class="flex items-center gap-2 mb-4">
+<div class="w-8 h-8 rounded-full bg-secondary-container flex items-center justify-center">
+<span class="material-symbols-outlined text-on-secondary-container text-sm" data-icon="water_drop">water_drop</span>
+</div>
+<span class="font-label-md text-label-md text-outline">Humidity</span>
+</div>
+<div>
+<div class="font-headline-lg text-headline-lg text-on-surface">45<span class="text-headline-md text-on-surface-variant">%</span></div>
+<div class="font-label-sm text-label-sm text-outline mt-1 flex items-center gap-1">
+                        Stable
+                    </div>
+</div>
+</div>
+<!-- Smoke -->
+<div class="glass-card rounded-[20px] p-5 flex flex-col justify-between aspect-square hover:scale-[1.02] transition-transform duration-300">
+<div class="flex items-center gap-2 mb-4">
+<div class="w-8 h-8 rounded-full bg-secondary-container flex items-center justify-center">
+<span class="material-symbols-outlined text-on-secondary-container text-sm" data-icon="cloud">cloud</span>
+</div>
+<span class="font-label-md text-label-md text-outline">Smoke</span>
+</div>
+<div>
+<div class="font-headline-lg text-headline-lg text-on-surface">0.02<span class="text-headline-md text-on-surface-variant">%</span></div>
+<div class="font-label-sm text-label-sm text-primary mt-1 flex items-center gap-1">
+                        Optimal
+                    </div>
+</div>
+</div>
+<!-- Flame -->
+<div class="glass-card rounded-[20px] p-5 flex flex-col justify-between aspect-square hover:scale-[1.02] transition-transform duration-300">
+<div class="flex items-center gap-2 mb-4">
+<div class="w-8 h-8 rounded-full bg-surface-container-highest flex items-center justify-center">
+<span class="material-symbols-outlined text-on-surface-variant text-sm" data-icon="local_fire_department">local_fire_department</span>
+</div>
+<span class="font-label-md text-label-md text-outline">Flame</span>
+</div>
+<div>
+<div class="font-headline-lg text-headline-lg text-on-surface">None</div>
+<div class="font-label-sm text-label-sm text-outline mt-1 flex items-center gap-1">
+                        Detectors active
+                    </div>
+</div>
+</div>
+</section>
+<!-- Active Nodes List -->
+<section class="glass-card rounded-[24px] p-6">
+<div class="flex justify-between items-center mb-6 border-b border-outline-variant/30 pb-4">
+<h3 class="font-headline-md text-headline-md text-on-surface">Active Nodes</h3>
+<button class="font-label-md text-label-md text-primary hover:opacity-80 transition-opacity flex items-center gap-1">
+                    View All <span class="material-symbols-outlined text-[16px]">chevron_right</span>
+</button>
+</div>
+<div class="space-y-3">
+<!-- Node 1 -->
+<div class="flex items-center justify-between p-4 bg-surface-container-lowest rounded-[16px] hover:bg-surface-container-low transition-colors group border border-transparent hover:border-outline-variant/50">
+<div class="flex items-center gap-4">
+<div class="w-10 h-10 rounded-full bg-secondary-container/50 flex items-center justify-center group-hover:bg-primary/10 transition-colors">
+<span class="material-symbols-outlined text-on-surface-variant group-hover:text-primary transition-colors" data-icon="science">science</span>
+</div>
+<div>
+<div class="font-body-lg text-body-lg text-on-surface font-semibold">Lab Alpha</div>
+<div class="font-body-md text-body-md text-outline">Zone 1 • Floor 2</div>
+</div>
+</div>
+<div class="px-3 py-1 bg-[#E8F5E9] text-[#2E7D32] rounded-full font-label-md text-label-md flex items-center gap-1.5">
+<div class="w-2 h-2 rounded-full bg-[#2E7D32]"></div>
+                        Healthy
+                    </div>
+</div>
+<!-- Node 2 -->
+<div class="flex items-center justify-between p-4 bg-surface-container-lowest rounded-[16px] hover:bg-surface-container-low transition-colors group border border-transparent hover:border-outline-variant/50">
+<div class="flex items-center gap-4">
+<div class="w-10 h-10 rounded-full bg-secondary-container/50 flex items-center justify-center group-hover:bg-primary/10 transition-colors">
+<span class="material-symbols-outlined text-on-surface-variant group-hover:text-primary transition-colors" data-icon="hallway">meeting_room</span>
+</div>
+<div>
+<div class="font-body-lg text-body-lg text-on-surface font-semibold">Corridor B</div>
+<div class="font-body-md text-body-md text-outline">Zone 2 • Ground</div>
+</div>
+</div>
+<div class="px-3 py-1 bg-[#E8F5E9] text-[#2E7D32] rounded-full font-label-md text-label-md flex items-center gap-1.5">
+<div class="w-2 h-2 rounded-full bg-[#2E7D32]"></div>
+                        Healthy
+                    </div>
+</div>
+</div>
+</section>
+</main>
+<!-- BottomNavBar -->
+<nav class="fixed bottom-0 w-full z-50 rounded-t-xl bg-surface/80 dark:bg-surface-dim/80 backdrop-blur-xl border-t border-on-surface/10 shadow-lg fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 pb-6 pt-2 md:hidden">
+<button class="flex flex-col items-center justify-center text-primary dark:text-primary-fixed-dim font-bold hover:bg-secondary-container/50 dark:hover:bg-secondary-fixed-dim/20 rounded-xl transition-all Active: scale-90 transition-transform duration-150 p-2 min-w-[64px]">
+<span class="material-symbols-outlined" data-icon="dashboard" style="font-variation-settings: 'FILL' 1;">dashboard</span>
+<span class="font-label-sm text-label-sm mt-1">Dashboard</span>
+</button>
+<button class="flex flex-col items-center justify-center text-outline dark:text-outline-variant hover:bg-secondary-container/50 dark:hover:bg-secondary-fixed-dim/20 rounded-xl transition-all p-2 min-w-[64px]">
+<span class="material-symbols-outlined" data-icon="warning">warning</span>
+<span class="font-label-sm text-label-sm mt-1">Alerts</span>
+</button>
+<button class="flex flex-col items-center justify-center text-outline dark:text-outline-variant hover:bg-secondary-container/50 dark:hover:bg-secondary-fixed-dim/20 rounded-xl transition-all p-2 min-w-[64px]">
+<span class="material-symbols-outlined" data-icon="inventory_2">inventory_2</span>
+<span class="font-label-sm text-label-sm mt-1">Assets</span>
+</button>
+<button class="flex flex-col items-center justify-center text-outline dark:text-outline-variant hover:bg-secondary-container/50 dark:hover:bg-secondary-fixed-dim/20 rounded-xl transition-all p-2 min-w-[64px]">
+<span class="material-symbols-outlined" data-icon="description">description</span>
+<span class="font-label-sm text-label-sm mt-1">Reports</span>
+</button>
+<button class="flex flex-col items-center justify-center text-outline dark:text-outline-variant hover:bg-secondary-container/50 dark:hover:bg-secondary-fixed-dim/20 rounded-xl transition-all p-2 min-w-[64px]">
+<span class="material-symbols-outlined" data-icon="person">person</span>
+<span class="font-label-sm text-label-sm mt-1">Profile</span>
+</button>
+</nav>
+<!-- Desktop Sidebar (Hidden on Mobile, placeholder for 'md:flex' structure if full shell was rendered) -->
+<aside class="hidden md:flex fixed left-0 top-16 bottom-0 w-64 bg-surface border-r border-outline-variant/30 flex-col p-4 z-40">
+<nav class="space-y-2 mt-8">
+<a class="flex items-center gap-3 px-4 py-3 bg-primary-container text-on-primary-container rounded-xl font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard" style="font-variation-settings: 'FILL' 1;">dashboard</span>
+                Dashboard
+            </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container rounded-xl font-label-md text-label-md transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="warning">warning</span>
+                Alerts
+            </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container rounded-xl font-label-md text-label-md transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="inventory_2">inventory_2</span>
+                Assets
+            </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container rounded-xl font-label-md text-label-md transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="description">description</span>
+                Reports
+            </a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container rounded-xl font-label-md text-label-md transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="person">person</span>
+                Profile
+            </a>
+</nav>
+</aside>
+<style>
+        @media (min-width: 768px) {
+            main {
+                margin-left: 16rem; /* 64 * 0.25rem = 16rem */
+            }
+        }
+    </style>
+</body></html>

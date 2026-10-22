@@ -3,6 +3,7 @@
 namespace Tests\Feature\Web;
 
 use App\Models\Area;
+use App\Models\Building;
 use App\Models\Role;
 use App\Models\SensorNode;
 use App\Models\User;
@@ -54,7 +55,7 @@ class SensorNodeManagementTest extends TestCase
 
         Livewire::test('admin.sensor-nodes')
             ->call('create')
-            ->assertSee('Thresholds are managed in System Settings')
+            ->assertSee('This sensor follows the Settings page')
             ->set('nodeCode', 'NODE-GLOBAL')
             ->set('areaId', $area->id)
             ->call('save')
@@ -73,6 +74,60 @@ class SensorNodeManagementTest extends TestCase
         ]);
 
         Livewire::test('admin.sensor-nodes')->assertSee('No Data · Active');
+    }
+
+    public function test_sensor_registration_scales_to_one_hundred_rooms_with_building_first_search(): void
+    {
+        $this->actingAs($this->administrator());
+        $building = Building::query()->create(['code' => 'BLD-100', 'name' => 'Centennial Science Block']);
+        foreach (range(1, 100) as $number) {
+            Area::query()->create([
+                'building_id' => $building->id,
+                'code' => sprintf('ROOM-%03d', $number),
+                'room_code' => sprintf('R%03d', $number),
+                'name' => sprintf('Laboratory Room %03d', $number),
+                'area_type' => 'Laboratory',
+                'status' => 'Active',
+            ]);
+        }
+
+        Livewire::test('admin.sensor-nodes')
+            ->call('create')
+            ->set('buildingId', $building->id)
+            ->set('roomSearch', 'Room 099')
+            ->assertSee('Laboratory Room 099')
+            ->assertDontSee('Laboratory Room 001')
+            ->assertSee('ESP32')
+            ->assertSee('DHT22')
+            ->assertSee('MQ-2')
+            ->assertSee('Flame Sensor');
+    }
+
+    public function test_sensor_registration_records_real_device_commissioning_details(): void
+    {
+        $this->actingAs($this->administrator());
+        $building = Building::query()->create(['code' => 'BLD-IOT', 'name' => 'IoT Block']);
+        $area = Area::query()->create(['building_id' => $building->id, 'code' => 'LAB-IOT', 'name' => 'IoT Laboratory', 'area_type' => 'Laboratory', 'status' => 'Active']);
+
+        Livewire::test('admin.sensor-nodes')
+            ->call('create')
+            ->set('buildingId', $building->id)
+            ->set('areaId', $area->id)
+            ->set('nodeCode', 'NODE-IOT-001')
+            ->set('location', 'North wall above emergency exit')
+            ->set('firmwareVersion', '1.0.0')
+            ->set('calibratedAt', '2026-10-18')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertSee('Device key generated')
+            ->assertSee('Commissioning checklist');
+
+        $this->assertDatabaseHas('sensor_nodes', [
+            'node_code' => 'NODE-IOT-001',
+            'area_id' => $area->id,
+            'location' => 'North wall above emergency exit',
+            'firmware_version' => '1.0.0',
+        ]);
     }
 
     private function administrator(): User

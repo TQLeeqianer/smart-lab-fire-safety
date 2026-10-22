@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/ios_components.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../models/asset_item.dart';
 import '../services/asset_service.dart';
@@ -406,17 +407,10 @@ class _AssetCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: AppColors.secondarySoft,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(
-                    _assetIcon(asset.assetType),
-                    color: AppColors.secondary,
-                  ),
+                IosIconTile(
+                  icon: _assetIcon(asset.assetType),
+                  color: AppColors.primary,
+                  size: 44,
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -534,7 +528,7 @@ class _EmptyAssets extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 48),
       child: Column(
         children: [
-          const Icon(
+          Icon(
             Icons.inventory_2_outlined,
             size: 44,
             color: AppColors.secondary,

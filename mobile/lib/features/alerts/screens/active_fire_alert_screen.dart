@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/ios_components.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../models/alert_event.dart';
 import '../services/alert_service.dart';
@@ -71,7 +72,7 @@ class _ActiveFireAlertScreenState extends State<ActiveFireAlertScreen> {
         : StatusSeverity.warning;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFFEDEF),
+      backgroundColor: AppColors.dangerTint,
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
@@ -81,7 +82,7 @@ class _ActiveFireAlertScreenState extends State<ActiveFireAlertScreen> {
                 IconButton(
                   tooltip: 'Back',
                   onPressed: () => context.pop(),
-                  icon: const Icon(Icons.arrow_back, color: AppColors.primary),
+                  icon: Icon(Icons.arrow_back, color: AppColors.primary),
                 ),
                 Expanded(
                   child: Text(
@@ -93,44 +94,37 @@ class _ActiveFireAlertScreenState extends State<ActiveFireAlertScreen> {
                     ),
                   ),
                 ),
-                const CircleAvatar(
+                CircleAvatar(
                   backgroundColor: AppColors.surfaceContainer,
                   child: Icon(Icons.person_outline, color: AppColors.textMuted),
                 ),
               ],
             ),
-            const SizedBox(height: 56),
-            const Center(
-              child: CircleAvatar(
-                radius: 64,
-                backgroundColor: AppColors.dangerSoft,
-                child: Icon(
-                  Icons.local_fire_department_outlined,
-                  color: AppColors.danger,
-                  size: 64,
-                ),
-              ),
-            ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 40),
+            const Center(child: _AlertHeroIcon()),
+            const SizedBox(height: 24),
             Text(
               alert.alertType,
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: AppColors.danger,
-                fontSize: 38,
+                color: AppColors.text,
+                fontSize: 34,
                 fontWeight: FontWeight.w800,
+                letterSpacing: -0.6,
+                height: 1.1,
               ),
             ),
             const SizedBox(height: 8),
             Text(
               '${alert.nodeLocation ?? 'Unknown location'} - ${alert.nodeCode ?? 'Unknown node'}',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textMuted, fontSize: 21),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 17),
             ),
             const SizedBox(height: 10),
             Center(
-              child: Chip(
-                label: Text('Active incident - ${severity.toLowerCase()}'),
+              child: StatusBadge(
+                label: 'Active incident - ${severity.toLowerCase()}',
+                severity: StatusSeverity.danger,
               ),
             ),
             const SizedBox(height: 32),
@@ -158,50 +152,25 @@ class _ActiveFireAlertScreenState extends State<ActiveFireAlertScreen> {
               ],
             ),
             const SizedBox(height: 20),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Row(
-                  children: [
-                    const CircleAvatar(
-                      backgroundColor: AppColors.secondarySoft,
-                      child: Icon(
-                        Icons.campaign_outlined,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Telegram Broadcast',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 20,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            deliveryLabel == 'Delivered'
-                                ? 'Sent to duty personnel'
-                                : 'No confirmed delivery yet',
-                          ),
-                        ],
-                      ),
-                    ),
-                    StatusBadge(
-                      label: deliveryLabel,
-                      severity: deliverySeverity,
-                    ),
-                  ],
+            IosGroupedCard(
+              children: [
+                IosRow(
+                  icon: Icons.campaign_outlined,
+                  iconColor: AppColors.primary,
+                  title: 'Telegram Broadcast',
+                  subtitle: deliveryLabel == 'Delivered'
+                      ? 'Sent to duty personnel'
+                      : 'No confirmed delivery yet',
+                  trailing: StatusBadge(
+                    label: deliveryLabel,
+                    severity: deliverySeverity,
+                  ),
                 ),
-              ),
+              ],
             ),
             const SizedBox(height: 32),
             SizedBox(
-              height: 64,
+              height: 56,
               width: double.infinity,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
@@ -219,8 +188,8 @@ class _ActiveFireAlertScreenState extends State<ActiveFireAlertScreen> {
               width: double.infinity,
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.text,
-                  side: const BorderSide(color: AppColors.outlineVariant),
+                  foregroundColor: AppColors.primary,
+                  backgroundColor: AppColors.surface,
                 ),
                 onPressed: () => _openDetails(alert),
                 icon: const Icon(Icons.visibility_outlined),
@@ -257,22 +226,57 @@ class _EmergencyMetric extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     child: Padding(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: AppColors.danger),
-          const SizedBox(height: 18),
-          Text(label, style: Theme.of(context).textTheme.bodyLarge),
-          const SizedBox(height: 8),
+          IosIconTile(icon: icon, color: AppColors.danger, size: 34),
+          const SizedBox(height: 14),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: AppColors.textMuted,
+              fontSize: 15,
+            ),
+          ),
+          const SizedBox(height: 2),
           Text(
             value,
-            style: Theme.of(
-              context,
-            ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              color: AppColors.text,
+              fontSize: 28,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.4,
+            ),
           ),
         ],
       ),
+    ),
+  );
+}
+
+class _AlertHeroIcon extends StatelessWidget {
+  const _AlertHeroIcon();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 96,
+    height: 96,
+    decoration: BoxDecoration(
+      color: AppColors.danger,
+      borderRadius: BorderRadius.circular(28),
+      boxShadow: [
+        BoxShadow(
+          color: AppColors.danger.withValues(alpha: 0.35),
+          blurRadius: 32,
+          offset: const Offset(0, 12),
+        ),
+      ],
+    ),
+    child: const Icon(
+      Icons.local_fire_department_rounded,
+      color: Colors.white,
+      size: 56,
     ),
   );
 }

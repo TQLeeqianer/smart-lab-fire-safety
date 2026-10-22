@@ -9,10 +9,21 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 class DutyRoster extends Component
 {
+    use WithPagination;
+
     public int $weekOffset = 0;
+
+    public int $monthOffset = 0;
+
+    public string $viewMode = 'week';
+
+    public string $search = '';
+
+    public string $status = 'All';
 
     public bool $showForm = false;
 
@@ -43,6 +54,40 @@ class DutyRoster extends Component
     public function goToCurrentWeek(): void
     {
         $this->weekOffset = 0;
+    }
+
+    public function previousPeriod(): void
+    {
+        $this->viewMode === 'week' ? $this->previousWeek() : $this->monthOffset--;
+    }
+
+    public function nextPeriod(): void
+    {
+        $this->viewMode === 'week' ? $this->nextWeek() : $this->monthOffset++;
+    }
+
+    public function goToCurrentPeriod(): void
+    {
+        $this->weekOffset = 0;
+        $this->monthOffset = 0;
+    }
+
+    public function updatedViewMode(string $mode): void
+    {
+        if (! in_array($mode, ['week', 'month', 'list'], true)) {
+            $this->viewMode = 'week';
+        }
+        $this->resetPage();
+    }
+
+    public function updatedSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedStatus(): void
+    {
+        $this->resetPage();
     }
 
     public function openForm(): void
@@ -76,6 +121,8 @@ class DutyRoster extends Component
             'startTime' => ['required', 'date_format:H:i'],
             'endTime' => ['required', 'date_format:H:i', 'after:startTime'],
             'rosterStatus' => ['required', 'in:Scheduled,Inactive'],
+        ], [
+            'endTime.after' => 'A shift must end on the same day. For overnight cover, add one shift until 23:59 and another from 00:00.',
         ]);
 
         $attributes = [
@@ -87,6 +134,13 @@ class DutyRoster extends Component
         ];
         if (! $this->isActiveDutyPersonnel($attributes['user_id'])) {
             throw ValidationException::withMessages(['userId' => 'Only active duty personnel can be assigned to a shift.']);
+        }
+        $original = $this->editingRosterId ? Roster::query()->find($this->editingRosterId) : null;
+        $timesChanged = ! $original
+            || $original->shift_date->toDateString() !== $attributes['shift_date']
+            || Roster::normalizeTime($original->end_time) !== Roster::normalizeTime($attributes['end_time']);
+        if ($attributes['roster_status'] === 'Scheduled' && $timesChanged && Roster::hasEnded($attributes['shift_date'], $attributes['end_time'])) {
+            throw ValidationException::withMessages(['shiftDate' => 'This shift would already be over. Choose a date and end time in the future.']);
         }
         $this->ensureNoOverlap($attributes);
 
@@ -114,23 +168,32 @@ class DutyRoster extends Component
     {
         $today = today(config('app.operational_timezone'));
         $weekStart = $today->copy()->addWeeks($this->weekOffset)->startOfWeek();
+        $month = $today->copy()->addMonths($this->monthOffset);
+        $periodStart = $this->viewMode === 'week' ? $weekStart->copy() : $month->copy()->startOfMonth();
+        $periodEnd = $this->viewMode === 'week' ? $weekStart->copy()->addDays(6) : $month->copy()->endOfMonth();
+        $query = Roster::query()->with('user.role')
+            ->betweenDates($periodStart, $periodEnd)
+            ->when($this->search !== '', fn ($builder) => $builder->whereHas('user', fn ($user) => $user->where('full_name', 'like', "%{$this->search}%")))
+            ->when($this->status !== 'All', fn ($builder) => $builder->where('roster_status', $this->status))
+            ->orderBy('shift_date')->orderBy('start_time');
+        $rosters = $this->viewMode === 'list' ? $query->paginate(12) : $query->get();
+        $rosterCollection = $this->viewMode === 'list' ? $rosters->getCollection() : $rosters;
+        $rosterCollection->each(fn (Roster $roster) => $roster->setAttribute('display_status', $roster->displayStatus()));
 
         return view('livewire.admin.duty-roster', [
             'today' => $today,
             'weekStart' => $weekStart,
-            'rosters' => Roster::query()->with('user.role')->whereBetween('shift_date', [$weekStart, $weekStart->copy()->addDays(6)])->orderBy('start_time')->get()
-                ->each(fn (Roster $roster) => $roster->setAttribute('display_status', $roster->displayStatus())),
-            'personnel' => User::query()->where('user_status', 'Active')->whereHas('role', fn ($query) => $query->where('role_name', 'Duty Personnel'))->orderBy('full_name')->get(),
+            'month' => $month,
+            'periodStart' => $periodStart,
+            'periodEnd' => $periodEnd,
+            'rosters' => $rosters,
+            'personnel' => User::query()->dutyEligible()->orderBy('full_name')->get(),
         ]);
     }
 
     private function isActiveDutyPersonnel(int $userId): bool
     {
-        return User::query()
-            ->whereKey($userId)
-            ->where('user_status', 'Active')
-            ->whereHas('role', fn ($query) => $query->where('role_name', 'Duty Personnel'))
-            ->exists();
+        return User::query()->whereKey($userId)->dutyEligible()->exists();
     }
 
     /** @param array<string, mixed> $attributes */
@@ -145,8 +208,7 @@ class DutyRoster extends Component
             ->whereDate('shift_date', $attributes['shift_date'])
             ->where('roster_status', 'Scheduled')
             ->when($this->editingRosterId, fn ($query) => $query->whereKeyNot($this->editingRosterId))
-            ->where('start_time', '<', $attributes['end_time'])
-            ->where('end_time', '>', $attributes['start_time'])
+            ->overlapping($attributes['start_time'], $attributes['end_time'])
             ->exists();
 
         if ($overlap) {

@@ -18,7 +18,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         if (DB::table('roles')->exists()) {
-            $this->call(AreaDigitalTwinDemoSeeder::class);
+            $this->call(SmartFloorPlanThreeDDemoSeeder::class);
 
             return;
         }
@@ -202,6 +202,7 @@ class DatabaseSeeder extends Seeder
             'updated_at' => $now,
         ]);
 
+        $this->call(SmartFloorPlanThreeDDemoSeeder::class);
         $this->call(SafetyDrillStudioSeeder::class);
     }
 }

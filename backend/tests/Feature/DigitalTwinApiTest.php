@@ -54,7 +54,7 @@ class DigitalTwinApiTest extends TestCase
         $this->getJson("/api/areas/{$area->id}/digital-twin")->assertForbidden();
 
         Sanctum::actingAs($this->userWithPermission('settings.manage'));
-        $this->getJson("/api/areas/{$area->id}/digital-twin")->assertOk()->assertJsonPath('data.plan.status', 'Ready');
+        $this->getJson("/api/areas/{$area->id}/digital-twin")->assertOk()->assertJsonPath('data.plan.status', 'Draft');
     }
 
     public function test_legacy_alert_fallback_is_labelled_as_current_placement(): void

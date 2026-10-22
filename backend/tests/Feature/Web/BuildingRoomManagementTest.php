@@ -66,6 +66,7 @@ class BuildingRoomManagementTest extends TestCase
             ->set('areaCode', 'ROOM-SCI-R02')
             ->set('areaName', 'Duplicate Room')
             ->set('areaRoomCode', 'R01')
+            ->set('areaFloor', 'Ground')
             ->call('saveArea')
             ->assertHasErrors(['areaRoomCode' => 'unique']);
 
@@ -74,6 +75,7 @@ class BuildingRoomManagementTest extends TestCase
             ->set('areaCode', 'ROOM-ENG-R01')
             ->set('areaName', 'Engineering Room 1')
             ->set('areaRoomCode', 'R01')
+            ->set('areaFloor', 'Ground')
             ->call('saveArea')
             ->assertHasNoErrors();
     }

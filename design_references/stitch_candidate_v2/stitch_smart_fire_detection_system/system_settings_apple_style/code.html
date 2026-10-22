@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>IgnisGuard Settings</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "on-primary-fixed-variant": "#004493",
+                        "on-tertiary": "#ffffff",
+                        "on-tertiary-fixed": "#40000c",
+                        "on-secondary-container": "#fffbff",
+                        "primary-fixed": "#d8e2ff",
+                        "error-container": "#ffdad6",
+                        "on-error": "#ffffff",
+                        "tertiary-container": "#e51245",
+                        "on-surface-variant": "#414755",
+                        "on-tertiary-fixed-variant": "#920027",
+                        "primary": "#0058bc",
+                        "outline": "#717786",
+                        "on-background": "#1a1b1f",
+                        "inverse-primary": "#adc6ff",
+                        "background": "#faf9fe",
+                        "surface-container-highest": "#e3e2e7",
+                        "on-primary": "#ffffff",
+                        "tertiary-fixed": "#ffdada",
+                        "on-error-container": "#93000a",
+                        "surface-container-low": "#f4f3f8",
+                        "inverse-on-surface": "#f1f0f5",
+                        "surface-container": "#eeedf3",
+                        "primary-fixed-dim": "#adc6ff",
+                        "tertiary": "#ba0034",
+                        "surface-variant": "#e3e2e7",
+                        "surface-dim": "#dad9df",
+                        "primary-container": "#0070eb",
+                        "on-tertiary-container": "#fffbff",
+                        "on-secondary-fixed-variant": "#3631b4",
+                        "on-primary-fixed": "#001a41",
+                        "outline-variant": "#c1c6d7",
+                        "surface-container-lowest": "#ffffff",
+                        "on-primary-container": "#fefcff",
+                        "surface": "#faf9fe",
+                        "on-surface": "#1a1b1f",
+                        "inverse-surface": "#2f3034",
+                        "surface-bright": "#faf9fe",
+                        "tertiary-fixed-dim": "#ffb3b5",
+                        "secondary-fixed-dim": "#c2c1ff",
+                        "error": "#ba1a1a",
+                        "secondary-container": "#6664e4",
+                        "on-secondary": "#ffffff",
+                        "surface-container-high": "#e9e7ed",
+                        "secondary-fixed": "#e2dfff",
+                        "surface-tint": "#005bc1",
+                        "secondary": "#4c4aca",
+                        "on-secondary-fixed": "#0c006a"
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    spacing: {
+                        "container-max-width": "1200px",
+                        "margin-desktop": "64px",
+                        "section-gap": "80px",
+                        "gutter": "24px",
+                        "margin-mobile": "20px",
+                        "unit": "8px"
+                    },
+                    fontFamily: {
+                        "display-lg-mobile": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "body-md": ["Inter"],
+                        "label-sm": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "label-md": ["Inter"]
+                    },
+                    fontSize: {
+                        "display-lg-mobile": ["34px", { "lineHeight": "41px", "letterSpacing": "-0.011em", "fontWeight": "700" }],
+                        "headline-md": ["24px", { "lineHeight": "30px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "display-lg": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.022em", "fontWeight": "700" }],
+                        "body-md": ["15px", { "lineHeight": "21px", "letterSpacing": "-0.005em", "fontWeight": "400" }],
+                        "label-sm": ["11px", { "lineHeight": "13px", "letterSpacing": "0.03em", "fontWeight": "600" }],
+                        "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+                        "body-lg": ["17px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "400" }],
+                        "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .icon-filled {
+            font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        
+        /* Custom Toggle Switch Styles */
+        .toggle-checkbox:checked {
+            right: 0;
+            border-color: transparent;
+        }
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: var(--tw-colors-primary-container, #0070eb); /* Fallback */
+        }
+        
+        .ambient-shadow {
+            box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.04), 0 20px 50px -10px rgba(0, 0, 0, 0.04);
+        }
+    </style>
+</head>
+<body class="bg-background text-on-surface font-body-md antialiased h-screen overflow-hidden flex">
+<!-- SideNavBar -->
+<aside class="w-[280px] h-screen sticky top-0 left-0 border-r border-white/20 bg-white/70 backdrop-blur-[30px] border-r-[0.5px] border-white/30 shadow-xl z-50 flex-shrink-0 flex flex-col p-6 hidden md:flex">
+<!-- Header -->
+<div class="mb-10 flex items-center gap-4">
+<div class="w-10 h-10 rounded-xl bg-primary-container/20 flex items-center justify-center overflow-hidden">
+<img alt="Fire Safety Admin Logo" class="w-full h-full object-cover" data-alt="A clean, minimalist logo icon for a fire safety administration portal, featuring subtle flame and shield motifs in professional blue and gray tones, on a pristine white background. High contrast, modern tech aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBQ7V7m9jydQhou_I7LPz1vKcWUOqDZZl3K9_xyfcaPpbOF2re2VvmosbklDIL5QGkL7F1oRGZS2uHsO_cV092OCuCegPeg5ZP8P3dkWIG4S4OlLgqNZ4ka0-6yNc4KJ8YH-Kvt-TkDOvN9aNAxOB_FCxXN5fszPZnrpd8oUdHhIORMLzX_5nTG4cr9pPpa7tIodCMighIAt9mRWLSPVKJl2nVHAY3Hon3UGTc1XY4MD7GhIvRo-40FYQ"/>
+</div>
+<div>
+<h1 class="font-headline-md text-headline-md font-bold text-on-surface">IgnisGuard</h1>
+<p class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider mt-0.5">Admin Portal</p>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav class="flex-1 space-y-2 overflow-y-auto pr-2 custom-scrollbar">
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/50 transition-all duration-200 px-4 py-3 rounded-xl scale-[0.98] transition-transform duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span>Dashboard</span>
+</a>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/50 transition-all duration-200 px-4 py-3 rounded-xl scale-[0.98] transition-transform duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="notification_important">notification_important</span>
+<span>Alerts</span>
+</a>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/50 transition-all duration-200 px-4 py-3 rounded-xl scale-[0.98] transition-transform duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="sensors">sensors</span>
+<span>Sensor Nodes</span>
+</a>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/50 transition-all duration-200 px-4 py-3 rounded-xl scale-[0.98] transition-transform duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="inventory_2">inventory_2</span>
+<span>Assets</span>
+</a>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/50 transition-all duration-200 px-4 py-3 rounded-xl scale-[0.98] transition-transform duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="assignment_ind">assignment_ind</span>
+<span>Duty Roster</span>
+</a>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/50 transition-all duration-200 px-4 py-3 rounded-xl scale-[0.98] transition-transform duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="group">group</span>
+<span>Users &amp; Roles</span>
+</a>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/50 transition-all duration-200 px-4 py-3 rounded-xl scale-[0.98] transition-transform duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="list_alt">list_alt</span>
+<span>Logs</span>
+</a>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/50 transition-all duration-200 px-4 py-3 rounded-xl scale-[0.98] transition-transform duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="assessment">assessment</span>
+<span>Reports</span>
+</a>
+<a class="flex items-center gap-3 bg-primary-container/20 text-primary font-semibold rounded-xl px-4 py-3 scale-[0.98] transition-transform duration-150" href="#">
+<span class="material-symbols-outlined icon-filled" data-icon="settings">settings</span>
+<span>Settings</span>
+</a>
+</nav>
+</aside>
+<!-- Main Content Area -->
+<div class="flex-1 flex flex-col h-screen overflow-hidden bg-background">
+<!-- TopAppBar -->
+<header class="w-full h-16 sticky top-0 z-40 bg-background/80 backdrop-blur-md bg-transparent flex justify-between items-center px-8 border-b border-surface-container">
+<div class="flex items-center gap-4">
+<!-- Mobile Menu Button -->
+<button class="md:hidden p-2 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-full focus-within:ring-2 focus-within:ring-primary">
+<span class="material-symbols-outlined" data-icon="menu">menu</span>
+</button>
+<h2 class="font-headline-md text-headline-md text-on-surface hidden md:block">Settings</h2>
+<h2 class="font-headline-md text-headline-md font-bold text-on-surface md:hidden">IgnisGuard Safety</h2>
+</div>
+<!-- Trailing Actions -->
+<div class="flex items-center gap-3">
+<button class="text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-full p-2 focus-within:ring-2 focus-within:ring-primary">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+</button>
+<div class="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-label-md text-label-md overflow-hidden ring-2 ring-transparent cursor-pointer hover:ring-primary/30 transition-all">
+<span class="sr-only">JS</span>
+<span class="material-symbols-outlined" data-icon="account_circle">account_circle</span>
+</div>
+</div>
+</header>
+<!-- Scrollable Content Canvas -->
+<main class="flex-1 overflow-y-auto p-6 md:p-10 lg:p-[margin-desktop] pb-24">
+<div class="max-w-[800px] mx-auto space-y-[section-gap]">
+<!-- Page Header (Mobile mostly) -->
+<div class="md:hidden mb-8">
+<h1 class="font-display-lg-mobile text-display-lg-mobile text-on-surface">Settings</h1>
+</div>
+<!-- Section: System Integration -->
+<section class="space-y-6">
+<div class="px-2">
+<h2 class="font-headline-md text-headline-md text-on-surface">System Integration</h2>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">Manage external connections and communication channels.</p>
+</div>
+<!-- Apple-style Card Group -->
+<div class="bg-surface-container-lowest rounded-2xl ambient-shadow overflow-hidden divide-y divide-surface-container">
+<!-- Telegram Integration -->
+<div class="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors hover:bg-surface-container-low/30">
+<div class="flex items-start gap-4">
+<div class="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center flex-shrink-0 text-on-surface-variant">
+<span class="material-symbols-outlined" data-icon="send">send</span>
+</div>
+<div>
+<h3 class="font-body-lg text-body-lg font-medium text-on-surface">Telegram Integration</h3>
+<p class="font-body-md text-body-md text-on-surface-variant mt-0.5">Receive critical alerts via Telegram bot.</p>
+</div>
+</div>
+<div class="flex items-center gap-4 self-end sm:self-auto">
+<span class="font-label-md text-label-md text-on-surface-variant">Active</span>
+<!-- Toggle Switch -->
+<div class="relative inline-block w-12 mr-2 align-middle select-none transition duration-200 ease-in">
+<input checked="" class="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 appearance-none cursor-pointer z-10 transition-transform duration-200 border-surface-container-highest top-0 left-0 checked:translate-x-6 checked:border-primary-container" id="telegram-toggle" name="toggle" type="checkbox"/>
+<label class="toggle-label block overflow-hidden h-6 rounded-full bg-surface-container-highest cursor-pointer" for="telegram-toggle"></label>
+</div>
+</div>
+</div>
+<!-- Bot Configuration -->
+<div class="p-5 sm:p-6 bg-surface-container-lowest/50">
+<div class="space-y-4">
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:items-center">
+<label class="font-label-md text-label-md text-on-surface-variant md:col-span-1">Bot Token</label>
+<div class="md:col-span-2 relative">
+<input class="w-full bg-[#F2F2F7] border-transparent focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary rounded-lg font-body-md text-body-md text-on-surface px-4 py-2.5 transition-all outline-none" readonly="" type="password" value="123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ"/>
+<button class="absolute right-3 top-1/2 -translate-y-1/2 text-primary hover:text-primary-container transition-colors font-label-md text-label-md font-semibold">
+                                            Rotate
+                                        </button>
+</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:items-center">
+<label class="font-label-md text-label-md text-on-surface-variant md:col-span-1">Chat ID</label>
+<div class="md:col-span-2">
+<input class="w-full bg-[#F2F2F7] border-transparent focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary rounded-lg font-body-md text-body-md text-on-surface px-4 py-2.5 transition-all outline-none" type="text" value="-100987654321"/>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Section: Security & API -->
+<section class="space-y-6">
+<div class="px-2">
+<h2 class="font-headline-md text-headline-md text-on-surface">API Configuration</h2>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">Manage API endpoints and authentication keys.</p>
+</div>
+<div class="bg-surface-container-lowest rounded-2xl ambient-shadow overflow-hidden divide-y divide-surface-container">
+<div class="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-surface-container-low/30 transition-colors cursor-pointer group">
+<div class="flex items-start gap-4">
+<div class="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center flex-shrink-0 text-on-surface-variant group-hover:text-primary transition-colors">
+<span class="material-symbols-outlined" data-icon="key">key</span>
+</div>
+<div>
+<h3 class="font-body-lg text-body-lg font-medium text-on-surface">Primary API Key</h3>
+<p class="font-body-md text-body-md text-on-surface-variant mt-0.5 truncate max-w-[200px] sm:max-w-xs">sk_live_...93fA</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-outline group-hover:text-on-surface transition-colors">chevron_right</span>
+</div>
+<div class="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-surface-container-low/30 transition-colors cursor-pointer group">
+<div class="flex items-start gap-4">
+<div class="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center flex-shrink-0 text-on-surface-variant group-hover:text-primary transition-colors">
+<span class="material-symbols-outlined" data-icon="webhook">webhook</span>
+</div>
+<div>
+<h3 class="font-body-lg text-body-lg font-medium text-on-surface">Webhooks</h3>
+<p class="font-body-md text-body-md text-on-surface-variant mt-0.5">2 Active Endpoints</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-outline group-hover:text-on-surface transition-colors">chevron_right</span>
+</div>
+</div>
+</section>
+<!-- Section: Data Management -->
+<section class="space-y-6">
+<div class="px-2">
+<h2 class="font-headline-md text-headline-md text-on-surface">Data Retention Policy</h2>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">Configure how long system logs and sensor data are stored.</p>
+</div>
+<div class="bg-surface-container-lowest rounded-2xl ambient-shadow p-5 sm:p-6 space-y-6">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+<div>
+<h3 class="font-body-lg text-body-lg font-medium text-on-surface">Sensor Telemetry Logs</h3>
+<p class="font-body-md text-body-md text-on-surface-variant mt-0.5">Routine temperature and smoke data.</p>
+</div>
+<select class="bg-[#F2F2F7] border-transparent focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary rounded-lg font-body-md text-body-md text-on-surface px-4 py-2.5 outline-none min-w-[140px] appearance-none cursor-pointer relative" style="background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23414755%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%226%209%2012%2015%2018%209%22%3E%3C%2Fpolyline%3E%3C%2Fsvg%3E'); background-repeat: no-repeat; background-position: right 12px center; background-size: 16px; padding-right: 40px;">
+<option value="30">30 Days</option>
+<option selected="" value="90">90 Days</option>
+<option value="180">6 Months</option>
+<option value="365">1 Year</option>
+</select>
+</div>
+<div class="w-full h-[1px] bg-surface-container"></div>
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+<div>
+<h3 class="font-body-lg text-body-lg font-medium text-on-surface">Critical Alert History</h3>
+<p class="font-body-md text-body-md text-on-surface-variant mt-0.5">Fire alarms, faults, and system offline events.</p>
+</div>
+<select class="bg-[#F2F2F7] border-transparent focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary rounded-lg font-body-md text-body-md text-on-surface px-4 py-2.5 outline-none min-w-[140px] appearance-none cursor-pointer relative" style="background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23414755%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%226%209%2012%2015%2018%209%22%3E%3C%2Fpolyline%3E%3C%2Fsvg%3E'); background-repeat: no-repeat; background-position: right 12px center; background-size: 16px; padding-right: 40px;">
+<option value="180">6 Months</option>
+<option value="365">1 Year</option>
+<option selected="" value="1095">3 Years</option>
+<option value="-1">Indefinite</option>
+</select>
+</div>
+</div>
+</section>
+<!-- Section: Experimental / Planned -->
+<section class="space-y-6 opacity-75 grayscale-[20%]">
+<div class="px-2 flex items-center gap-3">
+<h2 class="font-headline-md text-headline-md text-on-surface">Building Layouts</h2>
+<span class="bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm px-2.5 py-1 rounded-full uppercase tracking-wider">Planned</span>
+</div>
+<div class="bg-surface-container-lowest rounded-2xl border border-surface-container overflow-hidden relative group">
+<!-- Overlay for "Coming Soon" -->
+<div class="absolute inset-0 bg-background/40 backdrop-blur-[2px] z-10 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+<div class="bg-white/90 backdrop-blur-md px-6 py-3 rounded-full shadow-lg">
+<span class="font-label-md text-label-md text-on-surface font-semibold tracking-wide">Coming Q4 2024</span>
+</div>
+</div>
+<div class="p-6">
+<h3 class="font-body-lg text-body-lg font-medium text-on-surface mb-2">Interactive Floor Plans</h3>
+<p class="font-body-md text-body-md text-on-surface-variant mb-6">Upload CAD drawings or PDFs to map sensor nodes visually across your facility.</p>
+<!-- Placeholder Preview -->
+<div class="w-full h-48 bg-surface-container rounded-xl flex items-center justify-center overflow-hidden border border-surface-variant border-dashed">
+<span class="material-symbols-outlined text-[48px] text-surface-variant">floor</span>
+</div>
+</div>
+</div>
+</section>
+</div>
+</main>
+</div>
+</body></html>

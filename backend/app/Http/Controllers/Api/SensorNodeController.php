@@ -28,7 +28,8 @@ class SensorNodeController extends Controller
 
     public function thresholds(Request $request, SensorNode $sensorNode, ActivityLogger $activityLogger): JsonResponse
     {
-        $data = $this->validatedData($request, $sensorNode);
+        // Saving thresholds for one node is an override unless the caller asks for the global policy.
+        $data = $this->validatedData($request, $sensorNode) + ['use_global_thresholds' => false];
         $before = $sensorNode->only(['area_id', 'floor_plan_zone_id', 'map_x', 'map_y', 'smoke_threshold', 'temperature_threshold', 'flame_threshold', 'node_status']);
         if ($sensorNode->area_id !== $data['area_id']) {
             $data += ['floor_plan_zone_id' => null, 'map_x' => null, 'map_y' => null];
@@ -43,7 +44,7 @@ class SensorNodeController extends Controller
     {
         $deviceKey = Str::random(40);
         $node = SensorNode::query()->create([
-            ...$this->validatedData($request),
+            ...($this->validatedData($request) + ['use_global_thresholds' => true]),
             'device_key_hash' => Hash::make($deviceKey),
         ]);
         $activityLogger->record('sensor_node.created', $node, ['area_id' => $node->area_id, 'after' => $node->only(['area_id', 'node_code', 'smoke_threshold', 'temperature_threshold', 'flame_threshold', 'node_status'])]);
@@ -89,6 +90,7 @@ class SensorNodeController extends Controller
             'smoke_threshold' => ['required', 'integer', 'min:0'],
             'temperature_threshold' => ['required', 'numeric', 'gt:0'],
             'flame_threshold' => ['required', 'boolean'],
+            'use_global_thresholds' => ['sometimes', 'boolean'],
             'node_status' => ['required', 'in:Active,Warning,Inactive'],
         ]);
         $area = Area::query()->findOrFail($data['area_id']);

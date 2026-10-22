@@ -1,8 +1,5 @@
-import 'dart:io';
-
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../../../core/network/api_config.dart';
 import '../../dashboard/models/sensor_reading.dart';
@@ -34,24 +31,33 @@ class ReportException implements Exception {
   final String message;
 }
 
-enum ReportExportFormat {
-  pdf('/reports/export/pdf', 'smart-lab-summary.pdf'),
-  excel('/reports/export/excel', 'smart-lab-readings.csv');
-
-  const ReportExportFormat(this.path, this.fileName);
-  final String path;
-  final String fileName;
+class ReadingPage {
+  const ReadingPage({
+    required this.items,
+    required this.total,
+    required this.hasMore,
+  });
+  final List<SensorReading> items;
+  final int total;
+  final bool hasMore;
 }
 
 abstract class ReportService {
   Future<ReportSummary> fetchSummary();
   Future<List<SensorReading>> fetchReadings({int? nodeId});
-  Future<String> downloadExport(ReportExportFormat format);
 }
 
-class LaravelReportService implements ReportService {
+abstract class PaginatedReportService {
+  Future<ReadingPage> fetchReadingPage({
+    int? nodeId,
+    int page = 1,
+    int perPage = 50,
+  });
+}
+
+class LaravelReportService implements ReportService, PaginatedReportService {
   LaravelReportService({Dio? dio, FlutterSecureStorage? storage})
-    : _dio = dio ?? Dio(BaseOptions(baseUrl: ApiConfig.baseUrl)),
+    : _dio = dio ?? ApiConfig.createClient(),
       _storage = storage ?? const FlutterSecureStorage();
 
   final Dio _dio;
@@ -74,40 +80,39 @@ class LaravelReportService implements ReportService {
 
   @override
   Future<List<SensorReading>> fetchReadings({int? nodeId}) async {
-    try {
-      final response = await _dio.get<Map<String, dynamic>>(
-        '/sensor-readings',
-        queryParameters: nodeId == null ? null : {'node_id': nodeId},
-        options: await _authenticatedOptions(),
-      );
-      final data = response.data?['data'] as List<dynamic>? ?? [];
-      return data
-          .map((item) => SensorReading.fromJson(item as Map<String, dynamic>))
-          .toList();
-    } on DioException catch (_) {
-      throw const ReportException('Unable to load sensor readings.');
-    }
+    return (await fetchReadingPage(nodeId: nodeId)).items;
   }
 
   @override
-  Future<String> downloadExport(ReportExportFormat format) async {
+  Future<ReadingPage> fetchReadingPage({
+    int? nodeId,
+    int page = 1,
+    int perPage = 50,
+  }) async {
     try {
-      final response = await _dio.get<List<int>>(
-        format.path,
-        options: (await _authenticatedOptions()).copyWith(
-          responseType: ResponseType.bytes,
-        ),
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/sensor-readings',
+        queryParameters: {
+          'page': page,
+          'per_page': perPage,
+          'node_id': ?nodeId,
+        },
+        options: await _authenticatedOptions(),
       );
-      final bytes = response.data;
-      if (bytes == null) throw const ReportException('Export file is empty.');
-      final directory = await getApplicationDocumentsDirectory();
-      final file = File('${directory.path}/${format.fileName}');
-      await file.writeAsBytes(bytes, flush: true);
-      return file.path;
+      final data = response.data?['data'] as List<dynamic>? ?? [];
+      final items = data
+          .map((item) => SensorReading.fromJson(item as Map<String, dynamic>))
+          .toList();
+      final responseData = response.data ?? const {};
+      final currentPage = responseData['current_page'] as int? ?? page;
+      final lastPage = responseData['last_page'] as int? ?? currentPage;
+      return ReadingPage(
+        items: items,
+        total: responseData['total'] as int? ?? items.length,
+        hasMore: currentPage < lastPage,
+      );
     } on DioException catch (_) {
-      throw const ReportException('Unable to download this report.');
-    } on FileSystemException catch (_) {
-      throw const ReportException('Unable to save this report on the device.');
+      throw const ReportException('Unable to load sensor readings.');
     }
   }
 

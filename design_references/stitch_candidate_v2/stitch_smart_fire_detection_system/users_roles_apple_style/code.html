@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+
+<html class="h-full" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>IgnisGuard - Users &amp; Roles</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "on-primary-fixed-variant": "#004493",
+                      "on-tertiary": "#ffffff",
+                      "on-tertiary-fixed": "#40000c",
+                      "on-secondary-container": "#fffbff",
+                      "primary-fixed": "#d8e2ff",
+                      "error-container": "#ffdad6",
+                      "on-error": "#ffffff",
+                      "tertiary-container": "#e51245",
+                      "on-surface-variant": "#414755",
+                      "on-tertiary-fixed-variant": "#920027",
+                      "primary": "#0058bc",
+                      "outline": "#717786",
+                      "on-background": "#1a1b1f",
+                      "inverse-primary": "#adc6ff",
+                      "background": "#faf9fe",
+                      "surface-container-highest": "#e3e2e7",
+                      "on-primary": "#ffffff",
+                      "tertiary-fixed": "#ffdada",
+                      "on-error-container": "#93000a",
+                      "surface-container-low": "#f4f3f8",
+                      "inverse-on-surface": "#f1f0f5",
+                      "surface-container": "#eeedf3",
+                      "primary-fixed-dim": "#adc6ff",
+                      "tertiary": "#ba0034",
+                      "surface-variant": "#e3e2e7",
+                      "surface-dim": "#dad9df",
+                      "primary-container": "#0070eb",
+                      "on-tertiary-container": "#fffbff",
+                      "on-secondary-fixed-variant": "#3631b4",
+                      "on-primary-fixed": "#001a41",
+                      "outline-variant": "#c1c6d7",
+                      "surface-container-lowest": "#ffffff",
+                      "on-primary-container": "#fefcff",
+                      "surface": "#faf9fe",
+                      "on-surface": "#1a1b1f",
+                      "inverse-surface": "#2f3034",
+                      "surface-bright": "#faf9fe",
+                      "tertiary-fixed-dim": "#ffb3b5",
+                      "secondary-fixed-dim": "#c2c1ff",
+                      "error": "#ba1a1a",
+                      "secondary-container": "#6664e4",
+                      "on-secondary": "#ffffff",
+                      "surface-container-high": "#e9e7ed",
+                      "secondary-fixed": "#e2dfff",
+                      "surface-tint": "#005bc1",
+                      "secondary": "#4c4aca",
+                      "on-secondary-fixed": "#0c006a"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.25rem",
+                      "lg": "0.5rem",
+                      "xl": "0.75rem",
+                      "full": "9999px"
+              },
+              "spacing": {
+                      "container-max-width": "1200px",
+                      "margin-desktop": "64px",
+                      "section-gap": "80px",
+                      "gutter": "24px",
+                      "margin-mobile": "20px",
+                      "unit": "8px"
+              },
+              "fontFamily": {
+                      "display-lg-mobile": [
+                              "Inter"
+                      ],
+                      "headline-md": [
+                              "Inter"
+                      ],
+                      "display-lg": [
+                              "Inter"
+                      ],
+                      "body-md": [
+                              "Inter"
+                      ],
+                      "label-sm": [
+                              "Inter"
+                      ],
+                      "headline-lg": [
+                              "Inter"
+                      ],
+                      "body-lg": [
+                              "Inter"
+                      ],
+                      "label-md": [
+                              "Inter"
+                      ]
+              },
+              "fontSize": {
+                      "display-lg-mobile": [
+                              "34px",
+                              {
+                                      "lineHeight": "41px",
+                                      "letterSpacing": "-0.011em",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "headline-md": [
+                              "24px",
+                              {
+                                      "lineHeight": "30px",
+                                      "letterSpacing": "-0.01em",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "display-lg": [
+                              "48px",
+                              {
+                                      "lineHeight": "56px",
+                                      "letterSpacing": "-0.022em",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "body-md": [
+                              "15px",
+                              {
+                                      "lineHeight": "21px",
+                                      "letterSpacing": "-0.005em",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "label-sm": [
+                              "11px",
+                              {
+                                      "lineHeight": "13px",
+                                      "letterSpacing": "0.03em",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "headline-lg": [
+                              "32px",
+                              {
+                                      "lineHeight": "40px",
+                                      "letterSpacing": "-0.015em",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "body-lg": [
+                              "17px",
+                              {
+                                      "lineHeight": "24px",
+                                      "letterSpacing": "-0.01em",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "label-md": [
+                              "13px",
+                              {
+                                      "lineHeight": "18px",
+                                      "letterSpacing": "0.01em",
+                                      "fontWeight": "500"
+                              }
+                      ]
+              }
+      },
+          },
+        }
+      </script>
+<style>
+        body {
+            background-color: #faf9fe;
+            color: #1a1b1f;
+        }
+        
+        .ambient-shadow {
+            box-shadow: 0 10px 40px -10px rgba(0, 88, 188, 0.08), 0 4px 10px -2px rgba(0, 0, 0, 0.02);
+        }
+        
+        /* Sidebar glassmorphism */
+        .glass-sidebar {
+            background-color: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(30px);
+            border-right: 0.5px solid rgba(255, 255, 255, 0.3);
+        }
+
+        /* Detail view slide-in */
+        #role-detail-panel {
+            transform: translateX(100%);
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        #role-detail-panel.open {
+            transform: translateX(0);
+        }
+    </style>
+</head>
+<body class="h-full flex overflow-hidden">
+<!-- TopAppBar for Mobile (Hidden on MD) -->
+<header class="md:hidden full-width h-16 sticky top-0 z-40 bg-background/80 backdrop-blur-md flex justify-between items-center px-8 w-full bg-transparent border-b-0 text-on-surface">
+<span class="font-headline-md text-headline-md font-bold text-on-surface">IgnisGuard</span>
+<div class="flex gap-4">
+<button aria-label="Notifications" class="hover:bg-surface-container-low transition-colors rounded-full p-2 text-on-surface-variant focus-within:ring-2 focus-within:ring-primary">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">notifications</span>
+</button>
+<button aria-label="Account" class="hover:bg-surface-container-low transition-colors rounded-full p-2 text-on-surface-variant focus-within:ring-2 focus-within:ring-primary">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">account_circle</span>
+</button>
+</div>
+</header>
+<!-- SideNavBar (Hidden on Mobile, Visible on MD+) -->
+<nav aria-label="Main Navigation" class="hidden md:flex w-[280px] h-screen sticky top-0 left-0 border-r border-white/20 glass-sidebar shadow-xl flex-col h-full p-6 bg-white/70 backdrop-blur-3xl">
+<div class="mb-10 flex items-center gap-4">
+<div class="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-on-primary">
+<span class="font-bold">IG</span>
+</div>
+<div>
+<h1 class="font-headline-md text-headline-md font-bold text-on-surface">IgnisGuard</h1>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Admin Portal</p>
+</div>
+</div>
+<ul class="flex flex-col gap-2 flex-grow">
+<li>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 hover:bg-surface-container-high/50 transition-all duration-200 rounded-xl scale-[0.98] hover:scale-100 font-body-md text-body-md" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+                    Dashboard
+                </a>
+</li>
+<li>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 hover:bg-surface-container-high/50 transition-all duration-200 rounded-xl scale-[0.98] hover:scale-100 font-body-md text-body-md" href="#">
+<span class="material-symbols-outlined">notification_important</span>
+                    Alerts
+                </a>
+</li>
+<li>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 hover:bg-surface-container-high/50 transition-all duration-200 rounded-xl scale-[0.98] hover:scale-100 font-body-md text-body-md" href="#">
+<span class="material-symbols-outlined">sensors</span>
+                    Sensor Nodes
+                </a>
+</li>
+<li>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 hover:bg-surface-container-high/50 transition-all duration-200 rounded-xl scale-[0.98] hover:scale-100 font-body-md text-body-md" href="#">
+<span class="material-symbols-outlined">inventory_2</span>
+                    Assets
+                </a>
+</li>
+<li>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 hover:bg-surface-container-high/50 transition-all duration-200 rounded-xl scale-[0.98] hover:scale-100 font-body-md text-body-md" href="#">
+<span class="material-symbols-outlined">assignment_ind</span>
+                    Duty Roster
+                </a>
+</li>
+<li>
+<a aria-current="page" class="flex items-center gap-3 bg-primary-container/20 text-primary font-semibold rounded-xl px-4 py-3 scale-[0.98] transition-transform duration-150 font-body-md text-body-md" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">group</span>
+                    Users &amp; Roles
+                </a>
+</li>
+<li>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 hover:bg-surface-container-high/50 transition-all duration-200 rounded-xl scale-[0.98] hover:scale-100 font-body-md text-body-md" href="#">
+<span class="material-symbols-outlined">list_alt</span>
+                    Logs
+                </a>
+</li>
+<li>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 hover:bg-surface-container-high/50 transition-all duration-200 rounded-xl scale-[0.98] hover:scale-100 font-body-md text-body-md" href="#">
+<span class="material-symbols-outlined">assessment</span>
+                    Reports
+                </a>
+</li>
+<li>
+<a class="flex items-center gap-3 text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3 hover:bg-surface-container-high/50 transition-all duration-200 rounded-xl scale-[0.98] hover:scale-100 font-body-md text-body-md" href="#">
+<span class="material-symbols-outlined">settings</span>
+                    Settings
+                </a>
+</li>
+</ul>
+<div class="mt-auto pt-6 border-t border-surface-variant">
+<div class="flex items-center gap-3 px-4">
+<img alt="Fire Safety Admin Logo" class="w-10 h-10 rounded-full object-cover border border-outline-variant" data-alt="A small circular avatar placeholder image showing a generic user silhouette in minimalist professional style. Crisp white background, subtle gray icon. Clean, corporate aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAKUHi6sZ2lzPIxULev6lT4tnYEE6_XFRGmq4KOJVIiqp6lfaX30CBEcs_korb7jege8Fw3diqEbQOeuoqK3IiqNxbnJ6wI-QOWGaEyTWs1Ifi1dwg2CLLHmVtWOnZW9C3ZYaveutRLG_yELsZj7ZuA5nfy_48ka1oJ9U3PDQQWpvTbkKazS_cPiPgfs9c8HWZTSCxIhWu7litE2rkFO4UbqnhcOQUciBwqJ_rXmnM1RDEQ7Z_4EkFVBg"/>
+<div>
+<p class="font-label-md text-label-md text-on-surface">J. Smith</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Chief Admin</p>
+</div>
+</div>
+</div>
+</nav>
+<!-- Main Content Area -->
+<main class="flex-1 relative overflow-y-auto">
+<div class="max-w-[container-max-width] mx-auto px-6 md:px-12 py-10 pb-24">
+<!-- Page Header -->
+<div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+<div>
+<h2 class="font-display-lg text-display-lg text-on-surface mb-2">Users &amp; Roles</h2>
+<p class="font-body-lg text-body-lg text-on-surface-variant">Manage system access, assign roles, and monitor personnel status.</p>
+</div>
+<button class="bg-primary hover:bg-on-primary-fixed-variant text-on-primary font-label-md text-label-md px-6 py-3 rounded-full flex items-center justify-center gap-2 transition-all shadow-[0_4px_12px_rgba(0,88,188,0.2)] hover:shadow-[0_6px_16px_rgba(0,88,188,0.3)] w-full md:w-auto self-start md:self-auto">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">person_add</span>
+                    Add User
+                </button>
+</div>
+<!-- Controls: Search & Filter -->
+<div class="flex flex-col md:flex-row gap-4 mb-8">
+<div class="relative flex-1 max-w-md">
+<span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline">search</span>
+<input class="w-full bg-[#F2F2F7] border-0 rounded-xl pl-12 pr-4 py-3 font-body-md text-body-md text-on-surface focus:bg-white focus:ring-2 focus:ring-primary transition-all shadow-inner" placeholder="Search users by name or email..." type="text"/>
+</div>
+<div class="flex gap-3">
+<select class="bg-[#F2F2F7] border-0 rounded-xl px-4 py-3 font-body-md text-body-md text-on-surface focus:bg-white focus:ring-2 focus:ring-primary transition-all cursor-pointer">
+<option value="">All Roles</option>
+<option value="admin">System Admin</option>
+<option value="duty">Duty Personnel</option>
+<option value="viewer">Viewer</option>
+</select>
+<select class="bg-[#F2F2F7] border-0 rounded-xl px-4 py-3 font-body-md text-body-md text-on-surface focus:bg-white focus:ring-2 focus:ring-primary transition-all cursor-pointer">
+<option value="">All Statuses</option>
+<option value="active">Active</option>
+<option value="inactive">Inactive</option>
+</select>
+</div>
+</div>
+<!-- User Directory Table Card -->
+<div class="bg-white rounded-[16px] ambient-shadow overflow-hidden border-0">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-surface-variant bg-surface-container-low/30">
+<th class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider py-4 px-6 font-semibold">User</th>
+<th class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider py-4 px-6 font-semibold">Role</th>
+<th class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider py-4 px-6 font-semibold">Status</th>
+<th class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider py-4 px-6 font-semibold">Last Active</th>
+<th class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider py-4 px-6 font-semibold text-right">Actions</th>
+</tr>
+</thead>
+<tbody class="font-body-md text-body-md">
+<!-- Row 1 -->
+<tr class="border-b border-surface-variant/50 hover:bg-surface-container-lowest transition-colors cursor-pointer user-row">
+<td class="py-4 px-6">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-primary-container/10 flex items-center justify-center text-primary font-label-md">
+                                            JS
+                                        </div>
+<div>
+<p class="font-label-md text-label-md text-on-surface">John Smith</p>
+<p class="font-body-md text-body-md text-on-surface-variant text-[13px]">john.smith@ignisguard.com</p>
+</div>
+</div>
+</td>
+<td class="py-4 px-6">
+<span class="inline-flex items-center px-3 py-1 rounded-full bg-primary-fixed text-on-primary-fixed-variant font-label-sm text-label-sm">System Admin</span>
+</td>
+<td class="py-4 px-6">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-[#34C759]"></span>
+<span class="text-on-surface">Active</span>
+</div>
+</td>
+<td class="py-4 px-6 text-on-surface-variant">Just now</td>
+<td class="py-4 px-6 text-right">
+<button class="p-2 text-outline hover:text-on-surface hover:bg-surface-container transition-colors rounded-full">
+<span class="material-symbols-outlined">more_vert</span>
+</button>
+</td>
+</tr>
+<!-- Row 2 -->
+<tr class="border-b border-surface-variant/50 hover:bg-surface-container-lowest transition-colors cursor-pointer user-row">
+<td class="py-4 px-6">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-secondary-container/10 flex items-center justify-center text-secondary font-label-md">
+                                            ED
+                                        </div>
+<div>
+<p class="font-label-md text-label-md text-on-surface">Elena Davies</p>
+<p class="font-body-md text-body-md text-on-surface-variant text-[13px]">elena.d@ignisguard.com</p>
+</div>
+</div>
+</td>
+<td class="py-4 px-6">
+<span class="inline-flex items-center px-3 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">Duty Personnel</span>
+</td>
+<td class="py-4 px-6">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-[#34C759]"></span>
+<span class="text-on-surface">Active</span>
+</div>
+</td>
+<td class="py-4 px-6 text-on-surface-variant">2 hrs ago</td>
+<td class="py-4 px-6 text-right">
+<button class="p-2 text-outline hover:text-on-surface hover:bg-surface-container transition-colors rounded-full">
+<span class="material-symbols-outlined">more_vert</span>
+</button>
+</td>
+</tr>
+<!-- Row 3 (Inactive) -->
+<tr class="border-b border-surface-variant/50 hover:bg-surface-container-lowest transition-colors cursor-pointer user-row opacity-60">
+<td class="py-4 px-6">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface-variant font-label-md">
+                                            MR
+                                        </div>
+<div>
+<p class="font-label-md text-label-md text-on-surface">Marcus Reed</p>
+<p class="font-body-md text-body-md text-on-surface-variant text-[13px]">m.reed@ignisguard.com</p>
+</div>
+</div>
+</td>
+<td class="py-4 px-6">
+<span class="inline-flex items-center px-3 py-1 rounded-full bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm">Viewer</span>
+</td>
+<td class="py-4 px-6">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-[#FF3B30]"></span>
+<span class="text-on-surface">Inactive</span>
+</div>
+</td>
+<td class="py-4 px-6 text-on-surface-variant">14 days ago</td>
+<td class="py-4 px-6 text-right">
+<button class="p-2 text-outline hover:text-on-surface hover:bg-surface-container transition-colors rounded-full">
+<span class="material-symbols-outlined">more_vert</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Pagination Footer -->
+<div class="px-6 py-4 flex items-center justify-between border-t border-surface-variant/50 bg-white">
+<p class="font-label-md text-label-md text-on-surface-variant">Showing 1 to 3 of 42 users</p>
+<div class="flex gap-2">
+<button class="px-4 py-2 border border-outline-variant rounded-lg font-label-md text-label-md text-on-surface hover:bg-surface-container-low transition-colors disabled:opacity-50" disabled="">Previous</button>
+<button class="px-4 py-2 border border-outline-variant rounded-lg font-label-md text-label-md text-on-surface hover:bg-surface-container-low transition-colors">Next</button>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- Role Permissions Detail Panel (Slide-in Sidebar) -->
+<aside class="fixed top-0 right-0 w-full max-w-sm h-full glass-sidebar shadow-2xl z-50 flex flex-col border-l border-white/40" id="role-detail-panel">
+<div class="px-6 py-8 border-b border-surface-variant/50 flex justify-between items-start bg-white/50">
+<div>
+<h3 class="font-headline-md text-headline-md text-on-surface mb-1" id="detail-role-title">System Admin</h3>
+<p class="font-body-md text-body-md text-on-surface-variant">Role Permissions Summary</p>
+</div>
+<button class="p-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container rounded-full transition-colors" id="close-panel-btn">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+<div class="p-6 flex-1 overflow-y-auto space-y-6">
+<div class="bg-white/60 p-4 rounded-xl border border-white/50 shadow-sm">
+<p class="font-body-md text-body-md text-on-surface mb-3 font-semibold">Access Level</p>
+<div class="w-full bg-surface-container rounded-full h-2 mb-2">
+<div class="bg-primary h-2 rounded-full w-full"></div>
+</div>
+<p class="font-label-sm text-label-sm text-on-surface-variant text-right">Full Access</p>
+</div>
+<div>
+<h4 class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider mb-4">Module Permissions</h4>
+<ul class="space-y-3 font-body-md text-body-md text-on-surface">
+<li class="flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-outline">dashboard</span>
+                            Dashboard View
+                        </div>
+<span class="material-symbols-outlined text-[#34C759]">check_circle</span>
+</li>
+<li class="flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-outline">settings</span>
+                            System Settings
+                        </div>
+<span class="material-symbols-outlined text-[#34C759]">check_circle</span>
+</li>
+<li class="flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-outline">group</span>
+                            User Management
+                        </div>
+<span class="material-symbols-outlined text-[#34C759]">check_circle</span>
+</li>
+<li class="flex items-center justify-between opacity-50">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-outline">delete_forever</span>
+                            Purge Audit Logs
+                        </div>
+<span class="material-symbols-outlined text-[#FF3B30]">cancel</span>
+</li>
+</ul>
+</div>
+<div class="pt-6 mt-6 border-t border-surface-variant/30">
+<button class="w-full bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md px-4 py-3 rounded-xl transition-colors border border-outline-variant/30">
+                    Edit Role Permissions
+                </button>
+</div>
+</div>
+</aside>
+<script>
+        // Simple script to toggle the detail panel for demonstration
+        document.addEventListener('DOMContentLoaded', () => {
+            const panel = document.getElementById('role-detail-panel');
+            const closeBtn = document.getElementById('close-panel-btn');
+            const rows = document.querySelectorAll('.user-row');
+
+            // Open panel when clicking a row
+            rows.forEach(row => {
+                row.addEventListener('click', () => {
+                    panel.classList.add('open');
+                    
+                    // Optional: Update title based on clicked row to simulate real data
+                    const roleSpan = row.querySelector('td:nth-child(2) span');
+                    if(roleSpan) {
+                        document.getElementById('detail-role-title').textContent = roleSpan.textContent;
+                    }
+                });
+            });
+
+            // Close panel
+            closeBtn.addEventListener('click', () => {
+                panel.classList.remove('open');
+            });
+            
+             // Close on outside click (basic implementation)
+            document.addEventListener('click', (e) => {
+                if (panel.classList.contains('open') && 
+                    !panel.contains(e.target) && 
+                    !e.target.closest('.user-row')) {
+                    panel.classList.remove('open');
+                }
+            });
+        });
+    </script>
+</body></html>

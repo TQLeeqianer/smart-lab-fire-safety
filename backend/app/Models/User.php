@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -96,6 +97,43 @@ class User extends Authenticatable
         }
 
         return $this->role->permissions()->where('name', $permission)->exists();
+    }
+
+    /** The first admin page this user may open, so login never lands on a 403. */
+    public function adminHomeRoute(): string
+    {
+        $pages = [
+            'admin.dashboard' => 'dashboard.view',
+            'admin.alerts' => 'alert.view',
+            'admin.sensor-nodes' => 'sensor.manage',
+            'admin.assets' => 'asset.manage',
+            'admin.duty-roster' => 'roster.manage',
+            'admin.reports' => 'report.export',
+            'admin.users' => 'user.manage',
+            'admin.activity-log' => 'audit.view',
+            'admin.places' => 'settings.manage',
+        ];
+        foreach ($pages as $route => $permission) {
+            if ($this->hasPermission($permission)) {
+                return $route;
+            }
+        }
+
+        return 'admin.profile';
+    }
+
+    /** Rostering follows the alert.acknowledge permission rather than one role name. */
+    public function scopeDutyEligible(Builder $query): Builder
+    {
+        return $query->where('user_status', 'Active')
+            ->whereHas('role', fn (Builder $role) => $role->where(fn (Builder $eligible) => $eligible->where('is_super_admin', true)
+                ->orWhere('role_name', 'Duty Personnel')
+                ->orWhereHas('permissions', fn (Builder $permission) => $permission->where('name', 'alert.acknowledge'))));
+    }
+
+    public function isDutyEligible(): bool
+    {
+        return static::query()->whereKey($this->getKey())->dutyEligible()->exists();
     }
 
     public function isSuperAdmin(): bool

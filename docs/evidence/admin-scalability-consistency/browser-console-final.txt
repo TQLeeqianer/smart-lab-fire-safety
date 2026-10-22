@@ -1,0 +1,3 @@
+SafeLab admin final browser sweep
+Routes: /admin/assets, /admin/duty-roster, /admin/sensor-nodes, /admin/access-requests, /admin/settings, /admin/reports
+Total messages: 0 (Errors: 0, Warnings: 0)

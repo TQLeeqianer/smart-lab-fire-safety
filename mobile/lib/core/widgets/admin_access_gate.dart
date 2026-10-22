@@ -1,11 +1,21 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class AdminAccessGate extends StatefulWidget {
-  const AdminAccessGate({super.key, required this.child, this.roleName});
+  const AdminAccessGate({
+    super.key,
+    required this.child,
+    this.roleName,
+    this.permissions,
+    this.requiredPermission = 'sensor.manage',
+  });
 
   final Widget child;
   final String? roleName;
+  final Set<String>? permissions;
+  final String requiredPermission;
 
   @override
   State<AdminAccessGate> createState() => _AdminAccessGateState();
@@ -13,23 +23,30 @@ class AdminAccessGate extends StatefulWidget {
 
 class _AdminAccessGateState extends State<AdminAccessGate> {
   String? _roleName;
+  Set<String>? _permissions;
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
     _roleName = widget.roleName;
-    _loading = _roleName == null;
+    _permissions = widget.permissions;
+    _loading = _roleName == null || _permissions == null;
     if (_loading) {
-      _loadRole();
+      _loadAccess();
     }
   }
 
-  Future<void> _loadRole() async {
-    final role = await const FlutterSecureStorage().read(key: 'auth_role_name');
+  Future<void> _loadAccess() async {
+    const storage = FlutterSecureStorage();
+    final role = await storage.read(key: 'auth_role_name');
+    final encoded = await storage.read(key: 'auth_permissions');
     if (mounted) {
       setState(() {
         _roleName = role;
+        _permissions = encoded == null
+            ? <String>{}
+            : (jsonDecode(encoded) as List<dynamic>).cast<String>().toSet();
         _loading = false;
       });
     }
@@ -40,7 +57,8 @@ class _AdminAccessGateState extends State<AdminAccessGate> {
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    if (_roleName == 'System Administrator') {
+    if (_roleName == 'Super Administrator' ||
+        (_permissions?.contains(widget.requiredPermission) ?? false)) {
       return widget.child;
     }
     return const Scaffold(
@@ -52,7 +70,7 @@ class _AdminAccessGateState extends State<AdminAccessGate> {
             SizedBox(height: 12),
             Text('Access restricted'),
             SizedBox(height: 4),
-            Text('System Administrator access is required.'),
+            Text('Your role profile does not grant this permission.'),
           ],
         ),
       ),

@@ -8,6 +8,28 @@ use App\Models\FloorPlanZone;
 
 class TwinReadinessService
 {
+    public function evaluateThreeDRoom(Area $area, FloorPlan $plan): array
+    {
+        if (! $plan->coversArea($area)) {
+            return $this->result([$this->failure('plan.area_mismatch', 'plan', 'The selected floor plan does not belong to this room.')]);
+        }
+        $boundary = $plan->zones()->where(function ($query) use ($area, $plan): void {
+            $query->where('area_id', $area->id);
+            if ((int) $plan->area_id === (int) $area->id) {
+                $query->orWhereNull('area_id');
+            }
+        })
+            ->where('geometry_role', FloorPlanZone::ROLE_ROOM_BOUNDARY)->first();
+        if (! $boundary) {
+            return $this->result([$this->failure('room_boundary.missing', 'zones', 'Confirm one Room Boundary before generating the 3D room.', FloorPlan::class, $plan->id)]);
+        }
+        if (! $this->validPolygon($boundary->polygon)) {
+            return $this->result([$this->failure('room_boundary.invalid', 'zones', 'The Room Boundary must be a valid closed polygon.', FloorPlanZone::class, $boundary->id)]);
+        }
+
+        return $this->result([]);
+    }
+
     /**
      * @return array{
      *     is_ready: bool,
@@ -109,10 +131,28 @@ class TwinReadinessService
             }
         }
 
+        $positionedBoundaryRoomIds = $zones
+            ->where('geometry_role', FloorPlanZone::ROLE_ROOM_BOUNDARY)
+            ->filter(fn (FloorPlanZone $zone): bool => $activeSensors->contains(
+                fn ($sensor): bool => (int) $sensor->floor_plan_zone_id === (int) $zone->id
+                    && $this->validPosition($sensor->map_x, $sensor->map_y),
+            ))
+            ->map(fn (FloorPlanZone $zone): int => (int) ($zone->area_id ?? $plan->area_id))
+            ->filter()
+            ->unique();
+
         $monitoredZones = $zones->whereIn('zone_type', [
             FloorPlanZone::TYPE_OPERATIONAL,
             FloorPlanZone::TYPE_HAZARD,
-        ]);
+        ])->reject(function (FloorPlanZone $zone) use ($plan, $positionedBoundaryRoomIds): bool {
+            if ($zone->geometry_role !== FloorPlanZone::ROLE_INTERNAL_ZONE) {
+                return false;
+            }
+
+            $roomId = (int) ($zone->area_id ?? $plan->area_id);
+
+            return $roomId > 0 && $positionedBoundaryRoomIds->contains($roomId);
+        });
         foreach ($monitoredZones as $zone) {
             $hasPositionedSensor = $activeSensors->contains(fn ($sensor): bool => (int) $sensor->floor_plan_zone_id === (int) $zone->id
                 && $this->validPosition($sensor->map_x, $sensor->map_y)

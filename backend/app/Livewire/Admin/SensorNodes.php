@@ -3,12 +3,19 @@
 namespace App\Livewire\Admin;
 
 use App\Models\Area;
+use App\Models\Building;
 use App\Models\SensorNode;
+use App\Models\SystemSetting;
 use App\Services\ActivityLogger;
+use App\Services\SensorFailureForecast;
 use App\Services\SensorHealthService;
+use App\Services\SensorReadingCheck;
+use App\Support\RoomLinks;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 class SensorNodes extends Component
@@ -16,6 +23,14 @@ class SensorNodes extends Component
     public string $nodeCode = '';
 
     public string $location = '';
+
+    public ?int $buildingId = null;
+
+    public string $roomSearch = '';
+
+    public string $firmwareVersion = '';
+
+    public string $calibratedAt = '';
 
     public ?int $areaId = null;
 
@@ -33,6 +48,7 @@ class SensorNodes extends Component
 
     public bool $showForm = false;
 
+    #[Url(except: '')]
     public string $search = '';
 
     public ?string $generatedDeviceKey = null;
@@ -43,9 +59,13 @@ class SensorNodes extends Component
     {
         return [
             'nodeCode' => ['required', 'string', 'max:100', 'unique:sensor_nodes,node_code,'.$this->editingId],
-            'areaId' => ['required', 'integer', 'exists:areas,id'],
-            'temperatureThreshold' => ['required', 'numeric', 'gt:0'],
-            'smokeThreshold' => ['required', 'integer', 'min:0'],
+            'buildingId' => ['nullable', 'integer', 'exists:buildings,id'],
+            'areaId' => ['required', 'integer', Rule::exists('areas', 'id')->when($this->buildingId, fn ($rule) => $rule->where('building_id', $this->buildingId))],
+            'location' => ['nullable', 'string', 'max:255'],
+            'firmwareVersion' => ['nullable', 'string', 'max:80'],
+            'calibratedAt' => ['nullable', 'date'],
+            'temperatureThreshold' => ['required', 'numeric', 'gt:0', 'lte:125'],
+            'smokeThreshold' => ['required', 'integer', 'min:0', 'max:4095'],
             'flameThreshold' => ['required', 'boolean'],
             'nodeStatus' => ['required', 'in:Active,Warning,Inactive'],
         ];
@@ -64,12 +84,43 @@ class SensorNodes extends Component
         $this->nodeCode = $node->node_code;
         $this->location = $node->location;
         $this->areaId = $node->area_id;
+        $this->buildingId = $node->area?->building_id;
+        $this->firmwareVersion = $node->firmware_version ?? '';
+        $this->calibratedAt = $node->calibrated_at?->toDateString() ?? '';
         $this->temperatureThreshold = $node->temperature_threshold;
         $this->smokeThreshold = $node->smoke_threshold;
         $this->flameThreshold = $node->flame_threshold;
         $this->useGlobalThresholds = $node->use_global_thresholds;
         $this->nodeStatus = $node->node_status;
         $this->showForm = true;
+    }
+
+    public function updatedUseGlobalThresholds(bool $value): void
+    {
+        if (! $value && ! $this->editingId) {
+            $global = $this->globalThresholds();
+            $this->temperatureThreshold = $global['temperature_threshold'];
+            $this->smokeThreshold = $global['smoke_threshold'];
+            $this->flameThreshold = $global['flame_threshold'];
+        }
+    }
+
+    /** @return array{temperature_threshold: float, smoke_threshold: int, flame_threshold: bool} */
+    private function globalThresholds(): array
+    {
+        $global = SystemSetting::settingValue('sensor_thresholds', []);
+
+        return [
+            'temperature_threshold' => (float) ($global['temperature_threshold'] ?? 45),
+            'smoke_threshold' => (int) ($global['smoke_threshold'] ?? 450),
+            'flame_threshold' => (bool) ($global['flame_threshold'] ?? true),
+        ];
+    }
+
+    public function updatedBuildingId(): void
+    {
+        $this->areaId = null;
+        $this->roomSearch = '';
     }
 
     public function save(ActivityLogger $activityLogger): void
@@ -80,7 +131,9 @@ class SensorNodes extends Component
         $attributes = [
             'node_code' => $data['nodeCode'],
             'area_id' => $area->id,
-            'location' => $area->name,
+            'location' => trim($data['location'] ?? '') ?: $area->name,
+            'firmware_version' => trim($data['firmwareVersion'] ?? '') ?: null,
+            'calibrated_at' => $data['calibratedAt'] ?: null,
             'temperature_threshold' => $data['temperatureThreshold'],
             'smoke_threshold' => $data['smokeThreshold'],
             'flame_threshold' => $data['flameThreshold'],
@@ -143,7 +196,7 @@ class SensorNodes extends Component
     {
         $sensorHealth = app(SensorHealthService::class);
         $nodes = SensorNode::withTrashed()
-            ->with(['readings' => fn ($query) => $query->latest('recorded_at')])
+            ->with(['area:id,name', 'readings' => fn ($query) => $query->latest('recorded_at')])
             ->when(! $this->showDeleted, fn ($query) => $query->whereNull('deleted_at'))
             ->when($this->search !== '', fn ($query) => $query->where(fn ($nodes) => $nodes
                 ->where('node_code', 'like', "%{$this->search}%")
@@ -155,8 +208,16 @@ class SensorNodes extends Component
             });
 
         return view('livewire.admin.sensor-nodes', [
+            'roomLinks' => RoomLinks::for(auth()->user()),
             'nodes' => $nodes,
-            'areas' => Area::query()->where('status', '!=', 'Inactive')->orderBy('name')->get(),
+            'forecast' => app(SensorFailureForecast::class)->atRisk(),
+            'readingProblems' => app(SensorReadingCheck::class)->problems(),
+            'globalThresholds' => $this->globalThresholds(),
+            'buildings' => Building::query()->where('status', '!=', 'Inactive')->orWhereNull('status')->orderBy('name')->get(),
+            'areas' => Area::query()
+                ->when($this->buildingId, fn ($query, $id) => $query->where('building_id', $id))
+                ->when($this->roomSearch !== '', fn ($query) => $query->where(fn ($rooms) => $rooms->where('name', 'like', "%{$this->roomSearch}%")->orWhere('room_code', 'like', "%{$this->roomSearch}%")))
+                ->where('status', '!=', 'Inactive')->orderBy('name')->limit(50)->get(),
             'activeNodeCount' => SensorNode::query()->where('node_status', 'Active')->count(),
             'maintenanceNodeCount' => SensorNode::query()->where('node_status', 'Warning')->count(),
             'onlineNodeCount' => $nodes->where('connectivity_status', 'Online')->count(),
@@ -166,7 +227,7 @@ class SensorNodes extends Component
 
     private function resetForm(): void
     {
-        $this->reset('nodeCode', 'location', 'areaId', 'editingId', 'generatedDeviceKey');
+        $this->reset('nodeCode', 'location', 'buildingId', 'roomSearch', 'areaId', 'firmwareVersion', 'calibratedAt', 'editingId', 'generatedDeviceKey');
         $this->temperatureThreshold = 45;
         $this->smokeThreshold = 450;
         $this->flameThreshold = true;

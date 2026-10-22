@@ -160,7 +160,7 @@ class _SafetyDrillDetailScreenState extends State<SafetyDrillDetailScreen> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: AppColors.warning.withValues(alpha: 0.12),
-                        border: Border.all(color: AppColors.warning),
+
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: const Row(
@@ -246,8 +246,7 @@ class _TaskPanel extends StatelessWidget {
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
       color: AppColors.surface,
-      border: Border.all(color: AppColors.outlineVariant),
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(16),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,

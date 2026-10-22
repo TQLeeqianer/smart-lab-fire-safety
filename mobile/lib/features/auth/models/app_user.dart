@@ -7,6 +7,11 @@ class AppUser {
     required this.phoneNumber,
     required this.roleName,
     required this.userStatus,
+    this.staffId = '',
+    this.department = '',
+    this.jobTitle = '',
+    this.emergencyContactName = '',
+    this.emergencyContactPhone = '',
   });
 
   final int id;
@@ -16,6 +21,11 @@ class AppUser {
   final String phoneNumber;
   final String roleName;
   final String userStatus;
+  final String staffId;
+  final String department;
+  final String jobTitle;
+  final String emergencyContactName;
+  final String emergencyContactPhone;
 
   bool get isAdministrator => roleName == 'System Administrator';
 
@@ -29,6 +39,11 @@ class AppUser {
       phoneNumber: json['phone_number'] as String? ?? '',
       roleName: role?['role_name'] as String? ?? 'Unassigned',
       userStatus: json['user_status'] as String? ?? 'Active',
+      staffId: json['staff_id'] as String? ?? '',
+      department: json['department'] as String? ?? '',
+      jobTitle: json['job_title'] as String? ?? '',
+      emergencyContactName: json['emergency_contact_name'] as String? ?? '',
+      emergencyContactPhone: json['emergency_contact_phone'] as String? ?? '',
     );
   }
 }

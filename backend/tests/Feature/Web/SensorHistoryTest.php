@@ -1,0 +1,108 @@
+<?php
+
+namespace Tests\Feature\Web;
+
+use App\Models\AlertEvent;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\SensorNode;
+use App\Models\User;
+use App\Support\SensorHistoryChart;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class SensorHistoryTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->freezeTime();
+    }
+
+    public function test_the_page_draws_both_charts_with_alarm_levels_and_alert_markers(): void
+    {
+        $node = $this->node();
+        foreach ([[600, 26, 120], [300, 31, 180], [60, 47, 300]] as [$secondsAgo, $temperature, $smoke]) {
+            $this->reading($node, $secondsAgo, $temperature, $smoke);
+        }
+        AlertEvent::query()->create(['node_id' => $node->id, 'alert_type' => 'Rapid Temperature Rise', 'severity_level' => 'Warning', 'alert_status' => 'Resolved', 'resolution_type' => 'Escalated', 'triggered_at' => now()->subSeconds(300)]);
+        AlertEvent::query()->create(['node_id' => $node->id, 'alert_type' => 'High Temperature', 'severity_level' => 'High', 'alert_status' => 'New', 'triggered_at' => now()->subSeconds(60)]);
+        AlertEvent::query()->create(['node_id' => $node->id, 'alert_type' => 'Flame Detected', 'severity_level' => 'Critical', 'alert_status' => 'New', 'source' => 'simulation', 'triggered_at' => now()->subSeconds(30)]);
+
+        $this->actingAs($this->user(['dashboard.view']))->get(route('admin.sensor-nodes.history', $node))->assertOk()
+            ->assertSee('<h1>NODE-HIST history</h1>', false)
+            ->assertSee('Live, updates every 5 seconds')
+            ->assertSee('Alarm level 45 °C')
+            ->assertSee('Alarm level 400')
+            ->assertSee('history-chart__marker is-warning', false)
+            ->assertSee('history-chart__marker is-danger', false)
+            ->assertSee('47 °C')
+            ->assertSee(route('admin.alerts', ['alert' => 2, 'status' => 'All']))
+            ->assertDontSee('Flame Detected');
+    }
+
+    public function test_a_quiet_sensor_opens_on_a_period_with_data_and_ranges_can_change(): void
+    {
+        $node = $this->node();
+        $this->reading($node, 3 * 3600, 25, 110);
+
+        Livewire::actingAs($this->user(['dashboard.view']))->test('admin.sensor-history', ['sensorNode' => $node])
+            ->assertSet('range', '6h')
+            ->assertDontSee('Live, updates every 5 seconds')
+            ->call('setRange', '1h')
+            ->assertSee('No readings in the last 1 hour.')
+            ->call('setRange', '7d')
+            ->assertSee('history-chart__line', false);
+        $this->actingAs($this->user(['audit.view']))->get(route('admin.sensor-nodes.history', $node))->assertForbidden();
+    }
+
+    public function test_the_line_breaks_where_the_sensor_went_quiet(): void
+    {
+        $from = Carbon::parse('2026-10-20 08:00:00');
+        $points = collect([0, 10, 20, 600, 610])->map(fn (int $seconds) => ['at' => $from->copy()->addSeconds($seconds), 'temperature' => 25.0, 'smoke' => 100, 'flame' => false]);
+
+        $chart = SensorHistoryChart::build($points, 'temperature', 45, $from, $from->copy()->addHour(), [], '°C', 120);
+
+        $this->assertSame(2, substr_count($chart['path'], 'M'));
+        $this->assertSame(3, substr_count($chart['path'], 'L'));
+    }
+
+    public function test_readings_are_grouped_keeping_each_slots_peak(): void
+    {
+        $from = Carbon::parse('2026-10-20 08:00:00');
+        $readings = collect([[5, 30, 100, false], [7, 34, 90, true], [400, 26, 120, false]])
+            ->map(fn (array $row) => (object) ['recorded_at' => $from->copy()->addSeconds($row[0]), 'temperature' => $row[1], 'smoke_level' => $row[2], 'flame_detected' => $row[3]]);
+
+        $points = SensorHistoryChart::bucket($readings, $from, $from->copy()->addHour(), 360);
+
+        $this->assertCount(2, $points);
+        $this->assertSame([34.0, 100, true], [$points[0]['temperature'], $points[0]['smoke'], $points[0]['flame']]);
+    }
+
+    private function node(): SensorNode
+    {
+        return SensorNode::query()->create([
+            'node_code' => 'NODE-HIST', 'location' => 'Bench', 'smoke_threshold' => 400, 'temperature_threshold' => 45,
+            'flame_threshold' => true, 'node_status' => 'Active', 'use_global_thresholds' => false,
+        ]);
+    }
+
+    private function reading(SensorNode $node, int $secondsAgo, float $temperature, int $smoke): void
+    {
+        $node->readings()->create(['temperature' => $temperature, 'humidity' => 50, 'smoke_level' => $smoke, 'flame_detected' => false, 'recorded_at' => now()->subSeconds($secondsAgo), 'received_at' => now()]);
+    }
+
+    private function user(array $permissions): User
+    {
+        $role = Role::query()->create(['role_name' => 'History Tester '.uniqid()]);
+        foreach (['admin.access', ...$permissions] as $name) {
+            $role->permissions()->attach(Permission::query()->firstOrCreate(['name' => $name]));
+        }
+
+        return User::factory()->create(['role_id' => $role->id, 'user_status' => 'Active']);
+    }
+}

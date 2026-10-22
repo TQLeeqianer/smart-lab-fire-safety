@@ -1,0 +1,108 @@
+<?php
+
+namespace Tests\Feature\Web;
+
+use App\Models\AlertEvent;
+use App\Models\Area;
+use App\Models\Asset;
+use App\Models\Building;
+use App\Models\FloorPlan;
+use App\Models\FloorPlanZone;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\SensorNode;
+use App\Models\User;
+use App\Services\BuildingSetupProgress;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class PlacesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_places_lists_buildings_with_setup_progress_and_the_next_step(): void
+    {
+        $building = Building::query()->create(['code' => 'BLD-SCI', 'name' => 'Science Block']);
+        $mapped = $this->room($building, 'Chemical Room', 'C01');
+        $this->room($building, 'Store Room', 'S01');
+        $plan = $this->plan($building, 'Draft');
+        $zone = $this->boundary($plan, $mapped);
+        $this->node('NODE-1', $mapped, $zone);
+
+        $this->actingAs($this->user(['dashboard.view', 'settings.manage', 'asset.manage']))
+            ->get(route('admin.places'))
+            ->assertOk()
+            ->assertSee('Science Block')
+            ->assertSee('Setting up')
+            ->assertSee('1 of 5 steps done')
+            ->assertSee('Mark Store Room on the plan')
+            ->assertSee(route('admin.buildings.floor-plans.import', $building), false)
+            ->assertSee('Add building');
+    }
+
+    public function test_finished_buildings_are_all_clear_and_alerts_are_called_out(): void
+    {
+        $building = Building::query()->create(['code' => 'BLD-SCI', 'name' => 'Science Block']);
+        $room = $this->room($building, 'Chemical Room', 'C01');
+        $zone = $this->boundary($this->plan($building, 'Published'), $room);
+        $node = $this->node('NODE-1', $room, $zone);
+        Asset::query()->create(['node_id' => $node->id, 'area_id' => $room->id, 'asset_name' => 'Acetone', 'asset_type' => 'Chemical', 'location' => $room->name, 'asset_status' => 'Active']);
+        $viewer = $this->user(['dashboard.view']);
+
+        $progress = app(BuildingSetupProgress::class)->for($building, $viewer);
+        $this->assertTrue($progress['complete']);
+        $this->assertNull($progress['next']);
+
+        $this->actingAs($viewer)->get(route('admin.places'))->assertOk()->assertSee('All clear')->assertDontSee('Add building');
+
+        AlertEvent::query()->create(['node_id' => $node->id, 'alert_type' => 'Flame Detected', 'severity_level' => 'Critical', 'alert_status' => 'New', 'triggered_at' => now()]);
+        $this->actingAs($viewer)->get(route('admin.places'))->assertSee('Alert in 1 room');
+    }
+
+    public function test_places_needs_the_same_access_as_the_building_map(): void
+    {
+        $this->actingAs($this->user(['alert.view']))->get(route('admin.places'))->assertForbidden();
+    }
+
+    public function test_building_page_shows_where_you_are_and_what_to_finish(): void
+    {
+        $building = Building::query()->create(['code' => 'BLD-SCI', 'name' => 'Science Block']);
+        $this->room($building, 'Chemical Room', 'C01');
+
+        $this->actingAs($this->user(['dashboard.view', 'settings.manage']))
+            ->get(route('admin.buildings.twin', $building))
+            ->assertOk()
+            ->assertSee('href="'.route('admin.places').'">Places</a>', false)
+            ->assertSee('Setup 0 of 5: Upload a floor plan');
+    }
+
+    private function room(Building $building, string $name, string $code): Area
+    {
+        return Area::query()->create(['building_id' => $building->id, 'code' => 'ROOM-'.$code, 'name' => $name, 'area_type' => 'Laboratory', 'room_code' => $code]);
+    }
+
+    private function plan(Building $building, string $status): FloorPlan
+    {
+        return FloorPlan::query()->create(['building_id' => $building->id, 'name' => 'Ground Floor', 'floor_label' => 'Ground', 'location' => $building->name, 'scan_source' => 'manual', 'status' => $status]);
+    }
+
+    private function boundary(FloorPlan $plan, Area $room): FloorPlanZone
+    {
+        return $plan->zones()->create(['area_id' => $room->id, 'name' => $room->name, 'geometry_role' => FloorPlanZone::ROLE_ROOM_BOUNDARY, 'polygon' => [[0.1, 0.1], [0.5, 0.1], [0.5, 0.5]]]);
+    }
+
+    private function node(string $code, Area $room, FloorPlanZone $zone): SensorNode
+    {
+        return SensorNode::query()->create(['area_id' => $room->id, 'floor_plan_zone_id' => $zone->id, 'map_x' => .2, 'map_y' => .3, 'node_code' => $code, 'location' => $room->name, 'smoke_threshold' => 400, 'temperature_threshold' => 40, 'flame_threshold' => true, 'node_status' => 'Active']);
+    }
+
+    private function user(array $permissions): User
+    {
+        $role = Role::query()->create(['role_name' => 'Places Tester '.uniqid()]);
+        foreach (['admin.access', ...$permissions] as $name) {
+            $role->permissions()->attach(Permission::query()->firstOrCreate(['name' => $name]));
+        }
+
+        return User::factory()->create(['role_id' => $role->id, 'user_status' => 'Active']);
+    }
+}

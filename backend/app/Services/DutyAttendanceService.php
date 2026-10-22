@@ -16,6 +16,9 @@ class DutyAttendanceService
     public function clockIn(DutyRoster $roster, User $user): DutyRoster
     {
         $this->assertAssigned($roster, $user);
+        if ($roster->roster_status !== 'Scheduled') {
+            throw ValidationException::withMessages(['attendance' => 'This shift was cancelled and cannot be clocked in.']);
+        }
         if ($roster->attendanceEvents()->where('event_type', 'Clock In')->exists()) {
             throw ValidationException::withMessages(['attendance' => 'This shift has already been clocked in.']);
         }
@@ -58,7 +61,10 @@ class DutyAttendanceService
 
     public function assignSubstitute(DutyRoster $roster, User $substitute, User $actor): DutyRoster
     {
-        $isDutyPersonnel = $substitute->user_status === 'Active' && $substitute->role?->role_name === 'Duty Personnel';
+        if ($roster->roster_status !== 'Scheduled') {
+            throw ValidationException::withMessages(['user_id' => 'This shift was cancelled, so no substitute can be assigned.']);
+        }
+        $isDutyPersonnel = $substitute->isDutyEligible();
         if (! $isDutyPersonnel) {
             throw ValidationException::withMessages(['user_id' => 'Only active duty personnel can be assigned as a substitute.']);
         }

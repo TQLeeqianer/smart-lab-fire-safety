@@ -79,7 +79,7 @@
             <section class="cc-incident-summary">
                 <div><span>{{ $replayAlert['reference'] }}</span><strong>{{ strtoupper($replayAlert['source']) }}</strong></div>
                 <h3>{{ $replayAlert['type'] }}</h3>
-                <dl><dt>Area</dt><dd>{{ $replayAlert['area_name'] }}</dd><dt>Zone</dt><dd>{{ $replayAlert['zone_name'] ?? 'Not configured' }}</dd><dt>Sensor</dt><dd>{{ $replayAlert['node_code'] ?? 'Unknown' }}</dd><dt>Selected time</dt><dd data-replay-evidence-time>{{ $firstEvent ? \Illuminate\Support\Carbon::parse($firstEvent['occurred_at'])->timezone(config('app.operational_timezone'))->format('H:i:s') : 'Unavailable' }}</dd></dl>
+                <dl><dt>Room</dt><dd>{{ $replayAlert['area_name'] }}</dd><dt>Zone</dt><dd>{{ $replayAlert['zone_name'] ?? 'Not configured' }}</dd><dt>Sensor</dt><dd>{{ $replayAlert['node_code'] ?? 'Unknown' }}</dd><dt>Selected time</dt><dd data-replay-evidence-time>{{ $firstEvent ? \Illuminate\Support\Carbon::parse($firstEvent['occurred_at'])->timezone(config('app.operational_timezone'))->format('H:i:s') : 'Unavailable' }}</dd></dl>
             </section>
 
             @if($replayDrill)

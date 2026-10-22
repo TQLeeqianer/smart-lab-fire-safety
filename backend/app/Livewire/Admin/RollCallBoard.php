@@ -1,0 +1,69 @@
+<?php
+
+namespace App\Livewire\Admin;
+
+use App\Models\Building;
+use App\Models\MusterPoint;
+use App\Models\RollCall;
+use App\Services\RollCallService;
+use App\Services\RoomSignInService;
+use Illuminate\View\View;
+use Livewire\Attributes\On;
+use Livewire\Component;
+
+/** Each building's assembly point with its QR poster, and the live headcount while a roll call runs. */
+class RollCallBoard extends Component
+{
+    /** @var array<int, string> building id => assembly point name being typed */
+    public array $pointNames = [];
+
+    public ?string $successMessage = null;
+
+    public function mount(): void
+    {
+        abort_unless(auth()->user()?->hasPermission('alert.view'), 403);
+        $this->pointNames = MusterPoint::query()->pluck('name', 'building_id')->all();
+    }
+
+    public function savePoint(int $buildingId, RollCallService $rollCalls): void
+    {
+        abort_unless(auth()->user()?->hasPermission('settings.manage'), 403);
+        $this->validate(["pointNames.$buildingId" => ['required', 'string', 'max:120']], ["pointNames.$buildingId.required" => 'Name the assembly point, for example Car park A.']);
+        $point = $rollCalls->setUp(Building::query()->findOrFail($buildingId), trim($this->pointNames[$buildingId]));
+        $this->successMessage = 'Assembly point saved. Print the QR poster and put it up at '.$point->name.'.';
+    }
+
+    public function start(int $pointId, RollCallService $rollCalls): void
+    {
+        abort_unless(auth()->user()?->hasPermission('alert.acknowledge'), 403);
+        $rollCalls->start(MusterPoint::query()->findOrFail($pointId), auth()->user());
+        $this->successMessage = null;
+    }
+
+    public function end(int $rollCallId, RollCallService $rollCalls): void
+    {
+        abort_unless(auth()->user()?->hasPermission('alert.acknowledge'), 403);
+        $rollCalls->end(RollCall::query()->findOrFail($rollCallId), auth()->user());
+        $this->successMessage = 'Roll call ended.';
+    }
+
+    /** A new alert may have started a roll call. */
+    #[On('alerts-updated')]
+    public function refresh(): void {}
+
+    public function render(RollCallService $rollCalls, RoomSignInService $signIns): View
+    {
+        $buildings = Building::query()->with(['musterPoint.activeRollCall.alert', 'musterPoint.rollCalls' => fn ($query) => $query->whereNotNull('ended_at')->latest('started_at')->limit(3)->withCount([
+            'checkIns as safe_count' => fn ($query) => $query->where('needs_help', false),
+            'checkIns as help_count' => fn ($query) => $query->where('needs_help', true),
+        ])])->orderBy('name')->get();
+
+        return view('livewire.admin.roll-call-board', [
+            'buildings' => $buildings,
+            'boards' => $buildings->map(fn (Building $building) => $building->musterPoint?->activeRollCall)->filter()
+                ->mapWithKeys(fn (RollCall $call) => [$call->id => $rollCalls->board($call)]),
+            'inside' => $buildings->mapWithKeys(fn (Building $building) => [$building->id => $signIns->insideBuilding($building->id)]),
+            'running' => $buildings->contains(fn (Building $building) => $building->musterPoint?->activeRollCall !== null),
+        ]);
+    }
+}

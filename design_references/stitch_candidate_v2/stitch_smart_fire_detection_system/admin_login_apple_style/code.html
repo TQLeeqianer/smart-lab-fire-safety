@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Admin Login - SafeLab Sentinel</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-primary-container": "#fefcff",
+                        "surface-container-low": "#f4f3f8",
+                        "surface-container-lowest": "#ffffff",
+                        "primary": "#0058bc",
+                        "on-primary-fixed-variant": "#004493",
+                        "on-surface-variant": "#414755",
+                        "surface-bright": "#faf9fe",
+                        "error": "#ba1a1a",
+                        "secondary-container": "#6664e4",
+                        "primary-fixed": "#d8e2ff",
+                        "surface-container-highest": "#e3e2e7",
+                        "inverse-primary": "#adc6ff",
+                        "on-tertiary-fixed": "#40000c",
+                        "inverse-surface": "#2f3034",
+                        "on-tertiary": "#ffffff",
+                        "surface-container-high": "#e9e7ed",
+                        "on-surface": "#1a1b1f",
+                        "secondary-fixed": "#e2dfff",
+                        "on-error-container": "#93000a",
+                        "on-primary": "#ffffff",
+                        "surface": "#faf9fe",
+                        "on-secondary": "#ffffff",
+                        "surface-variant": "#e3e2e7",
+                        "background": "#faf9fe",
+                        "on-secondary-container": "#fffbff",
+                        "tertiary-fixed-dim": "#ffb3b5",
+                        "primary-container": "#0070eb",
+                        "primary-fixed-dim": "#adc6ff",
+                        "on-background": "#1a1b1f",
+                        "tertiary-fixed": "#ffdada",
+                        "inverse-on-surface": "#f1f0f5",
+                        "tertiary-container": "#e51245",
+                        "on-tertiary-fixed-variant": "#920027",
+                        "surface-tint": "#005bc1",
+                        "secondary-fixed-dim": "#c2c1ff",
+                        "on-error": "#ffffff",
+                        "secondary": "#4c4aca",
+                        "outline-variant": "#c1c6d7",
+                        "on-secondary-fixed-variant": "#3631b4",
+                        "on-primary-fixed": "#001a41",
+                        "surface-container": "#eeedf3",
+                        "on-tertiary-container": "#fffbff",
+                        "tertiary": "#ba0034",
+                        "outline": "#717786",
+                        "error-container": "#ffdad6",
+                        "on-secondary-fixed": "#0c006a",
+                        "surface-dim": "#dad9df"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "margin-mobile": "20px",
+                        "unit": "8px",
+                        "container-max-width": "1200px",
+                        "section-gap": "80px",
+                        "margin-desktop": "64px",
+                        "gutter": "24px"
+                    },
+                    "fontFamily": {
+                        "headline-lg": ["Inter"],
+                        "label-md": ["Inter"],
+                        "body-md": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "display-lg-mobile": ["Inter"],
+                        "label-sm": ["Inter"]
+                    },
+                    "fontSize": {
+                        "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+                        "label-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+                        "body-md": ["15px", { "lineHeight": "21px", "letterSpacing": "-0.005em", "fontWeight": "400" }],
+                        "headline-md": ["24px", { "lineHeight": "30px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "body-lg": ["17px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "400" }],
+                        "display-lg": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.022em", "fontWeight": "700" }],
+                        "display-lg-mobile": ["34px", { "lineHeight": "41px", "letterSpacing": "-0.011em", "fontWeight": "700" }],
+                        "label-sm": ["11px", { "lineHeight": "13px", "letterSpacing": "0.03em", "fontWeight": "600" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #faf9fe; /* Using surface color */
+            background-image: radial-gradient(circle at top right, #d8e2ff 0%, transparent 40%),
+                              radial-gradient(circle at bottom left, #e3e2e7 0%, transparent 40%);
+            background-attachment: fixed;
+        }
+        
+        /* Subtle ambient shadow for the login card */
+        .ambient-shadow {
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.04), 0 1px 3px rgba(0,0,0,0.02);
+        }
+        
+        .input-ring:focus {
+            box-shadow: 0 0 0 2px #0058bc;
+            border-color: #0058bc;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+<!-- Login Container -->
+<main class="w-full max-w-[440px]">
+<!-- Glassmorphic Card -->
+<div class="bg-white/80 backdrop-blur-3xl rounded-[24px] p-8 md:p-12 ambient-shadow border border-white/50 relative overflow-hidden">
+<!-- Logo & Header Section -->
+<div class="flex flex-col items-center mb-10 text-center">
+<div class="w-20 h-20 bg-surface-container-low rounded-2xl flex items-center justify-center mb-6 shadow-sm border border-outline-variant/20">
+<img alt="SafeLab Sentinel Logo" class="w-12 h-12 object-contain" src="https://lh3.googleusercontent.com/aida-public/AB6AXuA8IQX-kzRfI8TcL-FrxE66fvCdU4xmNmyy_uziGC8g3QS19oh4TBs0wy5T4gkiivjfVyWhMLEBqxnCJgVWdWxBV5QWBfIL-sE0lka61VB2Q8TAwrlcu_mLhMKsZBmfJ8ou8AVbtownIxsMVrPo5J8BuvFFhed16RvfmZVpSTDcfiSZahqSQieLeqJM0YLnAvb65042Z0JRgY6E07GOHLfQPhblyl27_LWqNP_l0qUnHnZPxtkJWisYsw"/>
+</div>
+<h1 class="font-headline-lg text-headline-lg text-on-surface mb-2">Admin Portal</h1>
+<p class="font-body-md text-body-md text-on-surface-variant">Sign in to manage SafeLab operations</p>
+</div>
+<!-- Login Form -->
+<form action="#" class="space-y-6" method="POST">
+<!-- Email Input -->
+<div class="space-y-2">
+<label class="font-label-md text-label-md text-on-surface block ml-1" for="email">Email Address</label>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline text-[20px]">mail</span>
+<input class="w-full bg-[#F2F2F7] border border-transparent rounded-xl py-3.5 pl-11 pr-4 font-body-md text-body-md text-on-surface placeholder:text-outline/60 transition-all duration-200 input-ring focus:bg-white outline-none" id="email" name="email" placeholder="admin@safelab.com" required="" type="email"/>
+</div>
+</div>
+<!-- Password Input -->
+<div class="space-y-2">
+<label class="font-label-md text-label-md text-on-surface block ml-1" for="password">Password</label>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline text-[20px]">lock</span>
+<input class="w-full bg-[#F2F2F7] border border-transparent rounded-xl py-3.5 pl-11 pr-4 font-body-md text-body-md text-on-surface placeholder:text-outline/60 transition-all duration-200 input-ring focus:bg-white outline-none" id="password" name="password" placeholder="••••••••" required="" type="password"/>
+</div>
+<div class="flex justify-end mt-2">
+<a class="font-label-md text-label-md text-primary hover:text-on-primary-fixed-variant transition-colors" href="#">Forgot password?</a>
+</div>
+</div>
+<!-- Action Button -->
+<button class="w-full bg-primary text-on-primary font-label-md text-label-md py-4 rounded-xl shadow-[0_4px_14px_rgba(0,88,188,0.25)] hover:shadow-[0_6px_20px_rgba(0,88,188,0.35)] hover:-translate-y-[1px] active:translate-y-[1px] transition-all duration-200 flex items-center justify-center gap-2 mt-8" type="submit">
+                    Log In
+                    <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</button>
+</form>
+<!-- Subtle decorative elements inside card -->
+<div class="absolute -top-24 -right-24 w-48 h-48 bg-primary/5 rounded-full blur-3xl pointer-events-none"></div>
+<div class="absolute -bottom-24 -left-24 w-48 h-48 bg-secondary/5 rounded-full blur-3xl pointer-events-none"></div>
+</div>
+<!-- Footer Links -->
+<div class="mt-8 text-center flex items-center justify-center gap-6">
+<a class="font-label-sm text-label-sm text-outline hover:text-on-surface transition-colors" href="#">Privacy Policy</a>
+<span class="w-1 h-1 bg-outline-variant rounded-full"></span>
+<a class="font-label-sm text-label-sm text-outline hover:text-on-surface transition-colors" href="#">Terms of Service</a>
+</div>
+</main>
+</body></html>

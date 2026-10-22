@@ -13,31 +13,8 @@ class DemoSimulationService
     public function __construct(
         private readonly ActivityLogger $activityLogger,
         private readonly TelegramNotificationService $telegram,
-        private readonly HazardEvaluationService $hazards,
         private readonly SensorPolicyService $policy,
     ) {}
-
-    public function run(SensorNode $node, string $scenario, bool $sendTelegram): ?AlertEvent
-    {
-        $values = $this->valuesFor($node, $scenario, false);
-        $evaluation = $this->hazards->evaluate($node, $values);
-        $values = [...$values, ...$evaluation];
-        $alert = DB::transaction(function () use ($node, $values): ?AlertEvent {
-            $reading = $node->readings()->create([...collect($values)->only(['temperature', 'humidity', 'smoke_level', 'flame_detected'])->all(), 'recorded_at' => now(), 'received_at' => now(), 'source' => 'simulation']);
-            if (! $values['alert_type']) {
-                return null;
-            }
-            $alert = $this->createAlert($node, $reading->id, $values['alert_type'], $values['severity_level']);
-            $this->activityLogger->record('demo.alert_created', $alert, ['scenario' => $values['alert_type']]);
-
-            return $alert;
-        });
-        if ($alert && $sendTelegram) {
-            $this->telegram->send($alert);
-        }
-
-        return $alert;
-    }
 
     public function runDrillScenario(SafetyDrill $drill, SensorNode $node, bool $sendTelegram): AlertEvent
     {
@@ -50,7 +27,7 @@ class DemoSimulationService
                     SafetyDrill::SCENARIO_HIGH_SMOKE => 'smoke',
                     SafetyDrill::SCENARIO_FLAME_DETECTED => 'flame',
                 };
-                $values = $this->valuesFor($node, $scenario, true);
+                $values = $this->valuesFor($node, $scenario);
                 [$alertType, $severity] = match ($drill->scenario) {
                     SafetyDrill::SCENARIO_HIGH_TEMPERATURE => ['High Temperature', 'High'],
                     SafetyDrill::SCENARIO_HIGH_SMOKE => ['High Smoke Level', 'High'],
@@ -87,15 +64,10 @@ class DemoSimulationService
     }
 
     /** @return array{temperature: float|int, humidity: int, smoke_level: int, flame_detected: bool} */
-    private function valuesFor(SensorNode $node, string $scenario, bool $useEffectiveThresholds): array
+    private function valuesFor(SensorNode $node, string $scenario): array
     {
-        $thresholds = $useEffectiveThresholds
-            ? $this->policy->thresholds($node)
-            : [
-                'temperature_threshold' => $node->temperature_threshold,
-                'smoke_threshold' => (int) $node->smoke_threshold,
-                'flame_threshold' => (bool) $node->flame_threshold,
-            ];
+        // Use the same thresholds the hazard evaluation uses, so each scenario really trips its alert.
+        $thresholds = $this->policy->thresholds($node);
 
         return match ($scenario) {
             'normal' => ['temperature' => 27, 'humidity' => 55, 'smoke_level' => 120, 'flame_detected' => false],
@@ -112,11 +84,7 @@ class DemoSimulationService
         string $severity,
         ?SafetyDrill $drill = null,
     ): AlertEvent {
-        $thresholds = $drill ? $this->policy->thresholds($node) : [
-            'temperature_threshold' => $node->temperature_threshold,
-            'smoke_threshold' => (int) $node->smoke_threshold,
-            'flame_threshold' => (bool) $node->flame_threshold,
-        ];
+        $thresholds = $this->policy->thresholds($node);
         $alert = AlertEvent::query()->create([
             'node_id' => $node->id,
             'sensor_reading_id' => $readingId,

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Building extends Model
 {
@@ -17,5 +18,10 @@ class Building extends Model
     public function floorPlans(): HasMany
     {
         return $this->hasMany(FloorPlan::class);
+    }
+
+    public function musterPoint(): HasOne
+    {
+        return $this->hasOne(MusterPoint::class);
     }
 }

@@ -18,4 +18,9 @@ class AlertReceipt extends Model
     {
         return $this->belongsTo(AlertEvent::class, 'alert_id');
     }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
 }

@@ -13,7 +13,11 @@ class FloorPlanZone extends Model
 
     public const TYPE_EXIT = 'Exit';
 
-    protected $fillable = ['floor_plan_id', 'area_id', 'sensor_node_id', 'name', 'zone_type', 'baseline_risk_level', 'polygon'];
+    public const ROLE_ROOM_BOUNDARY = 'RoomBoundary';
+
+    public const ROLE_INTERNAL_ZONE = 'InternalZone';
+
+    protected $fillable = ['floor_plan_id', 'area_id', 'sensor_node_id', 'name', 'zone_type', 'geometry_role', 'baseline_risk_level', 'polygon'];
 
     protected function casts(): array
     {

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Services\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,12 +25,18 @@ class AdminLoginController extends Controller
         ]);
 
         if (! Auth::attempt($credentials)) {
+            // Wrong passwords on a real account are kept so its owner and the administrators can see someone guessing.
+            if ($account = User::query()->where('email', $credentials['email'])->first()) {
+                $activityLogger->record('auth.login_failed', $account, ['email' => $credentials['email']]);
+            }
+
             return back()->withErrors(['email' => 'Invalid email address or password.'])->onlyInput('email');
         }
 
         $user = $request->user()->load('role');
         if ($user->user_status !== 'Active' || ! $user->hasPermission('admin.access')) {
             Auth::logout();
+            $activityLogger->record('auth.login_denied', $user, ['email' => $credentials['email']], $user);
 
             return back()->withErrors(['email' => 'Administrator access is required.'])->onlyInput('email');
         }
@@ -38,7 +45,7 @@ class AdminLoginController extends Controller
         $user->update(['last_login_at' => now()]);
         $activityLogger->record('auth.admin_login', $user, [], $user);
 
-        return redirect()->intended(route('admin.dashboard'));
+        return redirect()->intended(route($user->adminHomeRoute()));
     }
 
     public function destroy(Request $request, ActivityLogger $activityLogger): RedirectResponse

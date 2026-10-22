@@ -26,13 +26,9 @@ class DutyRosterController extends Controller
 
     public function onDuty(): JsonResponse
     {
-        $now = now(config('app.operational_timezone'));
         $roster = DutyRoster::query()
             ->with(['user.role'])
-            ->whereDate('shift_date', $now->toDateString())
-            ->where('roster_status', 'Scheduled')
-            ->whereTime('start_time', '<=', $now->format('H:i:s'))
-            ->whereTime('end_time', '>=', $now->format('H:i:s'))
+            ->onDutyAt()
             ->orderBy('start_time')
             ->first();
 
@@ -44,6 +40,7 @@ class DutyRosterController extends Controller
     public function store(Request $request, ActivityLogger $activityLogger): JsonResponse
     {
         $data = $this->validatedData($request);
+        $this->ensureNotInPast($data);
         $this->ensureNoOverlap($data);
         $roster = DutyRoster::query()->create($data);
         $activityLogger->record('roster.created', $roster);
@@ -54,6 +51,9 @@ class DutyRosterController extends Controller
     public function update(Request $request, DutyRoster $dutyRoster, ActivityLogger $activityLogger): JsonResponse
     {
         $data = $this->validatedData($request);
+        if ($dutyRoster->shift_date->toDateString() !== $data['shift_date'] || DutyRoster::normalizeTime($dutyRoster->end_time) !== DutyRoster::normalizeTime($data['end_time'])) {
+            $this->ensureNotInPast($data);
+        }
         $this->ensureNoOverlap($data, $dutyRoster->id);
         $dutyRoster->update($data);
         $activityLogger->record('roster.updated', $dutyRoster);
@@ -61,10 +61,11 @@ class DutyRosterController extends Controller
         return response()->json((new DutyRosterResource($dutyRoster->load('user.role')))->resolve());
     }
 
+    // Cancels rather than deletes, matching the web roster, so attendance history is kept.
     public function destroy(DutyRoster $dutyRoster, ActivityLogger $activityLogger): JsonResponse
     {
-        $activityLogger->record('roster.deleted', $dutyRoster, ['shift_date' => $dutyRoster->shift_date?->toDateString()]);
-        $dutyRoster->delete();
+        $dutyRoster->update(['roster_status' => 'Inactive']);
+        $activityLogger->record('roster.cancelled', $dutyRoster);
 
         return response()->json(null, 204);
     }
@@ -102,7 +103,7 @@ class DutyRosterController extends Controller
 
         if ($data['end_time'] <= $data['start_time']) {
             throw ValidationException::withMessages([
-                'end_time' => 'End time must be later than start time.',
+                'end_time' => 'A shift must end on the same day. For overnight cover, add one shift until 23:59 and another from 00:00.',
             ]);
         }
         if (! $this->isActiveDutyPersonnel($data['user_id'])) {
@@ -114,11 +115,15 @@ class DutyRosterController extends Controller
 
     private function isActiveDutyPersonnel(int $userId): bool
     {
-        return User::query()
-            ->whereKey($userId)
-            ->where('user_status', 'Active')
-            ->whereHas('role', fn ($query) => $query->where('role_name', 'Duty Personnel'))
-            ->exists();
+        return User::query()->whereKey($userId)->dutyEligible()->exists();
+    }
+
+    /** @param array<string, mixed> $data */
+    private function ensureNotInPast(array $data): void
+    {
+        if ($data['roster_status'] === 'Scheduled' && DutyRoster::hasEnded($data['shift_date'], $data['end_time'])) {
+            throw ValidationException::withMessages(['shift_date' => 'This shift would already be over. Choose a date and end time in the future.']);
+        }
     }
 
     /** @param array<string, mixed> $data */
@@ -133,8 +138,7 @@ class DutyRosterController extends Controller
             ->whereDate('shift_date', $data['shift_date'])
             ->where('roster_status', 'Scheduled')
             ->when($ignoreRosterId, fn ($query) => $query->whereKeyNot($ignoreRosterId))
-            ->where('start_time', '<', $data['end_time'])
-            ->where('end_time', '>', $data['start_time'])
+            ->overlapping($data['start_time'], $data['end_time'])
             ->exists();
 
         if ($overlap) {

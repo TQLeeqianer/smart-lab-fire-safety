@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/ios_components.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../auth/models/app_user.dart';
 import '../services/profile_service.dart';
@@ -48,83 +50,140 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (_user == null) {
       return Scaffold(
         appBar: _appBar(),
-        body: _ProfileLoadFailure(onRetry: () {
-          setState(() => _isLoading = true);
-          _loadUser();
-        }),
+        body: _ProfileLoadFailure(
+          onRetry: () {
+            setState(() => _isLoading = true);
+            _loadUser();
+          },
+        ),
       );
     }
     final user = _user!;
     return Scaffold(
       appBar: _appBar(),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 28, 20, 104),
         children: [
-          Text('Profile', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 20),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  const CircleAvatar(
-                    radius: 34,
-                    backgroundColor: AppColors.secondarySoft,
-                    child: Icon(
-                      Icons.person,
-                      size: 38,
-                      color: AppColors.secondary,
-                    ),
+          CircleAvatar(
+            radius: 48,
+            backgroundColor: AppColors.secondarySoft,
+            child: Icon(
+              Icons.person_outline,
+              size: 52,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            user.fullName,
+            textAlign: TextAlign.center,
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            user.roleName,
+            textAlign: TextAlign.center,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyLarge?.copyWith(color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 10),
+          Center(
+            child: StatusBadge(
+              label: user.userStatus,
+              severity: StatusSeverity.success,
+            ),
+          ),
+          const SizedBox(height: 32),
+          _ProfileSection(
+            icon: Icons.contact_page_outlined,
+            title: 'Contact Information',
+            child: Column(
+              children: [
+                _DetailRow(
+                  icon: Icons.phone_outlined,
+                  label: 'Phone Number',
+                  value: user.phoneNumber,
+                ),
+                _DetailRow(
+                  icon: Icons.email_outlined,
+                  label: 'Email Address',
+                  value: user.email,
+                ),
+                _DetailRow(
+                  icon: Icons.badge_outlined,
+                  label: 'Staff ID',
+                  value: user.staffId,
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _editProfile,
+                    icon: const Icon(Icons.arrow_forward),
+                    label: const Text('Update Contact Info'),
                   ),
-                  const SizedBox(height: 14),
-                  Text(
-                    user.fullName,
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: 6),
-                  StatusBadge(
-                    label: user.roleName,
-                    severity: StatusSeverity.neutral,
-                  ),
-                  const SizedBox(height: 20),
-                  const Divider(),
-                  _DetailRow(
-                    icon: Icons.email_outlined,
-                    label: 'Email',
-                    value: user.email,
-                  ),
-                  _DetailRow(
-                    icon: Icons.phone_outlined,
-                    label: 'Phone',
-                    value: user.phoneNumber,
-                  ),
-                  _DetailRow(
-                    icon: Icons.verified_user_outlined,
-                    label: 'Account status',
-                    value: user.userStatus,
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 20),
-          Card(
+          _ProfileSection(
+            icon: Icons.work_outline,
+            title: 'Work Assignment',
+            child: Column(
+              children: [
+                _DetailRow(
+                  icon: Icons.apartment_outlined,
+                  label: 'Department',
+                  value: user.department,
+                ),
+                _DetailRow(
+                  icon: Icons.assignment_ind_outlined,
+                  label: 'Job Title',
+                  value: user.jobTitle,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          _ProfileSection(
+            icon: Icons.emergency_outlined,
+            title: 'Emergency Contact',
+            child: Column(
+              children: [
+                _DetailRow(
+                  icon: Icons.person_outline,
+                  label: 'Contact Name',
+                  value: user.emergencyContactName,
+                ),
+                _DetailRow(
+                  icon: Icons.phone_in_talk_outlined,
+                  label: 'Contact Number',
+                  value: user.emergencyContactPhone,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          _ProfileSection(
+            icon: Icons.shield_outlined,
+            title: 'Security',
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.admin_panel_settings_outlined),
-                  title: const Text('Access level'),
-                  subtitle: const Text(
-                    'Management actions are verified by the Laravel API.',
-                  ),
+                  leading: Icon(Icons.key_outlined),
+                  title: Text('Change Password'),
+                  trailing: Icon(Icons.chevron_right),
+                  onTap: _changePassword,
                 ),
-                const Divider(height: 1),
+                Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.info_outline),
-                  title: const Text('Authenticated session'),
-                  subtitle: const Text(
-                    'Profile data is loaded from the Laravel API when available.',
-                  ),
+                  leading: Icon(Icons.phonelink_lock_outlined),
+                  title: Text('Two-Factor Authentication'),
+                  subtitle: Text('PLANNED - Future phase'),
+                  trailing: Switch(value: false, onChanged: null),
                 ),
               ],
             ),
@@ -133,6 +192,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           SizedBox(
             height: 56,
             child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                backgroundColor: AppColors.dangerSoft,
+                foregroundColor: AppColors.danger,
+                side: BorderSide.none,
+              ),
               onPressed: _logout,
               icon: const Icon(Icons.logout),
               label: const Text('Log out'),
@@ -145,16 +209,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _logout() async {
     await _profileService.logout();
-    if (mounted) Navigator.of(context).pop();
+    if (mounted) context.go('/login');
+  }
+
+  Future<void> _changePassword() async {
+    final updated = await showDialog<bool>(
+      context: context,
+      builder: (_) => _ChangePasswordDialog(profileService: _profileService),
+    );
+    if (updated == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Password updated successfully.')),
+      );
+    }
   }
 
   Future<void> _editProfile() async {
     final updatedUser = await showDialog<AppUser>(
       context: context,
-      builder: (_) => _EditProfileDialog(
-        user: _user!,
-        profileService: _profileService,
-      ),
+      builder: (_) =>
+          _EditProfileDialog(user: _user!, profileService: _profileService),
     );
     if (updatedUser != null && mounted) setState(() => _user = updatedUser);
   }
@@ -169,6 +243,114 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     ],
   );
+}
+
+class _ChangePasswordDialog extends StatefulWidget {
+  const _ChangePasswordDialog({required this.profileService});
+
+  final ProfileService profileService;
+
+  @override
+  State<_ChangePasswordDialog> createState() => _ChangePasswordDialogState();
+}
+
+class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _currentPasswordController = TextEditingController();
+  final _newPasswordController = TextEditingController();
+  final _confirmationController = TextEditingController();
+  bool _isSaving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _currentPasswordController.dispose();
+    _newPasswordController.dispose();
+    _confirmationController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Change password'),
+    content: Form(
+      key: _formKey,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: _currentPasswordController,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'Current password'),
+              validator: _required,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _newPasswordController,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'New password'),
+              validator: (value) {
+                if (value == null || value.length < 8) {
+                  return 'Use at least 8 characters.';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _confirmationController,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'Confirm password'),
+              validator: (value) => value != _newPasswordController.text
+                  ? 'Passwords do not match.'
+                  : null,
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(_error!, style: TextStyle(color: AppColors.danger)),
+            ],
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: _isSaving ? null : () => Navigator.of(context).pop(false),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: _isSaving ? null : _save,
+        child: Text(_isSaving ? 'Updating...' : 'Update Password'),
+      ),
+    ],
+  );
+
+  String? _required(String? value) =>
+      value == null || value.isEmpty ? 'This field is required.' : null;
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _isSaving = true;
+      _error = null;
+    });
+    try {
+      await widget.profileService.changePassword(
+        currentPassword: _currentPasswordController.text,
+        newPassword: _newPasswordController.text,
+        passwordConfirmation: _confirmationController.text,
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+          _error = 'Unable to update password. Check your current password.';
+        });
+      }
+    }
+  }
 }
 
 class _ProfileLoadFailure extends StatelessWidget {
@@ -215,43 +397,97 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _fullNameController;
   late final TextEditingController _phoneController;
+  late final TextEditingController _staffIdController;
+  late final TextEditingController _departmentController;
+  late final TextEditingController _jobTitleController;
+  late final TextEditingController _emergencyNameController;
+  late final TextEditingController _emergencyPhoneController;
 
   @override
   void initState() {
     super.initState();
     _fullNameController = TextEditingController(text: widget.user.fullName);
     _phoneController = TextEditingController(text: widget.user.phoneNumber);
+    _staffIdController = TextEditingController(text: widget.user.staffId);
+    _departmentController = TextEditingController(text: widget.user.department);
+    _jobTitleController = TextEditingController(text: widget.user.jobTitle);
+    _emergencyNameController = TextEditingController(
+      text: widget.user.emergencyContactName,
+    );
+    _emergencyPhoneController = TextEditingController(
+      text: widget.user.emergencyContactPhone,
+    );
   }
 
   @override
   void dispose() {
     _fullNameController.dispose();
     _phoneController.dispose();
+    _staffIdController.dispose();
+    _departmentController.dispose();
+    _jobTitleController.dispose();
+    _emergencyNameController.dispose();
+    _emergencyPhoneController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: const Text('Edit profile'),
-    content: Form(
-      key: _formKey,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextFormField(
-            controller: _fullNameController,
-            decoration: const InputDecoration(labelText: 'Full name'),
-            validator: (value) => value == null || value.trim().isEmpty
-                ? 'Full name is required.'
-                : null,
+    content: SizedBox(
+      width: 420,
+      child: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: _fullNameController,
+                decoration: const InputDecoration(labelText: 'Full name'),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Full name is required.'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _phoneController,
+                decoration: const InputDecoration(labelText: 'Phone number'),
+                keyboardType: TextInputType.phone,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _staffIdController,
+                decoration: const InputDecoration(labelText: 'Staff ID'),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _departmentController,
+                decoration: const InputDecoration(labelText: 'Department'),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _jobTitleController,
+                decoration: const InputDecoration(labelText: 'Job title'),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _emergencyNameController,
+                decoration: const InputDecoration(
+                  labelText: 'Emergency contact name',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _emergencyPhoneController,
+                decoration: const InputDecoration(
+                  labelText: 'Emergency contact phone',
+                ),
+                keyboardType: TextInputType.phone,
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _phoneController,
-            decoration: const InputDecoration(labelText: 'Phone number'),
-            keyboardType: TextInputType.phone,
-          ),
-        ],
+        ),
       ),
     ),
     actions: [
@@ -259,10 +495,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
         onPressed: () => Navigator.of(context).pop(),
         child: const Text('Cancel'),
       ),
-      FilledButton(
-        onPressed: _save,
-        child: const Text('Save'),
-      ),
+      FilledButton(onPressed: _save, child: const Text('Save')),
     ],
   );
 
@@ -272,6 +505,11 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
       final user = await widget.profileService.updateProfile(
         fullName: _fullNameController.text.trim(),
         phoneNumber: _phoneController.text.trim(),
+        staffId: _staffIdController.text.trim(),
+        department: _departmentController.text.trim(),
+        jobTitle: _jobTitleController.text.trim(),
+        emergencyContactName: _emergencyNameController.text.trim(),
+        emergencyContactPhone: _emergencyPhoneController.text.trim(),
       );
       if (mounted) Navigator.of(context).pop(user);
     } catch (_) {
@@ -298,7 +536,7 @@ class _DetailRow extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 12),
     child: Row(
       children: [
-        Icon(icon, color: AppColors.secondary),
+        IosIconTile(icon: icon, color: AppColors.secondary, size: 30),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -306,11 +544,51 @@ class _DetailRow extends StatelessWidget {
             children: [
               Text(label, style: Theme.of(context).textTheme.labelMedium),
               const SizedBox(height: 2),
-              Text(value),
+              Text(value.isEmpty ? 'Not provided' : value),
             ],
           ),
         ),
       ],
+    ),
+  );
+}
+
+class _ProfileSection extends StatelessWidget {
+  const _ProfileSection({
+    required this.icon,
+    required this.title,
+    required this.child,
+  });
+
+  final IconData icon;
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              IosIconTile(icon: icon, color: AppColors.primary),
+              const SizedBox(width: 12),
+              Text(
+                title,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Divider(),
+          child,
+        ],
+      ),
     ),
   );
 }

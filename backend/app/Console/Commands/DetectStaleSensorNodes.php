@@ -7,6 +7,7 @@ use App\Models\SensorHealthEvent;
 use App\Models\SensorNode;
 use App\Services\ActivityLogger;
 use App\Services\MaintenanceTicketService;
+use App\Services\SensorPolicyService;
 use App\Services\TelegramNotificationService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -17,16 +18,17 @@ class DetectStaleSensorNodes extends Command
 
     protected $description = 'Create an alert for active sensor nodes that have missed heartbeat for sixty seconds.';
 
-    public function handle(TelegramNotificationService $telegram, ActivityLogger $activityLogger, MaintenanceTicketService $maintenanceTickets): int
+    public function handle(TelegramNotificationService $telegram, ActivityLogger $activityLogger, MaintenanceTicketService $maintenanceTickets, SensorPolicyService $policy): int
     {
+        $offlineAfter = $policy->cadence()['offline_after_seconds'];
         SensorNode::query()
             ->where('node_status', 'Active')
-            ->where(function ($query): void {
-                $query->where('last_heartbeat_at', '<', now()->subSeconds(60))
-                    ->orWhere(function ($legacy): void {
+            ->where(function ($query) use ($offlineAfter): void {
+                $query->where('last_heartbeat_at', '<', now()->subSeconds($offlineAfter))
+                    ->orWhere(function ($legacy) use ($offlineAfter): void {
                         $legacy->whereNull('last_heartbeat_at')
                             ->whereNotNull('last_seen_at')
-                            ->where('last_seen_at', '<', now()->subSeconds(60));
+                            ->where('last_seen_at', '<', now()->subSeconds($offlineAfter));
                     });
             })
             ->each(function (SensorNode $node) use ($telegram, $activityLogger, $maintenanceTickets): void {

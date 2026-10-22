@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -25,5 +26,10 @@ class SensorReading extends Model
     public function alerts(): HasMany
     {
         return $this->hasMany(AlertEvent::class, 'sensor_reading_id');
+    }
+
+    public function scopeFromDevices(Builder $query): Builder
+    {
+        return $query->where('source', '!=', 'simulation');
     }
 }

@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>SafeLab Sentinel - Duty Roster</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "surface-bright": "#f7f9fb",
+                        "on-primary-fixed": "#131b2e",
+                        "primary": "#000000",
+                        "text-main": "#1E293B",
+                        "primary-fixed": "#dae2fd",
+                        "surface-container": "#eceef0",
+                        "on-error-container": "#93000a",
+                        "error-container": "#ffdad6",
+                        "danger-critical": "#DC2626",
+                        "outline": "#76777d",
+                        "surface-tint": "#565e74",
+                        "primary-container": "#131b2e",
+                        "tertiary-fixed-dim": "#6bd8cb",
+                        "tertiary-fixed": "#89f5e7",
+                        "on-primary-fixed-variant": "#3f465c",
+                        "on-primary": "#ffffff",
+                        "error": "#ba1a1a",
+                        "warning-amber": "#D97706",
+                        "on-tertiary-fixed": "#00201d",
+                        "tertiary-container": "#00201d",
+                        "surface-container-low": "#f2f4f6",
+                        "surface-container-lowest": "#ffffff",
+                        "on-surface": "#191c1e",
+                        "secondary-fixed": "#dbe1ff",
+                        "on-tertiary": "#ffffff",
+                        "surface-container-highest": "#e0e3e5",
+                        "on-background": "#191c1e",
+                        "surface-dim": "#d8dadc",
+                        "tertiary": "#000000",
+                        "on-secondary-container": "#fefcff",
+                        "primary-fixed-dim": "#bec6e0",
+                        "on-tertiary-fixed-variant": "#005049",
+                        "inverse-on-surface": "#eff1f3",
+                        "on-surface-variant": "#45464d",
+                        "surface-border": "#E2E8F0",
+                        "background": "#f7f9fb",
+                        "on-tertiary-container": "#0c9488",
+                        "inverse-primary": "#bec6e0",
+                        "secondary-container": "#316bf3",
+                        "surface": "#f7f9fb",
+                        "success-emerald": "#059669",
+                        "outline-variant": "#c6c6cd",
+                        "surface-variant": "#e0e3e5",
+                        "on-secondary-fixed-variant": "#003ea8",
+                        "secondary": "#0051d5",
+                        "on-error": "#ffffff",
+                        "secondary-fixed-dim": "#b4c5ff",
+                        "inverse-surface": "#2d3133",
+                        "on-secondary-fixed": "#00174b",
+                        "surface-container-high": "#e6e8ea",
+                        "text-muted": "#64748B",
+                        "on-primary-container": "#7c839b",
+                        "on-secondary": "#ffffff"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "stack-lg": "24px",
+                        "sidebar-width": "260px",
+                        "stack-md": "16px",
+                        "stack-sm": "8px",
+                        "utility-bar-height": "64px",
+                        "container-padding": "32px",
+                        "gutter": "24px"
+                    },
+                    "fontFamily": {
+                        "label-caps": ["Inter"],
+                        "mono-data": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "title-md": ["Inter"],
+                        "body-sm": ["Inter"],
+                        "body-md": ["Inter"],
+                        "headline-sm": ["Inter"]
+                    },
+                    "fontSize": {
+                        "label-caps": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "700" }],
+                        "mono-data": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "500" }],
+                        "display-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "title-md": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+                        "body-sm": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+                        "headline-sm": ["24px", { "lineHeight": "32px", "fontWeight": "600" }]
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-background text-on-background font-body-md h-screen overflow-hidden flex">
+<!-- SideNavBar -->
+<nav class="w-[260px] h-screen fixed left-0 top-0 border-r border-surface-border bg-surface-container-lowest flex flex-col p-stack-md gap-stack-sm z-20">
+<div class="mb-stack-lg">
+<h1 class="font-headline-sm text-headline-sm font-bold text-primary">SafeLab Sentinel</h1>
+<p class="font-body-sm text-body-sm text-text-muted">Admin Console</p>
+</div>
+<div class="flex-1 flex flex-col gap-1 overflow-y-auto">
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span class="font-label-caps text-label-caps">Dashboard</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined" data-icon="warning">warning</span>
+<span class="font-label-caps text-label-caps">Alerts</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined" data-icon="sensors">sensors</span>
+<span class="font-label-caps text-label-caps">Sensor Nodes</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined" data-icon="inventory_2">inventory_2</span>
+<span class="font-label-caps text-label-caps">Assets</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 bg-secondary-container text-on-secondary-container rounded-lg font-semibold" href="#">
+<span class="material-symbols-outlined" data-icon="calendar_today">calendar_today</span>
+<span class="font-label-caps text-label-caps">Duty Roster</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined" data-icon="group">group</span>
+<span class="font-label-caps text-label-caps">Users &amp; Roles</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined" data-icon="history_edu">history_edu</span>
+<span class="font-label-caps text-label-caps">Notification Logs</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined" data-icon="assessment">assessment</span>
+<span class="font-label-caps text-label-caps">Reports</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+<span class="font-label-caps text-label-caps">System Settings</span>
+</a>
+</div>
+<div class="mt-auto pt-stack-md border-t border-surface-border flex flex-col gap-1">
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined" data-icon="account_circle">account_circle</span>
+<span class="font-label-caps text-label-caps">Admin Profile</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined" data-icon="logout">logout</span>
+<span class="font-label-caps text-label-caps">Logout</span>
+</a>
+</div>
+</nav>
+<!-- Main Content Area -->
+<div class="flex-1 ml-[260px] flex flex-col h-screen">
+<!-- TopNavBar -->
+<header class="h-[64px] fixed top-0 right-0 left-[260px] z-10 border-b border-surface-border bg-surface-bright flex justify-between items-center px-container-padding w-full">
+<div class="flex items-center gap-stack-md">
+<!-- Search could go here if on left per JSON, but leaving minimal for this view -->
+<div class="relative hidden md:block">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-sm">search</span>
+<input class="pl-10 pr-4 py-1.5 border border-surface-border rounded bg-surface-container-lowest text-body-sm focus:border-secondary focus:ring-1 focus:ring-secondary outline-none w-64" placeholder="Search duty roster..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-stack-lg">
+<span class="font-body-sm text-body-sm text-text-muted hidden md:inline-block">Last sync: 2 mins ago</span>
+<div class="flex items-center gap-3">
+<button class="text-on-surface-variant hover:text-primary transition-colors cursor-pointer active:opacity-70">
+<span class="material-symbols-outlined" data-icon="refresh">refresh</span>
+</button>
+<button class="text-on-surface-variant hover:text-primary transition-colors cursor-pointer active:opacity-70 relative">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+<span class="absolute top-0 right-0 w-2 h-2 bg-danger-critical rounded-full"></span>
+</button>
+<div class="w-8 h-8 rounded-full bg-surface-container-highest border border-surface-border overflow-hidden ml-2">
+<img class="w-full h-full object-cover" data-alt="A professional headshot of a security administrator in a high-tech control room environment, sharp focus, neutral lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuClgP-3mHBvymx3gCXqleVAMd9nywf6SBO1hIC3vJvG3VeStdMDl7beezie6EnfcUex48wq5RYuT2IoiWAkhPhTbP7zPmielitg8wXc6oXitawWtWwH0ifW54HhvM2zN_4Bt4BFIgnHm2ZS65OTaa1d5ad_ZtxOwX-CFJ7KIlpfkaJlAU32q4iodcI_cxI_2Ho8t4MDI__RLcijDZSesuXxcWfr6iE_EQS45qLvFi0KftJJcCBbJdStsg"/>
+</div>
+</div>
+</div>
+</header>
+<!-- Canvas -->
+<main class="flex-1 mt-[64px] p-container-padding overflow-y-auto bg-background">
+<div class="max-w-[1440px] mx-auto h-full flex flex-col gap-stack-lg">
+<!-- Page Header -->
+<div class="flex justify-between items-end">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-primary mb-1">Duty Roster</h2>
+<p class="font-body-sm text-body-sm text-text-muted">Week of Oct 23 - Oct 29, 2023</p>
+</div>
+<div class="flex items-center gap-stack-md">
+<div class="flex items-center gap-2 mr-4">
+<span class="w-2 h-2 rounded-full bg-success-emerald"></span>
+<span class="font-label-caps text-label-caps text-success-emerald">Roster Complete (100%)</span>
+</div>
+<button class="px-4 py-2 bg-surface-container-lowest border border-surface-border rounded text-text-main font-label-caps text-label-caps hover:bg-surface-container-low transition-colors flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px]">chevron_left</span>
+                            Prev Week
+                        </button>
+<button class="px-4 py-2 bg-surface-container-lowest border border-surface-border rounded text-text-main font-label-caps text-label-caps hover:bg-surface-container-low transition-colors flex items-center gap-2">
+                            Next Week
+                            <span class="material-symbols-outlined text-[18px]">chevron_right</span>
+</button>
+<button class="px-4 py-2 bg-primary text-on-primary rounded font-label-caps text-label-caps hover:bg-primary-container transition-colors flex items-center gap-2 ml-2 shadow-sm" id="btn-assign">
+<span class="material-symbols-outlined text-[18px]">person_add</span>
+                            Assign Personnel
+                        </button>
+</div>
+</div>
+<!-- Calendar Grid Container -->
+<div class="flex-1 bg-surface-container-lowest border border-surface-border rounded-xl flex flex-col overflow-hidden">
+<!-- Header Row -->
+<div class="grid grid-cols-8 border-b border-surface-border bg-surface-bright">
+<div class="p-4 border-r border-surface-border flex items-center justify-center">
+<span class="font-label-caps text-label-caps text-text-muted">Time</span>
+</div>
+<div class="p-4 border-r border-surface-border text-center">
+<div class="font-label-caps text-label-caps text-text-main">Mon</div>
+<div class="font-body-sm text-body-sm text-text-muted mt-1">23 Oct</div>
+</div>
+<div class="p-4 border-r border-surface-border text-center bg-surface-container-low">
+<div class="font-label-caps text-label-caps text-primary">Tue</div>
+<div class="font-body-sm text-body-sm text-primary font-medium mt-1">24 Oct</div>
+</div>
+<div class="p-4 border-r border-surface-border text-center">
+<div class="font-label-caps text-label-caps text-text-main">Wed</div>
+<div class="font-body-sm text-body-sm text-text-muted mt-1">25 Oct</div>
+</div>
+<div class="p-4 border-r border-surface-border text-center">
+<div class="font-label-caps text-label-caps text-text-main">Thu</div>
+<div class="font-body-sm text-body-sm text-text-muted mt-1">26 Oct</div>
+</div>
+<div class="p-4 border-r border-surface-border text-center">
+<div class="font-label-caps text-label-caps text-text-main">Fri</div>
+<div class="font-body-sm text-body-sm text-text-muted mt-1">27 Oct</div>
+</div>
+<div class="p-4 border-r border-surface-border text-center bg-surface-bright">
+<div class="font-label-caps text-label-caps text-text-main">Sat</div>
+<div class="font-body-sm text-body-sm text-text-muted mt-1">28 Oct</div>
+</div>
+<div class="p-4 text-center bg-surface-bright">
+<div class="font-label-caps text-label-caps text-text-main">Sun</div>
+<div class="font-body-sm text-body-sm text-text-muted mt-1">29 Oct</div>
+</div>
+</div>
+<!-- Shifts Content (Scrollable) -->
+<div class="flex-1 overflow-y-auto relative">
+<!-- Background Grid Lines -->
+<div class="absolute inset-0 grid grid-cols-8 pointer-events-none">
+<div class="border-r border-surface-border"></div>
+<div class="border-r border-surface-border"></div>
+<div class="border-r border-surface-border bg-surface-container-low bg-opacity-30"></div>
+<div class="border-r border-surface-border"></div>
+<div class="border-r border-surface-border"></div>
+<div class="border-r border-surface-border"></div>
+<div class="border-r border-surface-border"></div>
+<div></div>
+</div>
+<!-- Rows -->
+<!-- Shift 1: 00:00 - 08:00 -->
+<div class="grid grid-cols-8 border-b border-surface-border relative group">
+<div class="p-4 border-r border-surface-border flex flex-col justify-center items-center bg-surface-bright">
+<span class="font-mono-data text-mono-data text-text-main">00:00</span>
+<span class="text-[10px] text-text-muted">-</span>
+<span class="font-mono-data text-mono-data text-text-muted">08:00</span>
+</div>
+<!-- Mon -->
+<div class="p-2 border-r border-surface-border relative">
+<div class="bg-surface-container rounded border border-surface-border p-2 h-full min-h-[80px] hover:shadow-sm transition-shadow cursor-pointer">
+<div class="font-label-caps text-label-caps text-text-main mb-1 truncate">Alpha Team</div>
+<div class="font-body-sm text-body-sm text-text-muted truncate flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">person</span> J. Doe
+                                    </div>
+</div>
+</div>
+<!-- Tue -->
+<div class="p-2 border-r border-surface-border relative bg-surface-container-low bg-opacity-30">
+<div class="bg-primary-fixed rounded border border-primary-fixed-dim p-2 h-full min-h-[80px] hover:shadow-sm transition-shadow cursor-pointer">
+<div class="font-label-caps text-label-caps text-on-primary-fixed mb-1 truncate">Alpha Team</div>
+<div class="font-body-sm text-body-sm text-on-primary-fixed-variant truncate flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">person</span> J. Doe
+                                    </div>
+</div>
+</div>
+<!-- Wed -->
+<div class="p-2 border-r border-surface-border relative">
+<div class="bg-surface-container rounded border border-surface-border p-2 h-full min-h-[80px] hover:shadow-sm transition-shadow cursor-pointer">
+<div class="font-label-caps text-label-caps text-text-main mb-1 truncate">Bravo Team</div>
+<div class="font-body-sm text-body-sm text-text-muted truncate flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">person</span> M. Smith
+                                    </div>
+</div>
+</div>
+<!-- Thu -->
+<div class="p-2 border-r border-surface-border relative">
+<div class="bg-surface-container rounded border border-surface-border p-2 h-full min-h-[80px] hover:shadow-sm transition-shadow cursor-pointer">
+<div class="font-label-caps text-label-caps text-text-main mb-1 truncate">Bravo Team</div>
+<div class="font-body-sm text-body-sm text-text-muted truncate flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">person</span> M. Smith
+                                    </div>
+</div>
+</div>
+<!-- Fri -->
+<div class="p-2 border-r border-surface-border relative">
+<div class="border-2 border-dashed border-warning-amber border-opacity-50 rounded p-2 h-full min-h-[80px] flex items-center justify-center bg-surface-bright cursor-pointer hover:bg-surface-container-low transition-colors">
+<span class="font-label-caps text-label-caps text-warning-amber flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">add</span> Unassigned
+                                    </span>
+</div>
+</div>
+<!-- Sat -->
+<div class="p-2 border-r border-surface-border relative">
+<div class="bg-surface-container rounded border border-surface-border p-2 h-full min-h-[80px] hover:shadow-sm transition-shadow cursor-pointer">
+<div class="font-label-caps text-label-caps text-text-main mb-1 truncate">Charlie T.</div>
+<div class="font-body-sm text-body-sm text-text-muted truncate flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">person</span> R. Roe
+                                    </div>
+</div>
+</div>
+<!-- Sun -->
+<div class="p-2 relative">
+<div class="bg-surface-container rounded border border-surface-border p-2 h-full min-h-[80px] hover:shadow-sm transition-shadow cursor-pointer">
+<div class="font-label-caps text-label-caps text-text-main mb-1 truncate">Charlie T.</div>
+<div class="font-body-sm text-body-sm text-text-muted truncate flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">person</span> R. Roe
+                                    </div>
+</div>
+</div>
+</div>
+<!-- Shift 2: 08:00 - 16:00 -->
+<div class="grid grid-cols-8 border-b border-surface-border relative group">
+<div class="p-4 border-r border-surface-border flex flex-col justify-center items-center bg-surface-bright">
+<span class="font-mono-data text-mono-data text-text-main">08:00</span>
+<span class="text-[10px] text-text-muted">-</span>
+<span class="font-mono-data text-mono-data text-text-muted">16:00</span>
+</div>
+<!-- Mon -->
+<div class="p-2 border-r border-surface-border relative">
+<div class="bg-secondary-fixed rounded border border-secondary-fixed-dim p-2 h-full min-h-[80px] hover:shadow-sm transition-shadow cursor-pointer">
+<div class="font-label-caps text-label-caps text-on-secondary-fixed mb-1 truncate">Delta Team</div>
+<div class="font-body-sm text-body-sm text-on-secondary-fixed-variant truncate flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">person</span> A. Lin
+                                    </div>
+</div>
+</div>
+<!-- Tue -->
+<div class="p-2 border-r border-surface-border relative bg-surface-container-low bg-opacity-30">
+<div class="bg-secondary-fixed rounded border border-secondary-fixed-dim p-2 h-full min-h-[80px] hover:shadow-sm transition-shadow cursor-pointer relative overflow-hidden">
+<div class="absolute top-0 right-0 w-2 h-2 bg-success-emerald rounded-bl-sm"></div>
+<div class="font-label-caps text-label-caps text-on-secondary-fixed mb-1 truncate">Delta Team</div>
+<div class="font-body-sm text-body-sm text-on-secondary-fixed-variant truncate flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">person</span> A. Lin
+                                    </div>
+</div>
+</div>
+<!-- Wed -->
+<div class="p-2 border-r border-surface-border relative">
+<div class="bg-surface-container rounded border border-surface-border p-2 h-full min-h-[80px] hover:shadow-sm transition-shadow cursor-pointer">
+<div class="font-label-caps text-label-caps text-text-main mb-1 truncate">Echo Team</div>
+<div class="font-body-sm text-body-sm text-text-muted truncate flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">person</span> S. Khan
+                                    </div>
+</div>
+</div>
+<!-- Thu -->
+<div class="p-2 border-r border-surface-border relative">
+<div class="bg-error-container rounded border border-error p-2 h-full min-h-[80px] hover:shadow-sm transition-shadow cursor-pointer">
+<div class="font-label-caps text-label-caps text-on-error-container mb-1 truncate flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">warning</span> Conflict
+                                    </div>
+<div class="font-body-sm text-body-sm text-on-error-container opacity-80 truncate">
+                                        S. Khan (OT limit)
+                                    </div>
+</div>
+</div>
+<!-- Fri - Sun omitted for brevity, adding blanks -->
+<div class="p-2 border-r border-surface-border relative"></div>
+<div class="p-2 border-r border-surface-border relative"></div>
+<div class="p-2 relative"></div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+<!-- Assignment Modal (Hidden by default, shown for demo structure) -->
+<div class="fixed inset-0 bg-primary bg-opacity-40 z-50 hidden items-center justify-center backdrop-blur-sm" id="modal-overlay">
+<div class="bg-surface-container-lowest w-[500px] rounded-xl shadow-lg border border-surface-border flex flex-col overflow-hidden">
+<div class="px-6 py-4 border-b border-surface-border flex justify-between items-center bg-surface-bright">
+<h3 class="font-title-md text-title-md text-primary">Assign Personnel</h3>
+<button class="text-text-muted hover:text-primary transition-colors cursor-pointer" id="btn-close-modal">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+<div class="p-6 flex flex-col gap-stack-md">
+<div class="flex flex-col gap-1">
+<label class="font-label-caps text-label-caps text-text-main">Shift Selection</label>
+<select class="w-full border border-surface-border rounded p-2 text-body-sm focus:border-secondary focus:ring-1 focus:ring-secondary outline-none bg-surface-container-lowest">
+<option>Friday, Oct 27 - 00:00 to 08:00 (Alpha)</option>
+<option>Thursday, Oct 26 - 08:00 to 16:00 (Echo)</option>
+</select>
+</div>
+<div class="flex flex-col gap-1">
+<label class="font-label-caps text-label-caps text-text-main">Personnel</label>
+<input class="w-full border border-surface-border rounded p-2 text-body-sm focus:border-secondary focus:ring-1 focus:ring-secondary outline-none" placeholder="Search by name or ID..." type="text"/>
+</div>
+<!-- Validation Status Area -->
+<div class="bg-surface-container-low rounded p-4 border border-surface-border mt-2">
+<div class="flex items-start gap-3">
+<span class="material-symbols-outlined text-warning-amber">info</span>
+<div>
+<h4 class="font-label-caps text-label-caps text-text-main">Validation Notice</h4>
+<p class="font-body-sm text-body-sm text-text-muted mt-1">Assigning <span class="font-medium text-text-main">S. Khan</span> to Thu 08:00 shift will exceed weekly overtime limits by 2 hours. Requires supervisor override.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="px-6 py-4 border-t border-surface-border bg-surface-bright flex justify-end gap-3">
+<button class="px-4 py-2 border border-surface-border rounded text-text-main font-label-caps text-label-caps hover:bg-surface-container-low transition-colors">
+                    Cancel
+                </button>
+<button class="px-4 py-2 bg-primary text-on-primary rounded font-label-caps text-label-caps hover:bg-primary-container transition-colors">
+                    Confirm Assignment
+                </button>
+</div>
+</div>
+</div>
+<script>
+        // Simple modal toggle for demonstration
+        document.getElementById('btn-assign').addEventListener('click', function() {
+            document.getElementById('modal-overlay').classList.remove('hidden');
+            document.getElementById('modal-overlay').classList.add('flex');
+        });
+
+        document.getElementById('btn-close-modal').addEventListener('click', function() {
+            document.getElementById('modal-overlay').classList.add('hidden');
+            document.getElementById('modal-overlay').classList.remove('flex');
+        });
+    </script>
+</body></html>

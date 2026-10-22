@@ -1,5 +1,11 @@
 <div class="apple-roster-page" wire:poll.60s>
-    <header class="apple-page-header"><div><h1>Duty Roster</h1><p>{{ $weekStart->format('F j') }} - {{ $weekStart->copy()->addDays(6)->format('j, Y') }} <span class="apple-roster-today">Today: {{ $today->format('D, j M Y') }}</span></p></div><div class="apple-header-actions"><button class="apple-filter-button" wire:click="previousWeek" type="button"><i data-lucide="chevron-left"></i>Previous</button><button class="apple-filter-button" wire:click="goToCurrentWeek" type="button">Today</button><button class="apple-filter-button" wire:click="nextWeek" type="button">Next<i data-lucide="chevron-right"></i></button><button class="apple-primary-button" wire:click="openForm" type="button"><i data-lucide="plus"></i>Assign Personnel</button></div></header>
+    <header class="apple-page-header"><div><h1>Duty roster</h1><p>{{ $viewMode === 'week' ? $weekStart->format('F j').' - '.$weekStart->copy()->addDays(6)->format('j, Y') : $month->format('F Y') }} <span class="apple-roster-today">Today: {{ $today->format('D, j M Y') }}</span></p></div><div class="apple-header-actions"><button class="apple-filter-button" wire:click="previousPeriod" type="button"><i data-lucide="chevron-left"></i>Previous</button><button class="apple-filter-button" wire:click="goToCurrentPeriod" type="button">Today</button><button class="apple-filter-button" wire:click="nextPeriod" type="button">Next<i data-lucide="chevron-right"></i></button><button class="apple-primary-button" wire:click="openForm" type="button" data-help="assign-personnel"><i data-lucide="plus"></i>Assign Personnel</button></div></header>
+    <x-admin.section-tabs label="Response sections" :tabs="\App\Support\AdminNavigation::tabs('Response', auth()->user(), request())" />
+    <div class="roster-view-toolbar admin-toolbar">
+        <div class="asset-view-switcher" role="group" aria-label="Roster view" data-help="roster-views"><button type="button" wire:click="$set('viewMode', 'week')" class="{{ $viewMode === 'week' ? 'is-active' : '' }}"><i data-lucide="calendar-days"></i>Week</button><button type="button" wire:click="$set('viewMode', 'month')" class="{{ $viewMode === 'month' ? 'is-active' : '' }}"><i data-lucide="calendar-range"></i>Month</button><button type="button" wire:click="$set('viewMode', 'list')" class="{{ $viewMode === 'list' ? 'is-active' : '' }}"><i data-lucide="list"></i>List</button></div>
+        @if($viewMode === 'list')<label><i data-lucide="search"></i><input wire:model.live.debounce.250ms="search" type="search" placeholder="Search personnel..."></label><select class="apple-filter-select" wire:model.live="status" aria-label="Roster status"><option value="All">All statuses</option><option>Scheduled</option><option>Inactive</option></select>@endif
+    </div>
+    @if($viewMode === 'week')
     <section id="roster" class="apple-roster-board">
         <div class="apple-roster-times"><span></span><span>08:00</span><span>12:00</span><span>16:00</span><span>20:00</span><span>00:00</span></div>
         <div class="apple-roster-days">
@@ -30,6 +36,34 @@
             @endfor
         </div>
     </section>
+    @elseif($viewMode === 'month')
+        @php($gridStart = $month->copy()->startOfMonth()->startOfWeek())
+        <section class="apple-roster-month">
+            @foreach(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $weekday)<strong>{{ $weekday }}</strong>@endforeach
+            @for($offset = 0; $offset < 42; $offset++)
+                @php($day = $gridStart->copy()->addDays($offset))
+                <article class="{{ $day->month !== $month->month ? 'is-outside' : '' }} {{ $day->isToday() ? 'is-today' : '' }}">
+                    <header>{{ $day->day }}</header>
+                    @foreach($rosters->filter(fn ($roster) => $roster->shift_date->isSameDay($day)) as $roster)
+                        @php($personnelName = $roster->user?->full_name ?? 'Unknown personnel')
+                        <button type="button" wire:click="edit({{ $roster->id }})" title="Edit shift"><b>{{ $personnelName }}</b><small>{{ \Carbon\Carbon::parse($roster->start_time)->format('H:i') }}</small></button>
+                    @endforeach
+                </article>
+            @endfor
+        </section>
+    @else
+        <section class="apple-data-card apple-roster-list">
+            <div class="apple-table-scroll"><table class="apple-data-table"><thead><tr><th>Date</th><th>Personnel</th><th>Shift</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+                @forelse($rosters as $roster)
+                    @php($personnelName = $roster->user?->full_name ?? 'Unknown personnel')
+                    <tr><td data-label="Date">{{ $roster->shift_date->format('d M Y') }}</td><td data-label="Personnel"><b>{{ $personnelName }}</b></td><td data-label="Shift">{{ \Carbon\Carbon::parse($roster->start_time)->format('H:i') }} - {{ \Carbon\Carbon::parse($roster->end_time)->format('H:i') }}</td><td data-label="Status"><span class="apple-table-status {{ $roster->roster_status === 'Scheduled' ? 'is-ok' : 'is-risk' }}">{{ $roster->display_status }}</span></td><td data-label="Actions"><div class="admin-actions"><button class="admin-icon-button" wire:click="edit({{ $roster->id }})" type="button" aria-label="Edit shift for {{ $personnelName }}" title="Edit shift"><i data-lucide="pencil"></i></button>@if($roster->roster_status !== 'Inactive')<button class="admin-icon-button is-danger" wire:click="cancel({{ $roster->id }})" wire:confirm="Cancel this shift?" type="button" aria-label="Cancel shift for {{ $personnelName }}" title="Cancel shift"><i data-lucide="calendar-x"></i></button>@endif</div></td></tr>
+                @empty
+                    <tr><td colspan="5" class="apple-empty-state">No shifts match this period and filter.</td></tr>
+                @endforelse
+            </tbody></table></div>
+            <footer>{{ $rosters->links() }}</footer>
+        </section>
+    @endif
     @if($successMessage)<div class="apple-action-success"><i data-lucide="circle-check"></i>{{ $successMessage }}</div>@endif
     @if($showForm)
         <div class="stitch-drawer-backdrop"><aside class="stitch-node-drawer apple-action-drawer"><header><div><h2>{{ $editingRosterId ? 'Edit Shift' : 'Assign Personnel' }}</h2><p>Choose an active duty officer and define the shift coverage.</p></div><button type="button" wire:click="$set('showForm', false)" aria-label="Close assignment form"><i data-lucide="x"></i></button></header>

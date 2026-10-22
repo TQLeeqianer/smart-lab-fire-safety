@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Jobs\DeliverTelegramNotification;
 use App\Models\AlertEvent;
+use App\Models\DutyRoster;
 use App\Models\NotificationLog;
 use App\Models\NotificationRecipient;
 use App\Models\TelegramBotSetting;
@@ -14,11 +15,14 @@ class TelegramNotificationService
 {
     public function send(AlertEvent $alert, bool $escalation = false): NotificationLog
     {
+        $onDutyUserIds = $this->onDutyUserIds();
         $recipients = NotificationRecipient::query()
             ->where('is_active', true)
-            ->when($escalation, fn ($query) => $query->where('receive_escalations_only', true))
             ->get()
-            ->filter(fn (NotificationRecipient $recipient): bool => $this->meetsSeverity($alert->severity_level, $recipient->minimum_severity));
+            ->filter(fn (NotificationRecipient $recipient): bool => $this->receives($recipient, $escalation, $onDutyUserIds))
+            ->filter(fn (NotificationRecipient $recipient): bool => $this->meetsSeverity($alert->severity_level, $recipient->minimum_severity))
+            ->unique('telegram_chat_id')
+            ->values();
         if ($recipients->isEmpty() && $this->defaultChatId()) {
             $recipients->push(new NotificationRecipient(['display_name' => 'Default Telegram group', 'telegram_chat_id' => $this->defaultChatId()]));
         }
@@ -124,7 +128,7 @@ class TelegramNotificationService
         $temperature = $reading ? "{$reading->temperature} C" : 'Not available';
         $smokeLevel = $reading ? (string) $reading->smoke_level : 'Not available';
         $flameDetected = $reading ? ($reading->flame_detected ? 'Yes' : 'No') : 'Not available';
-        $triggeredAt = $alert->triggered_at?->format('d M Y, H:i') ?? 'Not available';
+        $triggeredAt = $alert->triggered_at?->local()->format('d M Y, H:i') ?? 'Not available';
 
         return implode("\n", [
             "{$this->severityMarker($alert->severity_level)} FIRE SAFETY ALERT - {$alert->severity_level}",
@@ -134,6 +138,8 @@ class TelegramNotificationService
             'Location: '.($node?->location ?? 'Unknown location'),
             'Sensor Node: '.($node?->node_code ?? 'Unknown node'),
             "Triggered At: {$triggeredAt}",
+            $this->peopleLine($alert),
+            ...array_filter([app(AlertConfidence::class)->line($alert)]),
             '',
             'Trigger Reading',
             "Temperature: {$temperature}",
@@ -145,6 +151,17 @@ class TelegramNotificationService
             '2. Review the incident in SafeLab Monitor.',
             '3. Acknowledge after inspection.',
         ]);
+    }
+
+    /** Who signed in at the lab door and has not signed out, so whoever answers knows if someone may be inside. */
+    private function peopleLine(AlertEvent $alert): string
+    {
+        $inside = app(RoomSignInService::class)->atAlert($alert)->whereNull('left');
+        if ($inside->isEmpty()) {
+            return 'Signed In To The Room: nobody (check anyway: not everyone signs in)';
+        }
+
+        return 'Signed In To The Room: '.$inside->count().' ('.$inside->pluck('name')->join(', ').')';
     }
 
     private function severityMarker(string $severity): string
@@ -172,6 +189,33 @@ class TelegramNotificationService
     {
         return TelegramBotSetting::query()->active()->latest('id')->first()?->default_chat_id
             ?: config('services.telegram.chat_id');
+    }
+
+    /**
+     * Fixed recipients (no linked staff member) always get alerts; a recipient linked to a
+     * staff member gets them only while that person is on duty. Escalation-only recipients
+     * get escalations and nothing else.
+     *
+     * @param  list<int>  $onDutyUserIds
+     */
+    private function receives(NotificationRecipient $recipient, bool $escalation, array $onDutyUserIds): bool
+    {
+        $onDuty = $recipient->user_id !== null && in_array((int) $recipient->user_id, $onDutyUserIds, true);
+        if ($escalation) {
+            return $recipient->receive_escalations_only || $onDuty;
+        }
+
+        return ! $recipient->receive_escalations_only && ($recipient->user_id === null || $onDuty);
+    }
+
+    /** @return list<int> */
+    private function onDutyUserIds(): array
+    {
+        return DutyRoster::query()->onDutyAt()->get(['user_id', 'substitute_user_id'])
+            ->map(fn (DutyRoster $roster): int => (int) ($roster->substitute_user_id ?? $roster->user_id))
+            ->unique()
+            ->values()
+            ->all();
     }
 
     private function meetsSeverity(string $actual, string $minimum): bool

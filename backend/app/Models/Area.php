@@ -8,11 +8,22 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Area extends Model
 {
-    protected $fillable = ['building_id', 'code', 'name', 'area_type', 'building', 'floor', 'room_code', 'person_in_charge_id', 'status'];
+    protected $fillable = ['building_id', 'code', 'name', 'area_type', 'building', 'floor', 'ceiling_height_m', 'room_code', 'person_in_charge_id', 'status'];
+
+    protected function casts(): array
+    {
+        return ['ceiling_height_m' => 'float'];
+    }
 
     public function building(): BelongsTo
     {
         return $this->belongsTo(Building::class);
+    }
+
+    /** The building's current name; the old free-text `building` column is only a fallback for rooms not linked yet. */
+    public function buildingName(): ?string
+    {
+        return $this->building()->value('name') ?? ($this->attributes['building'] ?? null);
     }
 
     public function personInCharge(): BelongsTo
@@ -38,5 +49,10 @@ class Area extends Model
     public function safetyDrills(): HasMany
     {
         return $this->hasMany(SafetyDrill::class);
+    }
+
+    public function floorPlanFeatures(): HasMany
+    {
+        return $this->hasMany(FloorPlanFeature::class);
     }
 }

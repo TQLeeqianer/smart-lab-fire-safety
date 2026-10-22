@@ -26,7 +26,7 @@ php artisan migrate:fresh --seed
 php artisan serve --host=0.0.0.0 --port=8000
 ```
 
-Set `DEVICE_API_KEY` in `backend/.env` before connecting a real ESP32. Telegram delivery is optional; configure `TELEGRAM_BOT_TOKEN` and `TELEGRAM_DEFAULT_CHAT_ID` only when a bot is available.
+Each sensor node receives a unique device key when it is created or rotated in Admin Portal. Copy that key to the matching ESP32; there is no shared `DEVICE_API_KEY`. Telegram delivery is optional; configure `TELEGRAM_BOT_TOKEN` and `TELEGRAM_DEFAULT_CHAT_ID` only when a bot is available.
 
 The seeded demonstration accounts are:
 
@@ -54,9 +54,55 @@ The Android package ID is `com.smartlab.firesafety`. Debug APKs are suitable for
 
 ### 3. Configure the ESP32
 
-Install the Arduino `DHT sensor library` and `Adafruit Unified Sensor` libraries. In `firmware/esp32_sensor_node/esp32_sensor_node.ino`, set the Wi-Fi credentials, API URL, device key, and node code before uploading. The `node_code` must match a sensor node stored in the Laravel database.
+Install the Arduino `DHT sensor library` and `Adafruit Unified Sensor` libraries. In `firmware/esp32_sensor_node/esp32_sensor_node.ino`, set the Wi-Fi credentials, API URL, the unique key shown once in Admin Portal, and node code before uploading. The `node_code` must match that sensor node.
 
 The firmware triggers its local buzzer and LED even without Wi-Fi, then sends readings to `POST /api/device/readings` when the network is available.
+
+### 4. Run background safety checks
+
+Keep these two processes running while testing with real hardware:
+
+```powershell
+php artisan queue:work
+php artisan schedule:work
+```
+
+The queue sends Telegram notifications outside the ESP32 request. The scheduler checks every minute for an active node that has not reported for five minutes and creates a `Sensor Offline` alert. It also removes raw sensor readings older than 90 days at 02:00; alert records remain available.
+
+For a release build, the Flutter app requires an HTTPS endpoint:
+
+```powershell
+flutter build apk --dart-define=API_BASE_URL=https://your-domain.example/api
+```
+
+### 5. Run the floor-plan to 3D room demo
+
+The 3D builder is part of the Web Admin Portal. Three.js `0.180.0` is installed
+locally through npm, so the room renderer does not load Three.js from a CDN.
+
+```powershell
+cd backend
+npm install
+npm run build
+php artisan migrate --force
+php artisan db:seed --class=SmartFloorPlanThreeDDemoSeeder
+php artisan serve
+```
+
+Sign in as the seeded administrator, open the Science Block building twin, and
+use `Import Floor Plan` or `Enter 3D Room`. The competition data includes R01
+Chemical Preparation Room and R02 Instrument Room and can be seeded repeatedly
+without creating duplicate rooms, boundaries, assets, sensors, or alerts.
+
+The interactive renderer requires a browser with WebGL. If WebGL is unavailable
+or renderer startup fails, the page shows `3D unavailable` and keeps the
+`Open 2D Twin` action. Flutter remains a read-only monitoring client and does
+not include the 3D builder.
+
+Demo evidence:
+
+- Design simulation: `artifacts/smart-floor-plan-3d-room/video/SafeLab_Diorama_3D_Twin_Design_Simulation.mp4`
+- Real system: `artifacts/smart-floor-plan-3d-room/video/real-system-demonstration.mp4`
 
 ## Verification
 
@@ -70,4 +116,4 @@ flutter test
 flutter analyze
 ```
 
-Current test evidence is recorded in [docs/testing/verification-log.md](docs/testing/verification-log.md). Hardware wiring, sensor calibration, physical alarm, and real Telegram delivery still require the actual equipment and deployment credentials.
+Current test evidence is recorded in [docs/testing/verification-log.md](docs/testing/verification-log.md). Telegram delivery has been configured and verified. Hardware wiring, sensor calibration, and the physical local alarm still require the actual equipment.

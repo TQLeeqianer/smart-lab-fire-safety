@@ -30,7 +30,8 @@ class AdminPagesTest extends TestCase
         $this->get('/admin/assets')->assertOk()->assertSee('apple-collection-page', false);
         $this->get('/admin/duty-roster')->assertOk()->assertSee('apple-roster-page', false);
         $this->get('/admin/users')->assertOk()->assertSee('apple-directory-page', false);
-        $this->get('/admin/notification-logs')->assertOk()->assertSee('apple-directory-page', false);
+        $this->get('/admin/notification-logs')->assertRedirect(route('admin.notifications.sent'));
+        $this->get('/admin/notifications/sent')->assertOk()->assertSee('apple-directory-page', false);
         $this->get('/admin/reports')->assertOk()->assertSee('apple-reports-page', false);
         $this->get('/admin/settings')->assertOk()->assertSee('apple-settings-page', false);
         $this->get('/admin/dashboard')->assertSee('wire:navigate', false);
@@ -72,5 +73,23 @@ class AdminPagesTest extends TestCase
             ->assertSee('out-of-app backup channel')
             ->assertSee('delivery history')
             ->assertSee('Device Ingestion');
+    }
+
+    public function test_filterable_management_pages_render_the_shared_toolbar_contract(): void
+    {
+        $role = Role::query()->create([
+            'role_name' => 'System Administrator',
+            'description' => 'System Administrator',
+        ]);
+        $administrator = User::factory()->create([
+            'role_id' => $role->id,
+            'user_status' => 'Active',
+        ]);
+
+        $this->actingAs($administrator);
+
+        foreach (['/admin/assets', '/admin/sensor-nodes', '/admin/users', '/admin/notifications/sent', '/admin/reports'] as $url) {
+            $this->get($url)->assertOk()->assertSee('admin-toolbar', false);
+        }
     }
 }

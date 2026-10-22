@@ -34,7 +34,7 @@ class AssetItem {
       assetName: json['asset_name'] as String,
       assetType: json['asset_type'] as String,
       location: json['location'] as String,
-      estimatedValue: (json['estimated_value'] as num).toDouble(),
+      estimatedValue: _asDouble(json['estimated_value']),
       assetStatus: json['asset_status'] as String,
       building: buildingJson == null
           ? null
@@ -60,6 +60,12 @@ class AssetItem {
       'asset_status': assetStatus,
     };
   }
+
+  static double _asDouble(Object? value) => switch (value) {
+    num() => value.toDouble(),
+    String() => double.parse(value),
+    _ => throw FormatException('Invalid numeric value: $value'),
+  };
 
   static Map<String, dynamic>? _asMap(Object? value) => switch (value) {
     Map<String, dynamic>() => value,

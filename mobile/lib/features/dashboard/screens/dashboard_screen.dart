@@ -1,11 +1,12 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/widgets/metric_card.dart';
+import '../../../core/widgets/ios_components.dart';
 import '../../../core/widgets/status_badge.dart';
-import '../../../mock/mock_data.dart';
 import '../models/sensor_reading.dart';
 import '../services/monitoring_service.dart';
 
@@ -17,103 +18,126 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  late SensorReading _latestReading;
-  late bool _hasWarning;
-  late List _nodes;
+  SensorReading? _latestReading;
+  bool _hasWarning = false;
+  int _openAlerts = 0;
+  List _nodes = const [];
+  bool _isLoading = true;
+  String? _loadError;
   late final MonitoringService _monitoringService;
+  Timer? _refreshTimer;
+  bool _isRefreshing = false;
 
   @override
   void initState() {
     super.initState();
-    _latestReading = mockSensorReadings.last;
-    _hasWarning = mockAlerts.any((alert) => alert.isOpen);
-    _nodes = mockSensorNodes;
     _monitoringService = widget.monitoringService ?? LaravelMonitoringService();
     _loadDashboard();
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => _loadDashboard(showLoading: false),
+    );
   }
 
-  Future<void> _loadDashboard() async {
+  Future<void> _loadDashboard({bool showLoading = true}) async {
+    if (_isRefreshing) return;
+    _isRefreshing = true;
     try {
       final dashboard = await _monitoringService.fetchDashboard();
-      if (!mounted || dashboard.latestReadings.isEmpty) return;
+      if (!mounted) return;
       setState(() {
-        _latestReading = dashboard.latestReadings.first;
+        final readings = [...dashboard.latestReadings]
+          ..sort((a, b) => b.recordedAt.compareTo(a.recordedAt));
+        _latestReading = readings.firstOrNull;
         _hasWarning = dashboard.openAlerts > 0;
+        _openAlerts = dashboard.openAlerts;
         _nodes = dashboard.nodes;
+        _isLoading = false;
       });
-    } on DioException catch (_) {}
+    } on DioException catch (_) {
+      if (mounted) {
+        setState(() {
+          _loadError = 'Unable to load live dashboard data.';
+          _isLoading = false;
+        });
+      }
+    } finally {
+      _isRefreshing = false;
+    }
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('SafeLab Monitor'),
-      actions: [
-        IconButton(
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_loadError != null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('SafeLab Monitor')),
+        body: Center(
+          child: FilledButton.icon(
+            onPressed: _loadDashboard,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Retry live dashboard'),
+          ),
+        ),
+      );
+    }
+    final reading = _latestReading;
+    if (reading == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('SafeLab Monitor')),
+        body: const Center(child: Text('No live sensor readings available.')),
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('SafeLab Monitor'),
+        leading: IconButton(
           tooltip: 'Notifications',
           onPressed: () => context.go('/alerts'),
-          icon: const Icon(Icons.notifications_outlined),
+          icon: const Icon(Icons.notifications_none_rounded),
         ),
-      ],
-    ),
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-        children: [
-          _SystemStatusBanner(hasWarning: _hasWarning),
-          const SizedBox(height: 16),
-          GridView.count(
-            crossAxisCount: 2,
-            childAspectRatio: 0.95,
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            children: [
-              MetricCard(
-                icon: Icons.thermostat,
-                label: 'Temperature',
-                value: '${_latestReading.temperature.toStringAsFixed(1)} C',
-                status: _hasWarning ? 'High' : 'Normal',
-                severity: _hasWarning
-                    ? StatusSeverity.warning
-                    : StatusSeverity.success,
+        actions: [
+          Padding(
+            padding: EdgeInsets.only(right: 16),
+            child: IconButton(
+              tooltip: 'Open profile',
+              onPressed: () => context.go('/profile'),
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.secondarySoft,
+                foregroundColor: AppColors.primary,
               ),
-              MetricCard(
-                icon: Icons.water_drop_outlined,
-                label: 'Humidity',
-                value: '${_latestReading.humidity.toStringAsFixed(0)}%',
-                status: 'Stable',
-                severity: StatusSeverity.success,
-              ),
-              MetricCard(
-                icon: Icons.air,
-                label: 'Smoke level',
-                value: '${_latestReading.smokeLevel}',
-                status: _latestReading.smokeLevel > 380 ? 'Elevated' : 'Clear',
-                severity: _latestReading.smokeLevel > 380
-                    ? StatusSeverity.warning
-                    : StatusSeverity.success,
-              ),
-              MetricCard(
-                icon: Icons.local_fire_department_outlined,
-                label: 'Flame',
-                value: _latestReading.flameDetected ? 'Yes' : 'No',
-                status: _latestReading.flameDetected ? 'Detected' : 'Clear',
-                severity: _latestReading.flameDetected
-                    ? StatusSeverity.danger
-                    : StatusSeverity.success,
-              ),
-            ],
+              icon: const Icon(Icons.person_outline),
+            ),
           ),
-          const SizedBox(height: 16),
-          _TrendCard(),
-          const SizedBox(height: 16),
-          _SensorNodeList(nodes: _nodes),
         ],
       ),
-    ),
-  );
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _loadDashboard,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+            children: [
+              _SystemStatusBanner(hasWarning: _hasWarning),
+              const SizedBox(height: 16),
+              _SafetySummary(activeAlerts: _openAlerts, nodes: _nodes),
+              const SizedBox(height: 16),
+              _RecentSensorActivity(reading: reading),
+              const SizedBox(height: 16),
+              _SensorNodeList(nodes: _nodes),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _SystemStatusBanner extends StatelessWidget {
@@ -124,64 +148,60 @@ class _SystemStatusBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = hasWarning ? AppColors.warning : AppColors.success;
-    final label = hasWarning
-        ? 'System Status: Attention Needed'
-        : 'System Status: Secure';
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border.all(color: color),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 12,
-            height: 12,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 10),
-          Flexible(
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: color,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TrendCard extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Row(
+              children: [
+                IosIconTile(
+                  icon: hasWarning
+                      ? Icons.warning_amber_rounded
+                      : Icons.verified_user_outlined,
+                  color: color,
+                  size: 44,
+                ),
+                const Spacer(),
+                StatusBadge(
+                  label: hasWarning ? 'Action required' : 'Monitoring active',
+                  severity: hasWarning
+                      ? StatusSeverity.warning
+                      : StatusSeverity.success,
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
             Text(
-              '24H Sensor Trend',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: AppColors.secondary,
-                fontWeight: FontWeight.w800,
+              'SYSTEM STATUS',
+              style: textTheme.labelSmall?.copyWith(
+                color: AppColors.textMuted,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.6,
               ),
             ),
-            const SizedBox(height: 18),
-            SizedBox(
-              height: 150,
-              child: CustomPaint(
-                painter: _TrendPainter(),
-                child: const SizedBox.expand(),
+            const SizedBox(height: 4),
+            Text(
+              hasWarning
+                  ? 'Safety Attention Required'
+                  : 'Global System Integrity',
+              style: textTheme.headlineSmall?.copyWith(
+                color: AppColors.text,
+                fontSize: 26,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.4,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              hasWarning
+                  ? 'One or more active alerts need a response.'
+                  : 'All sensor nodes are operational. Continuous monitoring is active.',
+              style: textTheme.bodyLarge?.copyWith(
+                color: AppColors.textMuted,
+                fontSize: 15,
               ),
             ),
           ],
@@ -191,46 +211,151 @@ class _TrendCard extends StatelessWidget {
   }
 }
 
-class _TrendPainter extends CustomPainter {
+class _SafetySummary extends StatelessWidget {
+  const _SafetySummary({required this.activeAlerts, required this.nodes});
+
+  final int activeAlerts;
+  final List nodes;
+
   @override
-  void paint(Canvas canvas, Size size) {
-    final gridPaint = Paint()
-      ..color = AppColors.outlineVariant.withValues(alpha: 0.45)
-      ..strokeWidth = 1;
-    final linePaint = Paint()
-      ..color = AppColors.primary
-      ..strokeWidth = 3
-      ..style = PaintingStyle.stroke;
-
-    for (var i = 1; i <= 3; i++) {
-      final y = size.height * i / 4;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
-    }
-
-    final path = Path()
-      ..moveTo(0, size.height * 0.72)
-      ..cubicTo(
-        size.width * 0.18,
-        size.height * 0.60,
-        size.width * 0.26,
-        size.height * 0.30,
-        size.width * 0.45,
-        size.height * 0.42,
-      )
-      ..cubicTo(
-        size.width * 0.62,
-        size.height * 0.55,
-        size.width * 0.76,
-        size.height * 0.24,
-        size.width,
-        size.height * 0.34,
-      );
-
-    canvas.drawPath(path, linePaint);
+  Widget build(BuildContext context) {
+    final online = nodes.where((node) => node.healthStatus == 'Online').length;
+    return Row(
+      children: [
+        Expanded(
+          child: _SummaryCell(
+            label: 'Active alerts',
+            value: '$activeAlerts',
+            icon: Icons.notifications_active_outlined,
+            color: activeAlerts > 0 ? AppColors.danger : AppColors.success,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _SummaryCell(
+            label: 'Node health',
+            value: '$online/${nodes.length}',
+            icon: Icons.sensors_outlined,
+            color: online == nodes.length
+                ? AppColors.success
+                : AppColors.warning,
+          ),
+        ),
+      ],
+    );
   }
+}
 
+class _SummaryCell extends StatelessWidget {
+  const _SummaryCell({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+  });
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          IosIconTile(icon: icon, color: color, size: 34),
+          const SizedBox(height: 14),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              color: AppColors.text,
+              fontSize: 30,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.5,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: AppColors.textMuted,
+              fontSize: 15,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _RecentSensorActivity extends StatelessWidget {
+  const _RecentSensorActivity({required this.reading});
+  final SensorReading reading;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const IosSectionHeader('Recent sensor activity'),
+      IosGroupedCard(
+        children: [
+          _ReadingRow(
+            icon: Icons.thermostat,
+            color: AppColors.warning,
+            label: 'Temperature',
+            value: '${reading.temperature.toStringAsFixed(1)} C',
+          ),
+          _ReadingRow(
+            icon: Icons.water_drop_outlined,
+            color: AppColors.live,
+            label: 'Humidity',
+            value: '${reading.humidity.toStringAsFixed(0)}%',
+          ),
+          _ReadingRow(
+            icon: Icons.air,
+            color: AppColors.secondary,
+            label: 'Smoke level',
+            value: '${reading.smokeLevel}',
+          ),
+          _ReadingRow(
+            icon: Icons.local_fire_department_outlined,
+            color: reading.flameDetected ? AppColors.danger : AppColors.success,
+            label: 'Flame',
+            value: reading.flameDetected ? 'Detected' : 'Clear',
+          ),
+        ],
+      ),
+    ],
+  );
+}
+
+class _ReadingRow extends StatelessWidget {
+  const _ReadingRow({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.value,
+  });
+  final IconData icon;
+  final Color color;
+  final String label;
+  final String value;
+  @override
+  Widget build(BuildContext context) => IosRow(
+    icon: icon,
+    iconColor: color,
+    title: label,
+    trailing: Text(
+      value,
+      style: TextStyle(
+        color: AppColors.textMuted,
+        fontSize: 17,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    ),
+  );
 }
 
 class _SensorNodeList extends StatelessWidget {
@@ -238,41 +363,31 @@ class _SensorNodeList extends StatelessWidget {
   final List nodes;
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const IosSectionHeader('Sensor Nodes'),
+        IosGroupedCard(
           children: [
-            Text(
-              'Sensor Nodes',
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 12),
-            for (final node in nodes) ...[
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(
-                  Icons.sensors_outlined,
-                  color: AppColors.secondary,
-                ),
-                title: Text(node.nodeCode),
-                subtitle: Text(node.location),
+            for (final node in nodes)
+              IosRow(
+                icon: Icons.sensors_outlined,
+                iconColor: AppColors.primary,
+                title: node.nodeCode,
+                subtitle: node.location,
                 trailing: StatusBadge(
-                  label: node.nodeStatus,
-                  severity: node.nodeStatus == 'Active'
+                  label:
+                      '${node.healthStatus ?? 'Unknown'} · ${node.nodeStatus}',
+                  severity: (node.healthStatus ?? node.nodeStatus) == 'Online'
                       ? StatusSeverity.success
-                      : StatusSeverity.warning,
+                      : ((node.healthStatus ?? node.nodeStatus) == 'Offline'
+                            ? StatusSeverity.danger
+                            : StatusSeverity.warning),
                 ),
               ),
-              if (node != nodes.last)
-                const Divider(color: AppColors.outlineVariant),
-            ],
           ],
         ),
-      ),
+      ],
     );
   }
 }

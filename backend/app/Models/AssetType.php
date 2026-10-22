@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class AssetType extends Model
 {
-    protected $fillable = ['name', 'category', 'default_risk_level', 'description', 'is_active'];
+    protected $fillable = ['name', 'category', 'category_code', 'type_code', 'default_risk_level', 'description', 'is_active'];
 
     protected function casts(): array
     {

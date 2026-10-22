@@ -21,7 +21,7 @@ class DutyRosterApiTest extends TestCase
         $personnel = User::factory()->create(['full_name' => 'Duty Personnel', 'user_status' => 'Active', 'role_id' => Role::query()->create(['role_name' => 'Duty Personnel'])->id]);
         DutyRoster::query()->create([
             'user_id' => $personnel->id,
-            'shift_date' => '2026-07-22',
+            'shift_date' => '2099-07-22',
             'start_time' => '08:00:00',
             'end_time' => '16:00:00',
             'roster_status' => 'Scheduled',
@@ -33,7 +33,7 @@ class DutyRosterApiTest extends TestCase
 
         $rosterId = $this->postJson('/api/duty-rosters', [
             'user_id' => $personnel->id,
-            'shift_date' => '2026-07-23',
+            'shift_date' => '2099-07-23',
             'start_time' => '16:00',
             'end_time' => '23:00',
             'roster_status' => 'Scheduled',
@@ -41,13 +41,14 @@ class DutyRosterApiTest extends TestCase
 
         $this->putJson("/api/duty-rosters/{$rosterId}", [
             'user_id' => $personnel->id,
-            'shift_date' => '2026-07-23',
+            'shift_date' => '2099-07-23',
             'start_time' => '17:00',
             'end_time' => '23:00',
             'roster_status' => 'Scheduled',
-        ])->assertOk()->assertJsonPath('roster_status', 'Completed');
+        ])->assertOk()->assertJsonPath('roster_status', 'Scheduled');
 
         $this->deleteJson("/api/duty-rosters/{$rosterId}")->assertNoContent();
+        $this->assertDatabaseHas('duty_rosters', ['id' => $rosterId, 'roster_status' => 'Inactive']);
     }
 
     public function test_a_person_cannot_receive_overlapping_scheduled_shifts(): void
@@ -56,12 +57,12 @@ class DutyRosterApiTest extends TestCase
         Sanctum::actingAs(User::factory()->create(['user_status' => 'Active', 'role_id' => $role->id]));
         $personnel = User::factory()->create(['user_status' => 'Active', 'role_id' => Role::query()->create(['role_name' => 'Duty Personnel'])->id]);
         DutyRoster::query()->create([
-            'user_id' => $personnel->id, 'shift_date' => '2026-08-01',
+            'user_id' => $personnel->id, 'shift_date' => '2099-08-01',
             'start_time' => '08:00:00', 'end_time' => '16:00:00', 'roster_status' => 'Scheduled',
         ]);
 
         $this->postJson('/api/duty-rosters', [
-            'user_id' => $personnel->id, 'shift_date' => '2026-08-01',
+            'user_id' => $personnel->id, 'shift_date' => '2099-08-01',
             'start_time' => '12:00', 'end_time' => '20:00', 'roster_status' => 'Scheduled',
         ])->assertUnprocessable()->assertJsonValidationErrors('start_time');
     }
@@ -72,12 +73,12 @@ class DutyRosterApiTest extends TestCase
         Sanctum::actingAs(User::factory()->create(['user_status' => 'Active', 'role_id' => $adminRole->id]));
         $personnel = User::factory()->create(['user_status' => 'Active', 'role_id' => Role::query()->create(['role_name' => 'Duty Personnel'])->id]);
         DutyRoster::query()->create([
-            'user_id' => $personnel->id, 'shift_date' => '2026-08-01',
+            'user_id' => $personnel->id, 'shift_date' => '2099-08-01',
             'start_time' => '08:00:00', 'end_time' => '16:00:00', 'roster_status' => 'Scheduled',
         ]);
 
         $this->postJson('/api/duty-rosters', [
-            'user_id' => $personnel->id, 'shift_date' => '2026-08-01',
+            'user_id' => $personnel->id, 'shift_date' => '2099-08-01',
             'start_time' => '12:00', 'end_time' => '20:00', 'roster_status' => 'Scheduled',
         ])->assertUnprocessable()->assertJsonValidationErrors('start_time');
     }
@@ -89,7 +90,7 @@ class DutyRosterApiTest extends TestCase
         $nonDutyUser = User::factory()->create(['user_status' => 'Active', 'role_id' => $adminRole->id]);
 
         $this->postJson('/api/duty-rosters', [
-            'user_id' => $nonDutyUser->id, 'shift_date' => '2026-08-02',
+            'user_id' => $nonDutyUser->id, 'shift_date' => '2099-08-02',
             'start_time' => '08:00', 'end_time' => '16:00', 'roster_status' => 'Scheduled',
         ])->assertUnprocessable()->assertJsonValidationErrors('user_id');
     }

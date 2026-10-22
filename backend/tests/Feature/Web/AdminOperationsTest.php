@@ -94,7 +94,7 @@ class AdminOperationsTest extends TestCase
             ->assertHasNoErrors();
 
         Storage::disk('public')->assertMissing('floor-plans/old.png');
-        $this->assertSame('Ready', $plan->fresh()->status);
+        $this->assertSame('Draft', $plan->fresh()->status);
 
         Livewire::test('admin.operations-management')
             ->call('setFloorPlanStatus', $plan->id, 'Published')

@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>SafeLab Sentinel - Sensor Nodes</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "on-primary-container": "#fefcff",
+                      "surface-container-low": "#f4f3f8",
+                      "surface-container-lowest": "#ffffff",
+                      "primary": "#0058bc",
+                      "on-primary-fixed-variant": "#004493",
+                      "on-surface-variant": "#414755",
+                      "surface-bright": "#faf9fe",
+                      "error": "#ba1a1a",
+                      "secondary-container": "#6664e4",
+                      "primary-fixed": "#d8e2ff",
+                      "surface-container-highest": "#e3e2e7",
+                      "inverse-primary": "#adc6ff",
+                      "on-tertiary-fixed": "#40000c",
+                      "inverse-surface": "#2f3034",
+                      "on-tertiary": "#ffffff",
+                      "surface-container-high": "#e9e7ed",
+                      "on-surface": "#1a1b1f",
+                      "secondary-fixed": "#e2dfff",
+                      "on-error-container": "#93000a",
+                      "on-primary": "#ffffff",
+                      "surface": "#faf9fe",
+                      "on-secondary": "#ffffff",
+                      "surface-variant": "#e3e2e7",
+                      "background": "#faf9fe",
+                      "on-secondary-container": "#fffbff",
+                      "tertiary-fixed-dim": "#ffb3b5",
+                      "primary-container": "#0070eb",
+                      "primary-fixed-dim": "#adc6ff",
+                      "on-background": "#1a1b1f",
+                      "tertiary-fixed": "#ffdada",
+                      "inverse-on-surface": "#f1f0f5",
+                      "tertiary-container": "#e51245",
+                      "on-tertiary-fixed-variant": "#920027",
+                      "surface-tint": "#005bc1",
+                      "secondary-fixed-dim": "#c2c1ff",
+                      "on-error": "#ffffff",
+                      "secondary": "#4c4aca",
+                      "outline-variant": "#c1c6d7",
+                      "on-secondary-fixed-variant": "#3631b4",
+                      "on-primary-fixed": "#001a41",
+                      "surface-container": "#eeedf3",
+                      "on-tertiary-container": "#fffbff",
+                      "tertiary": "#ba0034",
+                      "outline": "#717786",
+                      "error-container": "#ffdad6",
+                      "on-secondary-fixed": "#0c006a",
+                      "surface-dim": "#dad9df"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.25rem",
+                      "lg": "0.5rem",
+                      "xl": "0.75rem",
+                      "full": "9999px"
+              },
+              "spacing": {
+                      "margin-mobile": "20px",
+                      "unit": "8px",
+                      "container-max-width": "1200px",
+                      "section-gap": "80px",
+                      "margin-desktop": "64px",
+                      "gutter": "24px"
+              },
+              "fontFamily": {
+                      "headline-lg": [
+                              "Inter"
+                      ],
+                      "label-md": [
+                              "Inter"
+                      ],
+                      "body-md": [
+                              "Inter"
+                      ],
+                      "headline-md": [
+                              "Inter"
+                      ],
+                      "body-lg": [
+                              "Inter"
+                      ],
+                      "display-lg": [
+                              "Inter"
+                      ],
+                      "display-lg-mobile": [
+                              "Inter"
+                      ],
+                      "label-sm": [
+                              "Inter"
+                      ]
+              },
+              "fontSize": {
+                      "headline-lg": [
+                              "32px",
+                              {
+                                      "lineHeight": "40px",
+                                      "letterSpacing": "-0.015em",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "label-md": [
+                              "13px",
+                              {
+                                      "lineHeight": "18px",
+                                      "letterSpacing": "0.01em",
+                                      "fontWeight": "500"
+                              }
+                      ],
+                      "body-md": [
+                              "15px",
+                              {
+                                      "lineHeight": "21px",
+                                      "letterSpacing": "-0.005em",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "headline-md": [
+                              "24px",
+                              {
+                                      "lineHeight": "30px",
+                                      "letterSpacing": "-0.01em",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "body-lg": [
+                              "17px",
+                              {
+                                      "lineHeight": "24px",
+                                      "letterSpacing": "-0.01em",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "display-lg": [
+                              "48px",
+                              {
+                                      "lineHeight": "56px",
+                                      "letterSpacing": "-0.022em",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "display-lg-mobile": [
+                              "34px",
+                              {
+                                      "lineHeight": "41px",
+                                      "letterSpacing": "-0.011em",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "label-sm": [
+                              "11px",
+                              {
+                                      "lineHeight": "13px",
+                                      "letterSpacing": "0.03em",
+                                      "fontWeight": "600"
+                              }
+                      ]
+              }
+      },
+          },
+        }
+      </script>
+<style>
+        body {
+            background-color: #fbfbfb; /* Light breathable background */
+        }
+        .ambient-shadow {
+            box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.05), 0 10px 20px -5px rgba(0, 0, 0, 0.03);
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 0.5px solid rgba(255, 255, 255, 0.4);
+        }
+    </style>
+</head>
+<body class="font-body-md text-on-surface antialiased bg-background min-h-screen flex">
+<!-- SideNavBar (Shared Component) -->
+<nav class="hidden md:flex flex-col p-6 gap-2 bg-white/70 backdrop-blur-3xl fixed left-0 top-0 h-full w-[280px] border-r border-white/20 z-50">
+<div class="flex items-center gap-4 mb-8 px-4">
+<img alt="SafeLab Sentinel Logo" class="h-10 w-auto rounded-lg" src="https://lh3.googleusercontent.com/aida-public/AB6AXuA8IQX-kzRfI8TcL-FrxE66fvCdU4xmNmyy_uziGC8g3QS19oh4TBs0wy5T4gkiivjfVyWhMLEBqxnCJgVWdWxBV5QWBfIL-sE0lka61VB2Q8TAwrlcu_mLhMKsZBmfJ8ou8AVbtownIxsMVrPo5J8BuvFFhed16RvfmZVpSTDcfiSZahqSQieLeqJM0YLnAvb65042Z0JRgY6E07GOHLfQPhblyl27_LWqNP_l0qUnHnZPxtkJWisYsw"/>
+<div>
+<h1 class="font-headline-md text-headline-md font-bold text-on-surface">SafeLab Sentinel</h1>
+<p class="font-label-md text-label-md text-on-surface-variant">Safety Operations Portal</p>
+</div>
+</div>
+<div class="flex flex-col gap-1 w-full">
+<a class="flex items-center gap-4 px-4 py-3 rounded-xl font-body-md text-body-md text-on-surface-variant hover:bg-surface-container-high/50 transition-all duration-200 scale-98 active:scale-95" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+                Dashboard
+            </a>
+<a class="flex items-center gap-4 px-4 py-3 rounded-xl font-body-md text-body-md text-on-surface-variant hover:bg-surface-container-high/50 transition-all duration-200 scale-98 active:scale-95" href="#">
+<span class="material-symbols-outlined" data-icon="notifications_active">notifications_active</span>
+                Alerts
+            </a>
+<!-- Active State Navigation -->
+<a class="flex items-center gap-4 px-4 py-3 rounded-xl font-body-md text-body-md bg-secondary-fixed-dim/30 text-on-secondary-fixed-variant font-semibold scale-98 active:scale-95 transition-transform" href="#">
+<span class="material-symbols-outlined" data-icon="sensors" style="font-variation-settings: 'FILL' 1;">sensors</span>
+                Sensor Nodes
+            </a>
+<a class="flex items-center gap-4 px-4 py-3 rounded-xl font-body-md text-body-md text-on-surface-variant hover:bg-surface-container-high/50 transition-all duration-200 scale-98 active:scale-95" href="#">
+<span class="material-symbols-outlined" data-icon="inventory_2">inventory_2</span>
+                Assets
+            </a>
+<a class="flex items-center gap-4 px-4 py-3 rounded-xl font-body-md text-body-md text-on-surface-variant hover:bg-surface-container-high/50 transition-all duration-200 scale-98 active:scale-95" href="#">
+<span class="material-symbols-outlined" data-icon="assignment_ind">assignment_ind</span>
+                Duty Roster
+            </a>
+<a class="flex items-center gap-4 px-4 py-3 rounded-xl font-body-md text-body-md text-on-surface-variant hover:bg-surface-container-high/50 transition-all duration-200 scale-98 active:scale-95" href="#">
+<span class="material-symbols-outlined" data-icon="group">group</span>
+                Users &amp; Roles
+            </a>
+<a class="flex items-center gap-4 px-4 py-3 rounded-xl font-body-md text-body-md text-on-surface-variant hover:bg-surface-container-high/50 transition-all duration-200 scale-98 active:scale-95" href="#">
+<span class="material-symbols-outlined" data-icon="history_edu">history_edu</span>
+                Logs
+            </a>
+<a class="flex items-center gap-4 px-4 py-3 rounded-xl font-body-md text-body-md text-on-surface-variant hover:bg-surface-container-high/50 transition-all duration-200 scale-98 active:scale-95" href="#">
+<span class="material-symbols-outlined" data-icon="assessment">assessment</span>
+                Reports
+            </a>
+<a class="flex items-center gap-4 px-4 py-3 rounded-xl font-body-md text-body-md text-on-surface-variant hover:bg-surface-container-high/50 transition-all duration-200 scale-98 active:scale-95 mt-auto" href="#">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+                Settings
+            </a>
+</div>
+</nav>
+<!-- Main Content Area -->
+<main class="flex-1 md:ml-[280px] min-h-screen flex flex-col relative pt-16">
+<!-- TopNavBar (Shared Component) -->
+<header class="fixed top-0 right-0 left-0 md:left-[280px] h-16 flex justify-between items-center px-8 w-full z-40 bg-surface/60 backdrop-blur-xl border-b border-white/10 shadow-sm">
+<div class="flex-1 flex items-center">
+<!-- Search bar on left -->
+<div class="relative w-full max-w-md hidden sm:block">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline" data-icon="search">search</span>
+<input class="w-full bg-surface-container-highest/50 border-none rounded-full py-2 pl-10 pr-4 font-label-md text-label-md text-on-surface focus:ring-2 focus:ring-primary focus:bg-white transition-colors" placeholder="Search nodes, alerts..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-6">
+<button class="text-on-surface-variant hover:text-primary transition-colors opacity-80 hover:opacity-100">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+</button>
+<button class="text-on-surface-variant hover:text-primary transition-colors opacity-80 hover:opacity-100">
+<span class="material-symbols-outlined" data-icon="account_circle">account_circle</span>
+</button>
+</div>
+</header>
+<!-- Canvas -->
+<div class="p-8 md:p-12 w-full max-w-[1400px] mx-auto">
+<!-- Page Header -->
+<div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-10 gap-4">
+<div>
+<h2 class="font-display-lg-mobile md:font-display-lg text-display-lg-mobile md:text-display-lg font-bold text-on-surface">Sensor Nodes</h2>
+<p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Manage and monitor your deployed environmental sensors.</p>
+</div>
+<button class="bg-primary text-on-primary font-label-md text-label-md px-6 py-3 rounded-full flex items-center gap-2 shadow-lg shadow-primary/20 hover:bg-primary-container hover:text-on-primary-container transition-all hover:scale-105 active:scale-95">
+<span class="material-symbols-outlined text-lg" data-icon="add">add</span>
+                    Add Sensor
+                </button>
+</div>
+<!-- Metrics Overview Bento -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+<div class="bg-white rounded-3xl p-6 ambient-shadow flex flex-col justify-between h-40">
+<div class="flex items-center gap-3 text-on-surface-variant">
+<span class="material-symbols-outlined bg-secondary-fixed/50 p-2 rounded-full text-secondary" data-icon="sensors">sensors</span>
+<span class="font-label-md text-label-md">Total Active Nodes</span>
+</div>
+<div>
+<span class="font-display-lg text-display-lg text-on-surface">124</span>
+</div>
+</div>
+<div class="bg-white rounded-3xl p-6 ambient-shadow flex flex-col justify-between h-40 relative overflow-hidden">
+<div class="absolute -right-4 -top-4 w-32 h-32 bg-error/5 rounded-full blur-2xl"></div>
+<div class="flex items-center gap-3 text-on-surface-variant relative z-10">
+<span class="material-symbols-outlined bg-error-container/50 p-2 rounded-full text-error" data-icon="warning">warning</span>
+<span class="font-label-md text-label-md">Nodes in Maintenance</span>
+</div>
+<div class="relative z-10">
+<span class="font-display-lg text-display-lg text-on-surface">3</span>
+</div>
+</div>
+<div class="bg-white rounded-3xl p-6 ambient-shadow flex flex-col justify-between h-40 relative overflow-hidden">
+<div class="absolute -right-4 -top-4 w-32 h-32 bg-primary/5 rounded-full blur-2xl"></div>
+<div class="flex items-center gap-3 text-on-surface-variant relative z-10">
+<span class="material-symbols-outlined bg-primary-fixed/50 p-2 rounded-full text-primary" data-icon="wifi_tethering">wifi_tethering</span>
+<span class="font-label-md text-label-md">Average Signal</span>
+</div>
+<div class="relative z-10">
+<span class="font-display-lg text-display-lg text-on-surface">92%</span>
+</div>
+</div>
+</div>
+<!-- Nodes Grid -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+<!-- Node Card 1 (Online) -->
+<div class="bg-white rounded-3xl p-6 ambient-shadow flex flex-col gap-5 hover:-translate-y-1 transition-transform duration-300">
+<div class="flex justify-between items-start">
+<div>
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 font-label-sm text-label-sm mb-3">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                Online
+                            </span>
+<h3 class="font-headline-md text-headline-md text-on-surface">Node-Alpha-01</h3>
+<p class="font-label-sm text-label-sm text-outline font-mono mt-1">ID: SN-8X2-991</p>
+</div>
+<button class="text-outline hover:text-on-surface transition-colors p-1">
+<span class="material-symbols-outlined" data-icon="more_vert">more_vert</span>
+</button>
+</div>
+<div class="grid grid-cols-2 gap-4 bg-surface rounded-2xl p-4">
+<div class="flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-outline flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]" data-icon="thermostat">thermostat</span> Temp
+                            </span>
+<span class="font-body-lg text-body-lg text-on-surface font-semibold">22.4°C</span>
+</div>
+<div class="flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-outline flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]" data-icon="air">air</span> Smoke
+                            </span>
+<span class="font-body-lg text-body-lg text-on-surface font-semibold">0.02%</span>
+</div>
+</div>
+<div class="flex items-center justify-between mt-auto pt-2">
+<div class="flex items-center gap-2 text-primary font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[18px]" data-icon="signal_cellular_4_bar">signal_cellular_4_bar</span>
+                            Good (-65dBm)
+                        </div>
+<button class="text-primary hover:text-primary-container font-label-md text-label-md px-4 py-2 rounded-lg hover:bg-primary-fixed/30 transition-colors">
+                            Details
+                        </button>
+</div>
+</div>
+<!-- Node Card 2 (Maintenance) -->
+<div class="bg-white rounded-3xl p-6 ambient-shadow flex flex-col gap-5 hover:-translate-y-1 transition-transform duration-300 border border-error-container/50">
+<div class="flex justify-between items-start">
+<div>
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 text-orange-700 font-label-sm text-label-sm mb-3">
+<span class="material-symbols-outlined text-[12px]" data-icon="build">build</span>
+                                Maintenance
+                            </span>
+<h3 class="font-headline-md text-headline-md text-on-surface">Node-Beta-04</h3>
+<p class="font-label-sm text-label-sm text-outline font-mono mt-1">ID: SN-8X2-994</p>
+</div>
+<button class="text-outline hover:text-on-surface transition-colors p-1">
+<span class="material-symbols-outlined" data-icon="more_vert">more_vert</span>
+</button>
+</div>
+<div class="grid grid-cols-2 gap-4 bg-surface rounded-2xl p-4 opacity-70">
+<div class="flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-outline flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]" data-icon="thermostat">thermostat</span> Temp
+                            </span>
+<span class="font-body-lg text-body-lg text-on-surface font-semibold">--</span>
+</div>
+<div class="flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-outline flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]" data-icon="air">air</span> Smoke
+                            </span>
+<span class="font-body-lg text-body-lg text-on-surface font-semibold">--</span>
+</div>
+</div>
+<div class="flex items-center justify-between mt-auto pt-2">
+<div class="flex items-center gap-2 text-outline font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[18px]" data-icon="signal_cellular_connected_no_internet_4_bar">signal_cellular_connected_no_internet_4_bar</span>
+                            Offline
+                        </div>
+<button class="text-primary hover:text-primary-container font-label-md text-label-md px-4 py-2 rounded-lg hover:bg-primary-fixed/30 transition-colors">
+                            Details
+                        </button>
+</div>
+</div>
+<!-- Node Card 3 (Online) -->
+<div class="bg-white rounded-3xl p-6 ambient-shadow flex flex-col gap-5 hover:-translate-y-1 transition-transform duration-300">
+<div class="flex justify-between items-start">
+<div>
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 font-label-sm text-label-sm mb-3">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                Online
+                            </span>
+<h3 class="font-headline-md text-headline-md text-on-surface">Node-Gamma-12</h3>
+<p class="font-label-sm text-label-sm text-outline font-mono mt-1">ID: SN-8Y3-012</p>
+</div>
+<button class="text-outline hover:text-on-surface transition-colors p-1">
+<span class="material-symbols-outlined" data-icon="more_vert">more_vert</span>
+</button>
+</div>
+<div class="grid grid-cols-2 gap-4 bg-surface rounded-2xl p-4">
+<div class="flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-outline flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]" data-icon="thermostat">thermostat</span> Temp
+                            </span>
+<span class="font-body-lg text-body-lg text-on-surface font-semibold">21.8°C</span>
+</div>
+<div class="flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-outline flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]" data-icon="air">air</span> Smoke
+                            </span>
+<span class="font-body-lg text-body-lg text-on-surface font-semibold">0.01%</span>
+</div>
+</div>
+<div class="flex items-center justify-between mt-auto pt-2">
+<div class="flex items-center gap-2 text-primary font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[18px]" data-icon="signal_cellular_3_bar">signal_cellular_3_bar</span>
+                            Fair (-72dBm)
+                        </div>
+<button class="text-primary hover:text-primary-container font-label-md text-label-md px-4 py-2 rounded-lg hover:bg-primary-fixed/30 transition-colors">
+                            Details
+                        </button>
+</div>
+</div>
+<!-- Node Card 4 (Offline) -->
+<div class="bg-white rounded-3xl p-6 ambient-shadow flex flex-col gap-5 hover:-translate-y-1 transition-transform duration-300">
+<div class="flex justify-between items-start">
+<div>
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-variant text-on-surface-variant font-label-sm text-label-sm mb-3">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+                                Offline
+                            </span>
+<h3 class="font-headline-md text-headline-md text-on-surface">Node-Delta-09</h3>
+<p class="font-label-sm text-label-sm text-outline font-mono mt-1">ID: SN-8Z1-442</p>
+</div>
+<button class="text-outline hover:text-on-surface transition-colors p-1">
+<span class="material-symbols-outlined" data-icon="more_vert">more_vert</span>
+</button>
+</div>
+<div class="grid grid-cols-2 gap-4 bg-surface rounded-2xl p-4 opacity-50">
+<div class="flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-outline flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]" data-icon="thermostat">thermostat</span> Temp
+                            </span>
+<span class="font-body-lg text-body-lg text-on-surface font-semibold">--</span>
+</div>
+<div class="flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-outline flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]" data-icon="air">air</span> Smoke
+                            </span>
+<span class="font-body-lg text-body-lg text-on-surface font-semibold">--</span>
+</div>
+</div>
+<div class="flex items-center justify-between mt-auto pt-2">
+<div class="flex items-center gap-2 text-outline font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[18px]" data-icon="signal_cellular_nodata">signal_cellular_nodata</span>
+                            No Signal
+                        </div>
+<button class="text-primary hover:text-primary-container font-label-md text-label-md px-4 py-2 rounded-lg hover:bg-primary-fixed/30 transition-colors">
+                            Details
+                        </button>
+</div>
+</div>
+</div>
+</div>
+</main>
+</body></html>

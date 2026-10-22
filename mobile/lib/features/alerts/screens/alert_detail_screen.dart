@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/ios_components.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../assets/models/asset_item.dart';
 import '../../dashboard/models/sensor_reading.dart';
@@ -285,11 +286,7 @@ class _IncidentTimeline extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(
-                    Icons.info_outline,
-                    size: 17,
-                    color: AppColors.warning,
-                  ),
+                  Icon(Icons.info_outline, size: 17, color: AppColors.warning),
                   const SizedBox(width: 8),
                   Expanded(child: Text(message)),
                 ],
@@ -374,20 +371,18 @@ class _AlertOverview extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: Container(
-        decoration: const BoxDecoration(
-          border: Border(left: BorderSide(color: AppColors.danger, width: 4)),
-        ),
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                const Icon(
-                  Icons.warning_amber_rounded,
+                IosIconTile(
+                  icon: Icons.warning_amber_rounded,
                   color: AppColors.danger,
+                  size: 36,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     alert.alertType,
@@ -469,8 +464,8 @@ class _RemarksNote extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.secondarySoft,
-        borderRadius: BorderRadius.circular(8),
+        color: AppColors.surfaceLow,
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Text(remarks),
     );
@@ -495,7 +490,7 @@ class _TimelineItem extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: AppColors.secondary),
+          IosIconTile(icon: icon, color: AppColors.secondary, size: 28),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

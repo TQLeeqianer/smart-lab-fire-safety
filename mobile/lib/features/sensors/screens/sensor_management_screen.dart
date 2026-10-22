@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/ios_components.dart';
 import '../../../core/widgets/status_badge.dart';
-import '../../../mock/mock_data.dart';
 import '../models/sensor_node.dart';
 import '../services/sensor_node_service.dart';
 import 'threshold_configuration_screen.dart';
@@ -27,7 +27,7 @@ class _SensorManagementScreenState extends State<SensorManagementScreen> {
   @override
   void initState() {
     super.initState();
-    _nodes = List.of(mockSensorNodes);
+    _nodes = const [];
     _sensorNodeService = widget.sensorNodeService ?? LaravelSensorNodeService();
     _searchController.addListener(() => setState(() {}));
     _loadNodes();
@@ -69,7 +69,7 @@ class _SensorManagementScreenState extends State<SensorManagementScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('SafeLab Monitor')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 104),
         children: [
           Text(
             'Sensor Management',
@@ -82,7 +82,45 @@ class _SensorManagementScreenState extends State<SensorManagementScreen> {
               context,
             ).textTheme.bodyLarge?.copyWith(color: AppColors.textMuted),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 28),
+          GridView.count(
+            crossAxisCount: 2,
+            childAspectRatio: 1.35,
+            crossAxisSpacing: 14,
+            mainAxisSpacing: 14,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
+              _SensorMetric(
+                'TOTAL NODES',
+                '${_nodes.length}',
+                Icons.sensors_outlined,
+              ),
+              _SensorMetric(
+                'ONLINE',
+                '${_nodes.where((node) => node.nodeStatus == 'Active').length}',
+                Icons.verified_outlined,
+                blue: true,
+              ),
+              _SensorMetric(
+                'OFFLINE',
+                '${_nodes.where((node) => node.nodeStatus == 'Inactive').length}',
+                Icons.error_outline,
+                danger: true,
+              ),
+              _SensorMetric(
+                'WARNING',
+                '${_nodes.where((node) => node.nodeStatus == 'Warning').length}',
+                Icons.battery_alert_outlined,
+              ),
+            ],
+          ),
+          const SizedBox(height: 32),
+          Text(
+            'Active Nodes',
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          const SizedBox(height: 16),
           TextField(
             key: const Key('sensor-search'),
             controller: _searchController,
@@ -147,9 +185,7 @@ class _SensorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final latestReading = mockSensorReadings
-        .where((reading) => reading.nodeId == node.id)
-        .firstOrNull;
+    final latestReading = node.latestReading;
     final severity = switch (node.nodeStatus) {
       'Active' => StatusSeverity.success,
       'Warning' => StatusSeverity.warning,
@@ -166,17 +202,10 @@ class _SensorCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: AppColors.secondarySoft,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      Icons.sensors_outlined,
-                      color: AppColors.secondary,
-                    ),
+                  IosIconTile(
+                    icon: Icons.sensors_outlined,
+                    color: AppColors.primary,
+                    size: 44,
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -284,7 +313,7 @@ class _EmptySensors extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 48),
       child: Column(
         children: [
-          const Icon(
+          Icon(
             Icons.sensors_off_outlined,
             size: 44,
             color: AppColors.secondary,
@@ -295,6 +324,61 @@ class _EmptySensors extends StatelessWidget {
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SensorMetric extends StatelessWidget {
+  const _SensorMetric(
+    this.label,
+    this.value,
+    this.icon, {
+    this.danger = false,
+    this.blue = false,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+  final bool danger;
+  final bool blue;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = danger
+        ? AppColors.danger
+        : blue
+        ? AppColors.primary
+        : AppColors.text;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                Icon(icon, color: color, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
+                ),
+              ],
+            ),
+            Text(
+              value,
+              style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

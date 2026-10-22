@@ -9,6 +9,7 @@ use App\Models\SensorHeartbeat;
 use App\Models\SensorNode;
 use App\Services\ActivityLogger;
 use App\Services\HazardEvaluationService;
+use App\Services\MaintenanceTicketService;
 use App\Services\PushNotificationService;
 use App\Services\SensorPolicyService;
 use App\Services\TelegramNotificationService;
@@ -91,6 +92,7 @@ class DeviceIngestionController extends Controller
                     'context' => ['device_sequence' => $data['device_sequence'], 'incident_mode' => $data['incident_mode']],
                 ]);
                 $activityLogger->record('sensor_node.health_changed', $event, ['node_id' => $node->id]);
+                app(MaintenanceTicketService::class)->resolveForRecoveredNode($node);
             }
             AlertEvent::query()->where('node_id', $node->id)->where('alert_type', 'Sensor Offline')->whereIn('alert_status', ['New', 'Acknowledged'])->update([
                 'alert_status' => 'Resolved',
@@ -209,11 +211,54 @@ class DeviceIngestionController extends Controller
                     'sensor_reading_id' => $reading->id,
                 ]);
             }
+            if (! $alertType && $hazards->hasSettled($node, $data)) {
+                // An early warning that never became an alert closes itself once the room has stayed calm for a while.
+                AlertEvent::query()
+                    ->where('node_id', $node->id)
+                    ->whereIn('alert_type', HazardEvaluationService::PRE_ALARM_TYPES)
+                    ->whereIn('alert_status', ['New', 'Acknowledged'])
+                    ->where('triggered_at', '<=', Carbon::parse($data['recorded_at'])->subMinutes(HazardEvaluationService::SETTLED_MINUTES))
+                    ->get()
+                    ->each(function (AlertEvent $warning) use ($activityLogger, $reading): void {
+                        $warning->update([
+                            'alert_status' => 'Resolved',
+                            'resolved_at' => now(),
+                            'resolution_type' => 'Cleared',
+                            'resolution_remarks' => 'Readings returned to normal.',
+                        ]);
+                        $activityLogger->record('alert.cleared', $warning, ['source' => 'device', 'sensor_reading_id' => $reading->id]);
+                    });
+            }
             if ($alertType && ! $openAlert) {
+                // A full alert replaces any early warning still open on this sensor; the snapshot keeps how much earlier the warning came.
+                $preAlarm = in_array($alertType, HazardEvaluationService::PRE_ALARM_TYPES, true) ? null : AlertEvent::query()
+                    ->where('node_id', $node->id)
+                    ->whereIn('alert_type', HazardEvaluationService::PRE_ALARM_TYPES)
+                    ->whereIn('alert_status', ['New', 'Acknowledged'])
+                    ->oldest('triggered_at')
+                    ->first();
+                $snapshot = [
+                    ...$thresholds,
+                    ...(isset($evaluation['evidence']) ? ['rate_of_rise' => $evaluation['evidence']] : []),
+                    ...($preAlarm ? ['pre_alarm' => [
+                        'alert_id' => $preAlarm->id,
+                        'alert_type' => $preAlarm->alert_type,
+                        'lead_seconds' => (int) round(abs($preAlarm->triggered_at->diffInSeconds(Carbon::parse($data['recorded_at'])))),
+                    ]] : []),
+                ];
                 $alert = AlertEvent::query()->create([
-                    'node_id' => $node->id, 'sensor_reading_id' => $reading->id, 'threshold_snapshot' => $thresholds, 'alert_type' => $alertType, 'severity_level' => $severity,
+                    'node_id' => $node->id, 'sensor_reading_id' => $reading->id, 'threshold_snapshot' => $snapshot, 'alert_type' => $alertType, 'severity_level' => $severity,
                     'alert_status' => 'New', 'triggered_at' => $data['recorded_at'],
                 ]);
+                if ($preAlarm) {
+                    $preAlarm->update([
+                        'alert_status' => 'Resolved',
+                        'resolved_at' => now(),
+                        'resolution_type' => 'Escalated',
+                        'resolution_remarks' => "Became {$alertType} alert #{$alert->id}.",
+                    ]);
+                    $activityLogger->record('alert.escalated', $preAlarm, ['source' => 'device', 'escalated_to' => $alert->id]);
+                }
                 $assets = $node->assets()->when($node->floor_plan_zone_id, fn ($query, $zoneId) => $query->where('floor_plan_zone_id', $zoneId))->get();
                 $assets->each(function ($asset) use ($alert): void {
                     $alert->assetSnapshots()->create([

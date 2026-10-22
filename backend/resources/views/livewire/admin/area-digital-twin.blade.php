@@ -7,22 +7,24 @@
     @endif
 @else
     <header class="digital-twin-header">
-        <div><a wire:navigate href="{{ $canManage ? route('admin.operations') : route('admin.dashboard') }}">{{ $canManage ? 'Labs & Areas' : 'Dashboard' }}</a><h1>{{ $area->name }} Digital Twin</h1><p>{{ $area->code }} &bull; {{ $area->area_type }} &bull; {{ $area->building ?: 'Building not set' }}</p></div>
-        <div class="digital-twin-actions">@if($canManage)<a wire:navigate href="{{ route('admin.areas.twin.builder', $area) }}" style="display:inline-flex;min-height:40px;align-items:center;gap:8px;padding:0 14px;border:1px solid #d8dee9;border-radius:8px;color:#172033;background:#fff;font-weight:700"><i data-lucide="waypoints"></i>Build Twin</a><button type="button" wire:click="toggleEditMode"><i data-lucide="scan-line"></i>{{ $editMode ? 'Finish Layout' : 'Edit Layout' }}</button>@endif<button type="button" data-reset-view aria-label="Reset view"><i data-lucide="focus"></i></button><button type="button" data-fullscreen aria-label="Fullscreen"><i data-lucide="maximize-2"></i></button></div>
+        <div><a wire:navigate href="{{ $canManage ? route('admin.operations') : route(auth()->user()->adminHomeRoute()) }}">{{ $canManage ? 'Buildings & Rooms' : (auth()->user()->hasPermission('dashboard.view') ? 'Dashboard' : 'Home') }}</a><h1>{{ $area->name }} Digital Twin</h1><p>{{ $area->code }} &bull; {{ $area->area_type }} &bull; {{ $area->buildingName() ?: 'Building not set' }}{{ $area->floor ? ' / '.$area->floor : '' }}</p></div>
+        <div class="digital-twin-actions">@if($canManage)<a wire:navigate href="{{ route('admin.areas.twin.builder', $area) }}"><i data-lucide="waypoints"></i>Build Twin</a><button type="button" wire:click="toggleEditMode"><i data-lucide="scan-line"></i>{{ $editMode ? 'Finish Layout' : 'Edit Layout' }}</button>@endif<button type="button" data-reset-view aria-label="Reset view"><i data-lucide="focus"></i></button><button type="button" data-fullscreen aria-label="Fullscreen"><i data-lucide="maximize-2"></i></button></div>
     </header>
 
-    <div class="digital-twin-toolbar" role="tablist" aria-label="Digital twin view">
-        <label class="twin-area-selector"><span>Area</span><select onchange="window.location.href=this.value">@foreach($allAreas as $option)<option value="{{ route('admin.areas.twin', $option) }}" @selected($option->is($area))>{{ $option->name }}</option>@endforeach</select></label>
-        @foreach(['live' => 'Live', 'assets' => 'Assets', 'risk' => 'Risk'] as $key => $label)<button type="button" wire:click="setMode('{{ $key }}')" class="{{ $mode === $key ? 'is-active' : '' }}" aria-selected="{{ $mode === $key ? 'true' : 'false' }}">{{ $label }}</button>@endforeach
+    <div class="digital-twin-toolbar">
+        <label class="twin-area-selector"><span>Room</span><select onchange="window.location.href=this.value">@foreach($allAreas as $option)<option value="{{ route('admin.areas.twin', $option) }}" @selected($option->is($area))>{{ $option->name }}</option>@endforeach</select></label>
+        <div class="digital-twin-modes" role="tablist" aria-label="Digital twin view">@foreach(['live' => 'Live', 'assets' => 'Assets', 'risk' => 'Risk'] as $key => $label)<button type="button" wire:click="setMode('{{ $key }}')" class="{{ $mode === $key ? 'is-active' : '' }}" aria-selected="{{ $mode === $key ? 'true' : 'false' }}">{{ $label }}</button>@endforeach</div>
         <span><i data-lucide="radio"></i>Last updated {{ now(config('app.operational_timezone'))->format('H:i:s') }}</span>
     </div>
 
     @if(!$plan)
-        <section class="digital-twin-empty"><i data-lucide="map"></i><h2>No floor plan uploaded</h2><p>Add a plan from Labs &amp; Areas to start mapping this location.</p></section>
+        <section class="digital-twin-empty"><i data-lucide="map"></i><h2>No floor plan uploaded</h2><p>Upload this floor's plan in Buildings &amp; Rooms to start mapping this room.</p></section>
     @else
         <div class="digital-twin-layout">
             <section class="digital-twin-stage {{ $mode === 'risk' ? 'is-risk-mode' : '' }} {{ $editMode ? 'is-editing' : '' }}" data-twin-stage data-plan-id="{{ $plan->id }}">
                 <div class="digital-twin-grid"></div>
+                <div class="twin-plan-frame {{ $viewport ? 'is-cropped' : '' }}" data-plan-frame style="--plan-aspect: {{ ($plan->imageAspectRatio() ?? 1.6) * ($viewport ? $viewport['w'] / $viewport['h'] : 1) }}">
+                <div class="twin-plan-canvas" data-plan-canvas @if($viewport) style="left: {{ -$viewport['x'] / $viewport['w'] * 100 }}%; top: {{ -$viewport['y'] / $viewport['h'] * 100 }}%; width: {{ 100 / $viewport['w'] }}%; height: {{ 100 / $viewport['h'] }}%; --plan-text-scale: {{ min($viewport['w'], $viewport['h']) }}" @endif>
                 @if($plan->image_path)<img src="{{ Storage::url($plan->image_path) }}" alt="{{ $plan->name }} floor plan">@endif
                 <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="{{ $plan->name }} zone map">
                     @foreach($plan->zones as $zone)
@@ -39,6 +41,8 @@
                 @foreach($assets->whereNotNull('map_x') as $asset)
                     <button type="button" wire:click="selectEntity('asset', {{ $asset->id }})" class="twin-marker twin-asset {{ $mode === 'live' ? 'is-muted' : '' }}" style="left:{{ $asset->map_x * 100 }}%;top:{{ $asset->map_y * 100 }}%" aria-label="Asset {{ $asset->asset_name }}"><i data-lucide="package"></i><span>{{ $asset->asset_name }}</span></button>
                 @endforeach
+                </div>
+                </div>
                 @if($editMode)<div class="twin-editor-hint">Click points to draw a zone, or select an unpositioned item then click its location.</div>@endif
             </section>
 
@@ -60,7 +64,7 @@
                 @endif
 
                 @if($editMode)
-                    <div class="twin-editor-panel"><h3>Layout editor</h3><label>New zone name<input data-zone-name value="New Zone"></label><div><button type="button" data-save-zone>Save drawn zone</button><button type="button" data-clear-zone>Clear</button></div>@foreach($plan->zones as $zone)<div class="twin-zone-row"><input wire:model="zoneNames.{{ $zone->id }}" aria-label="Zone name"><select wire:model="zoneRisks.{{ $zone->id }}" aria-label="Zone risk">@foreach(['Low','Medium','High','Critical'] as $risk)<option>{{ $risk }}</option>@endforeach</select><button type="button" wire:click="saveZoneDetails({{ $zone->id }})" aria-label="Save {{ $zone->name }}"><i data-lucide="save"></i></button><button type="button" wire:click="deleteZone({{ $zone->id }})" wire:confirm="Delete this zone and unassign its markers?" aria-label="Delete {{ $zone->name }}"><i data-lucide="trash-2"></i></button></div>@endforeach<h3>Unpositioned</h3>@forelse($nodes->whereNull('map_x') as $node)<button type="button" data-place-kind="sensor" data-place-id="{{ $node->id }}">Sensor &bull; {{ $node->node_code }}</button>@empty @endforelse @forelse($assets->whereNull('map_x') as $asset)<button type="button" data-place-kind="asset" data-place-id="{{ $asset->id }}">Asset &bull; {{ $asset->asset_name }}</button>@empty @endforelse</div>
+                    <div class="twin-editor-panel"><h3>Layout editor</h3><label>New zone name<input data-zone-name value="New Zone"></label><div><button type="button" data-save-zone>Save drawn zone</button><button type="button" data-clear-zone>Clear</button></div>@error('zonePoints')<small class="twin-editor-error">{{ $message }}</small>@enderror @error('placement')<small class="twin-editor-error">{{ $message }}</small>@enderror @foreach($plan->zones as $zone)<div class="twin-zone-row"><input wire:model="zoneNames.{{ $zone->id }}" aria-label="Zone name"><select wire:model="zoneRisks.{{ $zone->id }}" aria-label="Zone risk">@foreach(['Low','Medium','High','Critical'] as $risk)<option>{{ $risk }}</option>@endforeach</select><button type="button" wire:click="saveZoneDetails({{ $zone->id }})" aria-label="Save {{ $zone->name }}"><i data-lucide="save"></i></button><button type="button" wire:click="deleteZone({{ $zone->id }})" wire:confirm="Delete this zone and unassign its markers?" aria-label="Delete {{ $zone->name }}"><i data-lucide="trash-2"></i></button></div>@endforeach<h3>Unpositioned</h3>@forelse($nodes->whereNull('map_x') as $node)<button type="button" data-place-kind="sensor" data-place-id="{{ $node->id }}">Sensor &bull; {{ $node->node_code }}</button>@empty @endforelse @forelse($assets->whereNull('map_x') as $asset)<button type="button" data-place-kind="asset" data-place-id="{{ $asset->id }}">Asset &bull; {{ $asset->asset_name }}</button>@empty @endforelse</div>
                 @endif
             </aside>
         </div>
@@ -71,20 +75,44 @@
 @script
 <script>
 (() => {
-    const root = $wire.$el, stage = root.querySelector('[data-twin-stage]');
-    if (!stage) return;
-    let points = [], placement = null;
-    const preview = stage.querySelector('[data-zone-preview]');
-    root.querySelectorAll('[data-place-kind]').forEach(button => button.addEventListener('click', () => { placement = {kind: button.dataset.placeKind, id: Number(button.dataset.placeId)}; }));
-    stage.addEventListener('click', event => {
-        if (!$wire.editMode || event.target.closest('.twin-marker')) return;
-        const rect = stage.getBoundingClientRect(), x = (event.clientX - rect.left) / rect.width, y = (event.clientY - rect.top) / rect.height;
+    // Delegated from the component root so the editor controls keep working after Livewire re-renders them.
+    const root = $wire.$el;
+    let points = [];
+    let placement = null;
+    const draw = () => root.querySelector('[data-zone-preview]')?.setAttribute('points', points.map(p => `${p[0] * 100},${p[1] * 100}`).join(' '));
+    root.addEventListener('click', event => {
+        const placeButton = event.target.closest('[data-place-kind]');
+        if (placeButton) {
+            placement = {kind: placeButton.dataset.placeKind, id: Number(placeButton.dataset.placeId)};
+            root.querySelectorAll('[data-place-kind]').forEach(button => button.classList.toggle('is-selected', button === placeButton));
+            return;
+        }
+        if (event.target.closest('[data-save-zone]')) {
+            $wire.saveZone(root.querySelector('[data-zone-name]')?.value || '', points);
+            points = [];
+            draw();
+            return;
+        }
+        if (event.target.closest('[data-clear-zone]')) { points = []; draw(); return; }
+        if (event.target.closest('[data-fullscreen]')) { root.requestFullscreen?.(); return; }
+        if (event.target.closest('[data-reset-view]')) {
+            points = [];
+            placement = null;
+            draw();
+            if (document.fullscreenElement) document.exitFullscreen?.();
+            $wire.selectEntity('', 0);
+            return;
+        }
+        const frame = event.target.closest('[data-plan-frame]');
+        if (!frame || !$wire.editMode || event.target.closest('.twin-marker')) return;
+        // On a shared floor plan the frame shows only this room, so map clicks against the full plan inside it.
+        const rect = (frame.querySelector('[data-plan-canvas]') ?? frame).getBoundingClientRect();
+        const x = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+        const y = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
         if (placement) { $wire.positionEntity(placement.kind, placement.id, x, y, null); placement = null; return; }
-        points.push([x, y]); preview.setAttribute('points', points.map(p => `${p[0] * 100},${p[1] * 100}`).join(' '));
+        points.push([x, y]);
+        draw();
     });
-    root.querySelector('[data-save-zone]')?.addEventListener('click', () => { $wire.saveZone(root.querySelector('[data-zone-name]').value, points); points = []; preview.setAttribute('points', ''); });
-    root.querySelector('[data-clear-zone]')?.addEventListener('click', () => { points = []; preview.setAttribute('points', ''); });
-    root.querySelector('[data-fullscreen]')?.addEventListener('click', () => root.requestFullscreen?.());
 })();
 </script>
 @endscript

@@ -45,7 +45,7 @@ class _FireCommandStationState extends State<FireCommandStation>
     aspectRatio: 4 / 3,
     child: ClipRRect(
       key: const Key('fire-command-scene'),
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(16),
       child: Stack(
         fit: StackFit.expand,
         children: [

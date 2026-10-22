@@ -28,7 +28,7 @@ class AssetManagementTest extends TestCase
         $type = AssetType::query()->create(['name' => 'Microscope', 'category' => 'Laboratory Equipment', 'default_risk_level' => 'Low', 'is_active' => true]);
         $node->update(['area_id' => $area->id]);
 
-        Livewire::test('admin.assets')->set('buildingId', $building->id)->set('areaId', $area->id)->set('nodeId', $node->id)->set('assetName', 'Microscope')->set('assetTypeId', $type->id)->set('estimatedValue', 8000)->set('assetStatus', 'Active')->call('save')->assertHasNoErrors()->assertSee('Microscope');
+        Livewire::test('admin.assets')->set('buildingId', $building->id)->set('areaId', $area->id)->set('nodeId', $node->id)->set('assetName', 'Microscope')->set('assetCategory', 'Laboratory Equipment')->set('assetTypeId', $type->id)->set('estimatedValue', 8000)->set('assetStatus', 'Active')->call('save')->assertHasNoErrors()->assertSee('Microscope');
 
         $this->assertDatabaseHas('assets', ['asset_name' => 'Microscope', 'node_id' => $node->id, 'area_id' => $area->id, 'asset_type_id' => $type->id, 'asset_type' => 'Microscope', 'location' => 'Main Laboratory']);
     }
@@ -78,7 +78,7 @@ class AssetManagementTest extends TestCase
             ->set('category', 'Chemical')
             ->assertSee('Acetone Bottle')
             ->assertDontSee('Biology Microscope')
-            ->assertSee('Asset Inventory');
+            ->assertSee('Equipment list');
     }
 
     public function test_assets_are_filtered_by_building_room_and_related_type_category(): void
@@ -127,6 +127,73 @@ class AssetManagementTest extends TestCase
 
         $this->assertDatabaseMissing('assets', ['asset_name' => 'Tampered Asset']);
         $this->assertNotSame($scienceRoom->building_id, $engineeringRoom->building_id);
+    }
+
+    public function test_asset_items_receive_a_three_level_taxonomy_code(): void
+    {
+        $role = Role::query()->create(['role_name' => 'System Administrator']);
+        $this->actingAs(User::factory()->create(['role_id' => $role->id, 'user_status' => 'Active']));
+        $building = Building::query()->create(['code' => 'BLD-SCI', 'name' => 'Science Block']);
+        $room = Area::query()->create(['building_id' => $building->id, 'code' => 'ROOM-CHEM', 'name' => 'Chemical Room', 'area_type' => 'Laboratory', 'room_code' => 'C01']);
+        $node = $this->node('NODE-CHEM-TREE', $room);
+        $type = AssetType::query()->create([
+            'name' => 'Flammable Chemical',
+            'category' => 'Chemical',
+            'category_code' => 'CHEM',
+            'type_code' => 'CHEM-FLAM',
+            'default_risk_level' => 'High',
+        ]);
+
+        Livewire::test('admin.assets')
+            ->set('buildingId', $building->id)
+            ->set('areaId', $room->id)
+            ->set('nodeId', $node->id)
+            ->set('assetCategory', 'Chemical')
+            ->set('assetTypeId', $type->id)
+            ->set('assetName', 'Acetone Stock')
+            ->set('estimatedValue', 120)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('assets', [
+            'asset_name' => 'Acetone Stock',
+            'asset_code' => 'CHEM-FLAM-001',
+            'area_id' => $room->id,
+            'node_id' => $node->id,
+        ]);
+    }
+
+    public function test_asset_inventory_switches_between_table_and_taxonomy_tree_views(): void
+    {
+        $role = Role::query()->create(['role_name' => 'System Administrator']);
+        $this->actingAs(User::factory()->create(['role_id' => $role->id, 'user_status' => 'Active']));
+        $building = Building::query()->create(['code' => 'BLD-TREE', 'name' => 'Tree Block']);
+        $room = Area::query()->create(['building_id' => $building->id, 'code' => 'ROOM-TREE', 'name' => 'Chemical Room', 'area_type' => 'Laboratory', 'room_code' => 'T01']);
+        $node = $this->node('NODE-TREE', $room);
+        $type = AssetType::query()->create([
+            'name' => 'Flammable Chemical',
+            'category' => 'Chemical',
+            'category_code' => 'CHEM',
+            'type_code' => 'CHEM-FLAM',
+            'default_risk_level' => 'High',
+        ]);
+        Asset::query()->create([
+            'node_id' => $node->id,
+            'area_id' => $room->id,
+            'asset_type_id' => $type->id,
+            'asset_code' => 'CHEM-FLAM-001',
+            'asset_name' => 'Acetone Stock',
+            'asset_type' => $type->name,
+            'location' => 'Chemical Room',
+            'estimated_value' => 120,
+            'asset_status' => 'Active',
+        ]);
+
+        Livewire::test('admin.assets')
+            ->assertSee('Table')
+            ->assertSee('Tree')
+            ->set('viewMode', 'tree')
+            ->assertSeeInOrder(['CHEM', 'Chemical', 'CHEM-FLAM', 'Flammable Chemical', 'CHEM-FLAM-001', 'Acetone Stock']);
     }
 
     private function node(string $code, Area $room): SensorNode

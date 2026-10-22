@@ -60,12 +60,12 @@ Route::middleware(['auth:sanctum', 'active.api'])->group(function (): void {
         Route::post('/safety-drills/{safetyDrill}/complete', [SafetyDrillController::class, 'complete'])->middleware('permission:drill.manage');
         Route::post('/safety-drills/{safetyDrill}/cancel', [SafetyDrillController::class, 'cancel'])->middleware('permission:drill.manage');
         Route::post('/safety-drill-tasks/{safetyDrillTask}/assign', [SafetyDrillTaskController::class, 'assign'])->middleware('permission:drill.manage');
-        Route::apiResource('scheduled-reports', ScheduledReportController::class)->except(['show'])->middleware('permission:report.export');
+        Route::apiResource('scheduled-reports', ScheduledReportController::class)->except(['show'])->middleware('permission:settings.manage');
         Route::apiResource('notification-recipients', NotificationRecipientController::class)->except(['show'])->middleware('permission:settings.manage');
-        Route::get('/maintenance-tickets', [MaintenanceTicketController::class, 'index'])->middleware('permission:sensor.manage');
-        Route::post('/maintenance-tickets', [MaintenanceTicketController::class, 'store'])->middleware('permission:sensor.manage');
-        Route::put('/maintenance-tickets/{maintenanceTicket}', [MaintenanceTicketController::class, 'update'])->middleware('permission:sensor.manage');
-        Route::delete('/maintenance-tickets/{maintenanceTicket}', [MaintenanceTicketController::class, 'destroy'])->middleware('permission:sensor.manage');
+        Route::get('/maintenance-tickets', [MaintenanceTicketController::class, 'index'])->middleware('permission:settings.manage');
+        Route::post('/maintenance-tickets', [MaintenanceTicketController::class, 'store'])->middleware('permission:settings.manage');
+        Route::put('/maintenance-tickets/{maintenanceTicket}', [MaintenanceTicketController::class, 'update'])->middleware('permission:settings.manage');
+        Route::delete('/maintenance-tickets/{maintenanceTicket}', [MaintenanceTicketController::class, 'destroy'])->middleware('permission:settings.manage');
         Route::apiResource('floor-plans', FloorPlanController::class)->except(['show'])->middleware('permission:settings.manage');
         Route::post('/floor-plans/{floorPlan}/zones', [FloorPlanZoneController::class, 'store'])->middleware('permission:settings.manage');
         Route::put('/floor-plan-zones/{floorPlanZone}', [FloorPlanZoneController::class, 'update'])->middleware('permission:settings.manage');
@@ -77,6 +77,7 @@ Route::middleware(['auth:sanctum', 'active.api'])->group(function (): void {
         Route::post('/duty-rosters/{dutyRoster}/substitute', [DutyRosterController::class, 'substitute'])->middleware('permission:roster.manage');
         Route::post('/alerts/{alertEvent}/resolve', [AlertController::class, 'resolve'])->middleware('permission:alert.resolve');
         Route::get('/reports/export/excel', [ReportController::class, 'excel'])->middleware('permission:report.export');
+        Route::get('/reports/export/alerts', [ReportController::class, 'alertsCsv'])->middleware('permission:report.export');
         Route::get('/reports/export/pdf', [ReportController::class, 'pdf'])->middleware('permission:report.export');
         Route::get('/reports/duty.csv', [ReportController::class, 'dutyCsv'])->middleware('permission:report.export');
         Route::get('/reports/duty.pdf', [ReportController::class, 'dutyPdf'])->middleware('permission:report.export');

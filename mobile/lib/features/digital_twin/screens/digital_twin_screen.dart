@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/ios_components.dart';
 import '../models/digital_twin.dart';
 import '../services/digital_twin_service.dart';
 
@@ -234,7 +235,7 @@ class _TwinStage extends StatelessWidget {
     return AspectRatio(
       aspectRatio: 1.2,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(16),
         child: LayoutBuilder(
           builder: (context, constraints) => Stack(
             fit: StackFit.expand,
@@ -242,7 +243,7 @@ class _TwinStage extends StatelessWidget {
               ColoredBox(
                 color: AppColors.surfaceContainer,
                 child: data.plan.imageUrl == null
-                    ? const Center(
+                    ? Center(
                         child: Icon(
                           Icons.map_outlined,
                           size: 56,
@@ -421,16 +422,15 @@ class _EmergencyHeader extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: color.withValues(alpha: .12),
-        border: Border(left: BorderSide(color: color, width: 4)),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.local_fire_department, color: color),
-              const SizedBox(width: 8),
+              IosIconTile(icon: Icons.local_fire_department, color: color),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   stateLabel,
@@ -470,7 +470,7 @@ class _EmergencyHeader extends StatelessWidget {
               presentation.evidence.first.message,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: AppColors.textMuted),
+              style: TextStyle(color: AppColors.textMuted),
             ),
           ],
           if (incident?.affectedAssetNames.isNotEmpty == true) ...[
@@ -495,7 +495,7 @@ class _EmergencyHeader extends StatelessWidget {
                 Text(incident.status),
                 Text(
                   _elapsedLabel(incident.triggeredAt),
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppColors.textMuted,
                     fontFeatures: [FontFeature.tabularFigures()],
                   ),
@@ -525,8 +525,8 @@ class _SourceBadge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     decoration: BoxDecoration(
-      color: color.withValues(alpha: .14),
-      borderRadius: BorderRadius.circular(6),
+      color: color.withValues(alpha: .15),
+      borderRadius: BorderRadius.circular(999),
     ),
     child: Text(
       label,
@@ -571,27 +571,24 @@ class _ModeSummary extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        for (final row in rows.entries)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(row.key),
-                Text(
+        IosSectionHeader(title),
+        IosGroupedCard(
+          dividerIndent: 16,
+          children: [
+            for (final row in rows.entries)
+              IosRow(
+                title: row.key,
+                trailing: Text(
                   row.value,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ],
-            ),
-          ),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -622,7 +619,7 @@ class _DetailSheet extends StatelessWidget {
               context,
             ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
           ),
-          Text(subtitle, style: const TextStyle(color: AppColors.textMuted)),
+          Text(subtitle, style: TextStyle(color: AppColors.textMuted)),
           const SizedBox(height: 16),
           for (final row in rows.entries)
             Padding(

@@ -86,6 +86,7 @@ class EnterpriseAuditCoverageTest extends TestCase
             ->call('editArea', $room->id)
             ->set('areaName', 'Chemical Preparation Room')
             ->set('areaRoomCode', 'R02')
+            ->set('areaFloor', 'Ground')
             ->call('saveArea')
             ->assertHasNoErrors();
 

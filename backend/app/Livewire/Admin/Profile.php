@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin;
 
 use App\Services\ActivityLogger;
+use App\Services\SignInSecurity;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -29,6 +30,8 @@ class Profile extends Component
 
     public string $currentPassword = '';
 
+    public string $emailPassword = '';
+
     public string $newPassword = '';
 
     public string $newPasswordConfirmation = '';
@@ -44,7 +47,7 @@ class Profile extends Component
         $this->fullName = $user->full_name ?: $user->name;
         $this->email = $user->email;
         $this->phoneNumber = $user->phone_number ?? '';
-        $this->staffId = $user->staff_id ?? 'SL-ADM-'.str_pad((string) $user->id, 5, '0', STR_PAD_LEFT);
+        $this->staffId = $user->staff_id ?? '';
         $this->department = $user->department ?? '';
         $this->jobTitle = $user->job_title ?? '';
         $this->emergencyContactName = $user->emergency_contact_name ?? '';
@@ -59,6 +62,7 @@ class Profile extends Component
     public function cancelPersonalInformationEdit(): void
     {
         $this->mount();
+        $this->emailPassword = '';
         $this->resetValidation();
         $this->editingPersonalInformation = false;
     }
@@ -77,6 +81,15 @@ class Profile extends Component
         ]);
 
         $user = auth()->user();
+        $emailChanged = strcasecmp($validated['email'], $user->email) !== 0;
+        if ($emailChanged) {
+            // The email is the sign-in name, so changing it needs the same proof as a password change.
+            $this->validate(['emailPassword' => ['required', function (string $attribute, mixed $value, \Closure $fail) use ($user): void {
+                if (! Hash::check($value, $user->password)) {
+                    $fail('The current password is incorrect.');
+                }
+            }]], ['emailPassword.required' => 'Enter your current password to change your email address.']);
+        }
         $user->update([
             'name' => $validated['fullName'],
             'full_name' => $validated['fullName'],
@@ -92,6 +105,7 @@ class Profile extends Component
             'fields' => ['full_name', 'email', 'phone_number', 'staff_id', 'department', 'job_title', 'emergency_contact_name', 'emergency_contact_phone'],
         ], $user);
 
+        $this->emailPassword = '';
         $this->editingPersonalInformation = false;
         $this->dispatch('profile-saved');
     }
@@ -123,7 +137,9 @@ class Profile extends Component
         $user = auth()->user();
         $user->update(['password' => $this->newPassword]);
         $user->tokens()->delete();
-        $activityLogger->record('password.changed', $user, [], $user);
+        // Anyone signed in elsewhere with the old password is signed out; this browser stays signed in.
+        $this->deleteOtherWebSessions();
+        $activityLogger->record('password.changed', $user, ['other_sessions_signed_out' => true], $user);
 
         $this->cancelPasswordChange();
         $this->dispatch('password-changed');
@@ -137,10 +153,7 @@ class Profile extends Component
             return;
         }
 
-        DB::table(config('session.table'))
-            ->where('user_id', auth()->id())
-            ->where('id', '!=', session()->getId())
-            ->delete();
+        $this->deleteOtherWebSessions();
         $user = auth()->user();
         $user->tokens()->delete();
         $activityLogger->record('sessions.revoked', $user, ['scope' => 'other_web_sessions_and_mobile_tokens'], $user);
@@ -148,8 +161,23 @@ class Profile extends Component
         $this->dispatch('other-sessions-signed-out');
     }
 
+    private function deleteOtherWebSessions(): void
+    {
+        if (config('session.driver') !== 'database') {
+            return;
+        }
+
+        DB::table(config('session.table'))
+            ->where('user_id', auth()->id())
+            ->where('id', '!=', session()->getId())
+            ->delete();
+    }
+
     public function render(): View
     {
-        return view('livewire.admin.profile', ['user' => auth()->user()->load('role')]);
+        $signIns = app(SignInSecurity::class);
+        $user = auth()->user()->load('role');
+
+        return view('livewire.admin.profile', ['user' => $user, 'signIns' => $signIns->recentFor($user), 'failedSince' => $signIns->failuresSinceLastVisit($user)]);
     }
 }
