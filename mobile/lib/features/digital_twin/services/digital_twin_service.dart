@@ -55,7 +55,7 @@ class LaravelDigitalTwinService implements DigitalTwinService {
       data['plan'] = plan;
       return DigitalTwinData.fromJson(data);
     } on DioException {
-      throw const DigitalTwinException('Unable to load the Digital Twin.');
+      throw const DigitalTwinException('Could not load the room map.');
     }
   }
 

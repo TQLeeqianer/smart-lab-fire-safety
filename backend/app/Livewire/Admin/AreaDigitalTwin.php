@@ -86,7 +86,7 @@ class AreaDigitalTwin extends Component
             ->find($alertId);
         abort_unless($alert, 404);
 
-        $lifecycle->acknowledge($alert, auth()->user(), 'Acknowledged from Incident Command Centre');
+        $lifecycle->acknowledge($alert, auth()->user(), 'Responded from the live room map');
     }
 
     public function toggleEditMode(): void

@@ -89,7 +89,7 @@ class _DigitalTwinScreenState extends State<DigitalTwinScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Digital Twin'),
+        title: const Text('Buildings & rooms'),
         actions: [
           IconButton(
             tooltip: 'Refresh',
@@ -118,7 +118,7 @@ class _DigitalTwinScreenState extends State<DigitalTwinScreen> {
     if (_areas.isEmpty || _data == null) {
       return const _MessageState(
         icon: Icons.map_outlined,
-        title: 'No published Digital Twin is available.',
+        title: 'No room map has been published yet.',
       );
     }
 
@@ -151,7 +151,7 @@ class _DigitalTwinScreenState extends State<DigitalTwinScreen> {
           SegmentedButton<TwinMode>(
             segments: const [
               ButtonSegment(value: TwinMode.live, label: Text('Live')),
-              ButtonSegment(value: TwinMode.assets, label: Text('Assets')),
+              ButtonSegment(value: TwinMode.assets, label: Text('Equipment')),
               ButtonSegment(value: TwinMode.risk, label: Text('Risk')),
             ],
             style: const ButtonStyle(
@@ -489,7 +489,7 @@ class _EmergencyHeader extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  'Incident #${incident.id}',
+                  'Alert #${incident.id}',
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 Text(incident.status),
@@ -556,7 +556,7 @@ class _ModeSummary extends StatelessWidget {
             '${data.sensors.where((item) => item.health != 'Online').length}',
       },
       TwinMode.assets => <String, String>{
-        'Assets': '${data.assets.length}',
+        'Equipment': '${data.assets.length}',
         'Estimated value':
             'RM ${data.assets.fold<double>(0, (sum, item) => sum + item.value).toStringAsFixed(2)}',
       },

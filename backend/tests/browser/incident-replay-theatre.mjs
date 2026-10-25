@@ -85,7 +85,7 @@ try {
     const countsBeforePlayback = await operationalCounts();
     const replayUrl = `${baseUrl}/admin/areas/${replay.alert.area_id}/twin?presentation=1&replay=${alertId}`;
     await page.goto(replayUrl, { waitUntil: 'networkidle' });
-    await page.getByRole('heading', { name: 'Incident Replay Theatre', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Alert replay', exact: true }).waitFor();
     await page.getByText('REPLAY', { exact: true }).waitFor();
     await page.getByLabel('Replay status').getByText('SIMULATION', { exact: true }).waitFor();
     await page.getByLabel('Replay status').getByText(`ALT-${alertId.padStart(4, '0')}`, { exact: true }).waitFor();

@@ -129,7 +129,7 @@ void main() {
     expect(find.text('Smoke Level'), findsNothing);
   });
 
-  testWidgets('acknowledges an alert with incident remarks', (tester) async {
+  testWidgets('responds to an alert with a note', (tester) async {
     await tester.binding.setSurfaceSize(const Size(400, 1000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -155,7 +155,7 @@ void main() {
       find.byKey(const Key('remarks-field')),
       'Duty personnel checked the area.',
     );
-    await tester.tap(find.text('Acknowledge alert'));
+    await tester.tap(find.text("I'm responding"));
     await tester.pumpAndSettle();
 
     expect(find.text('Acknowledged'), findsWidgets);
@@ -233,9 +233,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Save incident remarks'), findsOneWidget);
+    expect(find.text('Save note'), findsOneWidget);
     final button = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Save incident remarks'),
+      find.widgetWithText(FilledButton, 'Save note'),
     );
     expect(button.onPressed, isNotNull);
   });

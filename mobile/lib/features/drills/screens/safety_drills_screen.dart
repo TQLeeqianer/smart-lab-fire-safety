@@ -47,7 +47,7 @@ class _SafetyDrillsScreenState extends State<SafetyDrillsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Safety Drills')),
+      appBar: AppBar(title: const Text('Drills')),
       body: switch ((_loading, _error)) {
         (true, _) => const Center(child: CircularProgressIndicator()),
         (false, String error) => _LoadFailure(message: error, onRetry: _load),

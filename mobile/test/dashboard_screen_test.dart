@@ -21,7 +21,7 @@ void main() {
       expect(find.text('52.5 C'), findsOneWidget);
       expect(find.text('Safety Attention Required'), findsOneWidget);
       expect(find.text('Active alerts'), findsOneWidget);
-      expect(find.text('Node health'), findsOneWidget);
+      expect(find.text('Sensors online'), findsOneWidget);
       expect(find.text('Recent sensor activity'), findsOneWidget);
       expect(find.byType(MetricCard), findsNothing);
       expect(find.byType(GridView), findsNothing);

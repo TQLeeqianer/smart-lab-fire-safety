@@ -44,91 +44,107 @@ class _OperationsScreenState extends State<OperationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Same groups, names and permissions as the web sidebar.
+    final response = [
+      if (_can('alert.view'))
+        const _OperationItem(
+          label: 'Current alert',
+          description: 'What is happening now and what to do',
+          icon: Icons.notification_important_outlined,
+          path: '/current-alert',
+        ),
+      if (_can('alert.view'))
+        const _OperationItem(
+          label: 'Roll call',
+          description: 'Who is safe at the assembly point',
+          icon: Icons.how_to_reg_outlined,
+          path: '/roll-call',
+        ),
+      if (_can('dashboard.view'))
+        const _OperationItem(
+          label: 'Duty roster',
+          description: 'Clock in and see today\'s shift',
+          icon: Icons.calendar_month_outlined,
+          path: '/roster',
+        ),
+      if (_can('drill.respond'))
+        const _OperationItem(
+          label: 'Drills',
+          description: 'Practice runs you are part of',
+          icon: Icons.assignment_turned_in_outlined,
+          path: '/operations/drills',
+        ),
+      if (_can('alert.view'))
+        const _OperationItem(
+          label: 'Hot work permits',
+          description: 'Welding or cutting going on today',
+          icon: Icons.local_fire_department_outlined,
+          path: '/hot-work',
+        ),
+      if (_can('alert.view'))
+        const _OperationItem(
+          label: 'Shift handover',
+          description: 'Notes from the last shift',
+          icon: Icons.assignment_outlined,
+          path: '/shift-handover',
+        ),
+      if (_can('asset.manage'))
+        const _OperationItem(
+          label: 'Fire safety checks',
+          description: 'Monthly look at extinguishers and blankets',
+          icon: Icons.fact_check_outlined,
+          path: '/fire-safety',
+        ),
+    ];
+    final places = [
+      if (_can('dashboard.view'))
+        const _OperationItem(
+          label: 'Buildings & rooms',
+          description: 'Room map with sensors and equipment',
+          icon: Icons.map_outlined,
+          path: '/digital-twin',
+        ),
+      if (_can('dashboard.view'))
+        const _OperationItem(
+          label: 'All equipment',
+          description: 'What is in each room',
+          icon: Icons.inventory_2_outlined,
+          path: '/assets',
+        ),
+      if (_can('sensor.manage'))
+        const _OperationItem(
+          label: 'All sensors',
+          description: 'Sensor status, alarm levels and reading history',
+          icon: Icons.sensors_outlined,
+          path: '/sensors',
+        ),
+      if (_can('asset.manage'))
+        const _OperationItem(
+          label: 'Room risk',
+          description: 'Which rooms need attention first',
+          icon: Icons.speed_outlined,
+          path: '/room-risk',
+        ),
+    ];
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Operations')),
+      appBar: AppBar(title: const Text('More')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 108),
         children: [
-          Text(
-            'Safety tools',
-            style: Theme.of(
-              context,
-            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+          if (response.isNotEmpty)
+            _OperationsGroup(title: 'RESPONSE', items: response),
+          if (places.isNotEmpty)
+            _OperationsGroup(title: 'PLACES', items: places),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              'Setting up buildings, people and notifications is done on the web.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+            ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Open a workspace to review or complete an operational task.',
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
-          ),
-          const SizedBox(height: 24),
-          if (_can('alert.view'))
-            const _OperationsGroup(
-              title: 'RESPONSE',
-              items: [
-                _OperationItem(
-                  label: 'Incident workspace',
-                  description: 'Coordinate an active safety response',
-                  icon: Icons.hub_outlined,
-                  path: '/incident-workspace',
-                ),
-              ],
-            ),
-          if (_can('drill.respond'))
-            const _OperationsGroup(
-              title: 'TRAINING',
-              items: [
-                _OperationItem(
-                  label: 'Safety Drills',
-                  description: 'Review assigned drills and response tasks',
-                  icon: Icons.assignment_turned_in_outlined,
-                  path: '/operations/drills',
-                ),
-              ],
-            ),
-          if (_can('sensor.manage'))
-            const _OperationsGroup(
-              title: 'MONITORING',
-              items: [
-                _OperationItem(
-                  label: 'Sensor nodes',
-                  description: 'Review node health and configuration',
-                  icon: Icons.sensors_outlined,
-                  path: '/sensors',
-                ),
-              ],
-            ),
-          if (_can('dashboard.view')) ...[
-            const _OperationsGroup(
-              title: 'RESOURCES',
-              items: [
-                _OperationItem(
-                  label: 'Digital Twin',
-                  description: 'View live lab zones, sensors, and assets',
-                  icon: Icons.map_outlined,
-                  path: '/digital-twin',
-                ),
-                _OperationItem(
-                  label: 'Assets',
-                  description: 'View protected equipment and materials',
-                  icon: Icons.inventory_2_outlined,
-                  path: '/assets',
-                ),
-              ],
-            ),
-            const _OperationsGroup(
-              title: 'WORKFORCE',
-              items: [
-                _OperationItem(
-                  label: 'Duty roster',
-                  description: 'Clock in, hand over, and review today\'s shift',
-                  icon: Icons.calendar_month_outlined,
-                  path: '/roster',
-                ),
-              ],
-            ),
-          ],
         ],
       ),
     );
@@ -143,9 +159,6 @@ class _OperationsGroup extends StatelessWidget {
 
   Color get _tone => switch (title) {
     'RESPONSE' => AppColors.danger,
-    'MONITORING' => AppColors.live,
-    'TRAINING' => AppColors.warning,
-    'WORKFORCE' => AppColors.success,
     _ => AppColors.primary,
   };
 
@@ -174,7 +187,7 @@ class _OperationsGroup extends StatelessWidget {
                   iconColor: _tone,
                   title: item.label,
                   subtitle: item.description,
-                  onTap: () => context.go(item.path),
+                  onTap: () => context.push(item.path),
                 ),
             ],
           ),

@@ -93,7 +93,7 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
         children: [
           _AlertOverview(
             alert: _alert,
-            nodeCode: _alert.nodeCode ?? 'Unknown node',
+            nodeCode: _alert.nodeCode ?? 'Unknown sensor',
             location:
                 briefing?.room ?? _alert.nodeLocation ?? 'Unknown location',
           ),
@@ -107,10 +107,7 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
             EscalationNote(escalation: briefing!.escalation!),
           ],
           const SizedBox(height: 24),
-          Text(
-            'Incident remarks',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
+          Text('Notes', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 10),
           if (_savedRemarks != null) ...[
             _RemarksNote(remarks: _savedRemarks!),
@@ -123,7 +120,7 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
               minLines: 3,
               maxLines: 5,
               decoration: const InputDecoration(
-                labelText: 'Add incident remarks',
+                labelText: 'Add a note',
                 alignLabelWithHint: true,
               ),
             ),
@@ -146,13 +143,13 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
               ),
               label: Text(
                 _isAcknowledging
-                    ? 'Acknowledging...'
+                    ? 'Saving...'
                     : _isSavingRemarks
-                    ? 'Saving remarks...'
+                    ? 'Saving...'
                     : canAcknowledge
-                    ? 'Acknowledge alert'
+                    ? "I'm responding"
                     : _alert.alertStatus == 'Acknowledged'
-                    ? 'Save incident remarks'
+                    ? 'Save note'
                     : _alert.alertStatus,
               ),
             ),
@@ -218,7 +215,7 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
           const SizedBox(height: 24),
           if (_alert.triggerReading != null) ...[
             Text(
-              'Trigger Reading',
+              'Reading that set it off',
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 10),
@@ -226,26 +223,24 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
             const SizedBox(height: 24),
           ],
           Text(
-            'Affected Assets',
+            'Equipment near the sensor',
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 10),
           if (affectedAssets.isEmpty)
-            const Text('No assets are associated with this sensor node.')
+            const Text('No equipment is recorded near this sensor.')
           else
             ...affectedAssets.map((asset) => _AffectedAssetTile(asset: asset)),
           const SizedBox(height: 24),
           Text(
-            'Incident timeline',
+            'What happened, step by step',
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 10),
           if (_isLoadingReplay)
             const LinearProgressIndicator(minHeight: 2)
           else if (_replay == null)
-            const Text(
-              'Incident timeline is unavailable. Alert details remain current.',
-            )
+            const Text('The step-by-step history is not available right now.')
           else
             _IncidentTimeline(replay: _replay!),
         ],
@@ -257,7 +252,7 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
   Future<void> _close() async {
     final choice = await showDialog<(String, String)>(
       context: context,
-      builder: (_) => const _CloseAlertDialog(),
+      builder: (_) => const CloseAlertDialog(),
     );
     if (choice == null || !mounted) return;
     setState(() => _isClosing = true);
@@ -293,7 +288,7 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
 
   Future<void> _acknowledge() async {
     final remarks = _remarksController.text.trim().isEmpty
-        ? 'Alert reviewed by duty personnel.'
+        ? 'Responding from the phone.'
         : _remarksController.text.trim();
     setState(() => _isAcknowledging = true);
     try {
@@ -319,7 +314,7 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
     final remarks = _remarksController.text.trim();
     if (remarks.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter incident remarks before saving.')),
+        const SnackBar(content: Text('Write a note before saving.')),
       );
       return;
     }
@@ -331,9 +326,9 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
           _savedRemarks = alert.remarks ?? remarks;
           _alert = alert;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Incident remarks saved.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Note saved.')));
       }
     } on AlertException catch (error) {
       if (mounted) {
@@ -392,8 +387,7 @@ class _IncidentTimeline extends StatelessWidget {
             subtitle:
                 '${DateFormat('d MMM yyyy, HH:mm:ss').format(event.occurredAt)}\n${_eventDetail(event)}',
           ),
-        if (events.isEmpty)
-          const Text('No retained lifecycle events are available.'),
+        if (events.isEmpty) const Text('Nothing recorded yet.'),
         if (replay.missingEvidence.isNotEmpty) ...[
           const SizedBox(height: 4),
           for (final message in replay.missingEvidence)
@@ -413,7 +407,7 @@ class _IncidentTimeline extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: () => _openDigitalTwin(replay),
           icon: const Icon(Icons.view_in_ar_outlined),
-          label: const Text('View Digital Twin replay'),
+          label: const Text('Replay on the room map'),
         ),
       ],
     );
@@ -649,14 +643,14 @@ class _TimelineItem extends StatelessWidget {
 }
 
 /// Resolved or false alarm, and a remark saying how the alert ended. Returns null when cancelled.
-class _CloseAlertDialog extends StatefulWidget {
-  const _CloseAlertDialog();
+class CloseAlertDialog extends StatefulWidget {
+  const CloseAlertDialog({super.key});
 
   @override
-  State<_CloseAlertDialog> createState() => _CloseAlertDialogState();
+  State<CloseAlertDialog> createState() => CloseAlertDialogState();
 }
 
-class _CloseAlertDialogState extends State<_CloseAlertDialog> {
+class CloseAlertDialogState extends State<CloseAlertDialog> {
   final _remarks = TextEditingController();
   String _type = 'Resolved';
   String? _error;

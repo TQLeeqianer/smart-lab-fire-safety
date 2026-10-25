@@ -140,7 +140,7 @@ try {
     const apiAlert = await apiResponse.json();
     if (String(apiAlert.data?.id ?? apiAlert.id) !== alertId) throw new Error('API returned a different alert ID');
 
-    await page.getByRole('button', { name: 'Acknowledge incident' }).click();
+    await page.getByRole('button', { name: "I'm responding" }).click();
     await page.getByRole('heading', { name: 'Response in Progress', exact: true }).waitFor({ timeout: 10_000 });
     await page.getByText(`Incident #${alertId}`, { exact: true }).waitFor();
     if (recordVideo) await page.waitForTimeout(1800);
@@ -150,7 +150,7 @@ try {
     await workspacePage.goto(`${baseUrl}/admin/alerts`, { waitUntil: 'networkidle' });
     await workspacePage.locator('.apple-alert-card').filter({ hasText: 'Flame Detected' }).first().click();
     await workspacePage.getByText(`ID: AL-${alertId.padStart(4, '0')}`, { exact: true }).waitFor();
-    await workspacePage.getByLabel('Incident remarks').fill('Competition demo response verified.');
+    await workspacePage.getByLabel('Notes').fill('Competition demo response verified.');
     await workspacePage.getByRole('button', { name: 'Save Remarks' }).click();
     workspacePage.once('dialog', (dialog) => dialog.accept());
     await workspacePage.getByRole('button', { name: 'Resolve', exact: true }).click();
@@ -168,7 +168,7 @@ try {
     await simulatorPage.getByText('Simulation data cleared. Real device data was not changed.').waitFor();
     await page.reload({ waitUntil: 'networkidle' });
     await page.getByRole('heading', { name: 'Normal', exact: true }).waitFor({ timeout: 10_000 });
-    await page.getByText('Monitoring normal', { exact: true }).waitFor();
+    await page.getByText('All normal', { exact: true }).waitFor();
     if (recordVideo) await page.waitForTimeout(1800);
     else await page.screenshot({ path: path.join(outputDir, 'story-normal.png') });
 

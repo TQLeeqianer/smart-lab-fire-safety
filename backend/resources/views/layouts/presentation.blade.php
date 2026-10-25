@@ -13,7 +13,7 @@
     @livewireStyles
 </head>
 <body class="safelab-presentation-body">
-    <a class="safelab-skip-link" href="#presentation-content">Skip to command centre</a>
+    <a class="safelab-skip-link" href="#presentation-content">Skip to the room map</a>
     <main id="presentation-content">@yield('content')</main>
     @livewireScripts
 </body>

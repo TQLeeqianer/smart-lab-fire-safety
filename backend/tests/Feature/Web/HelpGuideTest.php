@@ -25,7 +25,7 @@ class HelpGuideTest extends TestCase
             ->assertOk()
             ->assertSee(route('admin.help'), false)
             ->assertSeeInOrder(['Find your way around', 'Try a 5-minute fire demo', 'Handle an alert', 'Set up a new building', 'Add and look after sensors', 'Record equipment', 'Plan who is on duty', 'Run and review fire drills', 'Give people access', 'Send alerts to Telegram', 'Reports and records'])
-            ->assertSee('Click Acknowledge Alert so the team knows someone is on it')
+            ->assertSee('Click I\'m responding so the team knows someone is on it')
             ->assertSee('href="'.route('admin.alerts', ['show' => 'alert-respond']).'"', false)
             ->assertSee('href="'.route('admin.setup', ['show' => 'setup-buildings']).'"', false)
             ->assertSeeInOrder(['Words and common questions', 'Warning', 'still below the alarm level', 'Can duty staff close an alert?']);
@@ -42,7 +42,7 @@ class HelpGuideTest extends TestCase
         $this->actingAs($watcher)->get(route('admin.help'))
             ->assertOk()
             ->assertSee('Handle an alert')
-            ->assertSee('Click Acknowledge Alert')
+            ->assertSee('Click I\'m responding')
             ->assertDontSee('click Resolve')
             ->assertDontSee('Set up a new building')
             ->assertDontSee('Give people access')
@@ -119,7 +119,7 @@ class HelpGuideTest extends TestCase
             ->assertOk()
             ->assertCookie('help_lang', 'zh')
             ->assertSee('lang="zh-Hans"', false)
-            ->assertSeeInOrder(['处理警报', '点 Acknowledge Alert 让团队知道有人在处理', '带我去看', '值班人员可以关闭警报吗？'])
+            ->assertSeeInOrder(['处理警报', '点 I\'m responding 让团队知道有人在处理', '带我去看', '值班人员可以关闭警报吗？'])
             ->assertDontSee('Handle an alert');
 
         $this->actingAs($admin)->withCookie('help_lang', 'ms')->get(route('admin.help'))

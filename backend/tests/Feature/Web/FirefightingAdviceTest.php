@@ -65,7 +65,7 @@ class FirefightingAdviceTest extends TestCase
 
         Livewire::actingAs($admin)->test('admin.alerts')
             ->call('selectAlert', $alert->id)
-            ->assertSeeInOrder(['Do not use water', 'CO2 or dry powder (ABC)', 'Flammable chemicals', 'Acetone Stock', 'Nearest:', 'CO2 Extinguisher', 'call 999', 'Acknowledge Alert']);
+            ->assertSeeInOrder(['Do not use water', 'CO2 or dry powder (ABC)', 'Flammable chemicals', 'Acetone Stock', 'Nearest:', 'CO2 Extinguisher', 'call 999', "I'm responding"], false);
 
         $alert->update(['alert_status' => 'Resolved', 'resolved_at' => now(), 'resolution_type' => 'Resolved']);
         Livewire::actingAs($admin)->test('admin.alerts')->set('status', 'All')->call('selectAlert', $alert->id)->assertDontSee('Do not use water');

@@ -16,10 +16,16 @@ import '../../features/sensors/screens/sensor_management_screen.dart';
 import '../../features/roster/screens/duty_roster_screen.dart';
 import '../../features/reports/screens/reports_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
-import '../../features/incidents/screens/incident_response_workspace_screen.dart';
+import '../../features/incidents/screens/current_alert_screen.dart';
 import '../../features/operations/screens/operations_screen.dart';
 import '../../features/drills/screens/safety_drills_screen.dart';
 import '../../features/drills/screens/safety_drill_detail_screen.dart';
+import '../../features/response/screens/hot_work_screen.dart';
+import '../../features/response/screens/shift_handover_screen.dart';
+import '../../features/safety/screens/fire_safety_screen.dart';
+import '../../features/safety/screens/roll_call_screen.dart';
+import '../../features/safety/screens/room_risk_screen.dart';
+import '../../features/safety/screens/sensor_history_screen.dart';
 import '../notifications/safety_notification_service.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/admin_access_gate.dart';
@@ -108,9 +114,39 @@ GoRouter createAppRouter(
             builder: (context, state) => const DutyRosterScreen(),
           ),
           GoRoute(
+            path: '/current-alert',
+            builder: (context, state) => const CurrentAlertScreen(),
+          ),
+          // Old links to the incident workspace open the current alert.
+          GoRoute(
             path: '/incident-workspace',
-            builder: (context, state) =>
-                const IncidentResponseWorkspaceScreen(),
+            redirect: (context, state) => '/current-alert',
+          ),
+          GoRoute(
+            path: '/roll-call',
+            builder: (context, state) => const RollCallScreen(),
+          ),
+          GoRoute(
+            path: '/hot-work',
+            builder: (context, state) => const HotWorkScreen(),
+          ),
+          GoRoute(
+            path: '/shift-handover',
+            builder: (context, state) => const ShiftHandoverScreen(),
+          ),
+          GoRoute(
+            path: '/fire-safety',
+            builder: (context, state) => const FireSafetyScreen(),
+          ),
+          GoRoute(
+            path: '/room-risk',
+            builder: (context, state) => const RoomRiskScreen(),
+          ),
+          GoRoute(
+            path: '/sensors/:id/history',
+            builder: (context, state) => SensorHistoryScreen(
+              nodeId: int.parse(state.pathParameters['id']!),
+            ),
           ),
           GoRoute(
             path: '/reports',

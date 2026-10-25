@@ -34,8 +34,8 @@ class _AppShellState extends State<AppShell> {
   ];
 
   static const _operationsTab = _ShellTab(
-    'Operations',
-    Icons.hub_outlined,
+    'More',
+    Icons.apps_outlined,
     '/operations',
   );
 
@@ -78,7 +78,13 @@ class _AppShellState extends State<AppShell> {
     final operationsSelected =
         location.startsWith('/operations') ||
         [
-          '/incident-workspace',
+          '/current-alert',
+          '/roll-call',
+          '/hot-work',
+          '/shift-handover',
+          '/fire-safety',
+          '/room-risk',
+          '/digital-twin',
           '/assets',
           '/roster',
         ].any(location.startsWith) ||

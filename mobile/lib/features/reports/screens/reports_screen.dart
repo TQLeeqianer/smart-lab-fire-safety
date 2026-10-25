@@ -278,7 +278,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             Expanded(
               child: _metric(
                 context,
-                'Assets at risk',
+                'Equipment at risk',
                 '${_summary.assetsAtRisk}',
                 Icons.inventory_2_outlined,
               ),

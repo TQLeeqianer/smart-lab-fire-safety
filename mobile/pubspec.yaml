@@ -67,10 +67,6 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  assets:
-    - assets/images/fire_command_station.png
-    - assets/images/agents/
-
   fonts:
     - family: Figtree
       fonts:

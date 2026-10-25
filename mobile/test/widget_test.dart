@@ -7,7 +7,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('SafeLab Monitor'), findsOneWidget);
-    expect(find.text('Authorized Personnel Only'), findsOneWidget);
+    expect(find.text('For lab safety staff only'), findsOneWidget);
     expect(find.text('Log In'), findsOneWidget);
   });
 }

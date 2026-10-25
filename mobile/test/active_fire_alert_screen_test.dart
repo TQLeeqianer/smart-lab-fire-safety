@@ -15,7 +15,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Backend Flame Alert'), findsOneWidget);
-    expect(find.text('Active incident - high'), findsOneWidget);
+    expect(find.text('Open alert - high'), findsOneWidget);
     expect(find.text('Temperature'), findsOneWidget);
   });
 

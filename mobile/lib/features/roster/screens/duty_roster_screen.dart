@@ -72,7 +72,7 @@ class _DutyRosterScreenState extends State<DutyRosterScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Today, ${DateFormat('d MMM').format(widget.now?.call() ?? DateTime.now())} - Safety Operations',
+            'Today, ${DateFormat('d MMM').format(widget.now?.call() ?? DateTime.now())} - Duty roster',
             style: Theme.of(
               context,
             ).textTheme.bodyLarge?.copyWith(color: AppColors.textMuted),

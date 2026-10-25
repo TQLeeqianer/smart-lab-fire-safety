@@ -138,7 +138,7 @@ class _AssetInventoryScreenState extends State<AssetInventoryScreen> {
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 104),
         children: [
           Text(
-            'Asset Inventory',
+            'All equipment',
             style: Theme.of(context).textTheme.headlineMedium,
           ),
           const SizedBox(height: 6),
@@ -202,10 +202,10 @@ class _AssetInventoryScreenState extends State<AssetInventoryScreen> {
               Expanded(
                 child: Text(
                   _selectedRoom != 'All Rooms'
-                      ? '$_selectedRoom Inventory'
+                      ? 'Equipment in $_selectedRoom'
                       : _selectedBuilding == 'All Buildings'
-                      ? 'All Assets'
-                      : '$_selectedBuilding Assets',
+                      ? 'All equipment'
+                      : 'Equipment in $_selectedBuilding',
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
               ),

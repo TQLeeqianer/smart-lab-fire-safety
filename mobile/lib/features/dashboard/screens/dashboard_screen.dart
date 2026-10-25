@@ -259,7 +259,7 @@ class _SafetySummary extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: _SummaryCell(
-            label: 'Node health',
+            label: 'Sensors online',
             value: '$online/${nodes.length}',
             icon: Icons.sensors_outlined,
             color: online == nodes.length
@@ -507,7 +507,7 @@ class _SensorNodeList extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const IosSectionHeader('Sensor Nodes'),
+        const IosSectionHeader('Sensors'),
         IosGroupedCard(
           children: [
             for (final node in nodes)
@@ -516,6 +516,7 @@ class _SensorNodeList extends StatelessWidget {
                 iconColor: AppColors.primary,
                 title: node.nodeCode,
                 subtitle: node.location,
+                onTap: () => context.push('/sensors/${node.id}/history'),
                 trailing: StatusBadge(
                   label:
                       '${node.healthStatus ?? 'Unknown'} · ${node.nodeStatus}',

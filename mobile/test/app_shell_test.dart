@@ -44,8 +44,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(NavigationDestination), findsNWidgets(5));
-    expect(find.text('Operations'), findsOneWidget);
-    await tester.tap(find.text('Operations'));
+    expect(find.text('More'), findsOneWidget);
+    await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
 
     expect(find.text('Operations destination'), findsOneWidget);
@@ -55,7 +55,9 @@ void main() {
     '/assets',
     '/operations',
     '/roster',
-    '/incident-workspace',
+    '/current-alert',
+    '/roll-call',
+    '/fire-safety',
     '/sensors',
   ]) {
     testWidgets('keeps Operations selected on $route', (tester) async {

@@ -118,14 +118,14 @@ class _ActiveFireAlertScreenState extends State<ActiveFireAlertScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              '${alert.nodeLocation ?? 'Unknown location'} - ${alert.nodeCode ?? 'Unknown node'}',
+              '${alert.nodeLocation ?? 'Unknown location'} - ${alert.nodeCode ?? 'Unknown sensor'}',
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.textMuted, fontSize: 17),
             ),
             const SizedBox(height: 10),
             Center(
               child: StatusBadge(
-                label: 'Active incident - ${severity.toLowerCase()}',
+                label: 'Open alert - ${severity.toLowerCase()}',
                 severity: StatusSeverity.danger,
               ),
             ),
@@ -159,9 +159,9 @@ class _ActiveFireAlertScreenState extends State<ActiveFireAlertScreen> {
                 IosRow(
                   icon: Icons.campaign_outlined,
                   iconColor: AppColors.primary,
-                  title: 'Telegram Broadcast',
+                  title: 'Telegram message',
                   subtitle: deliveryLabel == 'Delivered'
-                      ? 'Sent to duty personnel'
+                      ? 'Sent to the duty team'
                       : 'No confirmed delivery yet',
                   trailing: StatusBadge(
                     label: deliveryLabel,
@@ -181,7 +181,7 @@ class _ActiveFireAlertScreenState extends State<ActiveFireAlertScreen> {
                 ),
                 onPressed: () => _openDetails(alert),
                 icon: const Icon(Icons.verified_user_outlined),
-                label: const Text('Acknowledge Alert'),
+                label: const Text("I'm responding"),
               ),
             ),
             const SizedBox(height: 12),
@@ -295,7 +295,7 @@ class _NoActiveEmergency extends StatelessWidget {
         children: [
           Icon(Icons.verified_user_outlined, size: 48),
           SizedBox(height: 12),
-          Text('No active emergency'),
+          Text('No open alerts'),
         ],
       ),
     ),

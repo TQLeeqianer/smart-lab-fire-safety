@@ -89,7 +89,7 @@ void main() {
     await tester.tap(find.text('Save thresholds'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Temp threshold: 55 C'), findsOneWidget);
+    expect(find.text('Temperature alarm at: 55 C'), findsOneWidget);
   });
 
   testWidgets('loads nodes from the configured API service', (tester) async {

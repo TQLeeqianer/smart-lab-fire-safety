@@ -110,7 +110,7 @@ void main() {
       expect(find.text('Main Laboratory · LAB-01'), findsOneWidget);
       expect(find.text('Response in Progress'), findsOneWidget);
       expect(find.text('SIMULATION'), findsOneWidget);
-      expect(find.text('Incident #40'), findsOneWidget);
+      expect(find.text('Alert #40'), findsOneWidget);
       expect(find.text('48.0 C exceeds 45.0 C'), findsOneWidget);
       expect(
         find.bySemanticsLabel('Chemical Workbench zone Response in Progress'),
@@ -124,7 +124,7 @@ void main() {
 
       await tester.drag(find.byType(ListView), const Offset(0, 1200));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Assets'));
+      await tester.tap(find.text('Equipment'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.text('Protected inventory'), 200);
       expect(find.text('Protected inventory'), findsOneWidget);

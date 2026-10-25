@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -72,12 +73,12 @@ class _SensorManagementScreenState extends State<SensorManagementScreen> {
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 104),
         children: [
           Text(
-            'Sensor Management',
+            'All sensors',
             style: Theme.of(context).textTheme.headlineMedium,
           ),
           const SizedBox(height: 6),
           Text(
-            'Review sensor node status and configure safety thresholds.',
+            'Check each sensor, change its alarm levels and see its reading history.',
             style: Theme.of(
               context,
             ).textTheme.bodyLarge?.copyWith(color: AppColors.textMuted),
@@ -92,7 +93,7 @@ class _SensorManagementScreenState extends State<SensorManagementScreen> {
             physics: const NeverScrollableScrollPhysics(),
             children: [
               _SensorMetric(
-                'TOTAL NODES',
+                'SENSORS',
                 '${_nodes.length}',
                 Icons.sensors_outlined,
               ),
@@ -116,16 +117,13 @@ class _SensorManagementScreenState extends State<SensorManagementScreen> {
             ],
           ),
           const SizedBox(height: 32),
-          Text(
-            'Active Nodes',
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
+          Text('Sensors', style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 16),
           TextField(
             key: const Key('sensor-search'),
             controller: _searchController,
             decoration: const InputDecoration(
-              hintText: 'Search sensors by node or location...',
+              hintText: 'Search by sensor name or room...',
               prefixIcon: Icon(Icons.search),
             ),
           ),
@@ -148,6 +146,7 @@ class _SensorManagementScreenState extends State<SensorManagementScreen> {
                 child: _SensorCard(
                   node: node,
                   onTap: () => _openThresholds(node),
+                  onHistory: () => context.push('/sensors/${node.id}/history'),
                 ),
               ),
             ),
@@ -178,10 +177,15 @@ class _SensorManagementScreenState extends State<SensorManagementScreen> {
 }
 
 class _SensorCard extends StatelessWidget {
-  const _SensorCard({required this.node, required this.onTap});
+  const _SensorCard({
+    required this.node,
+    required this.onTap,
+    required this.onHistory,
+  });
 
   final SensorNode node;
   final VoidCallback onTap;
+  final VoidCallback onHistory;
 
   @override
   Widget build(BuildContext context) {
@@ -250,7 +254,13 @@ class _SensorCard extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Configure thresholds',
+                    key: Key('sensor-history-${node.id}'),
+                    tooltip: 'Reading history',
+                    onPressed: onHistory,
+                    icon: const Icon(Icons.show_chart),
+                  ),
+                  IconButton(
+                    tooltip: 'Change alarm levels',
                     onPressed: onTap,
                     icon: const Icon(Icons.tune),
                   ),
@@ -260,7 +270,7 @@ class _SensorCard extends StatelessWidget {
               Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'Temp threshold: ${node.temperatureThreshold.toStringAsFixed(0)} C',
+                  'Temperature alarm at: ${node.temperatureThreshold.toStringAsFixed(0)} C',
                   style: Theme.of(
                     context,
                   ).textTheme.labelMedium?.copyWith(color: AppColors.textMuted),

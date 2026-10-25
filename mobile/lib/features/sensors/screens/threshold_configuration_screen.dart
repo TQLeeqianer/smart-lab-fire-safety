@@ -52,7 +52,7 @@ class _ThresholdConfigurationScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Sensor Node Settings')),
+      appBar: AppBar(title: const Text('Sensor settings')),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -172,7 +172,7 @@ class _ThresholdConfigurationScreenState
                       initialValue: _nodeStatus,
                       isExpanded: true,
                       decoration: const InputDecoration(
-                        labelText: 'Node status',
+                        labelText: 'Sensor status',
                       ),
                       items: const [
                         DropdownMenuItem(

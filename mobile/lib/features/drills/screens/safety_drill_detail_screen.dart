@@ -144,7 +144,7 @@ class _SafetyDrillDetailScreenState extends State<SafetyDrillDetailScreen> {
   Widget build(BuildContext context) {
     final drill = _drill;
     return Scaffold(
-      appBar: AppBar(title: const Text('Safety Drill')),
+      appBar: AppBar(title: const Text('Drill')),
       body: _error != null
           ? Center(child: Text(_error!))
           : drill == null

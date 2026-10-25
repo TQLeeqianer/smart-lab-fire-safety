@@ -28,16 +28,22 @@ void main() {
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
 
-      expect(find.text('Operations'), findsOneWidget);
+      // Same groups and names as the web sidebar.
+      expect(find.text('More'), findsOneWidget);
       expect(find.text('RESPONSE'), findsOneWidget);
-      expect(find.text('RESOURCES'), findsOneWidget);
-      expect(find.text('WORKFORCE'), findsOneWidget);
-      expect(find.text('Incident workspace'), findsOneWidget);
-      expect(find.text('Assets'), findsOneWidget);
-      expect(find.text('Digital Twin'), findsOneWidget);
+      expect(find.text('PLACES'), findsOneWidget);
+      expect(find.text('Current alert'), findsOneWidget);
+      expect(find.text('Roll call'), findsOneWidget);
+      expect(find.text('Hot work permits'), findsOneWidget);
+      expect(find.text('Shift handover'), findsOneWidget);
       expect(find.text('Duty roster'), findsOneWidget);
-      expect(find.text('Sensor nodes'), findsNothing);
-      expect(find.text('Safety Drills'), findsNothing);
+      expect(find.text('Buildings & rooms'), findsOneWidget);
+      expect(find.text('All equipment'), findsOneWidget);
+      expect(find.text('Incident workspace'), findsNothing);
+      expect(find.text('All sensors'), findsNothing);
+      expect(find.text('Room risk'), findsNothing);
+      expect(find.text('Fire safety checks'), findsNothing);
+      expect(find.text('Drills'), findsNothing);
       expect(find.textContaining('Builder'), findsNothing);
       expect(find.byType(BottomSheet), findsNothing);
     },
@@ -55,8 +61,24 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Sensor nodes'), findsOneWidget);
+    expect(find.text('All sensors'), findsOneWidget);
   });
+
+  testWidgets(
+    'shows fire safety checks and room risk to people who manage equipment',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: OperationsScreen(permissions: {'asset.manage'}),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Fire safety checks'), findsOneWidget);
+      expect(find.text('Room risk'), findsOneWidget);
+      expect(find.text('Current alert'), findsNothing);
+    },
+  );
 
   testWidgets('hides assigned safety drills for drill.view only', (
     tester,
@@ -66,7 +88,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Safety Drills'), findsNothing);
+    expect(find.text('Drills'), findsNothing);
   });
 
   testWidgets('shows assigned safety drills for drill.respond', (tester) async {
@@ -75,7 +97,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Safety Drills'), findsOneWidget);
+    expect(find.text('Drills'), findsOneWidget);
     expect(find.textContaining('Builder'), findsNothing);
   });
 

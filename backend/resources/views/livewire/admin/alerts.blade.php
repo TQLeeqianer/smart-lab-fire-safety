@@ -62,11 +62,11 @@
                     @php($canAcknowledgeAlert = auth()->user()?->hasPermission('alert.acknowledge'))
                     @php($canResolveAlert = auth()->user()?->hasPermission('alert.resolve'))
                     @if($selectedAlert->alert_status === 'New' && $canAcknowledgeAlert)
-                        <label><span>Incident remarks</span><textarea wire:model="incidentRemarks" rows="3" placeholder="Record what you observed before acknowledging"></textarea>@error('incidentRemarks')<small>{{ $message }}</small>@enderror</label>
-                        <button class="apple-primary-button" type="button" wire:click="acknowledge({{ $selectedAlert->id }})" wire:loading.attr="disabled" wire:target="acknowledge"><i data-lucide="badge-check"></i><span wire:loading.remove wire:target="acknowledge">Acknowledge Alert</span><span wire:loading wire:target="acknowledge">Saving...</span></button>
+                        <label><span>Notes</span><textarea wire:model="incidentRemarks" rows="3" placeholder="What did you see? (optional)"></textarea>@error('incidentRemarks')<small>{{ $message }}</small>@enderror</label>
+                        <button class="apple-primary-button" type="button" wire:click="acknowledge({{ $selectedAlert->id }})" wire:loading.attr="disabled" wire:target="acknowledge"><i data-lucide="badge-check"></i><span wire:loading.remove wire:target="acknowledge">I'm responding</span><span wire:loading wire:target="acknowledge">Saving...</span></button>
                     @elseif($selectedAlert->alert_status === 'Acknowledged' && ($canAcknowledgeAlert || $canResolveAlert))
                         @if($canAcknowledgeAlert)
-                            <label><span>Incident remarks</span><textarea wire:model="incidentRemarks" rows="3" placeholder="Add or update the inspection notes"></textarea>@error('incidentRemarks')<small>{{ $message }}</small>@enderror</label>
+                            <label><span>Notes</span><textarea wire:model="incidentRemarks" rows="3" placeholder="Add to what you saw or did"></textarea>@error('incidentRemarks')<small>{{ $message }}</small>@enderror</label>
                         @endif
                         @if($canResolveAlert)
                             <label><span>Resolution remarks</span><textarea wire:model="resolutionRemarks" rows="2" placeholder="Optional: how the incident was closed"></textarea>@error('resolutionRemarks')<small>{{ $message }}</small>@enderror</label>
@@ -158,12 +158,12 @@
                     </ol>
                 </section>
                 <footer class="apple-alert-actions">
-                    <a class="apple-secondary-link" href="{{ route('admin.alerts.incident-report', $selectedAlert) }}" target="_blank" rel="noopener" data-help="incident-report"><i data-lucide="file-text"></i>Incident report (PDF)</a>
+                    <a class="apple-secondary-link" href="{{ route('admin.alerts.incident-report', $selectedAlert) }}" target="_blank" rel="noopener" data-help="incident-report"><i data-lucide="file-text"></i>Alert report (PDF)</a>
                     @if($selectedAlert->rollCall)<a wire:navigate class="apple-secondary-link" href="{{ route('admin.roll-call') }}"><i data-lucide="user-round-check"></i>Roll call: {{ $selectedAlert->rollCall->checkIns()->where('needs_help', false)->count() }} safe, {{ $selectedAlert->rollCall->checkIns()->where('needs_help', true)->count() }} need help</a>@endif
                     @php($replayArea = $selectedAlert->sensorNode?->area)
                     @if($replayArea && (auth()->user()?->hasPermission('settings.manage') || $replayArea->floorPlans->contains('status', 'Published')))
-                        @if(in_array($selectedAlert->alert_status, ['New', 'Acknowledged'], true))<a class="apple-secondary-link" href="{{ route('admin.areas.twin', $replayArea).'?presentation=1' }}"><i data-lucide="monitor"></i>Incident Command Centre</a>@endif
-                        <a class="apple-secondary-link" href="{{ route('admin.areas.twin', $replayArea).'?presentation=1&replay='.$selectedAlert->id }}"><i data-lucide="history"></i>Replay incident</a>
+                        @if(in_array($selectedAlert->alert_status, ['New', 'Acknowledged'], true))<a class="apple-secondary-link" href="{{ route('admin.areas.twin', $replayArea).'?presentation=1' }}"><i data-lucide="monitor"></i>Live room map</a>@endif
+                        <a class="apple-secondary-link" href="{{ route('admin.areas.twin', $replayArea).'?presentation=1&replay='.$selectedAlert->id }}"><i data-lucide="history"></i>Replay alert</a>
                     @endif
                     @if(auth()->user()?->hasPermission('asset.manage'))<a wire:navigate class="apple-secondary-link" href="{{ route('admin.assets') }}"><i data-lucide="package-search"></i>All equipment</a>@endif
                 </footer>

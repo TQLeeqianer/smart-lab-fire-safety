@@ -106,7 +106,7 @@
                 @if($alert ?? $warning)<a wire:navigate class="apple-filter-button" href="{{ route('admin.alerts', ['alert' => ($alert ?? $warning)->id]) }}"><i data-lucide="bell-ring"></i>Open the alert</a>@endif
                 @if($board)<a wire:navigate class="apple-filter-button" href="{{ route('admin.roll-call') }}"><i data-lucide="user-round-check"></i>Roll call board</a>@endif
                 @if($lobbyUrl)<a class="apple-filter-button" href="{{ $lobbyUrl }}" target="_blank" rel="noopener"><i data-lucide="monitor"></i>Lobby screen</a>@endif
-                @if($alert)<a class="apple-filter-button" href="{{ route('admin.alerts.incident-report', $alert) }}" target="_blank" rel="noopener"><i data-lucide="file-text"></i>Incident report</a>@endif
+                @if($alert)<a class="apple-filter-button" href="{{ route('admin.alerts.incident-report', $alert) }}" target="_blank" rel="noopener"><i data-lucide="file-text"></i>Alert report</a>@endif
             </nav>
         </aside>
     </div>

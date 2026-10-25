@@ -88,7 +88,7 @@ class AlertFlowTest extends TestCase
 
         $page = Livewire::actingAs($this->administrator())->test('admin.alerts')->call('selectAlert', $alert->id)->assertDispatched('alert-selected');
         $html = $page->html();
-        $this->assertLessThan(strpos($html, 'Who is responding'), strpos($html, 'Acknowledge Alert'));
+        $this->assertLessThan(strpos($html, 'Who is responding'), strpos($html, "I'm responding"));
 
         $page->call('acknowledge', $alert->id);
         $html = $page->html();

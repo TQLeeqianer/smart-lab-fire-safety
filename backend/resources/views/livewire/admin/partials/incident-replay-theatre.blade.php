@@ -27,8 +27,8 @@
         <div class="cc-replay-status" aria-label="Replay status">
             <span>REPLAY</span>
             <strong>{{ $replayAlert['reference'] }}</strong>
-            @if($replayAlert['source'] === 'simulation')<em>SIMULATION</em>@endif
-            <em data-replay-offline hidden>OFFLINE REPLAY COPY</em>
+            @if($replayAlert['source'] === 'simulation')<em>PRACTICE</em>@endif
+            <em data-replay-offline hidden>OFFLINE COPY</em>
         </div>
         <div class="cc-topbar-actions">
             <span class="cc-replay-clock"><strong data-replay-current-time>00:00</strong><small>/ {{ gmdate('i:s', $duration) }}</small></span>
@@ -42,7 +42,7 @@
         <section class="cc-stage" data-command-stage data-replay-stage aria-label="{{ $area->name }} incident replay digital twin">
             <header class="cc-stage-heading">
                 <p>{{ $area->code }} / {{ $replay['plan']['name'] ?? 'PLAN UNAVAILABLE' }}</p>
-                <h1>Incident Replay Theatre</h1>
+                <h1>Alert replay</h1>
                 <span>{{ $replayAlert['node_code'] ?? 'Unknown node' }} &bull; {{ $replayAlert['zone_name'] ?? 'Incident zone not configured' }}</span>
             </header>
 
@@ -65,14 +65,14 @@
                     @if($incidentNode?->map_x !== null)<div class="cc-risk-field" data-replay-risk style="left:{{ $incidentNode->map_x * 100 }}%;top:{{ $incidentNode->map_y * 100 }}%" aria-hidden="true"></div>@endif
                 </div>
             @else
-                <div class="cc-replay-map-missing"><i data-lucide="map"></i><h2>Floor plan unavailable</h2><p>The retained incident evidence remains available below.</p></div>
+                <div class="cc-replay-map-missing"><i data-lucide="map"></i><h2>Floor plan unavailable</h2><p>The saved readings are still shown below.</p></div>
             @endif
         </section>
 
         <aside class="cc-rail cc-replay-rail" aria-label="Replay evidence">
             <div class="cc-rail-state">
                 <span class="cc-state-dot" aria-hidden="true"></span>
-                <div><small>Selected state</small><h2 data-replay-state-label>{{ $firstEvent ? ucfirst(str_replace('_', ' ', $firstEvent['type'])) : 'Evidence unavailable' }}</h2></div>
+                <div><small>At this moment</small><h2 data-replay-state-label>{{ $firstEvent ? ucfirst(str_replace('_', ' ', $firstEvent['type'])) : 'Evidence unavailable' }}</h2></div>
                 <strong>{{ $replayAlert['severity'] }}</strong>
             </div>
 
@@ -87,12 +87,12 @@
                 <div><span>DRILL</span><strong>{{ strtoupper($replayDrill['source']) }}</strong></div>
                 <h3>{{ $replayDrill['reference'] }}</h3>
                 <dl><dt>Status</dt><dd>{{ $replayDrill['status'] }}</dd><dt>Outcome</dt><dd>{{ $replayDrill['resolution_outcome'] ?: 'Unavailable' }}</dd><dt>Demo Rating</dt><dd>{{ $replayDrill['demo_rating'] !== null ? $replayDrill['demo_rating'].' / 100' : 'Unavailable' }}</dd></dl>
-                @if($replayDrill['scorecard_snapshot'])<a class="cc-replay-scorecard-link" href="{{ route('admin.safety-drills.scorecard', $replayDrill['id']) }}"><i data-lucide="badge-check"></i>Open stored Scorecard</a>@endif
+                @if($replayDrill['scorecard_snapshot'])<a class="cc-replay-scorecard-link" href="{{ route('admin.safety-drills.scorecard', $replayDrill['id']) }}"><i data-lucide="badge-check"></i>Open the drill score</a>@endif
             </section>
             @endif
 
             <section class="cc-replay-reading" aria-label="Retained sensor reading">
-                <h3>Retained sensor evidence</h3>
+                <h3>Saved sensor readings</h3>
                 <div><span>Temperature</span><strong data-replay-temperature>{{ $firstSample ? number_format($firstSample['temperature'], 1).' C' : 'Unavailable' }}</strong></div>
                 <div><span>Smoke</span><strong data-replay-smoke>{{ $firstSample ? $firstSample['smoke_level'].' ppm' : 'Unavailable' }}</strong></div>
                 <div><span>Flame</span><strong data-replay-flame>{{ $firstSample ? ($firstSample['flame_detected'] ? 'Detected' : 'Not detected') : 'Unavailable' }}</strong></div>
@@ -105,13 +105,13 @@
             </section>
 
             <section class="cc-replay-event-detail">
-                <h3>Evidence at selected time</h3>
+                <h3>Readings at this moment</h3>
                 <p data-replay-event-label>{{ $firstEvent['label'] ?? 'No retained event' }}</p>
                 <small data-replay-event-detail>{{ $firstEvent ? ucfirst(str_replace('_', ' ', $firstEvent['type'])) : 'Evidence unavailable' }}</small>
             </section>
 
             <section class="cc-replay-missing" @if(empty($replay['missing_evidence'])) hidden @endif>
-                <h3>Evidence limitations</h3>
+                <h3>What is missing</h3>
                 @foreach($replay['missing_evidence'] as $message)<p>{{ $message }}</p>@endforeach
             </section>
         </aside>

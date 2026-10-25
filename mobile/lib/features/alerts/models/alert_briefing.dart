@@ -13,6 +13,7 @@ class AlertBriefing {
     this.trend,
     this.advice,
     this.peopleInside = const [],
+    this.responders = const [],
     this.hotWork,
     this.atRiskTotal = 0,
     this.atRisk = const [],
@@ -27,6 +28,9 @@ class AlertBriefing {
   final String? trend;
   final FireAdvice? advice;
   final List<PersonInside> peopleInside;
+
+  /// People who said they are handling the alert, first one first.
+  final List<Responder> responders;
   final HotWorkNote? hotWork;
   final double atRiskTotal;
   final List<AtRiskItem> atRisk;
@@ -52,6 +56,7 @@ class AlertBriefing {
       peopleInside: _list(
         json['people_inside'],
       ).map(PersonInside.fromJson).toList(),
+      responders: _list(json['responders']).map(Responder.fromJson).toList(),
       hotWork: hotWork == null ? null : HotWorkNote.fromJson(hotWork),
       atRiskTotal: _number(atRisk['total']),
       atRisk: _list(atRisk['items']).map(AtRiskItem.fromJson).toList(),
@@ -188,6 +193,18 @@ class PersonInside {
     since: _time(json['since']),
     left: _time(json['left']),
     cameLater: json['came_later'] as bool? ?? false,
+  );
+}
+
+class Responder {
+  const Responder({required this.name, this.at});
+
+  final String name;
+  final DateTime? at;
+
+  factory Responder.fromJson(Map<String, dynamic> json) => Responder(
+    name: json['name'] as String? ?? 'Someone',
+    at: _time(json['at']),
   );
 }
 

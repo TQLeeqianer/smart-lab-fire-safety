@@ -29,7 +29,7 @@ class IncidentReportTest extends TestCase
         $alert->update(['alert_status' => 'Resolved', 'resolution_type' => 'Resolved', 'resolved_by' => $admin->id, 'resolved_at' => now()->addMinutes(4), 'resolution_remarks' => 'Fire out, room aired']);
 
         Livewire::actingAs($admin)->test('admin.alerts', ['status' => 'All'])->call('selectAlert', $alert->id)
-            ->assertSee('Incident report (PDF)')
+            ->assertSee('Alert report (PDF)')
             ->assertSee(route('admin.alerts.incident-report', $alert), false);
 
         $response = $this->actingAs($admin)->get(route('admin.alerts.incident-report', $alert))->assertOk()->assertHeader('Content-Type', 'application/pdf');

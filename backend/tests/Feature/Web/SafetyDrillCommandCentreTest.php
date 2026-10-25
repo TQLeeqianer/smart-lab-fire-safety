@@ -74,7 +74,7 @@ class SafetyDrillCommandCentreTest extends TestCase
         $this->actingAs($viewer)
             ->get(route('admin.areas.twin', $area).'?presentation=1')
             ->assertOk()
-            ->assertSee('Incident Command Centre')
+            ->assertSee('Live room map')
             ->assertDontSee('data-drill-mission-rail', false);
     }
 

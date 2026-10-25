@@ -29,7 +29,7 @@ class AreaDigitalTwinViewerTest extends TestCase
             ->assertSee('Main Laboratory Digital Twin')
             ->assertSee('Live')->assertSee('Assets')->assertSee('Risk')
             ->assertSee('Chemical Workbench')->assertSee('Acetone Stock')
-            ->assertSee('High Temperature')->assertSee('Affected assets: 1')
+            ->assertSee('High Temperature')->assertSee('Equipment at risk: 1')
             ->assertSee('48.0 C exceeds the 45.0 C threshold')
             ->assertSee('digital-twin-stage', false);
     }
@@ -135,7 +135,7 @@ class AreaDigitalTwinViewerTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.areas.twin', $area).'?presentation=1')
             ->assertOk()
-            ->assertSee('Incident Command Centre')
+            ->assertSee('Live room map')
             ->assertSee('wire:poll.5s', false)
             ->assertDontSee('Admin navigation');
     }
@@ -166,20 +166,20 @@ class AreaDigitalTwinViewerTest extends TestCase
         Livewire::actingAs($admin)
             ->test('admin.alerts')
             ->call('selectAlert', $alert->id)
-            ->assertSee('Replay incident')
+            ->assertSee('Replay alert')
             ->assertSee($replayUrl);
 
         $response = $this->actingAs($admin)->get($replayUrl)
             ->assertOk()
-            ->assertSee('Incident Replay Theatre')
+            ->assertSee('Alert replay')
             ->assertSee('REPLAY')
-            ->assertSee('SIMULATION')
+            ->assertSee('PRACTICE')
             ->assertSee('ALT-'.str_pad((string) $alert->id, 4, '0', STR_PAD_LEFT))
             ->assertSee('data-replay-root', false)
             ->assertSee('data-replay-payload', false)
             ->assertSee('data-replay-scrubber', false)
             ->assertSee('data-replay-offline', false)
-            ->assertSee('OFFLINE REPLAY COPY')
+            ->assertSee('OFFLINE COPY')
             ->assertSee('aria-label="Play incident replay"', false)
             ->assertSee('Why was this alert triggered?')
             ->assertSee('No retained delivery evidence')
@@ -253,7 +253,7 @@ class AreaDigitalTwinViewerTest extends TestCase
 
         Livewire::actingAs($viewer)
             ->test('admin.area-digital-twin', ['area' => $area, 'presentationMode' => true])
-            ->assertDontSee('Acknowledge incident')
+            ->assertDontSee("I'm responding", false)
             ->call('acknowledgeIncident', $alert->id)
             ->assertForbidden();
     }
@@ -272,7 +272,7 @@ class AreaDigitalTwinViewerTest extends TestCase
 
         Livewire::actingAs($responder)
             ->test('admin.area-digital-twin', ['area' => $area, 'presentationMode' => true])
-            ->assertSee('Acknowledge incident')
+            ->assertSee("I'm responding", false)
             ->call('acknowledgeIncident', $alert->id)
             ->assertHasNoErrors();
 
@@ -334,7 +334,7 @@ class AreaDigitalTwinViewerTest extends TestCase
 
         Livewire::test('admin.area-digital-twin', ['area' => $area, 'presentationMode' => true])
             ->assertSee('Warning')
-            ->assertSee('Approaching threshold');
+            ->assertSee('Close to the alarm level');
     }
 
     public function test_presentation_renders_critical_simulation_evidence_and_exit_guidance(): void
@@ -367,9 +367,9 @@ class AreaDigitalTwinViewerTest extends TestCase
         Livewire::actingAs($admin)
             ->test('admin.area-digital-twin', ['area' => $area, 'presentationMode' => true])
             ->assertSee('Critical')
-            ->assertSee('SIMULATION')
-            ->assertSee('Detected risk area')
-            ->assertSee('Configured exit guidance')
+            ->assertSee('PRACTICE')
+            ->assertSee('Danger area')
+            ->assertSee('Way out')
             ->assertSee('Current placement fallback');
     }
 
@@ -387,7 +387,7 @@ class AreaDigitalTwinViewerTest extends TestCase
 
         Livewire::actingAs($admin)
             ->test('admin.area-digital-twin', ['area' => $area, 'presentationMode' => true])
-            ->assertSee('Response in Progress');
+            ->assertSee('Someone responding');
 
         $alert->update(['alert_status' => 'Resolved', 'resolved_at' => now()]);
 
@@ -409,8 +409,8 @@ class AreaDigitalTwinViewerTest extends TestCase
 
         Livewire::actingAs($admin)
             ->test('admin.area-digital-twin', ['area' => $area, 'presentationMode' => true])
-            ->assertSee('No exit zone configured')
-            ->assertDontSee('Configured exit guidance');
+            ->assertSee('No way out marked on the map')
+            ->assertDontSee('>Way out<', false);
     }
 
     private function scenario(string $planStatus = 'Ready'): array
