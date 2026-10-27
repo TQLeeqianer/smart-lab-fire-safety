@@ -6,7 +6,9 @@ import {
     buildAssetShape,
     buildExtrudedRoomGeometry,
     calculateOrbitView,
+    placeOpenings,
     rendererFallbackState,
+    solidWallPieces,
     resolveAssetAppearance,
     toRoomLocalPosition,
 } from '../room-three-d-twin.js';
@@ -101,4 +103,34 @@ test('every preset shape builds a mesh group standing on the floor', () => {
         assert.ok(group.children.length > 0, shape);
         assert.ok(group.children.every((child) => child.position.y >= 0), shape);
     });
+});
+
+test('doors and exits are cut into the nearest wall, and loose features stay markers', () => {
+    const { wallSegments } = buildExtrudedRoomGeometry([[0, 0], [1, 0], [1, 1], [0, 1]]);
+    const exit = { id: 1, type: 'emergency_exit', position: [0.5, 0.97] };
+    const door = { id: 2, type: 'door', position: [0.98, 0.3] };
+    const middle = { id: 3, type: 'door', position: [0.5, 0.5] };
+    const sign = { id: 4, type: 'assembly_point', position: [0.5, 0.99] };
+
+    const openings = placeOpenings(wallSegments, [exit, door, middle, sign]);
+
+    assert.deepEqual(openings.map((opening) => [opening.feature.id, opening.wallIndex, opening.width]), [[1, 2, 1.2], [2, 1, 1]]);
+    assert.equal(openings[0].along, 5);
+    assert.equal(openings[1].along, 3);
+});
+
+test('an opening near a corner is moved along so it fits inside its wall', () => {
+    const { wallSegments } = buildExtrudedRoomGeometry([[0, 0], [1, 0], [1, 1], [0, 1]]);
+
+    const [opening] = placeOpenings(wallSegments, [{ id: 1, type: 'emergency_exit', position: [0.02, 0.01] }]);
+
+    assert.equal(opening.wallIndex, 0);
+    assert.equal(opening.along, 0.75);
+});
+
+test('a wall with openings is split into the solid pieces around them', () => {
+    assert.deepEqual(solidWallPieces(10, []), [[0, 10]]);
+    assert.deepEqual(solidWallPieces(10, [{ along: 5, width: 1.2 }]), [[0, 4.4], [5.6, 10]]);
+    assert.deepEqual(solidWallPieces(10, [{ along: 7, width: 1 }, { along: 2, width: 1 }]), [[0, 1.5], [2.5, 6.5], [7.5, 10]]);
+    assert.deepEqual(solidWallPieces(10, [{ along: 5, width: 2 }, { along: 5.5, width: 2 }]), [[0, 4], [6.5, 10]]);
 });

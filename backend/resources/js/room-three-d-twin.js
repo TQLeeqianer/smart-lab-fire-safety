@@ -76,6 +76,47 @@ export const buildExtrudedRoomGeometry = (boundary, ceilingHeight = 3.2) => {
     return { valid: true, floorGeometry, wallSegments, ceilingHeight };
 };
 
+const OPENING_WIDTHS = { emergency_exit: 1.2, door: 1 };
+const roundTo = (value) => Number(value.toFixed(4));
+
+/**
+ * Doors and emergency exits are cut into the nearest wall, so a way out reads as a gap people walk through. A feature
+ * further than `reach` (world units) from every wall stays a marker on the floor. `along` is measured from the wall's start.
+ */
+export const placeOpenings = (wallSegments, features = [], reach = 0.8) => features.flatMap((feature) => {
+    const width = OPENING_WIDTHS[feature?.type];
+    if (!width || !Array.isArray(feature.position)) return [];
+    const [x, z] = [feature.position[0] * ROOM_SCALE, feature.position[1] * ROOM_SCALE];
+    let best = null;
+    wallSegments.forEach((segment, wallIndex) => {
+        const dx = segment.end[0] - segment.start[0];
+        const dz = segment.end[1] - segment.start[1];
+        const t = Math.min(1, Math.max(0, ((x - segment.start[0]) * dx + (z - segment.start[1]) * dz) / Math.max(segment.length ** 2, 0.000001)));
+        const distance = Math.hypot(segment.start[0] + dx * t - x, segment.start[1] + dz * t - z);
+        if (!best || distance < best.distance) best = { wallIndex, distance, along: t * segment.length };
+    });
+    if (!best || best.distance > reach) return [];
+    const length = wallSegments[best.wallIndex].length;
+    const fitted = Math.min(width, length - 0.3);
+    if (fitted < 0.6) return [];
+    const along = Math.min(length - fitted / 2 - 0.15, Math.max(fitted / 2 + 0.15, best.along));
+    return [{ feature, wallIndex: best.wallIndex, along: roundTo(along), width: roundTo(fitted) }];
+});
+
+/** The solid stretches of a wall once its openings are cut out, as [from, to] distances along it. */
+export const solidWallPieces = (length, openings = []) => {
+    const pieces = [];
+    let cursor = 0;
+    openings.map((opening) => [opening.along - opening.width / 2, opening.along + opening.width / 2])
+        .sort((a, b) => a[0] - b[0])
+        .forEach(([from, to]) => {
+            if (from > cursor + 0.001) pieces.push([roundTo(cursor), roundTo(Math.min(from, length))]);
+            cursor = Math.max(cursor, to);
+        });
+    if (cursor < length - 0.001) pieces.push([roundTo(cursor), roundTo(length)]);
+    return pieces;
+};
+
 export const rendererFallbackState = (webglAvailable, rendererError = null) => webglAvailable && !rendererError
     ? { available: true, title: null, action: null }
     : { available: false, title: '3D unavailable', action: 'Room map' };
@@ -492,11 +533,9 @@ const createFireScenario = (payload, sensor, seconds = 0, spread = null) => {
             group.add(labelAt(`Next · ${formatSeconds(next.seconds)}`, next.asset.position, 1.5, { color: '#1c1c1e', background: 'rgba(255, 204, 0, 0.95)' }));
         }
     }
-    if (evacuation.path.length > 1) {
-        group.add(createRoute(evacuation.path));
-        group.add(labelAt(`Way out · ${evacuation.exit.label || 'Exit'}`, evacuation.exit.position, 1.25, { color: '#ffffff', background: 'rgba(36, 138, 61, 0.95)' }));
-    }
-    evacuation.blockedExits.forEach((exit) => group.add(labelAt(`${exit.label || 'Exit'} ${later ? 'cut off' : 'blocked'}`, exit.position, 1.25, RED_LABEL)));
+    // Every way out already carries its own sign, so the route needs no label; a cut-off one gets a red note above its sign.
+    if (evacuation.path.length > 1) group.add(createRoute(evacuation.path));
+    evacuation.blockedExits.forEach((exit) => group.add(labelAt(`${exit.label || 'Exit'} ${later ? 'cut off' : 'blocked'}`, exit.position, 1.75, RED_LABEL)));
     if (extinguisher.nearest && !tooBig) {
         group.add(createFloorRing(extinguisher.nearest.asset.position, 0.7, 0x007aff, { width: 0.14, y: 0.135 }));
         group.add(labelAt(`Grab this · ${extinguisher.nearest.metres} m`, extinguisher.nearest.asset.position, 1.35, { color: '#ffffff', background: 'rgba(0, 122, 255, 0.95)' }));
@@ -564,6 +603,37 @@ const createSensor = (sensor, alerting = false) => {
     return group;
 };
 
+const EXIT_GREEN = 0x18a058;
+const EXIT_LABEL = { color: '#ffffff', background: 'rgba(24, 160, 88, 0.96)', height: 0.62 };
+const DOOR_LABEL = { color: '#1c1c1e', background: 'rgba(255, 255, 255, 0.96)', height: 0.5 };
+const featureSign = (feature) => feature.type === 'emergency_exit'
+    ? createLabel(`EXIT · ${feature.label || 'Emergency exit'}`, EXIT_LABEL)
+    : createLabel(`Door · ${feature.label || 'Door'}`, DOOR_LABEL);
+
+// Arrows on the base outside a way out, pointing away from the room, so the gap in the wall reads as "leave here".
+const createOutsideArrows = (point, normal, width, color) => {
+    const group = new THREE.Group();
+    const angle = Math.atan2(normal[1], normal[0]);
+    const length = 1.1;
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(length, width * 0.8), flatMaterial(color, 0.9));
+    strip.rotation.set(-Math.PI / 2, 0, -angle);
+    strip.position.set(point[0] + normal[0] * (0.12 + length / 2), 0.1, point[1] + normal[1] * (0.12 + length / 2));
+    const chevron = new THREE.Shape();
+    chevron.moveTo(-0.14, -0.16);
+    chevron.lineTo(0.14, 0);
+    chevron.lineTo(-0.14, 0.16);
+    chevron.lineTo(-0.04, 0);
+    chevron.closePath();
+    group.add(strip);
+    [0.38, 0.8].forEach((travelled) => {
+        const mark = new THREE.Mesh(new THREE.ShapeGeometry(chevron), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+        mark.rotation.set(-Math.PI / 2, 0, -angle);
+        mark.position.set(point[0] + normal[0] * (0.12 + travelled), 0.11, point[1] + normal[1] * (0.12 + travelled));
+        group.add(mark);
+    });
+    return group;
+};
+
 const createFeature = (feature) => {
     const exit = feature.type === 'emergency_exit';
     const group = new THREE.Group();
@@ -620,58 +690,135 @@ export const initializeRoomThreeDTwins = (scope = document) => {
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0xf2efe8);
-        scene.fog = new THREE.Fog(0xf2efe8, 18, 34);
+        scene.background = new THREE.Color(0xeef1f4);
         const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
         const cameraDirection = new THREE.Vector3(1, 0.82, 1).normalize();
         camera.position.set(10, 9, 10);
         const controls = new OrbitControls(camera, canvas);
         controls.enableDamping = true;
         controls.dampingFactor = 0.08;
-        controls.enablePan = false;
-        controls.minPolarAngle = Math.PI * 0.08;
-        controls.maxPolarAngle = Math.PI * 0.42;
+        controls.minPolarAngle = 0;
+        controls.maxPolarAngle = Math.PI * 0.44;
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        scene.add(new THREE.HemisphereLight(0xfff9ee, 0x75838a, 2.4));
-        const sun = new THREE.DirectionalLight(0xfff4df, 3.6);
-        sun.position.set(-8, 14, 9);
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa3ab, 1.9));
+        const sun = new THREE.DirectionalLight(0xffffff, 2.3);
+        sun.position.set(-7, 15, 10);
         sun.castShadow = true;
-        sun.shadow.mapSize.set(1024, 1024);
+        sun.shadow.mapSize.set(2048, 2048);
+        sun.shadow.camera.left = -9;
+        sun.shadow.camera.right = 9;
+        sun.shadow.camera.top = 9;
+        sun.shadow.camera.bottom = -9;
+        sun.shadow.bias = -0.0005;
+        sun.shadow.radius = 4;
         scene.add(sun);
 
         const model = new THREE.Group();
         model.position.set(-5, 0, -5);
         scene.add(model);
-        const base = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.52, 11.4), new THREE.MeshStandardMaterial({ color: 0x4b565b, roughness: 0.58, metalness: 0.18 }));
-        base.position.set(5, -0.35, 5);
-        base.receiveShadow = true;
-        const baseLayer = new THREE.Mesh(new THREE.BoxGeometry(11.1, 0.18, 11.1), new THREE.MeshStandardMaterial({ color: 0xb86a42, roughness: 0.72 }));
-        baseLayer.position.set(5, -0.02, 5);
-        model.add(base, baseLayer);
-        const floor = new THREE.Mesh(geometry.floorGeometry, new THREE.MeshStandardMaterial({ color: 0xdedbd2, roughness: 0.62, metalness: 0.05, side: THREE.DoubleSide }));
+        // A white dollhouse: the room stands on a slab a little bigger than its outline, with a soft shadow under it.
+        const polygon = payload.boundary.polygon;
+        const xs = polygon.map((point) => point[0] * ROOM_SCALE);
+        const zs = polygon.map((point) => point[1] * ROOM_SCALE);
+        const slabCentre = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2];
+        const slabSize = [Math.max(...xs) - Math.min(...xs) + 3.2, Math.max(...zs) - Math.min(...zs) + 3.2];
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(slabSize[0], 0.3, slabSize[1]), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }));
+        slab.position.set(slabCentre[0], -0.08, slabCentre[1]);
+        slab.receiveShadow = true;
+        const shadowCanvas = document.createElement('canvas');
+        shadowCanvas.width = shadowCanvas.height = 128;
+        const shade = shadowCanvas.getContext('2d');
+        const gradient = shade.createRadialGradient(64, 64, 20, 64, 64, 64);
+        gradient.addColorStop(0, 'rgba(40, 52, 64, 0.22)');
+        gradient.addColorStop(1, 'rgba(40, 52, 64, 0)');
+        shade.fillStyle = gradient;
+        shade.fillRect(0, 0, 128, 128);
+        const contactShadow = new THREE.Mesh(new THREE.PlaneGeometry(slabSize[0] * 1.35, slabSize[1] * 1.35), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadowCanvas), transparent: true, depthWrite: false }));
+        contactShadow.rotation.x = -Math.PI / 2;
+        contactShadow.position.set(slabCentre[0], -0.3, slabCentre[1]);
+        model.add(contactShadow, slab);
+        const floor = new THREE.Mesh(geometry.floorGeometry, new THREE.MeshStandardMaterial({ color: 0xe3d9c8, roughness: 0.75, side: THREE.DoubleSide }));
         floor.receiveShadow = true;
         floor.position.y = 0.08;
         model.add(floor);
-        const grid = new THREE.GridHelper(10, 20, 0xb8b1a5, 0xd7d2c8);
-        grid.position.set(5, 0.1, 5);
-        grid.material.transparent = true;
-        grid.material.opacity = 0.34;
-        model.add(grid);
-        const wallHeight = Math.min(3.4, Math.max(2.2, geometry.ceilingHeight * 0.85));
-        const roof = new THREE.Mesh(geometry.floorGeometry.clone(), new THREE.MeshStandardMaterial({ color: 0xd8d2c5, roughness: 0.5, metalness: 0.08, transparent: true, opacity: 0.94, side: THREE.DoubleSide }));
+        const wallHeight = Math.min(2.6, Math.max(2.2, geometry.ceilingHeight * 0.75));
+        const doorHeight = Math.min(2.05, wallHeight - 0.3);
+        const roof = new THREE.Mesh(geometry.floorGeometry.clone(), new THREE.MeshStandardMaterial({ color: 0xf4f5f6, roughness: 0.6, transparent: true, opacity: 0.94, side: THREE.DoubleSide }));
         roof.position.y = wallHeight + 0.12;
         roof.visible = false;
         roof.castShadow = true;
         model.add(roof);
-        geometry.wallSegments.forEach((segment, index) => {
-            const displayHeight = index >= 2 ? 0.78 : wallHeight;
-            const wall = new THREE.Mesh(new THREE.BoxGeometry(segment.length, displayHeight, 0.14), new THREE.MeshStandardMaterial({ color: index < 2 ? 0xe9e5db : 0xd8d3c7, roughness: 0.52 }));
-            wall.position.set(segment.centre[0], displayHeight / 2 + 0.08, segment.centre[1]);
-            wall.rotation.y = segment.rotation;
-            wall.castShadow = true;
-            wall.receiveShadow = true;
-            model.add(wall);
+
+        // Walls facing the camera drop to a low cut so the room can be seen into, and all of them do in the plan view, so
+        // doorways read as gaps. The cut top is grey, like a drawing.
+        const WALL_THICKNESS = 0.2;
+        const LOW_WALL = 0.45 / wallHeight;
+        const roomMiddle = [xs.reduce((sum, x) => sum + x, 0) / xs.length, zs.reduce((sum, z) => sum + z, 0) / zs.length];
+        const wallFace = new THREE.MeshStandardMaterial({ color: 0xfbfbfa, roughness: 0.85 });
+        const wallCap = new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: 0.9 });
+        const wallMaterials = [wallFace, wallFace, wallCap, wallFace, wallFace, wallFace];
+        const openings = placeOpenings(geometry.wallSegments, payload.features);
+        const openingFor = new Map();
+        const signs = [];
+        const walls = geometry.wallSegments.map((segment, index) => {
+            const direction = [(segment.end[0] - segment.start[0]) / segment.length, (segment.end[1] - segment.start[1]) / segment.length];
+            let normal = [direction[1], -direction[0]];
+            if (normal[0] * (segment.centre[0] - roomMiddle[0]) + normal[1] * (segment.centre[1] - roomMiddle[1]) < 0) normal = [-normal[0], -normal[1]];
+            // Inside the group, x runs along the wall from its start and y is up.
+            const group = new THREE.Group();
+            group.position.set(segment.start[0], 0.08, segment.start[1]);
+            group.rotation.y = segment.rotation;
+            const own = openings.filter((opening) => opening.wallIndex === index);
+            const box = (width, height, depth, material, x, y) => {
+                const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
+                mesh.position.set(x, y, 0);
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                group.add(mesh);
+                return mesh;
+            };
+            solidWallPieces(segment.length, own).forEach(([from, to]) => {
+                // Stretch the wall ends by half a thickness so corners close.
+                const start = from === 0 ? -WALL_THICKNESS / 2 : from;
+                const end = to === roundTo(segment.length) ? segment.length + WALL_THICKNESS / 2 : to;
+                box(end - start, wallHeight, WALL_THICKNESS, wallMaterials, (start + end) / 2, wallHeight / 2);
+            });
+            const tops = [];
+            own.forEach((opening) => {
+                const exit = opening.feature.type === 'emergency_exit';
+                const frame = new THREE.MeshStandardMaterial({ color: exit ? EXIT_GREEN : 0x6b737a, roughness: 0.5, emissive: exit ? 0x0a4a2a : 0x000000, emissiveIntensity: 0.4 });
+                tops.push(box(opening.width, wallHeight - doorHeight, WALL_THICKNESS, wallMaterials, opening.along, doorHeight + (wallHeight - doorHeight) / 2));
+                [-1, 1].forEach((side) => box(0.09, doorHeight, WALL_THICKNESS + 0.06, frame, opening.along + side * (opening.width / 2 + 0.045), doorHeight / 2));
+                tops.push(box(opening.width + 0.18, 0.09, WALL_THICKNESS + 0.06, frame, opening.along, doorHeight + 0.045));
+                const point = [segment.start[0] + direction[0] * opening.along, segment.start[1] + direction[1] * opening.along];
+                const threshold = new THREE.Mesh(new THREE.PlaneGeometry(opening.width, WALL_THICKNESS + 0.04), flatMaterial(exit ? EXIT_GREEN : 0x8e959b, 0.95));
+                threshold.rotation.set(-Math.PI / 2, 0, -Math.atan2(direction[1], direction[0]));
+                threshold.position.set(point[0], 0.095, point[1]);
+                model.add(threshold, createOutsideArrows(point, normal, opening.width, exit ? EXIT_GREEN : 0x8e959b));
+                const sign = featureSign(opening.feature);
+                sign.position.set(point[0] + normal[0] * 0.05, wallHeight + 0.45, point[1] + normal[1] * 0.05);
+                model.add(sign);
+                signs.push({ sign, wall: index });
+                openingFor.set(opening.feature, { point, normal });
+            });
+            model.add(group);
+            return { group, normal, tops, height: 1 };
         });
+        const updateCutaway = (instant = false) => {
+            const viewFrom = camera.position.clone().sub(controls.target);
+            const flat = Math.hypot(viewFrom.x, viewFrom.z);
+            const topDown = flat < viewFrom.y * 0.35;
+            walls.forEach((wall) => {
+                const facing = flat > 0.0001 ? (wall.normal[0] * viewFrom.x + wall.normal[1] * viewFrom.z) / flat : 0;
+                const goal = roof.visible || (!topDown && facing < 0.25) ? 1 : LOW_WALL;
+                wall.height += (goal - wall.height) * (instant || reducedMotion ? 1 : 0.16);
+                if (Math.abs(goal - wall.height) < 0.002) wall.height = goal;
+                wall.group.scale.y = wall.height;
+                wall.tops.forEach((mesh) => { mesh.visible = wall.height > 0.97; });
+            });
+            signs.forEach(({ sign, wall }) => { sign.position.y = walls[wall].height * wallHeight + 0.45; });
+        };
 
         const zones = payload.internalZones.map(createZoneMesh);
         zones.forEach((mesh) => { mesh.visible = false; model.add(mesh); });
@@ -680,7 +827,27 @@ export const initializeRoomThreeDTwins = (scope = document) => {
         const alertSensorId = payload.activeAlert?.sensorId ?? null;
         const sensors = payload.sensors.map((sensor) => createSensor(sensor, sensor.id === alertSensorId));
         sensors.forEach((item) => model.add(item));
-        payload.features.map(createFeature).forEach((item) => model.add(item));
+        // Ways out that are not on a wall keep a bigger floor marker, with the same sign as the ones cut into walls.
+        payload.features.filter((feature) => !openingFor.has(feature)).forEach((feature) => {
+            const marker = createFeature(feature);
+            marker.scale.setScalar(1.6);
+            model.add(marker);
+            if (!OPENING_WIDTHS[feature.type]) return;
+            const sign = featureSign(feature);
+            sign.position.set(feature.position[0] * ROOM_SCALE, 1.3, feature.position[1] * ROOM_SCALE);
+            model.add(sign);
+        });
+        // With no alarm, the way out from the middle of the room is always drawn, ending through the gap in the wall.
+        const calm = planEvacuation({ polygon, source: roomMiddle.map((value) => value / ROOM_SCALE), exits: waysOut(payload), assets: payload.assets, keepOutMetres: -1 });
+        let calmRoute = null;
+        if (calm.path.length > 1) {
+            const gap = openingFor.get(calm.exit);
+            const path = gap ? [...calm.path.slice(0, -1), [gap.point[0] / ROOM_SCALE, gap.point[1] / ROOM_SCALE]] : calm.path;
+            calmRoute = createRoute(path);
+            calmRoute.visible = false;
+            model.add(calmRoute);
+        }
+        const wayOutLine = calm.exit ? `Green line: the nearest way out is ${calm.exit.label || 'the exit'}, about ${calm.metres} m from the middle of the room.` : null;
         const alertSensor = payload.sensors.find((sensor) => sensor.id === alertSensorId);
         const fire = alertSensor ? createFireColumn(alertSensor.position) : null;
         if (fire) model.add(fire);
@@ -886,10 +1053,12 @@ export const initializeRoomThreeDTwins = (scope = document) => {
             } else if (payload.activeAlert && mode !== 'assets') {
                 showAlertSummary();
             } else if (roomGaps().length) {
-                fillInspector({ title: 'This room is missing safety details', items: roomGaps(), lines: ['Select an item in the room to inspect its current state.'] });
+                fillInspector({ title: 'This room is missing safety details', items: roomGaps(), lines: [wayOutLine, 'Select an item in the room to inspect its current state.'] });
             } else if (inspector) {
                 inspector.dataset.alert = 'false';
-                inspector.replaceChildren(...defaultInspector.map((node) => node.cloneNode(true)));
+                const wayOut = document.createElement('p');
+                wayOut.textContent = wayOutLine ?? '';
+                inspector.replaceChildren(...defaultInspector.map((node) => node.cloneNode(true)), ...(wayOutLine ? [wayOut] : []));
             }
         };
         const showStep = (seconds) => {
@@ -939,14 +1108,14 @@ export const initializeRoomThreeDTwins = (scope = document) => {
             coverageLayer.visible = mode === 'coverage';
             if (fire) fire.visible = !['assets', 'coverage'].includes(mode);
             showScenario(mode);
+            if (calmRoute) calmRoute.visible = mode === 'assets' || (mode === 'live' && !scenario);
             sensors.forEach((item) => { item.visible = mode !== 'assets'; });
             root.dataset.roomMode = mode;
             root.querySelectorAll('[data-room-three-d-mode]').forEach((button) => button.setAttribute('aria-selected', String(button.dataset.roomThreeDMode === mode)));
             showModeSummary();
         };
         root.querySelectorAll('[data-room-three-d-mode]').forEach((button) => button.addEventListener('click', () => setMode(button.dataset.roomThreeDMode)));
-        let resetOrbitView = () => {};
-        root.querySelector('[data-room-three-d-reset]')?.addEventListener('click', () => resetOrbitView());
+        root.querySelector('[data-room-three-d-reset]')?.addEventListener('click', () => showView('overview'));
         root.querySelector('[data-room-three-d-roof]')?.addEventListener('click', (event) => {
             roof.visible = !roof.visible;
             event.currentTarget.setAttribute('aria-pressed', String(roof.visible));
@@ -956,20 +1125,80 @@ export const initializeRoomThreeDTwins = (scope = document) => {
         setMode('live');
 
         let lastAspect = 0;
+        let fitted = null;
+        let currentView = 'overview';
+        let flight = null;
+        const toWorld = ([x, z], y = 0) => new THREE.Vector3(x, y, z).add(model.position);
+        // Camera presets: the whole room from a corner, straight down like a plan, or looking across the room at one way out.
+        const viewPose = (name) => {
+            const target = new THREE.Vector3(...fitted.target);
+            if (name === 'top') return { target, position: target.clone().add(new THREE.Vector3(0, fitted.distance * 1.02, fitted.distance * 0.01)) };
+            const feature = name.startsWith('exit:') ? waysOut(payload).find((item) => String(item.id) === name.slice(5)) : null;
+            if (!feature) return { target, position: target.clone().addScaledVector(cameraDirection, fitted.distance) };
+            const at = openingFor.get(feature)?.point ?? [feature.position[0] * ROOM_SCALE, feature.position[1] * ROOM_SCALE];
+            const exitPoint = toWorld(at, 1);
+            const middle = toWorld(roomMiddle, 1);
+            const away = middle.clone().sub(exitPoint).setY(0);
+            if (away.lengthSq() < 0.0001) away.set(1, 0, 1);
+            const focus = middle.clone().lerp(exitPoint, 0.4);
+            return { target: focus, position: focus.clone().addScaledVector(away.normalize().multiplyScalar(0.78).setY(0.62).normalize(), fitted.distance * 0.82) };
+        };
+        const pressView = (name) => root.querySelectorAll('[data-room-three-d-view]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.roomThreeDView === name)));
+        const showView = (name, instant = false) => {
+            currentView = name;
+            pressView(name);
+            const pose = viewPose(name);
+            if (instant || reducedMotion) {
+                flight = null;
+                controls.target.copy(pose.target);
+                camera.position.copy(pose.position);
+                controls.update();
+                updateCutaway(true);
+                return;
+            }
+            const from = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+            const to = new THREE.Spherical().setFromVector3(pose.position.clone().sub(pose.target));
+            let turn = to.theta - from.theta;
+            if (turn > Math.PI) turn -= Math.PI * 2;
+            if (turn < -Math.PI) turn += Math.PI * 2;
+            flight = { from, to, turn, fromTarget: controls.target.clone(), toTarget: pose.target, startedAt: performance.now() };
+        };
+        const fly = () => {
+            if (!flight) return;
+            const t = Math.min(1, (performance.now() - flight.startedAt) / 650);
+            const eased = t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2;
+            const mix = (a, b) => a + (b - a) * eased;
+            controls.target.lerpVectors(flight.fromTarget, flight.toTarget, eased);
+            const offset = new THREE.Vector3().setFromSpherical(new THREE.Spherical(mix(flight.from.radius, flight.to.radius), mix(flight.from.phi, flight.to.phi), flight.from.theta + flight.turn * eased));
+            camera.position.copy(controls.target).add(offset);
+            if (t === 1) flight = null;
+        };
+        controls.addEventListener('start', () => {
+            flight = null;
+            currentView = null;
+            pressView(null);
+        });
+        const views = root.querySelector('[data-room-three-d-views]');
+        waysOut(payload).slice(0, 4).forEach((feature) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.dataset.roomThreeDView = `exit:${feature.id}`;
+            button.dataset.kind = feature.type;
+            button.setAttribute('aria-pressed', 'false');
+            button.textContent = feature.label || (feature.type === 'emergency_exit' ? 'Emergency exit' : 'Door');
+            button.title = `Look at ${button.textContent}`;
+            views?.append(button);
+        });
+        views?.querySelectorAll('[data-room-three-d-view]').forEach((button) => button.addEventListener('click', () => showView(button.dataset.roomThreeDView)));
         const fitOrbitView = () => {
             model.updateWorldMatrix(true, true);
-            const box = new THREE.Box3().setFromObject(model);
-            const view = calculateOrbitView({ min: box.min.toArray(), max: box.max.toArray() }, camera.aspect, 36, 0.86);
-            const target = new THREE.Vector3(...view.target);
-            controls.target.copy(target);
-            camera.position.copy(target).addScaledVector(cameraDirection, view.distance);
-            controls.minDistance = view.distance * 0.68;
-            controls.maxDistance = view.distance * 1.7;
-            scene.fog.near = view.distance * 0.72;
-            scene.fog.far = view.distance * 1.8;
-            controls.update();
+            // Frame the slab and full-height walls, not the soft shadow or the signs above them.
+            const box = new THREE.Box3().setFromObject(slab).expandByPoint(toWorld(slabCentre, wallHeight));
+            fitted = calculateOrbitView({ min: box.min.toArray(), max: box.max.toArray() }, camera.aspect, 36, 0.86);
+            controls.minDistance = fitted.distance * 0.35;
+            controls.maxDistance = fitted.distance * 1.7;
+            showView(currentView ?? 'overview', true);
         };
-        resetOrbitView = fitOrbitView;
         const resize = () => {
             const rect = canvas.parentElement.getBoundingClientRect();
             renderer.setSize(rect.width, rect.height, false);
@@ -981,7 +1210,6 @@ export const initializeRoomThreeDTwins = (scope = document) => {
         const resizeObserver = new ResizeObserver(resize);
         resizeObserver.observe(canvas.parentElement);
         resize();
-        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         const clock = new THREE.Clock();
         let frame;
         const animate = () => {
@@ -1006,7 +1234,9 @@ export const initializeRoomThreeDTwins = (scope = document) => {
                     if (flame.visible) flame.userData.flame.outer.scale.y = 1 + Math.sin(elapsed * 13 + index) * 0.12;
                 });
             }
+            fly();
             controls.update();
+            updateCutaway();
             renderer.render(scene, camera);
             frame = requestAnimationFrame(animate);
         };
