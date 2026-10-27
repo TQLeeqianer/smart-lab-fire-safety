@@ -26,7 +26,7 @@ class AreaManagementTest extends TestCase
         Livewire::test('admin.operations-management')
             ->set('tab', 'floor-plans')
             ->set('buildingId', $building->id)
-            ->set('areaCode', 'LAB-01')->set('areaName', 'Main Laboratory')->set('areaType', 'Laboratory')
+            ->set('areaName', 'Main Laboratory')->set('areaType', 'Laboratory')
             ->set('areaRoomCode', 'G-01')->set('areaFloor', 'Ground')->call('saveArea')->assertHasNoErrors()
             ->set('assetTypeName', 'Flammable Chemical')->set('assetTypeCategory', 'Chemical')->set('assetTypeRisk', 'High')
             ->call('saveAssetType')->assertHasNoErrors();
@@ -55,7 +55,7 @@ class AreaManagementTest extends TestCase
 
         Livewire::test('admin.operations-management')
             ->call('editArea', $area->id)
-            ->set('areaCode', 'LAB-NEW')->set('areaName', 'New Lab')->set('areaFloor', 'Ground')->set('areaStatus', 'Restricted')
+            ->set('areaName', 'New Lab')->set('areaFloor', 'Ground')->set('areaStatus', 'Restricted')
             ->call('saveArea')->assertHasNoErrors()
             ->call('editAssetType', $type->id)
             ->set('assetTypeName', 'New Type')->set('assetTypeRisk', 'High')

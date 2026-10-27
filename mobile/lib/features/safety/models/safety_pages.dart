@@ -256,12 +256,14 @@ class RoomRiskItem {
     required this.name,
     required this.score,
     required this.level,
+    this.roomCode,
     this.building,
     this.parts = const [],
   });
 
   final int id;
   final String name;
+  final String? roomCode;
   final String? building;
   final int score;
 
@@ -272,6 +274,7 @@ class RoomRiskItem {
   factory RoomRiskItem.fromJson(Map<String, dynamic> json) => RoomRiskItem(
     id: json['id'] as int,
     name: json['name'] as String? ?? '',
+    roomCode: json['room_code'] as String?,
     building: json['building'] as String?,
     score: json['score'] as int? ?? 0,
     level: json['level'] as String? ?? 'low',

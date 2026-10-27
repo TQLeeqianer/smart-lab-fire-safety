@@ -58,9 +58,9 @@
                 </form>
                 <form wire:submit="saveArea" class="twin-management-form">
                     <h3>{{ $areaId ? 'Edit Room' : 'Add Room' }}</h3>
+                    <small style="grid-column:1/-1">Use the room number on the door. The system code is made for you from the building and room codes, for example BLD-SCI-R01.</small>
                     <label>Building<select wire:model="buildingId"><option value="">Select building</option>@foreach($buildings as $building)<option value="{{ $building->id }}">{{ $building->name }}</option>@endforeach</select>@error('buildingId')<small>{{ $message }}</small>@enderror</label>
                     <label>Room Code<input wire:model="areaRoomCode" placeholder="R01">@error('areaRoomCode')<small>{{ $message }}</small>@enderror</label>
-                    <label>System Code<input wire:model="areaCode" placeholder="ROOM-R01">@error('areaCode')<small>{{ $message }}</small>@enderror</label>
                     <label>Room Name<input wire:model="areaName" placeholder="Chemical Preparation Room">@error('areaName')<small>{{ $message }}</small>@enderror</label>
                     <label>Room Type<select wire:model="areaType">@foreach(['Laboratory','Storage','Server Room','Workshop','Other'] as $option)<option>{{ $option }}</option>@endforeach</select></label>
                     <label>Floor<input wire:model="areaFloor" placeholder="Ground" list="room-floor-options"><datalist id="room-floor-options">@foreach($floorLabels as $label)<option value="{{ $label }}"></option>@endforeach</datalist>@error('areaFloor')<small>{{ $message }}</small>@enderror</label>

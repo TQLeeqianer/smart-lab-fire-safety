@@ -27,7 +27,6 @@ class RoomUnificationTest extends TestCase
 
         Livewire::test('admin.operations-management')
             ->set('buildingId', $building->id)
-            ->set('areaCode', 'ROOM-U01')
             ->set('areaName', 'Solvent Room')
             ->set('areaRoomCode', 'U01')
             ->call('saveArea')
@@ -36,7 +35,7 @@ class RoomUnificationTest extends TestCase
             ->call('saveArea')
             ->assertHasNoErrors();
 
-        $this->assertDatabaseHas('areas', ['code' => 'ROOM-U01', 'building_id' => $building->id, 'floor' => 'Level 1', 'building' => 'Unified Block']);
+        $this->assertDatabaseHas('areas', ['code' => 'BLD-U-U01', 'building_id' => $building->id, 'floor' => 'Level 1', 'building' => 'Unified Block']);
     }
 
     public function test_a_room_on_a_shared_floor_plan_gets_a_twin_link_and_a_cropped_view(): void

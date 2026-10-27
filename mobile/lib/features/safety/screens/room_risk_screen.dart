@@ -18,12 +18,37 @@ class _RoomRiskScreenState extends State<RoomRiskScreen> {
   late final SafetyPagesService _service;
   RoomRiskOverview? _overview;
   String? _error;
+  final _search = TextEditingController();
+  String? _level;
+  String? _building;
 
   @override
   void initState() {
     super.initState();
     _service = widget.service ?? LaravelSafetyPagesService();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  /// The same filters as the web page: room name or code, building and risk level.
+  List<RoomRiskItem> _shown(RoomRiskOverview overview) {
+    final query = _search.text.trim().toLowerCase();
+    return overview.rooms
+        .where(
+          (room) =>
+              (_level == null || room.level == _level) &&
+              (_building == null || room.building == _building) &&
+              (query.isEmpty ||
+                  '${room.name} ${room.roomCode ?? ''}'.toLowerCase().contains(
+                    query,
+                  )),
+        )
+        .toList();
   }
 
   Future<void> _load() async {
@@ -45,6 +70,79 @@ class _RoomRiskScreenState extends State<RoomRiskScreen> {
     'medium' => AppColors.warning,
     _ => AppColors.success,
   };
+
+  List<Widget> _filters(RoomRiskOverview overview, TextTheme text) {
+    final buildings =
+        overview.rooms.map((room) => room.building).nonNulls.toSet().toList()
+          ..sort();
+    final shown = _shown(overview);
+    const levels = {'high': 'High', 'medium': 'Medium', 'low': 'Low'};
+    return [
+      Text('All rooms', style: text.titleMedium),
+      const SizedBox(height: 8),
+      TextField(
+        key: const Key('room-risk-search'),
+        controller: _search,
+        onChanged: (_) => setState(() {}),
+        decoration: const InputDecoration(
+          prefixIcon: Icon(Icons.search),
+          hintText: 'Search room name or code',
+          isDense: true,
+        ),
+      ),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          ChoiceChip(
+            label: Text('All ${overview.rooms.length}'),
+            selected: _level == null,
+            onSelected: (_) => setState(() => _level = null),
+          ),
+          for (final entry in levels.entries)
+            ChoiceChip(
+              key: Key('room-risk-level-${entry.key}'),
+              label: Text(
+                '${entry.value} ${overview.rooms.where((room) => room.level == entry.key).length}',
+              ),
+              selected: _level == entry.key,
+              onSelected: (selected) =>
+                  setState(() => _level = selected ? entry.key : null),
+            ),
+        ],
+      ),
+      if (buildings.length > 1) ...[
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String?>(
+          key: const Key('room-risk-building'),
+          initialValue: _building,
+          isExpanded: true,
+          decoration: const InputDecoration(
+            labelText: 'Building',
+            isDense: true,
+          ),
+          items: [
+            const DropdownMenuItem(value: null, child: Text('All buildings')),
+            for (final building in buildings)
+              DropdownMenuItem(value: building, child: Text(building)),
+          ],
+          onChanged: (value) => setState(() => _building = value),
+        ),
+      ],
+      const SizedBox(height: 8),
+      if (shown.length != overview.rooms.length)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text(
+            shown.isEmpty
+                ? 'No rooms match. Try another building or risk level.'
+                : '${shown.length} of ${overview.rooms.length} rooms',
+            style: text.bodySmall?.copyWith(color: AppColors.textMuted),
+          ),
+        ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -114,8 +212,10 @@ class _RoomRiskScreenState extends State<RoomRiskScreen> {
                   ],
                   const SizedBox(height: 16),
                   if (overview.rooms.isEmpty)
-                    const Text('No rooms have been set up yet.'),
-                  for (final room in overview.rooms)
+                    const Text('No rooms have been set up yet.')
+                  else
+                    ..._filters(overview, text),
+                  for (final room in _shown(overview))
                     Card(
                       child: ExpansionTile(
                         key: Key('room-risk-${room.id}'),
@@ -131,7 +231,11 @@ class _RoomRiskScreenState extends State<RoomRiskScreen> {
                             ),
                           ),
                         ),
-                        title: Text(room.name),
+                        title: Text(
+                          room.roomCode == null
+                              ? room.name
+                              : '${room.name} (${room.roomCode})',
+                        ),
                         subtitle: Text(
                           '${switch (room.level) {
                             'high' => 'High risk',

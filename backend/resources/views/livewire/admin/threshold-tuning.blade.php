@@ -91,7 +91,7 @@
                 </section>
             @endif
 
-            <p class="room-risk__note">{{ number_format($result['readings']) }} {{ $result['simulated'] ? 'readings, including simulated ones' : 'device readings' }}@if($result['from']) from {{ $result['from']->local()->format('j M') }} to {{ $result['to']->local()->format('j M') }}@endif. Readings above a threshold less than {{ \App\Services\ThresholdTrial::GAP_MINUTES }} minutes apart count as one alert. An alert that is not closed yet counts as real.</p>
+            <p class="room-risk__note">{{ number_format($result['readings']) }} {{ $result['simulated'] ? str('reading')->plural($result['readings']).', including simulated ones' : 'device '.str('reading')->plural($result['readings']) }}@if($result['from']) from {{ $result['from']->local()->format('j M') }} to {{ $result['to']->local()->format('j M') }}@endif. Readings above a threshold less than {{ \App\Services\ThresholdTrial::GAP_MINUTES }} minutes apart count as one alert. An alert that is not closed yet counts as real.</p>
         @endif
     @endif
 </div>

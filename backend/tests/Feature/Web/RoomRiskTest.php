@@ -6,6 +6,7 @@ use App\Models\AlertEvent;
 use App\Models\Area;
 use App\Models\Asset;
 use App\Models\AssetType;
+use App\Models\Building;
 use App\Models\Role;
 use App\Models\SensorNode;
 use App\Models\User;
@@ -56,5 +57,34 @@ class RoomRiskTest extends TestCase
             ->assertSeeInOrder(['Do these first', 'Office:', 'Put a sensor in the room in All sensors.'])
             ->assertSee('2 of 2 closed alerts were false alarms.')
             ->assertSee('Flammable chemicals: Acetone Stock.');
+    }
+
+    public function test_rooms_can_be_filtered_by_name_building_and_risk(): void
+    {
+        $science = Building::query()->create(['code' => 'BLD-SCI', 'name' => 'Science Block']);
+        $arts = Building::query()->create(['code' => 'BLD-ART', 'name' => 'Arts Block']);
+        $lab = Area::query()->create(['building_id' => $science->id, 'code' => 'BLD-SCI-R01', 'room_code' => 'R01', 'name' => 'Chemistry Lab', 'area_type' => 'Laboratory']);
+        $studio = Area::query()->create(['building_id' => $arts->id, 'code' => 'BLD-ART-R01', 'room_code' => 'R01', 'name' => 'Pottery Studio', 'area_type' => 'Workshop']);
+        $level = app(RoomRisk::class)->rooms()->first()['level'];
+        $other = collect(['high', 'medium', 'low'])->first(fn (string $key) => $key !== $level);
+        $admin = User::factory()->create(['role_id' => Role::query()->create(['role_name' => 'System Administrator'])->id, 'user_status' => 'Active']);
+
+        $lab = 'wire:key="risk-'.$lab->id.'"';
+        $studio = 'wire:key="risk-'.$studio->id.'"';
+
+        // The filters narrow the All rooms list; the counts and Do these first still cover every room.
+        Livewire::actingAs($admin)->test('admin.room-risk-ranking')
+            ->assertSeeHtml([$lab, $studio])
+            ->set('search', 'potter')
+            ->assertSee('1 of 2 rooms')->assertSeeHtml($studio)->assertDontSeeHtml($lab)
+            ->call('clearFilters')
+            ->set('building', (string) $science->id)
+            ->assertSeeHtml($lab)->assertDontSeeHtml($studio)
+            ->set('building', '')
+            ->call('showLevel', $other)
+            ->assertSee('No rooms match.')
+            ->call('showLevel', $other)
+            ->assertSet('level', '')
+            ->assertSeeHtml([$lab, $studio]);
     }
 }

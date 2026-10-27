@@ -17,6 +17,7 @@ use App\Services\AssetAppearanceService;
 use App\Services\AssetPhotoRecognitionService;
 use App\Services\SensorHealthService;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -72,8 +73,6 @@ class OperationsManagement extends Component
     public string $buildingAddress = '';
 
     public string $buildingStatus = 'Active';
-
-    public string $areaCode = '';
 
     public ?int $areaId = null;
 
@@ -210,7 +209,6 @@ class OperationsManagement extends Component
     {
         $data = $this->validate([
             'buildingId' => ['required', 'exists:buildings,id'],
-            'areaCode' => ['required', 'string', 'max:50', Rule::unique('areas', 'code')->ignore($this->areaId)],
             'areaName' => ['required', 'string', 'max:255'],
             'areaType' => ['required', 'in:Laboratory,Storage,Server Room,Workshop,Other'],
             'areaFloor' => ['required', 'string', 'max:100'],
@@ -223,15 +221,30 @@ class OperationsManagement extends Component
             'areaStatus' => ['required', 'in:Active,Restricted,Inactive'],
         ]);
         $building = Building::query()->findOrFail($data['buildingId']);
-        $attributes = ['building_id' => $building->id, 'code' => strtoupper($data['areaCode']), 'name' => $data['areaName'], 'area_type' => $data['areaType'], 'building' => $building->name, 'floor' => trim($data['areaFloor']), 'room_code' => strtoupper($data['areaRoomCode']), 'status' => $data['areaStatus']];
+        $roomCode = strtoupper(trim($data['areaRoomCode']));
+        $current = $this->areaId ? Area::query()->findOrFail($this->areaId) : null;
+        // The system code is made from the building and room codes, so nobody has to invent a second code. It only changes when one of those changes.
+        $code = $current && $current->building_id === $building->id && $current->room_code === $roomCode ? $current->code : $this->systemCodeFor($building, $roomCode);
+        $attributes = ['building_id' => $building->id, 'code' => $code, 'name' => $data['areaName'], 'area_type' => $data['areaType'], 'building' => $building->name, 'floor' => trim($data['areaFloor']), 'room_code' => $roomCode, 'status' => $data['areaStatus']];
         $editing = $this->areaId !== null;
         $before = $editing ? Area::query()->findOrFail($this->areaId)->only(array_keys($attributes)) : null;
         $area = $editing ? tap(Area::query()->findOrFail($this->areaId))->update($attributes) : Area::query()->create($attributes);
         $logger->record($editing ? 'room.updated' : 'room.created', $area, ['room_id' => $area->id, 'before' => $before, 'after' => $area->only(array_keys($attributes))]);
-        $this->reset('areaId', 'buildingId', 'areaCode', 'areaName', 'areaFloor', 'areaRoomCode');
+        $this->reset('areaId', 'buildingId', 'areaName', 'areaFloor', 'areaRoomCode');
         $this->areaType = 'Laboratory';
         $this->areaStatus = 'Active';
         $this->successMessage = $editing ? 'Room updated.' : 'Room created.';
+    }
+
+    private function systemCodeFor(Building $building, string $roomCode): string
+    {
+        $base = trim(Str::limit((string) preg_replace('/[^A-Z0-9]+/', '-', strtoupper($building->code.'-'.$roomCode)), 46, ''), '-');
+        $code = $base;
+        for ($n = 2; Area::query()->where('code', $code)->whereKeyNot($this->areaId ?? 0)->exists(); $n++) {
+            $code = "{$base}-{$n}";
+        }
+
+        return $code;
     }
 
     public function editArea(int $id): void
@@ -239,7 +252,6 @@ class OperationsManagement extends Component
         $area = Area::query()->findOrFail($id);
         $this->areaId = $area->id;
         $this->buildingId = $area->building_id;
-        $this->areaCode = $area->code;
         $this->areaName = $area->name;
         $this->areaType = $area->area_type;
         $this->areaFloor = $area->floor ?? '';

@@ -29,7 +29,6 @@ class BuildingRoomManagementTest extends TestCase
 
         Livewire::test('admin.operations-management')
             ->set('buildingId', $building->id)
-            ->set('areaCode', 'ROOM-R01')
             ->set('areaName', 'Chemical Preparation Room')
             ->set('areaRoomCode', 'R01')
             ->set('areaType', 'Laboratory')
@@ -41,6 +40,7 @@ class BuildingRoomManagementTest extends TestCase
         $this->assertDatabaseHas('areas', [
             'building_id' => $building->id,
             'room_code' => 'R01',
+            'code' => 'BLD-SCI-R01',
             'name' => 'Chemical Preparation Room',
         ]);
         $this->assertDatabaseHas('activity_logs', ['action' => 'building.created']);
@@ -63,7 +63,6 @@ class BuildingRoomManagementTest extends TestCase
 
         Livewire::test('admin.operations-management')
             ->set('buildingId', $science->id)
-            ->set('areaCode', 'ROOM-SCI-R02')
             ->set('areaName', 'Duplicate Room')
             ->set('areaRoomCode', 'R01')
             ->set('areaFloor', 'Ground')
@@ -72,12 +71,39 @@ class BuildingRoomManagementTest extends TestCase
 
         Livewire::test('admin.operations-management')
             ->set('buildingId', $engineering->id)
-            ->set('areaCode', 'ROOM-ENG-R01')
             ->set('areaName', 'Engineering Room 1')
             ->set('areaRoomCode', 'R01')
             ->set('areaFloor', 'Ground')
             ->call('saveArea')
             ->assertHasNoErrors();
+    }
+
+    public function test_system_code_is_made_from_the_building_and_room_codes(): void
+    {
+        $this->actingAs($this->administrator());
+        $science = Building::query()->create(['code' => 'BLD-SCI', 'name' => 'Science Block']);
+        $room = Area::query()->create(['building_id' => $science->id, 'code' => 'LAB-OLD', 'name' => 'Old Lab', 'area_type' => 'Laboratory', 'room_code' => 'G-01', 'floor' => 'Ground', 'status' => 'Active']);
+        Area::query()->create(['code' => 'BLD-SCI-R 02', 'name' => 'Clash', 'area_type' => 'Laboratory']);
+        Area::query()->create(['code' => 'BLD-SCI-R-02', 'name' => 'Clash', 'area_type' => 'Laboratory']);
+
+        Livewire::test('admin.operations-management')
+            ->call('editArea', $room->id)
+            ->set('areaName', 'Renamed Lab')
+            ->call('saveArea')
+            ->assertHasNoErrors()
+            ->call('editArea', $room->id)
+            ->set('areaRoomCode', 'g-02')
+            ->call('saveArea')
+            ->assertHasNoErrors()
+            ->set('buildingId', $science->id)
+            ->set('areaName', 'Second Lab')
+            ->set('areaRoomCode', 'r 02')
+            ->set('areaFloor', 'Ground')
+            ->call('saveArea')
+            ->assertHasNoErrors();
+
+        $this->assertSame('BLD-SCI-G-02', $room->fresh()->code);
+        $this->assertDatabaseHas('areas', ['name' => 'Second Lab', 'room_code' => 'R 02', 'code' => 'BLD-SCI-R-02-2']);
     }
 
     public function test_building_and_linked_room_are_deactivated_without_losing_dependencies(): void

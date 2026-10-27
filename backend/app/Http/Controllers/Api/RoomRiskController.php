@@ -21,6 +21,7 @@ class RoomRiskController extends Controller
             'rooms' => $rooms->map(fn (array $item) => [
                 'id' => $item['room']->id,
                 'name' => $item['room']->name,
+                'room_code' => $item['room']->room_code,
                 'building' => $buildings[$item['room']->building_id] ?? null,
                 'score' => $item['score'],
                 'level' => $item['level'],

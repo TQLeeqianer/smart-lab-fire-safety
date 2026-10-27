@@ -162,6 +162,15 @@ class _Service implements SafetyPagesService {
           },
         ],
       },
+      {
+        'id': 3,
+        'name': 'Pottery Studio',
+        'room_code': 'A-01',
+        'building': 'Arts Block',
+        'score': 20,
+        'level': 'low',
+        'parts': [],
+      },
     ],
     'first_fixes': [
       {
@@ -314,6 +323,30 @@ void main() {
       find.text('To lower it: Find out what keeps setting off the sensor.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('filters rooms by name, building and risk', (tester) async {
+    await pump(tester, RoomRiskScreen(service: _Service()));
+
+    expect(find.text('Pottery Studio (A-01)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('room-risk-level-high')));
+    await tester.pumpAndSettle();
+    expect(find.text('Pottery Studio (A-01)'), findsNothing);
+    expect(find.text('1 of 2 rooms'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('room-risk-level-high')));
+    await tester.enterText(find.byKey(const Key('room-risk-search')), 'a-01');
+    await tester.pumpAndSettle();
+    expect(find.text('Pottery Studio (A-01)'), findsOneWidget);
+    expect(find.byKey(const Key('room-risk-2')), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('room-risk-search')), '');
+    await tester.tap(find.byKey(const Key('room-risk-building')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Science Block').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('room-risk-2')), findsOneWidget);
+    expect(find.text('Pottery Studio (A-01)'), findsNothing);
   });
 
   testWidgets('draws a sensor\'s temperature and smoke with its alerts', (
