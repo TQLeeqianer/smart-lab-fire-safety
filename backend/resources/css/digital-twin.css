@@ -187,3 +187,36 @@
 .room-3d__controls-hint{position:absolute;right:18px;bottom:18px;margin:0;padding:6px 10px;border-radius:999px;background:color-mix(in srgb, var(--ios-surface) 80%, transparent);color:var(--ios-label-3);font-size:12px;font-weight:600;pointer-events:none}
 @media(max-width:800px){.room-3d__views{top:auto;bottom:10px;left:10px;max-width:calc(100% - 20px)}.room-3d__stage:has(.room-3d__timeline:not([hidden])) .room-3d__views{bottom:64px}.room-3d__controls-hint{display:none}}
 @media(hover:none){.room-3d__controls-hint{display:none}}
+.room-assistant{display:grid;gap:10px;margin:14px 0 4px;padding:14px;border:1px solid var(--r3-line);border-radius:10px;background:var(--ios-surface);box-shadow:0 10px 28px rgba(38,48,53,.08)}
+.room-assistant__bar{display:flex;align-items:center;gap:8px}
+.room-assistant__badge{display:grid;flex:none;width:38px;height:38px;place-items:center;border-radius:10px;background:linear-gradient(135deg,#007aff,#18a058);color:#fff}
+.room-assistant__badge svg{width:19px;height:19px}
+.room-assistant__bar input{flex:1;min-width:0;height:44px;padding:0 14px;border:1px solid var(--ios-separator);border-radius:9px;background:var(--ios-surface-2);color:var(--ios-label);font:inherit;font-size:15px}
+.room-assistant__bar input:focus{outline:2px solid var(--ios-accent);outline-offset:0}
+.room-assistant__bar select{flex:none;height:44px;padding:0 8px;border:1px solid var(--ios-separator);border-radius:9px;background:var(--ios-surface-2);color:var(--ios-label-2);font:inherit;font-weight:650}
+.room-assistant__mic{display:inline-flex;flex:none;align-items:center;gap:6px;height:44px;padding:0 14px;border:1px solid var(--ios-separator);border-radius:9px;background:var(--ios-surface-2);color:var(--ios-label);font:inherit;font-weight:700;cursor:pointer}
+.room-assistant__mic svg{width:17px;height:17px}
+.room-assistant__mic[aria-pressed=true]{border-color:var(--ios-danger);background:var(--ios-danger);color:#fff;animation:room-assistant-listen 1.2s ease-in-out infinite}
+@keyframes room-assistant-listen{50%{box-shadow:0 0 0 6px color-mix(in srgb, var(--ios-danger) 22%, transparent)}}
+:root[data-speech=no] .room-assistant__mic,:root[data-speech=no] .room-assistant__bar select{display:none}
+.room-assistant__bar .apple-primary-button{flex:none;height:44px}
+.room-assistant__examples{display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--ios-label-3);font-size:12px;font-weight:650}
+.room-assistant__examples button{padding:5px 10px;border:1px solid var(--ios-separator);border-radius:999px;background:transparent;color:var(--ios-label-2);font:inherit;cursor:pointer}
+.room-assistant__examples button:hover{background:var(--ios-fill)}
+.room-assistant__card{display:grid;gap:8px;padding:14px 16px;border:1px solid color-mix(in srgb, var(--ios-accent) 35%, transparent);border-radius:9px;background:color-mix(in srgb, var(--ios-accent) 7%, var(--ios-surface))}
+.room-assistant__card[data-kind=find]{border-color:color-mix(in srgb, #c96c00 40%, transparent);background:color-mix(in srgb, #ff9500 8%, var(--ios-surface))}
+.room-assistant__card[data-kind=message]{border-color:var(--ios-separator);background:var(--ios-surface-2)}
+.room-assistant__card[data-tone=warning]{border-color:color-mix(in srgb, var(--ios-warning-text) 35%, transparent);background:var(--ios-warning-soft)}
+.room-assistant__card strong{font-size:16px}
+.room-assistant__card p{margin:0;color:var(--ios-label-2)}
+.room-assistant__card .room-assistant__heard{color:var(--ios-label-3);font-size:13px}
+.room-assistant__fields{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;max-width:560px}
+.room-assistant__fields label{display:grid;gap:4px;color:var(--ios-label-2);font-size:12px;font-weight:650}
+.room-assistant__fields input{height:38px;padding:0 10px;border:1px solid var(--ios-separator);border-radius:7px;background:var(--ios-surface);color:var(--ios-label);font:inherit}
+.room-assistant__actions{display:flex;flex-wrap:wrap;gap:8px}
+.room-assistant__actions svg{width:16px;height:16px}
+@media(max-width:800px){.room-assistant__bar{flex-wrap:wrap}.room-assistant__bar input{flex-basis:100%;order:-1}.room-assistant__badge{display:none}.room-assistant__mic{flex:1;justify-content:center}.room-assistant__fields{grid-template-columns:1fr}}
+.apple-admin-content .room-3d .room-assistant .room-assistant__bar input{flex:1 1 auto;width:auto;height:44px;min-height:44px;padding:0 14px;border:1px solid var(--ios-separator);border-radius:9px;font-size:15px}
+.apple-admin-content .room-3d .room-assistant .room-assistant__bar select{display:block;flex:0 0 auto;width:auto;height:44px;min-height:44px;padding:0 28px 0 10px;border:1px solid var(--ios-separator);border-radius:9px;font-weight:650}
+.apple-admin-content .room-3d .room-assistant .room-assistant__fields input{border:1px solid var(--ios-separator);background:var(--ios-surface)}
+@media(max-width:800px){.apple-admin-content .room-3d .room-assistant .room-assistant__bar input{flex-basis:100%}}

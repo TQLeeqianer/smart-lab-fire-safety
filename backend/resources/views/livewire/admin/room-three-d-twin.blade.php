@@ -38,6 +38,42 @@
         @endif
     </div>
 
+    <section class="room-assistant" aria-label="Room assistant">
+        <form class="room-assistant__bar" wire:submit="askAssistant">
+            <span class="room-assistant__badge" aria-hidden="true"><i data-lucide="sparkles"></i></span>
+            <input wire:model="command" data-room-assistant-input maxlength="300" autocomplete="off" placeholder="Tell the room what to add, move or find, e.g. add a fire extinguisher next to the main door" aria-label="Tell the room what to add, move or find">
+            <select data-room-assistant-language aria-label="Language you speak in" wire:ignore><option value="zh-CN">中文</option><option value="en-MY">EN</option><option value="ms-MY">BM</option></select>
+            <button type="button" class="room-assistant__mic" data-room-assistant-mic aria-pressed="false" title="Speak" wire:ignore><i data-lucide="mic"></i><span>Speak</span></button>
+            <button type="submit" class="apple-primary-button" wire:loading.attr="disabled" wire:target="askAssistant"><span wire:loading.remove wire:target="askAssistant">Go</span><span wire:loading wire:target="askAssistant">Reading&hellip;</span></button>
+        </form>
+        @error('command')<small class="room-3d__error">{{ $message }}</small>@enderror
+        @if($proposal)
+            <div class="room-assistant__card" data-kind="{{ $proposal['kind'] }}" data-tone="{{ $proposal['tone'] ?? '' }}" role="status" wire:key="assistant-{{ md5(json_encode($proposal)) }}">
+                @if(($proposal['text'] ?? '') !== '')<p class="room-assistant__heard">&ldquo;{{ $proposal['text'] }}&rdquo;</p>@endif
+                <strong>{{ $proposal['summary'] }}</strong>
+                @if(! empty($proposal['reason']))<p>{{ $proposal['reason'] }}</p>@endif
+                @if($proposal['kind'] === 'add')
+                    <div class="room-assistant__fields">
+                        <label>Name<input wire:model="proposalName">@error('proposalName')<small class="room-3d__error">{{ $message }}</small>@enderror</label>
+                        <label>Value (RM)<input wire:model="proposalValue" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0">@error('proposalValue')<small class="room-3d__error">{{ $message }}</small>@enderror</label>
+                    </div>
+                @endif
+                @error('proposal')<small class="room-3d__error">{{ $message }}</small>@enderror
+                <div class="room-assistant__actions">
+                    @if(in_array($proposal['kind'], ['add', 'move'], true))
+                        <button type="button" class="apple-primary-button" wire:click="confirmAssistant" wire:loading.attr="disabled"><i data-lucide="check"></i>{{ $proposal['kind'] === 'add' ? (count($proposal['items']) > 1 ? 'Add '.count($proposal['items']).' items' : 'Add to room') : 'Move it' }}</button>
+                        <button type="button" class="apple-secondary-button" wire:click="placeAssistantByHand">Pick the spot myself</button>
+                        <button type="button" class="apple-secondary-button" wire:click="cancelAssistant">Cancel</button>
+                    @else
+                        <button type="button" class="apple-secondary-button" wire:click="cancelAssistant">OK</button>
+                    @endif
+                </div>
+            </div>
+        @else
+            <div class="room-assistant__examples"><span>Try</span>@foreach(['在主门旁边加一个灭火器', 'Move the chemical drum to the back left corner', '出口在哪里', 'Tambah satu tong sampah di sudut'] as $example)<button type="button" data-room-assistant-example="{{ $example }}">{{ $example }}</button>@endforeach</div>
+        @endif
+    </section>
+
     <section class="room-hub" aria-label="About this room">
         <article class="room-hub__about">
             <h2>About this room</h2>

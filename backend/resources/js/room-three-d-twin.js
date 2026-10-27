@@ -665,9 +665,13 @@ const showFallback = (root) => {
     root.dataset.state = 'failed';
 };
 
+// Livewire updates can drop attributes set from here on the root, so started rooms are remembered by element instead.
+const startedRooms = new WeakSet();
+
 export const initializeRoomThreeDTwins = (scope = document) => {
     scope.querySelectorAll('[data-room-three-d-root]').forEach((root) => {
-        if (root.dataset.threeInitialized === 'true') return;
+        if (startedRooms.has(root)) return;
+        startedRooms.add(root);
         root.dataset.threeInitialized = 'true';
         const canvas = root.querySelector('[data-room-three-d-canvas]');
         const payload = parseScene(root);
@@ -1016,7 +1020,7 @@ export const initializeRoomThreeDTwins = (scope = document) => {
                 return;
             }
             const item = selected.userData.item;
-            if (root.dataset.roomMode === 'risk' && selected.userData.kind === 'sensor') {
+            if (currentMode === 'risk' && selected.userData.kind === 'sensor') {
                 drillSensor = item;
                 showScenario('risk');
                 showModeSummary();
@@ -1040,7 +1044,7 @@ export const initializeRoomThreeDTwins = (scope = document) => {
         });
 
         const showModeSummary = () => {
-            const mode = root.dataset.roomMode;
+            const mode = currentMode;
             const after = spreadSeconds ? ` · after ${formatSeconds(spreadSeconds)}` : '';
             if (mode === 'coverage') {
                 showCoverageSummary();
@@ -1064,7 +1068,7 @@ export const initializeRoomThreeDTwins = (scope = document) => {
         const showStep = (seconds) => {
             spreadSeconds = seconds;
             timeline?.querySelectorAll('[data-room-three-d-time]').forEach((button) => button.setAttribute('aria-selected', String(Number(button.dataset.roomThreeDTime) === seconds)));
-            showScenario(root.dataset.roomMode);
+            showScenario(currentMode);
             showModeSummary();
         };
         const stopPlayback = () => {
@@ -1102,6 +1106,7 @@ export const initializeRoomThreeDTwins = (scope = document) => {
             if (step !== spreadSeconds) showStep(step);
             if (playback.seconds >= end) stopPlayback();
         };
+        let currentMode = 'live';
         const setMode = (mode) => {
             if (!['live', 'risk'].includes(mode)) stopPlayback();
             zones.forEach((mesh) => { mesh.visible = mode === 'risk'; });
@@ -1110,6 +1115,7 @@ export const initializeRoomThreeDTwins = (scope = document) => {
             showScenario(mode);
             if (calmRoute) calmRoute.visible = mode === 'assets' || (mode === 'live' && !scenario);
             sensors.forEach((item) => { item.visible = mode !== 'assets'; });
+            currentMode = mode;
             root.dataset.roomMode = mode;
             root.querySelectorAll('[data-room-three-d-mode]').forEach((button) => button.setAttribute('aria-selected', String(button.dataset.roomThreeDMode === mode)));
             showModeSummary();
@@ -1210,6 +1216,107 @@ export const initializeRoomThreeDTwins = (scope = document) => {
         const resizeObserver = new ResizeObserver(resize);
         resizeObserver.observe(canvas.parentElement);
         resize();
+        // The room assistant's proposal, drawn as see-through items with a blue ring before anything is saved.
+        let preview = null;
+        const previewRings = [];
+        const ghostOf = (shape, color) => {
+            const ghost = buildAssetShape(shape, color);
+            ghost.traverse((child) => {
+                if (!child.material) return;
+                child.material = child.material.clone();
+                child.material.transparent = true;
+                child.material.opacity = 0.55;
+                child.material.depthWrite = false;
+                child.castShadow = false;
+            });
+            return ghost;
+        };
+        const showPreview = (proposal) => {
+            if (preview) model.remove(preview);
+            preview = null;
+            previewRings.length = 0;
+            if (!proposal?.items?.length) return;
+            preview = new THREE.Group();
+            const kind = proposal.kind;
+            const color = kind === 'find' ? 0xff9500 : 0x007aff;
+            proposal.items.forEach((item) => {
+                const [x, z] = item.position;
+                if (kind !== 'find') {
+                    const ghost = ghostOf(proposal.shape, proposal.color);
+                    ghost.position.set(x * ROOM_SCALE, 0.08, z * ROOM_SCALE);
+                    preview.add(ghost);
+                }
+                const ring = createFloorRing(item.position, 0.72, color, { width: 0.12, y: 0.14 });
+                previewRings.push(ring);
+                preview.add(ring, labelAt(kind === 'add' ? `New · ${item.name}` : kind === 'move' ? `Move here · ${item.name}` : item.name, item.position, 1.9, { color: '#ffffff', background: kind === 'find' ? 'rgba(201, 108, 0, 0.96)' : 'rgba(0, 122, 255, 0.96)' }));
+            });
+            if (kind === 'move' && proposal.from) {
+                const points = [proposal.from, proposal.items[0].position].map(([x, z]) => new THREE.Vector3(x * ROOM_SCALE, 0.16, z * ROOM_SCALE));
+                const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineDashedMaterial({ color, dashSize: 0.3, gapSize: 0.18 }));
+                line.computeLineDistances();
+                preview.add(line);
+            }
+            model.add(preview);
+        };
+        const stopPreviews = window.Livewire?.on?.('room-assistant-preview', ({ proposal }) => showPreview(proposal));
+
+        // Voice input for the assistant, where the browser offers speech recognition (Chrome and Edge do).
+        const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        document.documentElement.dataset.speech = Recognition ? 'yes' : 'no';
+        let listening = null;
+        const ask = (text) => {
+            const input = root.querySelector('[data-room-assistant-input]');
+            if (!input) return;
+            input.value = text;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.closest('form')?.requestSubmit();
+        };
+        root.addEventListener('change', (event) => {
+            if (!event.target.matches('[data-room-assistant-language]')) return;
+            try { localStorage.setItem('room-assistant-language', event.target.value); } catch { /* the choice is only a convenience */ }
+        });
+        root.addEventListener('click', (event) => {
+            const example = event.target.closest('[data-room-assistant-example]');
+            if (example) {
+                ask(example.dataset.roomAssistantExample);
+                return;
+            }
+            const mic = event.target.closest('[data-room-assistant-mic]');
+            if (!mic || !Recognition) return;
+            if (listening) {
+                listening.stop();
+                return;
+            }
+            const input = root.querySelector('[data-room-assistant-input]');
+            const recognition = new Recognition();
+            recognition.lang = root.querySelector('[data-room-assistant-language]')?.value || 'zh-CN';
+            recognition.interimResults = true;
+            let heard = '';
+            recognition.onresult = (result) => {
+                heard = [...result.results].map((part) => part[0].transcript).join('');
+                if (input) input.value = heard;
+            };
+            recognition.onerror = (problem) => {
+                if (input) input.placeholder = problem.error === 'not-allowed' ? 'Allow the microphone for this site to speak to the room.' : 'Did not catch that. Try again or type it.';
+            };
+            recognition.onend = () => {
+                listening = null;
+                root.querySelector('[data-room-assistant-mic]')?.setAttribute('aria-pressed', 'false');
+                if (heard.trim()) ask(heard.trim());
+            };
+            listening = recognition;
+            mic.setAttribute('aria-pressed', 'true');
+            recognition.start();
+        });
+        const restoreLanguage = () => {
+            const select = root.querySelector('[data-room-assistant-language]');
+            try {
+                const saved = localStorage.getItem('room-assistant-language');
+                if (select && saved && [...select.options].some((option) => option.value === saved)) select.value = saved;
+            } catch { /* keep the default */ }
+        };
+        restoreLanguage();
+
         const clock = new THREE.Clock();
         let frame;
         const animate = () => {
@@ -1234,6 +1341,7 @@ export const initializeRoomThreeDTwins = (scope = document) => {
                     if (flame.visible) flame.userData.flame.outer.scale.y = 1 + Math.sin(elapsed * 13 + index) * 0.12;
                 });
             }
+            if (!reducedMotion) previewRings.forEach((ring) => ring.scale.setScalar(1 + Math.abs(Math.sin(elapsed * 3)) * 0.18));
             fly();
             controls.update();
             updateCutaway();
@@ -1246,6 +1354,8 @@ export const initializeRoomThreeDTwins = (scope = document) => {
         document.addEventListener('livewire:navigate', () => root.dispatchEvent(new CustomEvent('room-three-d:destroy')), { once: true });
         root.addEventListener('room-three-d:destroy', () => {
             cancelAnimationFrame(frame);
+            stopPreviews?.();
+            listening?.abort();
             resizeObserver.disconnect();
             controls.dispose();
             renderer.dispose();

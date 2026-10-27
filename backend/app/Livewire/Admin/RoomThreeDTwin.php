@@ -14,11 +14,13 @@ use App\Services\AssetAppearanceService;
 use App\Services\AssetPhotoRecognitionService;
 use App\Services\ChemicalStorage;
 use App\Services\FirefightingAdvice;
+use App\Services\RoomAssistant;
 use App\Services\RoomThreeDSceneService;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -57,6 +59,17 @@ class RoomThreeDTwin extends Component
     public string $newTypeShape = 'box';
 
     public string $newTypeColor = '#8F9AA0';
+
+    /** What was said or typed to the room assistant. */
+    public string $command = '';
+
+    /** The assistant's proposal: items to add, an item to move, items it found, or a message. */
+    #[Locked]
+    public ?array $proposal = null;
+
+    public string $proposalName = '';
+
+    public string $proposalValue = '';
 
     /** Which list sits under the room map: equipment, sensors or alerts. */
     public string $detailTab = 'equipment';
@@ -198,6 +211,119 @@ class RoomThreeDTwin extends Component
 
         // Reload so the 3D scene is rebuilt with the new position.
         $this->redirectRoute('admin.buildings.rooms.twin-3d', [$this->building, $this->room], navigate: true);
+    }
+
+    /** Reads the sentence and shows what would change, as a preview in the 3D room and a card to confirm. */
+    public function askAssistant(RoomAssistant $assistant): void
+    {
+        $this->validate(['command' => ['required', 'string', 'max:300']], ['command.required' => 'Say or type what to add, move or find.']);
+        $types = AssetType::query()->where('is_active', true)->orderBy('name')->get();
+        $this->proposal = $assistant->interpret($this->command, $this->scene, $types, (bool) auth()->user()?->hasPermission('asset.manage'));
+        $this->proposalName = (string) ($this->proposal['items'][0]['name'] ?? '');
+        $this->proposalValue = isset($this->proposal['value']) ? (string) $this->proposal['value'] : '';
+        $this->dispatch('room-assistant-preview', proposal: $this->proposal);
+    }
+
+    public function cancelAssistant(): void
+    {
+        $this->reset('proposal', 'proposalName', 'proposalValue');
+        $this->dispatch('room-assistant-preview', proposal: null);
+    }
+
+    /** Adds or moves the items exactly where the preview showed them. */
+    public function confirmAssistant(ActivityLogger $logger, AssetAppearanceService $appearances): void
+    {
+        $this->authorizeItems();
+        $proposal = $this->proposal;
+        if (! in_array($proposal['kind'] ?? null, ['add', 'move'], true)) {
+            return;
+        }
+        $points = [];
+        try {
+            foreach ($proposal['items'] as $item) {
+                $points[] = app(RoomThreeDSceneService::class)->planPoint($this->room, $this->plan, (float) $item['position'][0], (float) $item['position'][1]);
+            }
+        } catch (ValidationException $exception) {
+            $this->addError('proposal', $exception->getMessage());
+
+            return;
+        }
+        $context = ['area_id' => $this->room->id, 'source' => '3d_assistant', 'command' => $proposal['text']];
+
+        if ($proposal['kind'] === 'move') {
+            $asset = $this->room->assets()->findOrFail($proposal['assetId']);
+            $before = $asset->only(['floor_plan_zone_id', 'map_x', 'map_y']);
+            $asset->update(['floor_plan_zone_id' => $points[0]['zoneId'], 'map_x' => $points[0]['x'], 'map_y' => $points[0]['y']]);
+            $logger->record('digital_twin.asset_positioned', $asset, $context + ['before' => $before, 'after' => $asset->only(array_keys($before))]);
+            session()->flash('room3dNotice', "{$asset->asset_name} moved.");
+        } else {
+            $data = $this->validate([
+                'proposalName' => ['required', 'string', 'max:255'],
+                'proposalValue' => ['nullable', 'numeric', 'min:0'],
+            ], [], ['proposalName' => 'name', 'proposalValue' => 'value']);
+            if (! $this->room->sensorNodes()->exists()) {
+                $this->addError('proposal', 'Add a sensor to this room first, so the item has a sensor watching it.');
+
+                return;
+            }
+            if ($proposal['newType']) {
+                $this->newTypeName = $proposal['newType']['name'];
+                $this->newTypeShape = $proposal['newType']['shape'];
+                $this->newTypeColor = $proposal['newType']['color'];
+                $type = $this->createType($logger, $appearances);
+            } else {
+                $type = AssetType::query()->where('is_active', true)->findOrFail($proposal['typeId']);
+            }
+            // The first item takes the name from the card; any others keep their numbered names.
+            $names = array_column($proposal['items'], 'name');
+            $names[0] = trim($data['proposalName']);
+            foreach ($points as $index => $point) {
+                $asset = Asset::query()->create([
+                    'floor_plan_zone_id' => $point['zoneId'],
+                    'map_x' => $point['x'],
+                    'map_y' => $point['y'],
+                    'node_id' => $this->nearestSensorId($point['x'], $point['y']),
+                    'area_id' => $this->room->id,
+                    'asset_type_id' => $type->id,
+                    'asset_code' => Asset::nextCodeFor($type),
+                    'asset_name' => $names[$index],
+                    'asset_type' => $type->name,
+                    'location' => $this->room->name,
+                    'estimated_value' => $data['proposalValue'] === '' || $data['proposalValue'] === null ? 0 : $data['proposalValue'],
+                    'asset_status' => 'Active',
+                ]);
+                $logger->record('asset.created', $asset, $context + ['after' => $asset->only(['area_id', 'asset_type_id', 'node_id', 'floor_plan_zone_id', 'map_x', 'map_y', 'asset_name', 'estimated_value', 'asset_status'])]);
+            }
+            session()->flash('room3dNotice', count($points) > 1 ? count($points)." items added to {$this->room->name}." : "{$names[0]} added to {$this->room->name}.");
+        }
+
+        $this->redirectRoute('admin.buildings.rooms.twin-3d', [$this->building, $this->room], navigate: true);
+    }
+
+    /** Not quite right: drop the proposal and click the floor instead, with the form already filled in. */
+    public function placeAssistantByHand(): void
+    {
+        $this->authorizeItems();
+        $proposal = $this->proposal;
+        $this->cancelAssistant();
+        if (($proposal['kind'] ?? null) === 'move') {
+            $this->startPlacing((int) $proposal['assetId']);
+
+            return;
+        }
+        if (($proposal['kind'] ?? null) !== 'add') {
+            return;
+        }
+        $this->adding = true;
+        $this->itemName = (string) ($proposal['items'][0]['name'] ?? '');
+        $this->itemValue = isset($proposal['value']) ? (string) $proposal['value'] : '0';
+        $this->itemTypeChoice = $proposal['typeId'] ? (string) $proposal['typeId'] : 'new';
+        if ($proposal['newType']) {
+            $this->newTypeName = $proposal['newType']['name'];
+            $this->newTypeShape = $proposal['newType']['shape'];
+            $this->newTypeColor = $proposal['newType']['color'];
+        }
+        $this->choosePosition();
     }
 
     public function showDetails(string $tab): void
