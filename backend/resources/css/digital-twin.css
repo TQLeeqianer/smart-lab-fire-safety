@@ -217,6 +217,7 @@
 .room-assistant__actions svg{width:16px;height:16px}
 @media(max-width:800px){.room-assistant__bar{flex-wrap:wrap}.room-assistant__bar input{flex-basis:100%;order:-1}.room-assistant__badge{display:none}.room-assistant__mic{flex:1;justify-content:center}.room-assistant__fields{grid-template-columns:1fr}}
 .apple-admin-content .room-3d .room-assistant .room-assistant__bar input{flex:1 1 auto;width:auto;height:44px;min-height:44px;padding:0 14px;border:1px solid var(--ios-separator);border-radius:9px;font-size:15px}
-.apple-admin-content .room-3d .room-assistant .room-assistant__bar select{display:block;flex:0 0 auto;width:auto;height:44px;min-height:44px;padding:0 28px 0 10px;border:1px solid var(--ios-separator);border-radius:9px;font-weight:650}
+.apple-admin-content .room-3d .room-assistant .room-assistant__bar select{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;width:auto;white-space:nowrap;height:44px;min-height:44px;padding:0 10px;border:1px solid var(--ios-separator);border-radius:9px;font-weight:650}
 .apple-admin-content .room-3d .room-assistant .room-assistant__fields input{border:1px solid var(--ios-separator);background:var(--ios-surface)}
 @media(max-width:800px){.apple-admin-content .room-3d .room-assistant .room-assistant__bar input{flex-basis:100%}}
+:root[data-speech=no] .apple-admin-content .room-3d .room-assistant .room-assistant__bar select{display:none}
