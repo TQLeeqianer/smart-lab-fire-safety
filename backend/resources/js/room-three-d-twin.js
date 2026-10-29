@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { applyRoomLighting, ASSET_SHAPE_BUILDERS, box as cornerBox, buildSensorNode, exitSignTexture, floorTileTexture, mat } from './room-three-d-props.js';
 import {
     analyseCoverage,
     DANGER_BANDS,
@@ -131,11 +132,14 @@ export const isWebGLAvailable = () => {
     }
 };
 
+// Overlays (routes, rings, labels) keep their exact colours instead of going through the film-like tone mapping.
+const basic = (parameters) => new THREE.MeshBasicMaterial({ toneMapped: false, ...parameters });
+
 const createZoneMesh = (zone) => {
     const geometry = new THREE.ShapeGeometry(toFloorShape(zone.polygon));
     geometry.rotateX(-Math.PI / 2);
     const critical = ['High', 'Critical'].includes(zone.risk) || zone.type === 'Hazard';
-    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: critical ? 0xc64d40 : 0xd79a49, transparent: true, opacity: critical ? 0.3 : 0.16, depthWrite: false }));
+    const mesh = new THREE.Mesh(geometry, basic({ color: critical ? 0xc64d40 : 0xd79a49, transparent: true, opacity: critical ? 0.3 : 0.16, depthWrite: false }));
     mesh.position.y = 0.055;
     mesh.userData.kind = 'zone';
     mesh.userData.item = zone;
@@ -161,64 +165,6 @@ const CATEGORY_SHAPES = {
     'Laboratory Equipment': 'bench',
 };
 
-const surface = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.15, ...options });
-
-const part = (geometry, material, x = 0, y = 0, z = 0) => {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.set(x, y, z);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    return mesh;
-};
-
-// Each preset is a small group standing on y = 0 and roughly one plan cell wide, so any type fits the same marker spot.
-const ASSET_SHAPE_BUILDERS = {
-    drum: (color) => [[-0.2, -0.12], [0.2, -0.12], [0, 0.2]].flatMap(([x, z]) => [
-        part(new THREE.CylinderGeometry(0.18, 0.18, 0.56, 24), surface(color, { metalness: 0.35 }), x, 0.28, z),
-        part(new THREE.CylinderGeometry(0.185, 0.185, 0.04, 24), surface(0x26323a), x, 0.58, z),
-    ]),
-    rack: (color) => [
-        part(new THREE.BoxGeometry(0.62, 1.7, 0.52), surface(color, { roughness: 0.4, metalness: 0.4 }), 0, 0.85, 0),
-        ...[0, 1, 2, 3, 4, 5].map((row) => part(new THREE.BoxGeometry(0.05, 0.05, 0.02), new THREE.MeshBasicMaterial({ color: 0x30d158 }), 0.2, 0.35 + row * 0.24, 0.27)),
-    ],
-    extinguisher: (color) => [
-        part(new THREE.CylinderGeometry(0.11, 0.12, 0.6, 20), surface(color, { roughness: 0.3, metalness: 0.2 }), 0, 0.3, 0),
-        part(new THREE.CylinderGeometry(0.05, 0.08, 0.1, 16), surface(0x1c1c1e), 0, 0.65, 0),
-        part(new THREE.BoxGeometry(0.2, 0.04, 0.05), surface(0x1c1c1e), 0.07, 0.71, 0),
-    ],
-    bench: (color) => [
-        part(new THREE.BoxGeometry(1.1, 0.06, 0.56), surface(0xe7e9ec), 0, 0.76, 0),
-        ...[[-0.5, -0.23], [0.5, -0.23], [-0.5, 0.23], [0.5, 0.23]].map(([x, z]) => part(new THREE.BoxGeometry(0.05, 0.73, 0.05), surface(0x6b737a), x, 0.37, z)),
-        part(new THREE.BoxGeometry(0.42, 0.3, 0.36), surface(color, { metalness: 0.25 }), 0.12, 0.94, 0),
-        part(new THREE.BoxGeometry(0.26, 0.08, 0.24), surface(0x344851), 0.12, 1.13, 0),
-    ],
-    cabinet: (color) => [
-        part(new THREE.BoxGeometry(0.82, 1.4, 0.46), surface(color, { roughness: 0.45 }), 0, 0.7, 0),
-        part(new THREE.BoxGeometry(0.012, 1.3, 0.01), surface(0x1c1c1e), 0, 0.7, 0.235),
-        ...[-0.06, 0.06].map((x) => part(new THREE.BoxGeometry(0.02, 0.16, 0.03), surface(0xd1d5db, { metalness: 0.6 }), x, 0.75, 0.245)),
-    ],
-    cylinder: (color) => [-0.15, 0.15].flatMap((x) => [
-        part(new THREE.CylinderGeometry(0.13, 0.13, 1.05, 20), surface(color, { metalness: 0.3 }), x, 0.525, 0),
-        part(new THREE.SphereGeometry(0.13, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), surface(color, { metalness: 0.3 }), x, 1.05, 0),
-        part(new THREE.CylinderGeometry(0.04, 0.04, 0.12, 12), surface(0x9aa1a8, { metalness: 0.7 }), x, 1.22, 0),
-    ]),
-    fume_hood: (color) => [
-        part(new THREE.BoxGeometry(1.1, 0.85, 0.62), surface(color), 0, 0.425, 0),
-        part(new THREE.BoxGeometry(1.1, 0.75, 0.04), surface(0x9fd3ea, { transparent: true, opacity: 0.45, roughness: 0.1 }), 0, 1.23, 0.24),
-        part(new THREE.BoxGeometry(0.06, 0.75, 0.6), surface(color), -0.52, 1.23, 0),
-        part(new THREE.BoxGeometry(0.06, 0.75, 0.6), surface(color), 0.52, 1.23, 0),
-        part(new THREE.BoxGeometry(1.1, 0.24, 0.62), surface(color), 0, 1.72, 0),
-    ],
-    bin: (color) => [
-        part(new THREE.CylinderGeometry(0.24, 0.2, 0.62, 24), surface(color, { roughness: 0.6 }), 0, 0.31, 0),
-        part(new THREE.CylinderGeometry(0.265, 0.265, 0.05, 24), surface(new THREE.Color(color).multiplyScalar(0.7)), 0, 0.645, 0),
-    ],
-    box: (color) => [
-        part(new THREE.BoxGeometry(0.55, 0.62, 0.48), surface(color, { roughness: 0.45, metalness: 0.25 }), 0, 0.31, 0),
-        part(new THREE.BoxGeometry(0.35, 0.12, 0.32), surface(0x344851, { roughness: 0.35 }), 0, 0.68, 0),
-    ],
-};
-
 export const ASSET_SHAPES = Object.keys(ASSET_SHAPE_BUILDERS);
 
 // A saved appearance wins; older payloads and unknown shapes fall back to the category default, then a generic box.
@@ -233,7 +179,7 @@ export const resolveAssetAppearance = (asset) => {
 
 export const buildAssetShape = (shape, color) => {
     const group = new THREE.Group();
-    group.add(...(ASSET_SHAPE_BUILDERS[shape] || ASSET_SHAPE_BUILDERS.box)(color || SHAPE_COLORS[shape] || SHAPE_COLORS.box));
+    (ASSET_SHAPE_BUILDERS[shape] || ASSET_SHAPE_BUILDERS.box)(group, color || SHAPE_COLORS[shape] || SHAPE_COLORS.box);
     return group;
 };
 
@@ -249,7 +195,7 @@ const createAsset = (asset, affected) => {
                 child.material.emissiveIntensity = 0.45;
             }
         });
-        const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.74, 40), new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.74, 40), basic({ color: 0xff3b30, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
         ring.rotation.x = -Math.PI / 2;
         ring.position.y = 0.03;
         group.add(ring);
@@ -265,14 +211,14 @@ const createAsset = (asset, affected) => {
 
 const createFireColumn = (position) => {
     const group = new THREE.Group();
-    const glow = new THREE.Mesh(new THREE.CircleGeometry(1.15, 40), new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.32, depthWrite: false }));
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(1.15, 40), basic({ color: 0xff3b30, transparent: true, opacity: 0.32, depthWrite: false }));
     glow.rotation.x = -Math.PI / 2;
     glow.position.y = 0.04;
-    const column = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.5, 2.5, 28, 1, true), new THREE.MeshBasicMaterial({ color: 0xff6a3d, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false }));
+    const column = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.5, 2.5, 28, 1, true), basic({ color: 0xff6a3d, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false }));
     column.position.y = 1.25;
-    const outer = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.95, 20), new THREE.MeshBasicMaterial({ color: 0xff8a1f, transparent: true, opacity: 0.9 }));
+    const outer = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.95, 20), basic({ color: 0xff8a1f, transparent: true, opacity: 0.9 }));
     outer.position.y = 0.5;
-    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.55, 16), new THREE.MeshBasicMaterial({ color: 0xffe08a }));
+    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.55, 16), basic({ color: 0xffe08a }));
     inner.position.y = 0.32;
     const light = new THREE.PointLight(0xff5a2a, 7, 7, 1.6);
     light.position.y = 1.1;
@@ -285,9 +231,9 @@ const createFireColumn = (position) => {
 // A flame on an item the spreading fire has reached. No light of its own, so many can burn without slowing the view.
 const createSmallFlame = (position) => {
     const group = new THREE.Group();
-    const outer = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.7, 16), new THREE.MeshBasicMaterial({ color: 0xff8a1f, transparent: true, opacity: 0.9 }));
+    const outer = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.7, 16), basic({ color: 0xff8a1f, transparent: true, opacity: 0.9 }));
     outer.position.y = 0.95;
-    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.4, 12), new THREE.MeshBasicMaterial({ color: 0xffe08a }));
+    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.4, 12), basic({ color: 0xffe08a }));
     inner.position.y = 0.82;
     group.add(outer, inner);
     group.position.set(position[0] * ROOM_SCALE, 0.08, position[1] * ROOM_SCALE);
@@ -317,13 +263,13 @@ const createLabel = (text, { color = '#1c1c1e', background = 'rgba(255, 255, 255
     context.fillText(text, 22, canvas.height / 2 + 2);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, toneMapped: false }));
     sprite.scale.set((canvas.width / canvas.height) * height, height, 1);
     sprite.renderOrder = 20;
     return sprite;
 };
 
-const flatMaterial = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false });
+const flatMaterial = (color, opacity) => basic({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false });
 
 const createFloorRing = (position, radius, color, { width = 0.08, opacity = 0.85, y = 0.11 } = {}) => {
     const ring = new THREE.Mesh(new THREE.RingGeometry(Math.max(radius - width, 0.01), radius, 96), flatMaterial(color, opacity));
@@ -389,7 +335,7 @@ const createCoverageLayer = (payload, coverage) => {
     if (coverage.suggestion) {
         const [x, z] = coverage.suggestion;
         group.add(createClippedRing(polygon, coverage.suggestion, coverage.reachMetres, 0x007aff, { width: 0.06, opacity: 0.75, y: 0.125 }));
-        const marker = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.05, 10, 28), new THREE.MeshBasicMaterial({ color: 0x007aff }));
+        const marker = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.05, 10, 28), basic({ color: 0x007aff }));
         marker.rotation.x = Math.PI / 2;
         marker.position.set(x * ROOM_SCALE, 1.45, z * ROOM_SCALE);
         const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.35, 8), flatMaterial(0x007aff, 0.6));
@@ -424,7 +370,7 @@ const createRoute = (path) => {
         ribbon.position.set((start[0] + end[0]) * ROOM_SCALE / 2, 0.14, (start[1] + end[1]) * ROOM_SCALE / 2);
         group.add(ribbon);
         for (let travelled = 0.4; travelled < length; travelled += 0.8) {
-            const mark = new THREE.Mesh(new THREE.ShapeGeometry(chevron), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+            const mark = new THREE.Mesh(new THREE.ShapeGeometry(chevron), basic({ color: 0xffffff, side: THREE.DoubleSide }));
             mark.rotation.set(-Math.PI / 2, 0, -angle);
             mark.position.set(start[0] * ROOM_SCALE + Math.cos(angle) * travelled, 0.15, start[1] * ROOM_SCALE + Math.sin(angle) * travelled);
             group.add(mark);
@@ -462,7 +408,7 @@ const createSpreadLayer = (payload, sensor) => {
     const size = spread.grid.step * ROOM_SCALE;
     const tile = new THREE.PlaneGeometry(size * 0.96, size * 0.96);
     tile.rotateX(-Math.PI / 2);
-    const tiles = new THREE.InstancedMesh(tile, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.6, depthWrite: false }), Math.max(order.length, 1));
+    const tiles = new THREE.InstancedMesh(tile, basic({ transparent: true, opacity: 0.6, depthWrite: false }), Math.max(order.length, 1));
     const place = new THREE.Matrix4();
     const color = new THREE.Color();
     order.forEach((index, slot) => {
@@ -591,10 +537,12 @@ const formatMoney = (value) => `RM ${new Intl.NumberFormat('en-MY', { maximumFra
 
 const createSensor = (sensor, alerting = false) => {
     const group = new THREE.Group();
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.045, 10, 28), new THREE.MeshBasicMaterial({ color: alerting ? 0xff3b30 : 0x14a6a0 }));
+    buildSensorNode(group, alerting);
+    // A thin ring around the node keeps it easy to spot from across the room.
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.02, 10, 40), basic({ color: alerting ? 0xff3b30 : 0x14a6a0, transparent: true, opacity: 0.85 }));
     ring.rotation.x = Math.PI / 2;
-    const core = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), new THREE.MeshBasicMaterial({ color: 0xf4fbf8 }));
-    group.add(ring, core);
+    ring.position.y = 0.02;
+    group.add(ring);
     group.position.set(sensor.position[0] * ROOM_SCALE, 1.45, sensor.position[1] * ROOM_SCALE);
     group.userData.kind = 'sensor';
     group.userData.item = sensor;
@@ -626,7 +574,7 @@ const createOutsideArrows = (point, normal, width, color) => {
     chevron.closePath();
     group.add(strip);
     [0.38, 0.8].forEach((travelled) => {
-        const mark = new THREE.Mesh(new THREE.ShapeGeometry(chevron), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+        const mark = new THREE.Mesh(new THREE.ShapeGeometry(chevron), basic({ color: 0xffffff, side: THREE.DoubleSide }));
         mark.rotation.set(-Math.PI / 2, 0, -angle);
         mark.position.set(point[0] + normal[0] * (0.12 + travelled), 0.11, point[1] + normal[1] * (0.12 + travelled));
         group.add(mark);
@@ -638,7 +586,7 @@ const createFeature = (feature) => {
     const exit = feature.type === 'emergency_exit';
     const group = new THREE.Group();
     const marker = new THREE.Mesh(new THREE.BoxGeometry(exit ? 0.65 : 0.5, 0.12, 0.16), new THREE.MeshStandardMaterial({ color: exit ? 0x19815e : 0x344851, emissive: exit ? 0x0b3e2c : 0x000000 }));
-    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.28, 3), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.28, 3), basic({ color: 0xffffff }));
     arrow.rotation.z = -Math.PI / 2;
     arrow.position.x = 0.15;
     group.add(marker, arrow);
@@ -694,7 +642,8 @@ export const initializeRoomThreeDTwins = (scope = document) => {
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0xeef1f4);
+        scene.background = new THREE.Color(0xe9ecef);
+        applyRoomLighting(renderer, scene);
         const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
         const cameraDirection = new THREE.Vector3(1, 0.82, 1).normalize();
         camera.position.set(10, 9, 10);
@@ -705,8 +654,8 @@ export const initializeRoomThreeDTwins = (scope = document) => {
         controls.maxPolarAngle = Math.PI * 0.44;
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa3ab, 1.9));
-        const sun = new THREE.DirectionalLight(0xffffff, 2.3);
+        scene.add(new THREE.HemisphereLight(0xffffff, 0xb4bcc4, 0.4));
+        const sun = new THREE.DirectionalLight(0xfff4e6, 3);
         sun.position.set(-7, 15, 10);
         sun.castShadow = true;
         sun.shadow.mapSize.set(2048, 2048);
@@ -738,11 +687,12 @@ export const initializeRoomThreeDTwins = (scope = document) => {
         gradient.addColorStop(1, 'rgba(40, 52, 64, 0)');
         shade.fillStyle = gradient;
         shade.fillRect(0, 0, 128, 128);
-        const contactShadow = new THREE.Mesh(new THREE.PlaneGeometry(slabSize[0] * 1.35, slabSize[1] * 1.35), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadowCanvas), transparent: true, depthWrite: false }));
+        const contactShadow = new THREE.Mesh(new THREE.PlaneGeometry(slabSize[0] * 1.35, slabSize[1] * 1.35), basic({ map: new THREE.CanvasTexture(shadowCanvas), transparent: true, depthWrite: false }));
         contactShadow.rotation.x = -Math.PI / 2;
         contactShadow.position.set(slabCentre[0], -0.3, slabCentre[1]);
         model.add(contactShadow, slab);
-        const floor = new THREE.Mesh(geometry.floorGeometry, new THREE.MeshStandardMaterial({ color: 0xe3d9c8, roughness: 0.75, side: THREE.DoubleSide }));
+        // Floor UVs are in metres, so one texture repeat (2 x 2 vinyl tiles) covers 1.2 m.
+        const floor = new THREE.Mesh(geometry.floorGeometry, new THREE.MeshStandardMaterial({ map: floorTileTexture([1 / 1.2, 1 / 1.2]), roughness: 0.42, side: THREE.DoubleSide }));
         floor.receiveShadow = true;
         floor.position.y = 0.08;
         model.add(floor);
@@ -762,6 +712,14 @@ export const initializeRoomThreeDTwins = (scope = document) => {
         const wallFace = new THREE.MeshStandardMaterial({ color: 0xfbfbfa, roughness: 0.85 });
         const wallCap = new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: 0.9 });
         const wallMaterials = [wallFace, wallFace, wallCap, wallFace, wallFace, wallFace];
+        const skirtingMaterial = mat(0x5d646b, { roughness: 0.5 });
+        const lowerWallMaterial = mat(0xc9d8d3, { roughness: 0.8 });
+        const stripeMaterial = mat(0x14a6a0, { roughness: 0.5 });
+        const glassMaterial = new THREE.MeshPhysicalMaterial({ color: 0xcfe6ee, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.3 });
+        const windowFrame = mat(0xc4c9ce, { roughness: 0.3, metalness: 0.8 });
+        const windowLedge = mat(0xe9eaea, { roughness: 0.4 });
+        const WINDOW_SILL = 0.9;
+        const windowHead = Math.min(2.1, wallHeight - 0.25);
         const openings = placeOpenings(geometry.wallSegments, payload.features);
         const openingFor = new Map();
         const signs = [];
@@ -774,27 +732,80 @@ export const initializeRoomThreeDTwins = (scope = document) => {
             group.position.set(segment.start[0], 0.08, segment.start[1]);
             group.rotation.y = segment.rotation;
             const own = openings.filter((opening) => opening.wallIndex === index);
-            const box = (width, height, depth, material, x, y) => {
+            // Which side of the wall faces into the room, along the group's own z.
+            const inside = -Math.sign(Math.sin(segment.rotation) * normal[0] + Math.cos(segment.rotation) * normal[1]) || 1;
+            const faceZ = inside * (WALL_THICKNESS / 2);
+            const box = (width, height, depth, material, x, y, z = 0) => {
                 const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
-                mesh.position.set(x, y, 0);
+                mesh.position.set(x, y, z);
                 mesh.castShadow = true;
                 mesh.receiveShadow = true;
                 group.add(mesh);
                 return mesh;
             };
-            solidWallPieces(segment.length, own).forEach(([from, to]) => {
-                // Stretch the wall ends by half a thickness so corners close.
-                const start = from === 0 ? -WALL_THICKNESS / 2 : from;
-                const end = to === roundTo(segment.length) ? segment.length + WALL_THICKNESS / 2 : to;
-                box(end - start, wallHeight, WALL_THICKNESS, wallMaterials, (start + end) / 2, wallHeight / 2);
-            });
             const tops = [];
+            const sills = [];
+            // Inside finish: dark skirting, a soft sage lower wall and a thin SafeLab teal line at 1 m.
+            const skirting = (start, end) => {
+                box(end - start, 0.1, 0.016, skirtingMaterial, (start + end) / 2, 0.05, faceZ + inside * 0.008);
+                box(end - start, 0.9, 0.006, lowerWallMaterial, (start + end) / 2, 0.55, faceZ + inside * 0.003).castShadow = false;
+                box(end - start, 0.035, 0.01, stripeMaterial, (start + end) / 2, 1.0, faceZ + inside * 0.005).castShadow = false;
+            };
+            // Stretch the wall ends by half a thickness so corners close.
+            const pieces = solidWallPieces(segment.length, own).map(([from, to]) => [from === 0 ? -WALL_THICKNESS / 2 : from, to === roundTo(segment.length) ? segment.length + WALL_THICKNESS / 2 : to]);
+            const longest = pieces.reduce((best, piece) => (!best || piece[1] - piece[0] > best[1] - best[0] ? piece : best), null);
+            const windowWidth = longest ? Math.min(2.4, longest[1] - longest[0] - 1.4) : 0;
+            pieces.forEach((piece) => {
+                const [start, end] = piece;
+                skirting(start, end);
+                if (piece !== longest || windowWidth < 1.2) {
+                    box(end - start, wallHeight, WALL_THICKNESS, wallMaterials, (start + end) / 2, wallHeight / 2);
+                    return;
+                }
+                // One window in the longest stretch: sill, head, an aluminium frame with a middle bar, and glass.
+                const middle = (start + end) / 2;
+                const [left, right] = [middle - windowWidth / 2, middle + windowWidth / 2];
+                box(left - start, wallHeight, WALL_THICKNESS, wallMaterials, (start + left) / 2, wallHeight / 2);
+                box(end - right, wallHeight, WALL_THICKNESS, wallMaterials, (right + end) / 2, wallHeight / 2);
+                const sillGeometry = new THREE.BoxGeometry(windowWidth, WINDOW_SILL, WALL_THICKNESS);
+                sillGeometry.translate(0, WINDOW_SILL / 2, 0);
+                const sill = new THREE.Mesh(sillGeometry, wallMaterials);
+                sill.position.set(middle, 0, 0);
+                sill.castShadow = sill.receiveShadow = true;
+                group.add(sill);
+                sills.push(sill);
+                tops.push(box(windowWidth, wallHeight - windowHead, WALL_THICKNESS, wallMaterials, middle, windowHead + (wallHeight - windowHead) / 2));
+                const paneHeight = windowHead - WINDOW_SILL;
+                tops.push(box(windowWidth, paneHeight, 0.012, glassMaterial, middle, WINDOW_SILL + paneHeight / 2));
+                [[windowWidth, 0.05, middle, WINDOW_SILL + 0.025], [windowWidth, 0.05, middle, windowHead - 0.025]].forEach(([w, h, x, y]) => tops.push(box(w, h, 0.07, windowFrame, x, y)));
+                [left + 0.025, middle, right - 0.025].forEach((x) => tops.push(box(0.05, paneHeight, 0.07, windowFrame, x, WINDOW_SILL + paneHeight / 2)));
+                tops.push(box(windowWidth + 0.1, 0.03, 0.12, windowLedge, middle, WINDOW_SILL + 0.015, faceZ + inside * 0.05));
+            });
             own.forEach((opening) => {
                 const exit = opening.feature.type === 'emergency_exit';
                 const frame = new THREE.MeshStandardMaterial({ color: exit ? EXIT_GREEN : 0x6b737a, roughness: 0.5, emissive: exit ? 0x0a4a2a : 0x000000, emissiveIntensity: 0.4 });
                 tops.push(box(opening.width, wallHeight - doorHeight, WALL_THICKNESS, wallMaterials, opening.along, doorHeight + (wallHeight - doorHeight) / 2));
                 [-1, 1].forEach((side) => box(0.09, doorHeight, WALL_THICKNESS + 0.06, frame, opening.along + side * (opening.width / 2 + 0.045), doorHeight / 2));
                 tops.push(box(opening.width + 0.18, 0.09, WALL_THICKNESS + 0.06, frame, opening.along, doorHeight + 0.045));
+                // The door leaf stands open into the room: steel with a push bar for an emergency exit, timber for a door.
+                const leaf = new THREE.Group();
+                const leafWidth = opening.width - 0.04;
+                const leafMaterial = exit ? mat(0x8f9a96, { roughness: 0.4, metalness: 0.45 }) : mat(0xb88a5a, { roughness: 0.55 });
+                cornerBox(leaf, 0, 0.01, -0.02, leafWidth, doorHeight - 0.02, 0.02, leafMaterial);
+                cornerBox(leaf, leafWidth * 0.3, doorHeight * 0.55, -0.022, leafWidth * 0.7, doorHeight * 0.85, 0.022, glassMaterial, false);
+                if (exit) cornerBox(leaf, leafWidth * 0.12, 0.98, -0.07 * inside - 0.015, leafWidth * 0.92, 1.03, -0.07 * inside + 0.015, mat(0xe3e6ea, { roughness: 0.2, metalness: 1 }));
+                else cornerBox(leaf, leafWidth - 0.12, 0.98, -0.06, leafWidth - 0.06, 1.0, 0.06, mat(0xe3e6ea, { roughness: 0.2, metalness: 1 }));
+                leaf.position.set(opening.along - opening.width / 2 + 0.02, 0, faceZ + inside * 0.025);
+                leaf.rotation.y = -inside * Math.PI * 0.56;
+                group.add(leaf);
+                tops.push(leaf);
+                if (exit) {
+                    // A lit EXIT box sign over the door on the room side.
+                    const face = new THREE.MeshStandardMaterial({ map: exitSignTexture(), emissive: 0xffffff, emissiveMap: exitSignTexture(), emissiveIntensity: 1.1, toneMapped: false });
+                    const casing = mat(0xf2f2ef, { roughness: 0.5 });
+                    const sign = box(0.46, 0.17, 0.06, inside > 0 ? [casing, casing, casing, casing, face, casing] : [casing, casing, casing, casing, casing, face], opening.along, Math.min(doorHeight + 0.17, wallHeight - 0.1), faceZ + inside * 0.04);
+                    tops.push(sign);
+                }
                 const point = [segment.start[0] + direction[0] * opening.along, segment.start[1] + direction[1] * opening.along];
                 const threshold = new THREE.Mesh(new THREE.PlaneGeometry(opening.width, WALL_THICKNESS + 0.04), flatMaterial(exit ? EXIT_GREEN : 0x8e959b, 0.95));
                 threshold.rotation.set(-Math.PI / 2, 0, -Math.atan2(direction[1], direction[0]));
@@ -807,7 +818,13 @@ export const initializeRoomThreeDTwins = (scope = document) => {
                 openingFor.set(opening.feature, { point, normal });
             });
             model.add(group);
-            return { group, normal, tops, height: 1 };
+            return { group, normal, tops, sills, height: 1 };
+        });
+        // Two warm ceiling lights inside the room, like lit panels, so the interior is not lit by the sun alone.
+        [[-0.22, -0.2], [0.22, 0.2]].forEach(([fx, fz]) => {
+            const lamp = new THREE.PointLight(0xfff1dc, 7, 0, 2);
+            lamp.position.set(roomMiddle[0] + fx * slabSize[0], wallHeight - 0.15, roomMiddle[1] + fz * slabSize[1]);
+            model.add(lamp);
         });
         const updateCutaway = (instant = false) => {
             const viewFrom = camera.position.clone().sub(controls.target);
@@ -820,6 +837,8 @@ export const initializeRoomThreeDTwins = (scope = document) => {
                 if (Math.abs(goal - wall.height) < 0.002) wall.height = goal;
                 wall.group.scale.y = wall.height;
                 wall.tops.forEach((mesh) => { mesh.visible = wall.height > 0.97; });
+                // A window sill keeps the same height as the rest of the wall when the wall is cut low.
+                wall.sills.forEach((sill) => { sill.scale.y = Math.min(WINDOW_SILL, wall.height * wallHeight) / (WINDOW_SILL * wall.height); });
             });
             signs.forEach(({ sign, wall }) => { sign.position.y = walls[wall].height * wallHeight + 0.45; });
         };
@@ -984,7 +1003,7 @@ export const initializeRoomThreeDTwins = (scope = document) => {
         const selectable = [...assets, ...sensors];
         const raycaster = new THREE.Raycaster();
         const pointer = new THREE.Vector2();
-        const placingCursor = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 40), new THREE.MeshBasicMaterial({ color: 0x007aff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+        const placingCursor = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 40), basic({ color: 0x007aff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
         placingCursor.rotation.x = -Math.PI / 2;
         placingCursor.visible = false;
         model.add(placingCursor);
@@ -1200,7 +1219,7 @@ export const initializeRoomThreeDTwins = (scope = document) => {
             model.updateWorldMatrix(true, true);
             // Frame the slab and full-height walls, not the soft shadow or the signs above them.
             const box = new THREE.Box3().setFromObject(slab).expandByPoint(toWorld(slabCentre, wallHeight));
-            fitted = calculateOrbitView({ min: box.min.toArray(), max: box.max.toArray() }, camera.aspect, 36, 0.86);
+            fitted = calculateOrbitView({ min: box.min.toArray(), max: box.max.toArray() }, camera.aspect, 36, 0.76);
             controls.minDistance = fitted.distance * 0.35;
             controls.maxDistance = fitted.distance * 1.7;
             showView(currentView ?? 'overview', true);
@@ -1378,7 +1397,8 @@ export const initializeAssetShapePreviews = (scope = document) => {
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         const scene = new THREE.Scene();
-        scene.add(new THREE.HemisphereLight(0xffffff, 0x8a949a, 2.6));
+        applyRoomLighting(renderer, scene, 0.6);
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x8a949a, 1.2));
         const sun = new THREE.DirectionalLight(0xffffff, 2.4);
         sun.position.set(3, 5, 4);
         scene.add(sun);

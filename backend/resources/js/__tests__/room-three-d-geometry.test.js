@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -102,6 +103,13 @@ test('every preset shape builds a mesh group standing on the floor', () => {
         const group = buildAssetShape(shape, '#336699');
         assert.ok(group.children.length > 0, shape);
         assert.ok(group.children.every((child) => child.position.y >= 0), shape);
+    });
+});
+
+test('every preset stays inside one spot on the plan so the assistant can space items', () => {
+    ASSET_SHAPES.forEach((shape) => {
+        const size = new THREE.Box3().setFromObject(buildAssetShape(shape, '#336699')).getSize(new THREE.Vector3());
+        assert.ok(size.x <= 1.2 && size.z <= 1.0, `${shape} is ${size.x.toFixed(2)} x ${size.z.toFixed(2)} m`);
     });
 });
 

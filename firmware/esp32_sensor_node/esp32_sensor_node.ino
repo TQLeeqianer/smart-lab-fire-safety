@@ -10,6 +10,7 @@ const char* wifiPassword = "YOUR_WIFI_PASSWORD";
 const char* serverBaseUrl = "http://YOUR_SERVER_IP:8000";
 const char* deviceApiKey = "YOUR_DEVICE_API_KEY";
 const char* nodeCode = "NODE-001";
+const char* firmwareVersion = "safelab-node-1.1";
 
 constexpr int dhtPin = 4;
 constexpr int dhtType = DHT22;
@@ -17,45 +18,85 @@ constexpr int smokePin = 34;
 constexpr int flamePin = 27;
 constexpr int buzzerPin = 26;
 constexpr int ledPin = 2;
-constexpr unsigned long readingIntervalMs = 15000;
+
+// The local alarm is checked every half second, so the buzzer never waits for the network.
+constexpr unsigned long sensorCheckMs = 500;
+// A DHT22 gives a fresh value at most every 2 seconds.
+constexpr unsigned long dhtReadMs = 2000;
+// The MQ-2 heater reads high for the first minute, so smoke is ignored and nothing is uploaded until it settles.
+constexpr unsigned long smokeWarmUpMs = 60000;
 constexpr unsigned long configIntervalMs = 300000;
-constexpr unsigned long wifiTimeoutMs = 10000;
+constexpr unsigned long wifiRetryMs = 10000;
+constexpr unsigned long serialPrintMs = 2000;
+constexpr int httpTimeoutMs = 3000;
 constexpr long utcOffsetSeconds = 8 * 60 * 60;
 const char* ntpServer = "pool.ntp.org";
 
+// Defaults until the server sends its cadence from GET /api/device/configuration.
+unsigned long heartbeatMs = 10000;
+unsigned long normalReadingMs = 30000;
+unsigned long incidentReadingMs = 2000;
+
 DHT dht(dhtPin, dhtType);
 Preferences preferences;
-unsigned long lastReadingAt = 0;
-unsigned long lastConfigAt = 0;
-unsigned long deviceSequenceNumber = 0;
-unsigned long retryDelayMs = 1000;
+
 float temperatureThreshold = 45.0;
 int smokeThreshold = 450;
 bool flameThreshold = true;
-bool clockConfigured = false;
 
-bool connectWifi() {
+float temperature = NAN;
+float humidity = NAN;
+int smokeLevel = 0;
+bool flameDetected = false;
+bool incidentMode = false;
+
+unsigned long lastSensorCheckAt = 0;
+unsigned long lastDhtReadAt = 0;
+unsigned long lastReadingAt = 0;
+unsigned long lastHeartbeatAt = 0;
+unsigned long lastConfigAt = 0;
+unsigned long lastWifiAttemptAt = 0;
+unsigned long lastSerialPrintAt = 0;
+unsigned long nextUploadAllowedAt = 0;
+unsigned long retryDelayMs = 1000;
+bool clockConfigured = false;
+bool configLoaded = false;
+
+// Sequence numbers must never repeat, even after a restart. Each boot gets its own block of a million
+// numbers, so the flash is written once per boot instead of after every reading.
+uint64_t sequenceBase = 0;
+uint32_t readingCounter = 0;
+uint32_t heartbeatCounter = 0;
+
+bool wifiReady() {
   if (WiFi.status() == WL_CONNECTED) return true;
-  WiFi.begin(wifiSsid, wifiPassword);
-  unsigned long startedAt = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - startedAt < wifiTimeoutMs) delay(500);
-  return WiFi.status() == WL_CONNECTED;
+  if (millis() - lastWifiAttemptAt >= wifiRetryMs) {
+    lastWifiAttemptAt = millis();
+    Serial.println("Wi-Fi: reconnecting...");
+    WiFi.disconnect();
+    WiFi.begin(wifiSsid, wifiPassword);
+  }
+  return false;
 }
 
-bool syncClock() {
+bool clockReady() {
   if (clockConfigured) return true;
-  configTime(utcOffsetSeconds, 0, ntpServer);
   struct tm timeInfo;
-  clockConfigured = getLocalTime(&timeInfo, wifiTimeoutMs);
+  clockConfigured = getLocalTime(&timeInfo, 100);
+  if (clockConfigured) Serial.println("Clock: synced with NTP.");
   return clockConfigured;
 }
 
-String recordedAt() {
+String nowIso() {
   struct tm timeInfo;
-  if (!getLocalTime(&timeInfo)) return "";
+  if (!getLocalTime(&timeInfo, 100)) return "";
   char timestamp[30];
   strftime(timestamp, sizeof(timestamp), "%Y-%m-%dT%H:%M:%S+08:00", &timeInfo);
   return String(timestamp);
+}
+
+bool smokeWarmedUp() {
+  return millis() >= smokeWarmUpMs;
 }
 
 void setLocalAlarm(bool active) {
@@ -63,80 +104,215 @@ void setLocalAlarm(bool active) {
   digitalWrite(buzzerPin, active ? HIGH : LOW);
 }
 
-void fetchThresholds() {
-  if (!connectWifi()) return;
-  HTTPClient http;
-  http.begin(String(serverBaseUrl) + "/api/device/configuration?node_code=" + nodeCode);
-  http.addHeader("X-Device-Key", deviceApiKey);
-  if (http.GET() == HTTP_CODE_OK) {
-    JsonDocument response;
-    if (deserializeJson(response, http.getString()) == DeserializationError::Ok) {
-      temperatureThreshold = response["temperature_threshold"] | temperatureThreshold;
-      smokeThreshold = response["smoke_threshold"] | smokeThreshold;
-      flameThreshold = response["flame_threshold"] | flameThreshold;
-    }
+void beep(int times) {
+  for (int i = 0; i < times; i++) {
+    setLocalAlarm(true);
+    delay(120);
+    setLocalAlarm(false);
+    delay(120);
   }
-  http.end();
-  lastConfigAt = millis();
 }
 
-bool sendReading(float temperature, float humidity, int smokeLevel, bool flameDetected) {
-  if (!connectWifi() || !syncClock()) return false;
-  String timestamp = recordedAt();
-  if (timestamp.length() == 0) return false;
+void readSensors() {
+  if (millis() - lastDhtReadAt >= dhtReadMs || lastDhtReadAt == 0) {
+    lastDhtReadAt = millis();
+    float t = dht.readTemperature();
+    float h = dht.readHumidity();
+    // Keep the last good value when the DHT22 misses a read.
+    if (!isnan(t) && !isnan(h)) {
+      temperature = t;
+      humidity = h;
+    }
+  }
+  smokeLevel = analogRead(smokePin);
+  flameDetected = digitalRead(flamePin) == LOW;
+}
 
+bool emergencyNow() {
+  bool flame = flameThreshold && flameDetected;
+  bool smoke = smokeWarmedUp() && smokeLevel >= smokeThreshold;
+  bool heat = !isnan(temperature) && temperature >= temperatureThreshold;
+  return flame || smoke || heat;
+}
+
+// Per-node thresholds arrive as text such as "45.00", global ones as numbers.
+float jsonFloat(JsonVariantConst value, float fallback) {
+  if (value.is<const char*>()) return atof(value.as<const char*>());
+  if (value.isNull()) return fallback;
+  return value.as<float>();
+}
+
+unsigned long cadenceMs(JsonVariantConst seconds, unsigned long fallback) {
+  int value = seconds | 0;
+  return value > 0 ? (unsigned long) value * 1000UL : fallback;
+}
+
+void fetchConfiguration() {
+  lastConfigAt = millis();
+  if (!wifiReady()) return;
   HTTPClient http;
-  http.begin(String(serverBaseUrl) + "/api/device/readings");
-  http.addHeader("Content-Type", "application/json");
+  http.setConnectTimeout(httpTimeoutMs);
+  http.setTimeout(httpTimeoutMs);
+  http.begin(String(serverBaseUrl) + "/api/device/configuration?node_code=" + nodeCode);
   http.addHeader("X-Device-Key", deviceApiKey);
-  String payload = "{\"node_code\":\"" + String(nodeCode) +
-    "\",\"device_sequence_number\":" + String(deviceSequenceNumber) +
-    ",\"temperature\":" + String(temperature, 2) +
-    ",\"humidity\":" + String(humidity, 2) +
-    ",\"smoke_level\":" + String(smokeLevel) +
-    ",\"flame_detected\":" + String(flameDetected ? "true" : "false") +
-    ",\"recorded_at\":\"" + timestamp + "\"}";
+  http.addHeader("Accept", "application/json");
+  int status = http.GET();
+  if (status == HTTP_CODE_OK) {
+    JsonDocument response;
+    if (deserializeJson(response, http.getString()) == DeserializationError::Ok) {
+      temperatureThreshold = jsonFloat(response["temperature_threshold"], temperatureThreshold);
+      smokeThreshold = response["smoke_threshold"] | smokeThreshold;
+      flameThreshold = response["flame_threshold"] | flameThreshold;
+      heartbeatMs = cadenceMs(response["cadence"]["heartbeat_seconds"], heartbeatMs);
+      normalReadingMs = cadenceMs(response["cadence"]["normal_reading_seconds"], normalReadingMs);
+      incidentReadingMs = cadenceMs(response["cadence"]["incident_reading_seconds"], incidentReadingMs);
+      configLoaded = true;
+      Serial.printf("Config: temp >= %.1f C, smoke >= %d, flame %s; readings every %lus (%lus in a fire)\n",
+        temperatureThreshold, smokeThreshold, flameThreshold ? "on" : "off",
+        normalReadingMs / 1000, incidentReadingMs / 1000);
+    }
+  } else {
+    Serial.printf("Config: server answered %d (401 = wrong device key or node code)\n", status);
+  }
+  http.end();
+}
+
+int postJson(const char* path, JsonDocument& body) {
+  String payload;
+  serializeJson(body, payload);
+  HTTPClient http;
+  http.setConnectTimeout(httpTimeoutMs);
+  http.setTimeout(httpTimeoutMs);
+  http.begin(String(serverBaseUrl) + path);
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("Accept", "application/json");
+  http.addHeader("X-Device-Key", deviceApiKey);
   int status = http.POST(payload);
   http.end();
-  return status == HTTP_CODE_CREATED || status == HTTP_CODE_OK;
+  return status;
+}
+
+bool sendReading() {
+  if (isnan(temperature) || !wifiReady() || !clockReady()) return false;
+  String timestamp = nowIso();
+  if (timestamp.length() == 0) return false;
+
+  JsonDocument body;
+  body["node_code"] = nodeCode;
+  body["device_sequence_number"] = sequenceBase + readingCounter;
+  body["temperature"] = serialized(String(temperature, 2));
+  body["humidity"] = serialized(String(humidity, 2));
+  body["smoke_level"] = smokeLevel;
+  body["flame_detected"] = flameDetected;
+  body["wifi_rssi"] = WiFi.RSSI();
+  body["firmware_version"] = firmwareVersion;
+  body["recorded_at"] = timestamp;
+  int status = postJson("/api/device/readings", body);
+  Serial.printf("Reading #%lu sent: HTTP %d\n", (unsigned long) readingCounter, status);
+  if (status == HTTP_CODE_CREATED || status == HTTP_CODE_OK) {
+    readingCounter++;
+    return true;
+  }
+  return false;
+}
+
+void sendHeartbeat() {
+  if (!wifiReady() || !clockReady()) return;
+  String timestamp = nowIso();
+  if (timestamp.length() == 0) return;
+
+  JsonDocument body;
+  body["node_code"] = nodeCode;
+  body["device_sequence"] = sequenceBase + heartbeatCounter;
+  body["incident_mode"] = incidentMode;
+  // Powered over USB, so there is no battery level to report.
+  body["wifi_rssi"] = WiFi.RSSI();
+  body["firmware_version"] = firmwareVersion;
+  body["reported_at"] = timestamp;
+  int status = postJson("/api/device/heartbeat", body);
+  if (status == HTTP_CODE_CREATED || status == HTTP_CODE_OK) {
+    heartbeatCounter++;
+  } else {
+    Serial.printf("Heartbeat failed: HTTP %d\n", status);
+  }
+}
+
+void printStatus() {
+  Serial.printf("Temp %.1f C | Humidity %.0f%% | Smoke %d%s | Flame %s | Wi-Fi %s | %s\n",
+    temperature, humidity, smokeLevel, smokeWarmedUp() ? "" : " (warming up)",
+    flameDetected ? "YES" : "no",
+    WiFi.status() == WL_CONNECTED ? "ok" : "offline",
+    incidentMode ? "ALARM" : "normal");
 }
 
 void setup() {
-  pinMode(flamePin, INPUT);
+  Serial.begin(115200);
+  pinMode(flamePin, INPUT_PULLUP);
   pinMode(buzzerPin, OUTPUT);
   pinMode(ledPin, OUTPUT);
   setLocalAlarm(false);
   dht.begin();
+
   preferences.begin("safelab", false);
-  deviceSequenceNumber = preferences.getULong("sequence", 0);
-  if (connectWifi()) {
-    syncClock();
-    fetchThresholds();
-  }
+  uint32_t bootCount = preferences.getUInt("boot", 0) + 1;
+  preferences.putUInt("boot", bootCount);
+  sequenceBase = (uint64_t) bootCount * 1000000ULL;
+  Serial.printf("\nSafeLab node %s, firmware %s, boot %lu\n", nodeCode, firmwareVersion, (unsigned long) bootCount);
+
+  beep(1);
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  WiFi.begin(wifiSsid, wifiPassword);
+  lastWifiAttemptAt = millis();
+  configTime(utcOffsetSeconds, 0, ntpServer);
 }
 
 void loop() {
-  if (millis() - lastReadingAt < readingIntervalMs) return;
-  lastReadingAt = millis();
-  if (millis() - lastConfigAt >= configIntervalMs) fetchThresholds();
+  unsigned long now = millis();
 
-  float temperature = dht.readTemperature();
-  float humidity = dht.readHumidity();
-  if (isnan(temperature) || isnan(humidity)) return;
+  if (now - lastSensorCheckAt >= sensorCheckMs) {
+    lastSensorCheckAt = now;
+    readSensors();
+    bool emergency = emergencyNow();
+    setLocalAlarm(emergency);
+    if (emergency && !incidentMode) {
+      Serial.println("ALARM: threshold crossed, reporting now.");
+      lastReadingAt = 0;
+      nextUploadAllowedAt = 0;
+    }
+    incidentMode = emergency;
+  }
 
-  int smokeLevel = analogRead(smokePin);
-  bool flameDetected = digitalRead(flamePin) == LOW;
-  bool emergency = (flameThreshold && flameDetected)
-    || smokeLevel >= smokeThreshold
-    || temperature >= temperatureThreshold;
-  setLocalAlarm(emergency);
+  if (now - lastSerialPrintAt >= serialPrintMs) {
+    lastSerialPrintAt = now;
+    printStatus();
+  }
 
-  if (sendReading(temperature, humidity, smokeLevel, flameDetected)) {
-    deviceSequenceNumber++;
-    preferences.putULong("sequence", deviceSequenceNumber);
-    retryDelayMs = 1000;
-  } else {
-    delay(retryDelayMs);
-    retryDelayMs = min(retryDelayMs * 2, 30000UL);
+  if (WiFi.status() != WL_CONNECTED) {
+    wifiReady();
+    return;
+  }
+
+  // Retry quickly until the first configuration arrives, then refresh every five minutes.
+  unsigned long configEveryMs = configLoaded ? configIntervalMs : wifiRetryMs;
+  if (lastConfigAt == 0 || now - lastConfigAt >= configEveryMs) fetchConfiguration();
+
+  if (now - lastHeartbeatAt >= heartbeatMs || lastHeartbeatAt == 0) {
+    lastHeartbeatAt = now;
+    sendHeartbeat();
+  }
+
+  unsigned long readingMs = incidentMode ? incidentReadingMs : normalReadingMs;
+  bool due = lastReadingAt == 0 || now - lastReadingAt >= readingMs;
+  // A fire during the MQ-2 warm-up is still reported.
+  if ((smokeWarmedUp() || incidentMode) && due && (long) (now - nextUploadAllowedAt) >= 0) {
+    lastReadingAt = now;
+    if (sendReading()) {
+      retryDelayMs = 1000;
+    } else {
+      // Back off without blocking, so the local alarm keeps running.
+      nextUploadAllowedAt = now + retryDelayMs;
+      retryDelayMs = min(retryDelayMs * 2, 30000UL);
+    }
   }
 }
