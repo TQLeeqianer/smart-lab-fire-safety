@@ -136,6 +136,18 @@ test('an opening near a corner is moved along so it fits inside its wall', () =>
     assert.equal(opening.along, 0.75);
 });
 
+test('an exit marked outside the room, past a corner, is still cut into the nearest wall', () => {
+    const polygon = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    const { wallSegments } = buildExtrudedRoomGeometry(polygon);
+    const exit = { id: 1, type: 'emergency_exit', position: [-0.1, 1.1] };
+
+    assert.deepEqual(placeOpenings(wallSegments, [exit]), []);
+    const [opening] = placeOpenings(wallSegments, [exit], 0.8, polygon);
+
+    assert.equal(opening.width, 1.2);
+    assert.ok([0.75, 9.25].includes(opening.along));
+});
+
 test('a wall with openings is split into the solid pieces around them', () => {
     assert.deepEqual(solidWallPieces(10, []), [[0, 10]]);
     assert.deepEqual(solidWallPieces(10, [{ along: 5, width: 1.2 }]), [[0, 4.4], [5.6, 10]]);

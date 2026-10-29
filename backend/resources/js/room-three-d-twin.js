@@ -82,9 +82,11 @@ const roundTo = (value) => Number(value.toFixed(4));
 
 /**
  * Doors and emergency exits are cut into the nearest wall, so a way out reads as a gap people walk through. A feature
- * further than `reach` (world units) from every wall stays a marker on the floor. `along` is measured from the wall's start.
+ * inside the room further than `reach` (world units) from every wall stays a marker on the floor; one marked outside the
+ * room (given its `polygon`) always goes into the nearest wall, since a way out is never out in the corridor.
+ * `along` is measured from the wall's start.
  */
-export const placeOpenings = (wallSegments, features = [], reach = 0.8) => features.flatMap((feature) => {
+export const placeOpenings = (wallSegments, features = [], reach = 0.8, polygon = null) => features.flatMap((feature) => {
     const width = OPENING_WIDTHS[feature?.type];
     if (!width || !Array.isArray(feature.position)) return [];
     const [x, z] = [feature.position[0] * ROOM_SCALE, feature.position[1] * ROOM_SCALE];
@@ -96,7 +98,8 @@ export const placeOpenings = (wallSegments, features = [], reach = 0.8) => featu
         const distance = Math.hypot(segment.start[0] + dx * t - x, segment.start[1] + dz * t - z);
         if (!best || distance < best.distance) best = { wallIndex, distance, along: t * segment.length };
     });
-    if (!best || best.distance > reach) return [];
+    const outside = polygon?.length >= 3 && !pointInPolygon(feature.position, polygon);
+    if (!best || (best.distance > reach && !outside)) return [];
     const length = wallSegments[best.wallIndex].length;
     const fitted = Math.min(width, length - 0.3);
     if (fitted < 0.6) return [];
@@ -720,7 +723,7 @@ export const initializeRoomThreeDTwins = (scope = document) => {
         const windowLedge = mat(0xe9eaea, { roughness: 0.4 });
         const WINDOW_SILL = 0.9;
         const windowHead = Math.min(2.1, wallHeight - 0.25);
-        const openings = placeOpenings(geometry.wallSegments, payload.features);
+        const openings = placeOpenings(geometry.wallSegments, payload.features, 0.8, payload.boundary.polygon);
         const openingFor = new Map();
         const signs = [];
         const walls = geometry.wallSegments.map((segment, index) => {
