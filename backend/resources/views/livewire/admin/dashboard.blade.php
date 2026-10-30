@@ -10,12 +10,14 @@
     @php($canViewAlerts = auth()->user()->hasPermission('alert.view'))
     @php($firstAlert = $openAlerts->first())
     <section class="home-banner {{ $firstAlert ? 'is-danger' : 'is-success' }}" aria-live="polite">
-        <span class="home-banner__icon"><i data-lucide="{{ $firstAlert ? 'siren' : 'shield-check' }}"></i></span>
+        <span class="home-banner__icon"><i data-lucide="{{ $firstAlert ? 'siren' : 'shield-check' }}"></i><span>{{ $firstAlert ? 'Alarm' : 'All rooms' }}</span></span>
         <div>
             @if($firstAlert)
+                <b class="home-banner__word" aria-hidden="true">{{ match (true) { str_contains($firstAlert->alert_type, 'Flame') => 'Fire', str_contains($firstAlert->alert_type, 'Smoke') => 'Smoke', str_contains($firstAlert->alert_type, 'Temperature') => 'Heat', str_contains($firstAlert->alert_type, 'Offline') => 'Offline', default => 'Alert' } }}.</b>
                 <h2>{{ $firstAlert->alert_type }} in {{ $firstAlert->sensorNode?->area?->name ?? $firstAlert->sensorNode?->location ?? 'an unknown room' }}</h2>
                 <p>{{ $openAlertCount }} open {{ str('alert')->plural($openAlertCount) }} &middot; started {{ $firstAlert->triggered_at->isFuture() ? $firstAlert->triggered_at->local()->format('d M, H:i') : $firstAlert->triggered_at->diffForHumans() }} &middot; {{ $firstAlert->alert_status === 'New' ? 'nobody has responded yet' : 'someone is responding' }}</p>
             @else
+                <b class="home-banner__word" aria-hidden="true">Safe.</b>
                 <h2>All clear</h2>
                 <p>No open alerts. Last sensor reading {{ $lastReadingAt?->local()->format('d M, H:i') ?? 'not received yet' }}.</p>
             @endif

@@ -118,6 +118,8 @@ class _RoomRiskScreenState extends State<RoomRiskScreen> {
           key: const Key('room-risk-building'),
           initialValue: _building,
           isExpanded: true,
+          borderRadius: BorderRadius.circular(18),
+          icon: const Icon(Icons.keyboard_arrow_down_rounded),
           decoration: const InputDecoration(
             labelText: 'Building',
             isDense: true,

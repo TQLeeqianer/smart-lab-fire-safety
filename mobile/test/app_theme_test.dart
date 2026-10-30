@@ -9,49 +9,53 @@ void main() {
 
   tearDown(() => AppColors.use(Brightness.light));
 
-  test('publishes the iOS light palette', () {
+  test('publishes the black and white light palette', () {
     const colors = AppColors.light;
-    expect(colors.background, const Color(0xFFF2F2F7));
+    expect(colors.background, const Color(0xFFF2F2F5));
     expect(colors.surface, const Color(0xFFFFFFFF));
-    expect(colors.primary, const Color(0xFF007AFF));
-    expect(colors.accent, const Color(0xFF007AFF));
+    expect(colors.primary, const Color(0xFF111111));
+    expect(colors.onPrimary, const Color(0xFFFFFFFF));
+    expect(colors.accent, const Color(0xFF4B3FC4));
 
-    expect(colors.danger, const Color(0xFFD70015));
-    expect(colors.warning, const Color(0xFFA05A00));
-    expect(colors.success, const Color(0xFF248A3D));
+    expect(colors.danger, const Color(0xFFC4000F));
+    expect(colors.warning, const Color(0xFF9A5300));
+    expect(colors.success, const Color(0xFF17803E));
   });
 
-  test('publishes the iOS dark command-centre palette', () {
+  test('publishes the white on black dark palette', () {
     const colors = AppColors.dark;
     expect(colors.background, const Color(0xFF000000));
-    expect(colors.surface, const Color(0xFF1C1C1E));
-    expect(colors.primary, const Color(0xFFFF9F0A));
-    expect(colors.onPrimary, const Color(0xFF000000));
+    expect(colors.surface, const Color(0xFF161618));
+    expect(colors.primary, const Color(0xFFFFFFFF));
+    expect(colors.onPrimary, const Color(0xFF111111));
 
     expect(colors.danger, const Color(0xFFFF453A));
-    expect(colors.warning, const Color(0xFFFFD60A));
+    expect(colors.warning, const Color(0xFFFFB340));
     expect(colors.success, const Color(0xFF30D158));
   });
 
-  test('uses rounded iOS controls with an accent focus state', () {
+  test('uses pill buttons, rounded cards and lists, and a black focus ring', () {
     final theme = AppTheme.lightTheme();
     final cardShape = theme.cardTheme.shape! as RoundedRectangleBorder;
     final cardRadius = cardShape.borderRadius.resolve(TextDirection.ltr);
-    expect(cardRadius.topLeft.x, 16);
+    expect(cardRadius.topLeft.x, 24);
 
     final inputBorder =
         theme.inputDecorationTheme.border! as OutlineInputBorder;
     expect(inputBorder.borderRadius.topLeft.x, 12);
 
-    final buttonShape =
-        theme.filledButtonTheme.style!.shape!.resolve(<WidgetState>{})!
-            as RoundedRectangleBorder;
-    final buttonRadius = buttonShape.borderRadius.resolve(TextDirection.ltr);
-    expect(buttonRadius.topLeft.x, 12);
+    expect(
+      theme.filledButtonTheme.style!.shape!.resolve(<WidgetState>{}),
+      isA<StadiumBorder>(),
+    );
+
+    final menuShape = theme.popupMenuTheme.shape! as RoundedRectangleBorder;
+    expect(menuShape.borderRadius.resolve(TextDirection.ltr).topLeft.x, 18);
+    expect(theme.canvasColor, AppColors.light.surface);
 
     final focusedBorder =
         theme.inputDecorationTheme.focusedBorder! as OutlineInputBorder;
-    expect(focusedBorder.borderSide.color, AppColors.light.accent);
+    expect(focusedBorder.borderSide.color, AppColors.light.primary);
   });
 
   test('builds matching light and dark themes', () {

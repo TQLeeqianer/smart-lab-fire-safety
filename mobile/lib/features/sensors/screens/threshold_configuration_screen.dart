@@ -171,6 +171,8 @@ class _ThresholdConfigurationScreenState
                     DropdownButtonFormField<String>(
                       initialValue: _nodeStatus,
                       isExpanded: true,
+                      borderRadius: BorderRadius.circular(18),
+                      icon: const Icon(Icons.keyboard_arrow_down_rounded),
                       decoration: const InputDecoration(
                         labelText: 'Sensor status',
                       ),

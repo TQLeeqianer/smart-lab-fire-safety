@@ -131,6 +131,8 @@ class _DigitalTwinScreenState extends State<DigitalTwinScreen> {
           DropdownButtonFormField<int>(
             initialValue: _areaId,
             isExpanded: true,
+            borderRadius: BorderRadius.circular(18),
+            icon: const Icon(Icons.keyboard_arrow_down_rounded),
             decoration: const InputDecoration(
               labelText: 'Area',
               prefixIcon: Icon(Icons.location_on_outlined),

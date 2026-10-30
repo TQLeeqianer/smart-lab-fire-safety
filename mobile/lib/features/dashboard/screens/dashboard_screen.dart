@@ -159,6 +159,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 }
 
+/// The big status tile: black "Safe." when all is well, red when alerts need a response.
 class _SystemStatusBanner extends StatelessWidget {
   const _SystemStatusBanner({required this.hasWarning});
 
@@ -166,65 +167,80 @@ class _SystemStatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = hasWarning ? AppColors.warning : AppColors.success;
     final textTheme = Theme.of(context).textTheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final background = hasWarning
+        ? const Color(0xFFC4000F)
+        : (dark ? const Color(0xFF1C1C1F) : const Color(0xFF111111));
+    const muted = Color(0xFFD4D4D8);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(8, 5, 12, 5),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                IosIconTile(
-                  icon: hasWarning
+                Icon(
+                  hasWarning
                       ? Icons.warning_amber_rounded
                       : Icons.verified_user_outlined,
-                  color: color,
-                  size: 44,
+                  size: 16,
+                  color: hasWarning ? Colors.white : const Color(0xFF34C759),
                 ),
-                const Spacer(),
-                StatusBadge(
-                  label: hasWarning ? 'Action required' : 'Monitoring active',
-                  severity: hasWarning
-                      ? StatusSeverity.warning
-                      : StatusSeverity.success,
+                const SizedBox(width: 6),
+                Text(
+                  hasWarning ? 'Action required' : 'Monitoring active',
+                  style: textTheme.labelMedium?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            Text(
-              'SYSTEM STATUS',
-              style: textTheme.labelSmall?.copyWith(
-                color: AppColors.textMuted,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.6,
-              ),
+          ),
+          const SizedBox(height: 28),
+          Text(
+            hasWarning ? 'Alert.' : 'Safe.',
+            style: textTheme.displayLarge?.copyWith(
+              color: Colors.white,
+              fontSize: 76,
+              height: 0.9,
+              fontWeight: FontWeight.w900,
+              letterSpacing: -3.4,
             ),
-            const SizedBox(height: 4),
-            Text(
-              hasWarning
-                  ? 'Safety Attention Required'
-                  : 'Global System Integrity',
-              style: textTheme.headlineSmall?.copyWith(
-                color: AppColors.text,
-                fontSize: 26,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.4,
-              ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            hasWarning ? 'Safety Attention Required' : 'Global System Integrity',
+            style: textTheme.titleLarge?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
             ),
-            const SizedBox(height: 6),
-            Text(
-              hasWarning
-                  ? 'One or more active alerts need a response.'
-                  : 'All sensor nodes are operational. Continuous monitoring is active.',
-              style: textTheme.bodyLarge?.copyWith(
-                color: AppColors.textMuted,
-                fontSize: 15,
-              ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            hasWarning
+                ? 'One or more active alerts need a response.'
+                : 'All sensor nodes are operational. Continuous monitoring is active.',
+            style: textTheme.bodyMedium?.copyWith(
+              color: hasWarning ? const Color(0xFFFFE3E5) : muted,
+              fontSize: 15,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

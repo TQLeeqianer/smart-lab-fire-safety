@@ -341,6 +341,8 @@ class _HierarchyDropdown extends StatelessWidget {
   Widget build(BuildContext context) => DropdownButtonFormField<String>(
     initialValue: value,
     isExpanded: true,
+    borderRadius: BorderRadius.circular(18),
+    icon: const Icon(Icons.keyboard_arrow_down_rounded),
     decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
     items: options
         .map(

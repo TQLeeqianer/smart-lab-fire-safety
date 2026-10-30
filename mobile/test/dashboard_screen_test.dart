@@ -11,6 +11,10 @@ void main() {
   testWidgets(
     'shows the most recent dashboard reading even when it is not first',
     (tester) async {
+      // The taller status tile pushes the reading below an 800x600 surface.
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
           home: DashboardScreen(monitoringService: _FakeMonitoringService()),
