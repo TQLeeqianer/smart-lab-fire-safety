@@ -43,12 +43,58 @@ void main() {
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
     await tester.pumpAndSettle();
 
-    expect(find.byType(NavigationDestination), findsNWidgets(5));
-    expect(find.text('More'), findsOneWidget);
-    await tester.tap(find.text('More'));
+    for (final label in ['Home', 'Map', 'Alerts', 'More']) {
+      expect(find.byKey(Key('dock-$label')), findsOneWidget);
+    }
+    expect(find.byKey(const Key('dock-emergency')), findsOneWidget);
+    expect(_selected(tester), 'Alerts');
+    await tester.tap(find.byKey(const Key('dock-More')));
     await tester.pumpAndSettle();
 
     expect(find.text('Operations destination'), findsOneWidget);
+    expect(_selected(tester), 'More');
+  });
+
+  testWidgets('the red dock button offers the call, the alert and a way out', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final router = GoRouter(
+      initialLocation: '/alerts',
+      routes: [
+        ShellRoute(
+          builder: (context, state, child) => AppShell(
+            roleName: 'Duty Officer',
+            permissions: const {'dashboard.view', 'alert.view'},
+            child: child,
+          ),
+          routes: [
+            GoRoute(
+              path: '/alerts',
+              builder: (_, state) => const Scaffold(body: Text('Alerts')),
+            ),
+            GoRoute(
+              path: '/digital-twin',
+              builder: (_, state) =>
+                  const Scaffold(body: Text('Room map destination')),
+            ),
+          ],
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('dock-emergency')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Call 999'), findsOneWidget);
+    expect(find.text('Current alert'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('emergency-way-out')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Room map destination'), findsOneWidget);
   });
 
   for (final route in [
@@ -59,8 +105,10 @@ void main() {
     '/roll-call',
     '/fire-safety',
     '/sensors',
+    '/reports',
+    '/profile',
   ]) {
-    testWidgets('keeps Operations selected on $route', (tester) async {
+    testWidgets('keeps More selected on $route', (tester) async {
       final router = GoRouter(
         initialLocation: route,
         routes: [
@@ -83,10 +131,14 @@ void main() {
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
 
-      expect(
-        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-        2,
-      );
+      expect(_selected(tester), 'More');
     });
   }
 }
+
+/// The name of the dock item that is lit.
+String? _selected(WidgetTester tester) => tester
+    .widgetList<AppDockItem>(find.byType(AppDockItem))
+    .where((item) => item.selected)
+    .firstOrNull
+    ?.label;

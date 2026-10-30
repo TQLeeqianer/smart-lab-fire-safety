@@ -18,6 +18,7 @@ class SecureSessionStore implements SessionStore {
   Future<void> clear() async {
     await storage.delete(key: 'auth_token');
     await storage.delete(key: 'auth_role_name');
+    await storage.delete(key: 'auth_full_name');
     await storage.delete(key: 'auth_permissions');
   }
 }

@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/theme/app_colors.dart';
-import '../../../core/widgets/ios_components.dart';
-import '../../../core/widgets/status_badge.dart';
+import '../../../core/widgets/control_deck.dart';
 import '../models/alert_event.dart';
 import '../services/alert_service.dart';
 import 'alert_detail_screen.dart';
@@ -21,6 +19,7 @@ class _ActiveFireAlertScreenState extends State<ActiveFireAlertScreen> {
   late final AlertService _alertService;
   AlertEvent? _alert;
   bool _loading = true;
+  bool _busy = false;
 
   @override
   void initState() {
@@ -67,141 +66,236 @@ class _ActiveFireAlertScreenState extends State<ActiveFireAlertScreen> {
         : deliveryStatuses.contains('failed')
         ? 'Failed'
         : 'Pending';
-    final deliverySeverity = deliveryLabel == 'Delivered'
-        ? StatusSeverity.success
-        : deliveryLabel == 'Failed'
-        ? StatusSeverity.danger
-        : StatusSeverity.warning;
+
+    final warning = alert.isEarlyWarning;
+    final bg = warning ? DeckColors.watch : DeckColors.alarm;
+    final fg = warning ? DeckColors.ink : Colors.white;
+    final soft = fg.withValues(alpha: 0.8);
+    final minutes = DateTime.now().difference(alert.triggeredAt).inMinutes;
+    final type = alert.alertType;
+    final word = type.contains('Flame')
+        ? 'Fire.'
+        : type.contains('Smoke')
+        ? 'Smoke.'
+        : type.contains('Temperature') || type.contains('Heat')
+        ? 'Heat.'
+        : type.contains('Offline')
+        ? 'Offline.'
+        : 'Alert.';
 
     return Scaffold(
-      backgroundColor: AppColors.dangerTint,
+      backgroundColor: bg,
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  tooltip: 'Back',
-                  onPressed: () => context.pop(),
-                  icon: Icon(Icons.arrow_back, color: AppColors.primary),
+        child: IconTheme.merge(
+          data: IconThemeData(color: fg),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+            children: [
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Back',
+                    onPressed: () => context.pop(),
+                    icon: Icon(Icons.arrow_back, color: fg),
+                  ),
+                  const SizedBox(width: 4),
+                  Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      color: fg,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${warning ? 'EARLY WARNING' : 'CRITICAL ALERT'}'
+                      '${minutes < 1
+                          ? ' · just now'
+                          : minutes < 120
+                          ? ' · $minutes min ago'
+                          : ''}',
+                      style: TextStyle(
+                        color: fg,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 36),
+              Text(
+                word,
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 96,
+                  height: 0.9,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -5.5,
                 ),
-                Expanded(
+              ),
+              const SizedBox(height: 18),
+              Text(
+                alert.alertType,
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${alert.nodeLocation ?? 'Unknown location'} - ${alert.nodeCode ?? 'Unknown sensor'}',
+                style: TextStyle(color: soft, fontSize: 16),
+              ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: fg.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
                   child: Text(
-                    alert.isEarlyWarning ? 'EARLY WARNING' : 'CRITICAL ALERT',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: AppColors.danger,
+                    'Open alert - ${severity.toLowerCase()}',
+                    style: TextStyle(
+                      color: fg,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-                CircleAvatar(
-                  backgroundColor: AppColors.surfaceContainer,
-                  child: Icon(Icons.person_outline, color: AppColors.textMuted),
-                ),
-              ],
-            ),
-            const SizedBox(height: 40),
-            const Center(child: _AlertHeroIcon()),
-            const SizedBox(height: 24),
-            Text(
-              alert.alertType,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppColors.text,
-                fontSize: 34,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.6,
-                height: 1.1,
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${alert.nodeLocation ?? 'Unknown location'} - ${alert.nodeCode ?? 'Unknown sensor'}',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textMuted, fontSize: 17),
-            ),
-            const SizedBox(height: 10),
-            Center(
-              child: StatusBadge(
-                label: 'Open alert - ${severity.toLowerCase()}',
-                severity: StatusSeverity.danger,
-              ),
-            ),
-            const SizedBox(height: 32),
-            Row(
-              children: [
-                Expanded(
-                  child: _EmergencyMetric(
-                    icon: Icons.thermostat,
-                    label: 'Temperature',
-                    value: alert.triggerReading == null
-                        ? '--'
-                        : '${alert.triggerReading!.temperature.toStringAsFixed(1)} C',
+              const SizedBox(height: 26),
+              Row(
+                children: [
+                  Expanded(
+                    child: _EmergencyMetric(
+                      icon: Icons.thermostat,
+                      label: 'Temperature',
+                      value: alert.triggerReading == null
+                          ? '--'
+                          : '${alert.triggerReading!.temperature.toStringAsFixed(1)} C',
+                      foreground: fg,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: _EmergencyMetric(
-                    icon: Icons.air,
-                    label: 'Smoke Level',
-                    value: alert.triggerReading == null
-                        ? '--'
-                        : '${alert.triggerReading!.smokeLevel} ppm',
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _EmergencyMetric(
+                      icon: Icons.air,
+                      label: 'Smoke Level',
+                      value: alert.triggerReading == null
+                          ? '--'
+                          : '${alert.triggerReading!.smokeLevel} ppm',
+                      foreground: fg,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            IosGroupedCard(
-              children: [
-                IosRow(
-                  icon: Icons.campaign_outlined,
-                  iconColor: AppColors.primary,
-                  title: 'Telegram message',
-                  subtitle: deliveryLabel == 'Delivered'
-                      ? 'Sent to the duty team'
-                      : 'No confirmed delivery yet',
-                  trailing: StatusBadge(
-                    label: deliveryLabel,
-                    severity: deliverySeverity,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 32),
-            SizedBox(
-              height: 56,
-              width: double.infinity,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.danger,
-                  foregroundColor: Colors.white,
-                ),
-                onPressed: () => _openDetails(alert),
-                icon: const Icon(Icons.verified_user_outlined),
-                label: const Text("I'm responding"),
+                ],
               ),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 56,
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.primary,
-                  backgroundColor: AppColors.surface,
+              const SizedBox(height: 10),
+              DeckTile(
+                color: const Color(0x38000000),
+                foreground: fg,
+                radius: 22,
+                child: Row(
+                  children: [
+                    const Icon(Icons.campaign_outlined, size: 22),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Telegram message',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            deliveryLabel == 'Delivered'
+                                ? 'Sent to the duty team'
+                                : 'No confirmed delivery yet',
+                            style: TextStyle(color: soft, fontSize: 13),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: fg,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        deliveryLabel,
+                        style: TextStyle(
+                          color: bg,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                onPressed: () => _openDetails(alert),
-                icon: const Icon(Icons.visibility_outlined),
-                label: const Text('View Details'),
               ),
-            ),
-          ],
+              const SizedBox(height: 28),
+              SlideToConfirm(
+                key: const Key('respond-to-alarm'),
+                label: "Slide · I'm responding",
+                enabled: !_busy,
+                onConfirmed: () => _respond(alert),
+                trackColor: fg.withValues(alpha: 0.18),
+                knobColor: fg,
+                iconColor: bg,
+                textColor: fg,
+              ),
+              const SizedBox(height: 8),
+              Center(
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: fg),
+                  onPressed: () => _openDetails(alert),
+                  icon: const Icon(Icons.visibility_outlined),
+                  label: const Text('View Details'),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  /// Tells the team this person is on it, then opens the full alert.
+  Future<void> _respond(AlertEvent alert) async {
+    setState(() => _busy = true);
+    try {
+      await _alertService.acknowledge(alert, 'Responding from the phone.');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('The team can see you are responding.')),
+      );
+      _openDetails(alert);
+    } on AlertException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   void _openDetails(AlertEvent alert) {
@@ -219,66 +313,40 @@ class _EmergencyMetric extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    required this.foreground,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final Color foreground;
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          IosIconTile(icon: icon, color: AppColors.danger, size: 34),
-          const SizedBox(height: 14),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: AppColors.textMuted,
-              fontSize: 15,
-            ),
+  Widget build(BuildContext context) => DeckTile(
+    color: const Color(0x38000000),
+    foreground: foreground,
+    radius: 22,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 22),
+        const SizedBox(height: 18),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            color: foreground.withValues(alpha: 0.8),
           ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-              color: AppColors.text,
-              fontSize: 28,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.4,
-            ),
+        ),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.4,
           ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _AlertHeroIcon extends StatelessWidget {
-  const _AlertHeroIcon();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 96,
-    height: 96,
-    decoration: BoxDecoration(
-      color: AppColors.danger,
-      borderRadius: BorderRadius.circular(28),
-      boxShadow: [
-        BoxShadow(
-          color: AppColors.danger.withValues(alpha: 0.35),
-          blurRadius: 32,
-          offset: const Offset(0, 12),
         ),
       ],
-    ),
-    child: const Icon(
-      Icons.local_fire_department_rounded,
-      color: Colors.white,
-      size: 56,
     ),
   );
 }

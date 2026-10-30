@@ -2,20 +2,25 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/widgets/ios_components.dart';
+import '../../../core/widgets/control_deck.dart';
 import '../../../core/widgets/status_badge.dart';
+import '../../sensors/models/sensor_node.dart';
 import '../../response/screens/hot_work_screen.dart';
 import '../../response/screens/shift_handover_screen.dart';
 import '../models/sensor_reading.dart';
 import '../services/monitoring_service.dart';
 
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key, this.monitoringService});
+  const DashboardScreen({super.key, this.monitoringService, this.userName});
   final MonitoringService? monitoringService;
+
+  /// Who is signed in; read from the phone when not given.
+  final String? userName;
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
@@ -27,7 +32,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int _practiceAlerts = 0;
   int _hotWork = 0;
   List<RollCallStatus> _rollCalls = const [];
-  List _nodes = const [];
+  List<SensorNode> _nodes = const [];
+  List<SensorReading> _readings = const [];
+  String? _userName;
   bool _isLoading = true;
   String? _loadError;
   late final MonitoringService _monitoringService;
@@ -38,11 +45,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _monitoringService = widget.monitoringService ?? LaravelMonitoringService();
+    _userName = widget.userName;
+    if (_userName == null) _loadUserName();
     _loadDashboard();
     _refreshTimer = Timer.periodic(
       const Duration(seconds: 15),
       (_) => _loadDashboard(showLoading: false),
     );
+  }
+
+  Future<void> _loadUserName() async {
+    try {
+      final name = await const FlutterSecureStorage().read(
+        key: 'auth_full_name',
+      );
+      if (mounted && name != null && name.isNotEmpty) {
+        setState(() => _userName = name);
+      }
+    } catch (_) {
+      // No stored name: the greeting just says hello.
+    }
   }
 
   Future<void> _loadDashboard({bool showLoading = true}) async {
@@ -55,6 +77,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         final readings = [...dashboard.latestReadings]
           ..sort((a, b) => b.recordedAt.compareTo(a.recordedAt));
         _latestReading = readings.firstOrNull;
+        _readings = readings;
         _hasWarning = dashboard.openAlerts > 0;
         _openAlerts = dashboard.openAlerts;
         _practiceAlerts = dashboard.practiceOpenAlerts;
@@ -105,51 +128,52 @@ class _DashboardScreenState extends State<DashboardScreen> {
         body: const Center(child: Text('No live sensor readings available.')),
       );
     }
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('SafeLab Monitor'),
-        leading: IconButton(
-          tooltip: 'Notifications',
-          onPressed: () => context.go('/alerts'),
-          icon: const Icon(Icons.notifications_none_rounded),
+    final rooms = [
+      for (final node in _nodes)
+        _RoomStatus(
+          node: node,
+          reading: _readings.where((r) => r.nodeId == node.id).firstOrNull,
         ),
-        actions: [
-          Padding(
-            padding: EdgeInsets.only(right: 16),
-            child: IconButton(
-              tooltip: 'Open profile',
-              onPressed: () => context.go('/profile'),
-              style: IconButton.styleFrom(
-                backgroundColor: AppColors.secondarySoft,
-                foregroundColor: AppColors.primary,
-              ),
-              icon: const Icon(Icons.person_outline),
-            ),
-          ),
-        ],
-      ),
+    ];
+    return Scaffold(
       body: SafeArea(
+        bottom: false,
         child: RefreshIndicator(
           onRefresh: _loadDashboard,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 120),
             children: [
+              _Greeting(name: _userName),
+              const SizedBox(height: 14),
               for (final call in _rollCalls) ...[
                 _RollCallCard(call: call),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
               ],
-              _SystemStatusBanner(hasWarning: _hasWarning),
-              const SizedBox(height: 16),
+              _SystemStatusBanner(
+                hasWarning: _hasWarning,
+                openAlerts: _openAlerts,
+                roomCount: rooms.length,
+              ),
+              const SizedBox(height: 12),
               _SafetySummary(
                 activeAlerts: _openAlerts,
                 practiceAlerts: _practiceAlerts,
+                hotWork: _hotWork,
                 nodes: _nodes,
               ),
-              const SizedBox(height: 16),
-              _ResponseLinks(hotWork: _hotWork),
-              const SizedBox(height: 16),
+              if (rooms.isNotEmpty) ...[
+                const _SectionTitle(
+                  'Rooms',
+                  action: 'See map',
+                  path: '/digital-twin',
+                ),
+                _RoomStrip(rooms: rooms),
+              ],
+              const _SectionTitle('Recent sensor activity'),
               _RecentSensorActivity(reading: reading),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
+              const _ShiftLinks(),
+              const _SectionTitle('Sensors'),
               _SensorNodeList(nodes: _nodes),
             ],
           ),
@@ -159,103 +183,241 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 }
 
-/// The big status tile: black "Safe." when all is well, red when alerts need a response.
-class _SystemStatusBanner extends StatelessWidget {
-  const _SystemStatusBanner({required this.hasWarning});
+/// "Good afternoon" and who is signed in, with alerts and profile on the right.
+class _Greeting extends StatelessWidget {
+  const _Greeting({this.name});
 
-  final bool hasWarning;
+  final String? name;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
+    final hour = DateTime.now().hour;
+    final hello = hour < 12
+        ? 'Good morning'
+        : hour < 18
+        ? 'Good afternoon'
+        : 'Good evening';
+    final first = name?.trim().split(RegExp(r'\s+')).first;
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                hello,
+                style: TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                first ?? 'SafeLab',
+                style: const TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.9,
+                ),
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: 'Notifications',
+          onPressed: () => context.go('/alerts'),
+          icon: const Icon(Icons.notifications_none_rounded),
+        ),
+        const SizedBox(width: 4),
+        Material(
+          color: AppColors.primary,
+          shape: const CircleBorder(),
+          child: IconButton(
+            tooltip: 'Open profile',
+            onPressed: () => context.go('/profile'),
+            icon: first == null || first.isEmpty
+                ? Icon(Icons.person_outline, color: AppColors.onPrimary)
+                : Text(
+                    first.characters.first.toUpperCase(),
+                    style: TextStyle(
+                      color: AppColors.onPrimary,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 17,
+                    ),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The big status tile: black "Safe." when all is well, red when alerts need a response.
+class _SystemStatusBanner extends StatelessWidget {
+  const _SystemStatusBanner({
+    required this.hasWarning,
+    required this.openAlerts,
+    required this.roomCount,
+  });
+
+  final bool hasWarning;
+  final int openAlerts;
+  final int roomCount;
+
+  @override
+  Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final background = hasWarning
-        ? const Color(0xFFC4000F)
-        : (dark ? const Color(0xFF1C1C1F) : const Color(0xFF111111));
     const muted = Color(0xFFD4D4D8);
     return AnimatedContainer(
       duration: const Duration(milliseconds: 350),
       curve: Curves.easeOutCubic,
-      padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
       decoration: BoxDecoration(
-        color: background,
+        color: hasWarning
+            ? DeckColors.alarm
+            : (dark ? const Color(0xFF1C1C1F) : DeckColors.ink),
         borderRadius: BorderRadius.circular(28),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(8, 5, 12, 5),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(28),
+          onTap: hasWarning ? () => context.push('/current-alert') : null,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  hasWarning
-                      ? Icons.warning_amber_rounded
-                      : Icons.verified_user_outlined,
-                  size: 16,
-                  color: hasWarning ? Colors.white : const Color(0xFF34C759),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        hasWarning
+                            ? '$openAlerts open alert${openAlerts == 1 ? '' : 's'}'
+                            : roomCount == 0
+                            ? 'Monitoring active'
+                            : 'All $roomCount room${roomCount == 1 ? '' : 's'}',
+                        style: const TextStyle(
+                          color: muted,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    _LiveDot(
+                      color: hasWarning
+                          ? Colors.white
+                          : const Color(0xFF34C759),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      hasWarning ? 'Action required' : 'Live',
+                      style: const TextStyle(
+                        color: muted,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(height: 34),
                 Text(
-                  hasWarning ? 'Action required' : 'Monitoring active',
-                  style: textTheme.labelMedium?.copyWith(
+                  hasWarning ? 'Alert.' : 'Safe.',
+                  style: const TextStyle(
                     color: Colors.white,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 92,
+                    height: 0.9,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -5,
                   ),
                 ),
+                const SizedBox(height: 14),
+                Text(
+                  hasWarning
+                      ? 'Safety Attention Required'
+                      : 'Global System Integrity',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  hasWarning
+                      ? 'One or more active alerts need a response.'
+                      : 'Nothing needs you right now.',
+                  style: const TextStyle(color: muted, fontSize: 14),
+                ),
+                if (hasWarning) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    height: 46,
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(23),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            'Open current alert',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: DeckColors.alarm,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ),
+                        SizedBox(width: 6),
+                        Icon(
+                          Icons.arrow_forward_rounded,
+                          color: DeckColors.alarm,
+                          size: 20,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
-          const SizedBox(height: 28),
-          Text(
-            hasWarning ? 'Alert.' : 'Safe.',
-            style: textTheme.displayLarge?.copyWith(
-              color: Colors.white,
-              fontSize: 76,
-              height: 0.9,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -3.4,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            hasWarning ? 'Safety Attention Required' : 'Global System Integrity',
-            style: textTheme.titleLarge?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            hasWarning
-                ? 'One or more active alerts need a response.'
-                : 'All sensor nodes are operational. Continuous monitoring is active.',
-            style: textTheme.bodyMedium?.copyWith(
-              color: hasWarning ? const Color(0xFFFFE3E5) : muted,
-              fontSize: 15,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
+/// A small dot beside "Live": green when all is well.
+class _LiveDot extends StatelessWidget {
+  const _LiveDot({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 8,
+    height: 8,
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+  );
+}
+
+/// Three small tiles: alerts, sensors online and hot work.
 class _SafetySummary extends StatelessWidget {
   const _SafetySummary({
     required this.activeAlerts,
+    required this.practiceAlerts,
+    required this.hotWork,
     required this.nodes,
-    this.practiceAlerts = 0,
   });
 
   final int activeAlerts;
   final int practiceAlerts;
-  final List nodes;
+  final int hotWork;
+  final List<SensorNode> nodes;
 
   @override
   Widget build(BuildContext context) {
@@ -268,22 +430,478 @@ class _SafetySummary extends StatelessWidget {
                 ? 'Active alerts (+$practiceAlerts practice)'
                 : 'Active alerts',
             value: '$activeAlerts',
-            icon: Icons.notifications_active_outlined,
-            color: activeAlerts > 0 ? AppColors.danger : AppColors.success,
+            color: activeAlerts > 0 ? DeckColors.alarm : null,
+            onTap: () => context.go('/alerts'),
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 10),
         Expanded(
           child: _SummaryCell(
             label: 'Sensors online',
-            value: '$online/${nodes.length}',
-            icon: Icons.sensors_outlined,
-            color: online == nodes.length
-                ? AppColors.success
-                : AppColors.warning,
+            value: '$online',
+            suffix: '/${nodes.length}',
+            color: online < nodes.length ? DeckColors.watch : null,
+            dark: false,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _SummaryCell(
+            label: 'Hot work now',
+            value: '$hotWork',
+            color: hotWork > 0 ? DeckColors.indigo : null,
+            onTap: () => context.push('/hot-work'),
           ),
         ),
       ],
+    );
+  }
+}
+
+class _SummaryCell extends StatelessWidget {
+  const _SummaryCell({
+    required this.label,
+    required this.value,
+    this.suffix,
+    this.color,
+    this.dark = true,
+    this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final String? suffix;
+
+  /// A filled colour when the number needs attention; plain otherwise.
+  final Color? color;
+
+  /// Whether the filled colour is dark enough for white text.
+  final bool dark;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = color == null
+        ? AppColors.text
+        : (dark ? Colors.white : DeckColors.ink);
+    return DeckTile(
+      height: 104,
+      color: color,
+      foreground: fg,
+      onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.2,
+              fontWeight: FontWeight.w600,
+              color: color == null ? AppColors.textMuted : fg,
+            ),
+          ),
+          Text.rich(
+            TextSpan(
+              text: value,
+              children: [
+                if (suffix != null)
+                  TextSpan(
+                    text: suffix,
+                    style: TextStyle(
+                      fontSize: 20,
+                      color: fg.withValues(alpha: 0.45),
+                    ),
+                  ),
+              ],
+            ),
+            style: const TextStyle(
+              fontSize: 34,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -1.4,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.title, {this.action, this.path});
+
+  final String title;
+  final String? action;
+  final String? path;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 22, 4, 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+              ),
+            ),
+          ),
+          if (action != null)
+            GestureDetector(
+              onTap: () => context.go(path!),
+              child: Text(
+                action!,
+                style: TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A room with the newest reading from its sensor.
+class _RoomStatus {
+  const _RoomStatus({required this.node, this.reading});
+
+  final SensorNode node;
+  final SensorReading? reading;
+
+  bool get offline => (node.healthStatus ?? node.nodeStatus) == 'Offline';
+
+  /// Over a limit, or within a fifth of it.
+  ({bool over, bool near}) get level {
+    final r = reading;
+    if (r == null) return (over: false, near: false);
+    final over =
+        r.flameDetected ||
+        r.smokeLevel >= node.smokeThreshold ||
+        r.temperature >= node.temperatureThreshold;
+    final near =
+        r.smokeLevel >= node.smokeThreshold * 0.8 ||
+        r.temperature >= node.temperatureThreshold * 0.8;
+    return (over: over, near: near);
+  }
+}
+
+/// Rooms side by side; swipe sideways to see the rest.
+class _RoomStrip extends StatelessWidget {
+  const _RoomStrip({required this.rooms});
+
+  final List<_RoomStatus> rooms;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 124,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        itemCount: rooms.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        itemBuilder: (context, index) {
+          final room = rooms[index];
+          final level = room.level;
+          final color = room.offline
+              ? AppColors.surfaceContainer
+              : level.over
+              ? DeckColors.alarm
+              : level.near
+              ? DeckColors.watch
+              : null;
+          final fg = level.over && !room.offline
+              ? Colors.white
+              : (color == DeckColors.watch ? DeckColors.ink : AppColors.text);
+          final reading = room.reading;
+          return SizedBox(
+            width: 140,
+            child: DeckTile(
+              color: color,
+              foreground: fg,
+              radius: 22,
+              padding: const EdgeInsets.all(14),
+              onTap: () => context.push('/sensors/${room.node.id}/history'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    room.node.location,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      height: 1.2,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        room.offline || reading == null
+                            ? '--'
+                            : '${reading.temperature.round()}°',
+                        style: const TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1.4,
+                          height: 1,
+                        ),
+                      ),
+                      Text(
+                        room.offline
+                            ? 'Sensor offline'
+                            : reading == null
+                            ? 'No reading yet'
+                            : 'smoke ${reading.smokeLevel}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: fg.withValues(alpha: 0.7),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _RecentSensorActivity extends StatelessWidget {
+  const _RecentSensorActivity({required this.reading});
+  final SensorReading reading;
+  @override
+  Widget build(BuildContext context) => DeckTile(
+    padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+    child: Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _ReadingCell(
+                icon: Icons.thermostat,
+                label: 'Temperature',
+                value: '${reading.temperature.toStringAsFixed(1)} C',
+              ),
+            ),
+            Expanded(
+              child: _ReadingCell(
+                icon: Icons.water_drop_outlined,
+                label: 'Humidity',
+                value: '${reading.humidity.toStringAsFixed(0)}%',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: _ReadingCell(
+                icon: Icons.air,
+                label: 'Smoke level',
+                value: '${reading.smokeLevel}',
+              ),
+            ),
+            Expanded(
+              child: _ReadingCell(
+                icon: Icons.local_fire_department_outlined,
+                label: 'Flame',
+                value: reading.flameDetected ? 'Detected' : 'Clear',
+                alert: reading.flameDetected,
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+class _ReadingCell extends StatelessWidget {
+  const _ReadingCell({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.alert = false,
+  });
+  final IconData icon;
+  final String label;
+  final String value;
+  final bool alert;
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: alert ? DeckColors.alarm : AppColors.surfaceLow,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(
+          icon,
+          size: 20,
+          color: alert ? Colors.white : AppColors.text,
+        ),
+      ),
+      const SizedBox(width: 10),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+            ),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: alert ? DeckColors.alarm : AppColors.text,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+/// Hot work and the shift handover, the duty officer's other day-to-day records.
+class _ShiftLinks extends StatelessWidget {
+  const _ShiftLinks();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget link(
+      IconData icon,
+      String title,
+      String subtitle,
+      Widget page,
+    ) => Expanded(
+      child: DeckTile(
+        padding: const EdgeInsets.all(14),
+        onTap: () =>
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 22),
+            const SizedBox(height: 18),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    return Row(
+      children: [
+        link(
+          Icons.local_fire_department_outlined,
+          'Hot work',
+          'Permits today',
+          const HotWorkScreen(),
+        ),
+        const SizedBox(width: 10),
+        link(
+          Icons.swap_horiz_rounded,
+          'Shift handover',
+          'Read and leave notes',
+          const ShiftHandoverScreen(),
+        ),
+      ],
+    );
+  }
+}
+
+class _SensorNodeList extends StatelessWidget {
+  const _SensorNodeList({required this.nodes});
+  final List<SensorNode> nodes;
+  @override
+  Widget build(BuildContext context) {
+    return DeckTile(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        children: [
+          for (final (index, node) in nodes.indexed) ...[
+            if (index > 0)
+              Divider(height: 1, indent: 64, color: AppColors.outlineVariant),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 2,
+              ),
+              leading: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceLow,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.sensors_outlined,
+                  size: 20,
+                  color: AppColors.text,
+                ),
+              ),
+              title: Text(
+                node.nodeCode,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(node.location),
+              onTap: () => context.push('/sensors/${node.id}/history'),
+              trailing: StatusBadge(
+                label: '${node.healthStatus ?? 'Unknown'} · ${node.nodeStatus}',
+                severity: (node.healthStatus ?? node.nodeStatus) == 'Online'
+                    ? StatusSeverity.success
+                    : ((node.healthStatus ?? node.nodeStatus) == 'Offline'
+                          ? StatusSeverity.danger
+                          : StatusSeverity.warning),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -296,60 +914,83 @@ class _RollCallCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final color = call.practice ? AppColors.warning : AppColors.danger;
-    return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: color, width: 1.5),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                IosIconTile(
-                  icon: Icons.groups_outlined,
-                  color: color,
-                  size: 40,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    '${call.practice ? 'Practice roll call' : 'Roll call'} at ${call.point}',
-                    style: text.titleMedium,
+    final fg = call.practice ? DeckColors.ink : Colors.white;
+    final soft = fg.withValues(alpha: 0.8);
+    return DeckTile(
+      color: call.practice ? DeckColors.watch : DeckColors.indigo,
+      foreground: fg,
+      radius: 28,
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.groups_outlined, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  '${call.practice ? 'Practice roll call' : 'Roll call'} at ${call.point}',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
                   ),
+                ),
+              ),
+            ],
+          ),
+          if (call.alertType != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Started by ${call.alertType}${call.alertRoom == null ? '' : ' in ${call.alertRoom}'}.',
+              style: TextStyle(color: soft, fontSize: 13),
+            ),
+          ],
+          const SizedBox(height: 14),
+          Text.rich(
+            TextSpan(
+              text: '${call.safe}',
+              children: [
+                TextSpan(
+                  text: ' safe',
+                  style: TextStyle(fontSize: 20, color: soft, letterSpacing: 0),
                 ),
               ],
             ),
-            if (call.alertType != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                'Started by ${call.alertType}${call.alertRoom == null ? '' : ' in ${call.alertRoom}'}.',
-                style: TextStyle(color: AppColors.textMuted),
-              ),
-            ],
-            const SizedBox(height: 10),
-            Text(
-              '${call.safe} safe, ${call.needsHelp.length} need help, ${call.missing.length} on duty not heard from.',
-              style: text.bodyLarge,
+            style: const TextStyle(
+              fontSize: 52,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -2,
+              height: 1,
             ),
-            if (call.needsHelp.isNotEmpty)
-              Text(
-                'Need help: ${call.needsHelp.join(', ')}',
-                style: TextStyle(color: AppColors.danger),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${call.safe} safe, ${call.needsHelp.length} need help, ${call.missing.length} on duty not heard from.',
+            style: TextStyle(color: soft, fontSize: 14),
+          ),
+          if (call.needsHelp.isNotEmpty)
+            Text(
+              'Need help: ${call.needsHelp.join(', ')}',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          if (call.inside.isNotEmpty)
+            Text(
+              'Signed in at a lab door, not checked in: ${call.inside.join(', ')}',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          if (call.missing.isNotEmpty)
+            Text('Not heard from: ${call.missing.join(', ')}'),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 50,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: fg,
+                foregroundColor: call.practice
+                    ? DeckColors.watch
+                    : DeckColors.indigo,
               ),
-            if (call.inside.isNotEmpty)
-              Text(
-                'Signed in at a lab door, not checked in: ${call.inside.join(', ')}',
-                style: TextStyle(color: AppColors.danger),
-              ),
-            if (call.missing.isNotEmpty)
-              Text('Not heard from: ${call.missing.join(', ')}'),
-            const SizedBox(height: 12),
-            FilledButton.icon(
               onPressed: call.checkInUrl.isEmpty
                   ? null
                   : () => launchUrl(
@@ -359,193 +1000,9 @@ class _RollCallCard extends StatelessWidget {
               icon: const Icon(Icons.how_to_reg_outlined),
               label: const Text('Say I am safe'),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Hot work and the shift handover, the duty officer's other day-to-day records.
-class _ResponseLinks extends StatelessWidget {
-  const _ResponseLinks({required this.hotWork});
-
-  final int hotWork;
-
-  @override
-  Widget build(BuildContext context) {
-    return IosGroupedCard(
-      children: [
-        IosRow(
-          icon: Icons.local_fire_department_outlined,
-          iconColor: hotWork > 0 ? AppColors.warning : AppColors.secondary,
-          title: 'Hot work',
-          subtitle: hotWork == 0
-              ? 'Nothing going on now'
-              : '$hotWork permit${hotWork == 1 ? '' : 's'} need attention',
-          trailing: Icon(Icons.chevron_right, color: AppColors.outline),
-          onTap: () => Navigator.of(
-            context,
-          ).push(MaterialPageRoute(builder: (_) => const HotWorkScreen())),
-        ),
-        IosRow(
-          icon: Icons.assignment_outlined,
-          iconColor: AppColors.primary,
-          title: 'Shift handover',
-          subtitle: 'Read the latest sheet and leave notes',
-          trailing: Icon(Icons.chevron_right, color: AppColors.outline),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const ShiftHandoverScreen()),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SummaryCell extends StatelessWidget {
-  const _SummaryCell({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-  });
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color color;
-  @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          IosIconTile(icon: icon, color: color, size: 34),
-          const SizedBox(height: 14),
-          Text(
-            value,
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-              color: AppColors.text,
-              fontSize: 30,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.5,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          Text(
-            label,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: AppColors.textMuted,
-              fontSize: 15,
-            ),
           ),
         ],
       ),
-    ),
-  );
-}
-
-class _RecentSensorActivity extends StatelessWidget {
-  const _RecentSensorActivity({required this.reading});
-  final SensorReading reading;
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const IosSectionHeader('Recent sensor activity'),
-      IosGroupedCard(
-        children: [
-          _ReadingRow(
-            icon: Icons.thermostat,
-            color: AppColors.warning,
-            label: 'Temperature',
-            value: '${reading.temperature.toStringAsFixed(1)} C',
-          ),
-          _ReadingRow(
-            icon: Icons.water_drop_outlined,
-            color: AppColors.live,
-            label: 'Humidity',
-            value: '${reading.humidity.toStringAsFixed(0)}%',
-          ),
-          _ReadingRow(
-            icon: Icons.air,
-            color: AppColors.secondary,
-            label: 'Smoke level',
-            value: '${reading.smokeLevel}',
-          ),
-          _ReadingRow(
-            icon: Icons.local_fire_department_outlined,
-            color: reading.flameDetected ? AppColors.danger : AppColors.success,
-            label: 'Flame',
-            value: reading.flameDetected ? 'Detected' : 'Clear',
-          ),
-        ],
-      ),
-    ],
-  );
-}
-
-class _ReadingRow extends StatelessWidget {
-  const _ReadingRow({
-    required this.icon,
-    required this.color,
-    required this.label,
-    required this.value,
-  });
-  final IconData icon;
-  final Color color;
-  final String label;
-  final String value;
-  @override
-  Widget build(BuildContext context) => IosRow(
-    icon: icon,
-    iconColor: color,
-    title: label,
-    trailing: Text(
-      value,
-      style: TextStyle(
-        color: AppColors.textMuted,
-        fontSize: 17,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      ),
-    ),
-  );
-}
-
-class _SensorNodeList extends StatelessWidget {
-  const _SensorNodeList({required this.nodes});
-  final List nodes;
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const IosSectionHeader('Sensors'),
-        IosGroupedCard(
-          children: [
-            for (final node in nodes)
-              IosRow(
-                icon: Icons.sensors_outlined,
-                iconColor: AppColors.primary,
-                title: node.nodeCode,
-                subtitle: node.location,
-                onTap: () => context.push('/sensors/${node.id}/history'),
-                trailing: StatusBadge(
-                  label:
-                      '${node.healthStatus ?? 'Unknown'} · ${node.nodeStatus}',
-                  severity: (node.healthStatus ?? node.nodeStatus) == 'Online'
-                      ? StatusSeverity.success
-                      : ((node.healthStatus ?? node.nodeStatus) == 'Offline'
-                            ? StatusSeverity.danger
-                            : StatusSeverity.warning),
-                ),
-              ),
-          ],
-        ),
-      ],
     );
   }
 }

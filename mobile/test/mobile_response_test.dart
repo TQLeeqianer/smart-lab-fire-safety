@@ -380,7 +380,7 @@ void main() {
       expect(find.text('Need help: Siti'), findsOneWidget);
       expect(find.text('Say I am safe'), findsOneWidget);
       expect(find.text('Active alerts (+2 practice)'), findsOneWidget);
-      expect(find.text('1 permit need attention'), findsOneWidget);
+      expect(find.text('Hot work now'), findsOneWidget);
     },
   );
 

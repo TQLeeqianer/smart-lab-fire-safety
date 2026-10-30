@@ -183,7 +183,14 @@ void main() {
     final alerts = _Alerts([AlertEvent.fromJson(_alert())]);
     await pump(tester, alerts);
 
+    // A tap does nothing: the knob has to be slid to the end.
     await tester.tap(find.byKey(const Key('take-on-alert')));
+    await tester.pumpAndSettle();
+    expect(alerts.acknowledged, isEmpty);
+    await tester.drag(
+      find.byKey(const Key('take-on-alert')),
+      const Offset(600, 0),
+    );
     await tester.pumpAndSettle();
     expect(alerts.acknowledged, [7]);
     expect(find.text('Someone is responding'), findsOneWidget);

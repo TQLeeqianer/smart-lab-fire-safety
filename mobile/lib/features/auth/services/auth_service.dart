@@ -72,6 +72,7 @@ class LaravelAuthService implements AuthService {
       );
       await _storage.write(key: 'auth_token', value: session.token);
       await _storage.write(key: 'auth_role_name', value: session.roleName);
+      await _storage.write(key: 'auth_full_name', value: session.fullName);
       await _storage.write(
         key: 'auth_permissions',
         value: jsonEncode(session.permissions.toList()..sort()),

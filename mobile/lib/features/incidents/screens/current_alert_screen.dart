@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/widgets/status_badge.dart';
+import '../../../core/widgets/control_deck.dart';
 import '../../alerts/models/alert_briefing.dart';
 import '../../alerts/models/alert_event.dart';
 import '../../alerts/screens/alert_briefing_cards.dart';
@@ -233,7 +233,13 @@ class _CurrentAlertScreenState extends State<CurrentAlertScreen> {
       key: PageStorageKey('current-alert-${alert.id}'),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 108),
       children: [
-        _AlertHeader(alert: alert, room: room, building: briefing?.building),
+        _AlertHeader(
+          alert: alert,
+          room: room,
+          building: briefing?.building,
+          busy: _busy,
+          onTakeOn: _takeOn,
+        ),
         if (briefing != null && briefing.steps.isNotEmpty) ...[
           const SizedBox(height: 20),
           ResponseProgress(steps: briefing.steps),
@@ -344,7 +350,7 @@ class _CurrentAlertScreenState extends State<CurrentAlertScreen> {
             ? (briefing?.responders.isNotEmpty ?? false)
                   ? '${briefing!.responders.first.name} is responding.'
                   : 'Someone is responding.'
-            : 'Press "I\'m responding" so the team knows.',
+            : 'Slide "I\'m responding" at the top so the team knows.',
       ),
       if (alert.alertType == 'Sensor Offline')
         _Step(
@@ -408,24 +414,61 @@ class _Step {
   final bool urgent;
 }
 
+/// The red hero: one big word for what happened, where, and the slide to take it on.
 class _AlertHeader extends StatelessWidget {
-  const _AlertHeader({required this.alert, required this.room, this.building});
+  const _AlertHeader({
+    required this.alert,
+    required this.room,
+    required this.busy,
+    required this.onTakeOn,
+    this.building,
+  });
 
   final AlertEvent alert;
   final String room;
   final String? building;
+  final bool busy;
+  final VoidCallback onTakeOn;
+
+  String get _word {
+    final type = alert.alertType;
+    if (type.contains('Flame')) return 'Fire.';
+    if (type.contains('Smoke')) return 'Smoke.';
+    if (type.contains('Temperature') || type.contains('Heat')) return 'Heat.';
+    if (type.contains('Offline')) return 'Offline.';
+    return 'Alert.';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final minutes = DateTime.now().difference(alert.triggeredAt).inMinutes;
-    final color = alert.isEarlyWarning ? AppColors.warning : AppColors.danger;
-    return Container(
-      padding: const EdgeInsets.all(16),
+    final warning = alert.isEarlyWarning;
+    final bg = warning ? DeckColors.watch : DeckColors.alarm;
+    final fg = warning ? DeckColors.ink : Colors.white;
+    final soft = fg.withValues(alpha: 0.8);
+    final isNew = alert.alertStatus == 'New';
+
+    Widget chip(String label, {bool strong = false}) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
+        color: strong ? fg : fg.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: strong ? bg : fg,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(28),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -434,38 +477,42 @@ class _AlertHeader extends StatelessWidget {
             spacing: 6,
             runSpacing: 6,
             children: [
-              StatusBadge(
-                label: alert.alertStatus == 'New'
-                    ? 'Nobody responding yet'
-                    : 'Someone is responding',
-                severity: alert.alertStatus == 'New'
-                    ? StatusSeverity.danger
-                    : StatusSeverity.success,
+              chip(
+                isNew ? 'Nobody responding yet' : 'Someone is responding',
+                strong: !isNew,
               ),
-              if (alert.isEarlyWarning)
-                const StatusBadge(
-                  label: 'Early warning',
-                  severity: StatusSeverity.warning,
-                ),
-              if (alert.isPractice)
-                const StatusBadge(
-                  label: 'Practice',
-                  severity: StatusSeverity.warning,
-                ),
+              if (warning) chip('Early warning'),
+              if (alert.isPractice) chip('Practice'),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 26),
           Text(
-            alert.alertType,
-            style: text.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: color,
+            _word,
+            style: TextStyle(
+              color: fg,
+              fontSize: 80,
+              height: 0.9,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -4.4,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 14),
+          Text(
+            alert.alertType,
+            style: TextStyle(
+              color: fg,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 2),
           Text(
             building == null ? room : '$room, $building',
-            style: text.titleMedium,
+            style: TextStyle(
+              color: fg,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 2),
           Text(
@@ -475,8 +522,21 @@ class _AlertHeader extends StatelessWidget {
                 : minutes < 120
                 ? ', $minutes min ago'
                 : ''}',
-            style: text.bodyMedium?.copyWith(color: AppColors.textMuted),
+            style: TextStyle(color: soft, fontSize: 14),
           ),
+          if (isNew) ...[
+            const SizedBox(height: 20),
+            SlideToConfirm(
+              key: const Key('take-on-alert'),
+              label: "Slide · I'm responding",
+              enabled: !busy,
+              onConfirmed: onTakeOn,
+              trackColor: fg.withValues(alpha: 0.18),
+              knobColor: fg,
+              iconColor: bg,
+              textColor: fg,
+            ),
+          ],
         ],
       ),
     );
@@ -559,18 +619,7 @@ class _WhatToDo extends StatelessWidget {
                 ],
               ),
             ),
-          if (isNew)
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: FilledButton.icon(
-                key: const Key('take-on-alert'),
-                onPressed: busy ? null : onTakeOn,
-                icon: const Icon(Icons.directions_run),
-                label: const Text("I'm responding"),
-              ),
-            )
-          else if (canClose)
+          if (!isNew && canClose)
             SizedBox(
               width: double.infinity,
               height: 52,

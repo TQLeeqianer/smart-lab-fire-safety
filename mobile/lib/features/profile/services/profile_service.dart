@@ -91,6 +91,7 @@ class LaravelProfileService implements ProfileService {
     } finally {
       await _storage.delete(key: 'auth_token');
       await _storage.delete(key: 'auth_role_name');
+      await _storage.delete(key: 'auth_full_name');
       appSession.expire();
     }
   }
