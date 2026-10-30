@@ -27,6 +27,8 @@ class _DutyRosterScreenState extends State<DutyRosterScreen> {
   late List<DutyRoster> _rosters;
   late final DutyRosterService _rosterService;
   String? _loadError;
+  int? _myUserId;
+  int? _savingRosterId;
   _RosterFilter _selectedFilter = _RosterFilter.today;
 
   List<DutyRoster> get _filteredRosters {
@@ -53,7 +55,13 @@ class _DutyRosterScreenState extends State<DutyRosterScreen> {
   Future<void> _loadRosters() async {
     try {
       final rosters = await _rosterService.fetchRosters();
-      if (mounted) setState(() => _rosters = rosters);
+      final me = await _rosterService.currentUserId();
+      if (mounted) {
+        setState(() {
+          _rosters = rosters;
+          _myUserId = me;
+        });
+      }
     } on DutyRosterException catch (error) {
       if (mounted) setState(() => _loadError = error.message);
     }
@@ -93,12 +101,75 @@ class _DutyRosterScreenState extends State<DutyRosterScreen> {
             ..._filteredRosters.map(
               (roster) => Padding(
                 padding: const EdgeInsets.only(bottom: 18),
-                child: _RosterCard(roster: roster, onCall: _callPersonnel),
+                child: _RosterCard(
+                  roster: roster,
+                  onCall: _callPersonnel,
+                  attendance: _isMyShiftToday(roster)
+                      ? _AttendanceActions(
+                          roster: roster,
+                          saving: _savingRosterId == roster.id,
+                          onClockIn: () => _clockIn(roster),
+                          onClockOut: () => _clockOut(roster),
+                        )
+                      : null,
+                ),
               ),
             ),
         ],
       ),
     );
+  }
+
+  bool _isMyShiftToday(DutyRoster roster) {
+    final me = _myUserId;
+    final today = DateUtils.dateOnly(widget.now?.call() ?? DateTime.now());
+    return me != null &&
+        roster.isAssignedTo(me) &&
+        DateUtils.isSameDay(roster.shiftDate, today);
+  }
+
+  Future<void> _clockIn(DutyRoster roster) => _saveAttendance(
+    roster,
+    () => _rosterService.clockIn(roster),
+    'Clocked in.',
+  );
+
+  Future<void> _clockOut(DutyRoster roster) async {
+    final notes = await showDialog<String>(
+      context: context,
+      builder: (context) => const _HandoverDialog(),
+    );
+    if (notes == null) return;
+    await _saveAttendance(
+      roster,
+      () => _rosterService.clockOut(roster, handoverNotes: notes),
+      'Clocked out.',
+    );
+  }
+
+  Future<void> _saveAttendance(
+    DutyRoster roster,
+    Future<DutyRoster> Function() save,
+    String done,
+  ) async {
+    setState(() => _savingRosterId = roster.id);
+    try {
+      final updated = await save();
+      if (!mounted) return;
+      setState(() {
+        _rosters = [
+          for (final item in _rosters) item.id == updated.id ? updated : item,
+        ];
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+    } on DutyRosterException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) setState(() => _savingRosterId = null);
+    }
   }
 
   Future<void> _callPersonnel(String phoneNumber) async {
@@ -118,9 +189,14 @@ class _DutyRosterScreenState extends State<DutyRosterScreen> {
 }
 
 class _RosterCard extends StatelessWidget {
-  const _RosterCard({required this.roster, required this.onCall});
+  const _RosterCard({
+    required this.roster,
+    required this.onCall,
+    this.attendance,
+  });
   final DutyRoster roster;
   final Future<void> Function(String phoneNumber) onCall;
+  final Widget? attendance;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -179,6 +255,13 @@ class _RosterCard extends StatelessWidget {
               context,
             ).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
           ),
+          const SizedBox(height: 4),
+          Text(
+            'Attendance: ${roster.attendanceStatus}',
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
+          ),
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.all(12),
@@ -228,6 +311,7 @@ class _RosterCard extends StatelessWidget {
               ],
             ),
           ),
+          if (attendance != null) ...[const SizedBox(height: 14), attendance!],
         ],
       ),
     ),
@@ -239,6 +323,96 @@ class _RosterCard extends StatelessWidget {
     if (hour < 20) return 'Evening Watch';
     return 'Night Shift';
   }
+}
+
+/// Clock in / clock out for the signed-in person's shift today.
+class _AttendanceActions extends StatelessWidget {
+  const _AttendanceActions({
+    required this.roster,
+    required this.saving,
+    required this.onClockIn,
+    required this.onClockOut,
+  });
+
+  final DutyRoster roster;
+  final bool saving;
+  final VoidCallback onClockIn;
+  final VoidCallback onClockOut;
+
+  @override
+  Widget build(BuildContext context) {
+    if (roster.canClockIn) {
+      return SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          key: const Key('clock-in'),
+          onPressed: saving ? null : onClockIn,
+          icon: const Icon(Icons.login),
+          label: const Text('Clock in'),
+        ),
+      );
+    }
+    if (roster.canClockOut) {
+      return SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          key: const Key('clock-out'),
+          onPressed: saving ? null : onClockOut,
+          icon: const Icon(Icons.logout),
+          label: const Text('Clock out'),
+        ),
+      );
+    }
+    return Text(
+      roster.attendanceStatus == 'Clocked Out'
+          ? 'You have clocked out of this shift.'
+          : 'This shift cannot be clocked in.',
+      style: TextStyle(color: AppColors.textMuted),
+    );
+  }
+}
+
+class _HandoverDialog extends StatefulWidget {
+  const _HandoverDialog();
+
+  @override
+  State<_HandoverDialog> createState() => _HandoverDialogState();
+}
+
+class _HandoverDialogState extends State<_HandoverDialog> {
+  final _notes = TextEditingController();
+
+  @override
+  void dispose() {
+    _notes.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Clock out'),
+    content: TextField(
+      key: const Key('handover-notes'),
+      controller: _notes,
+      maxLines: 3,
+      maxLength: 2000,
+      decoration: const InputDecoration(
+        labelText: 'Handover notes (optional)',
+        hintText: 'Anything the next person should know',
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        key: const Key('confirm-clock-out'),
+        onPressed: () => Navigator.of(context).pop(_notes.text),
+        child: const Text('Clock out'),
+      ),
+    ],
+  );
 }
 
 enum _RosterFilter { all, today, upcoming }

@@ -10,6 +10,8 @@ class DutyRoster {
     this.phoneNumber = '',
     this.department = '',
     this.jobTitle = '',
+    this.attendanceStatus = 'Not Started',
+    this.substituteUserId,
   });
 
   final int id;
@@ -22,6 +24,18 @@ class DutyRoster {
   final String phoneNumber;
   final String department;
   final String jobTitle;
+  final String attendanceStatus;
+  final int? substituteUserId;
+
+  /// Clock in and clock out are for the person on the shift or their substitute.
+  bool isAssignedTo(int userId) =>
+      userId == this.userId || userId == substituteUserId;
+
+  bool get canClockIn =>
+      rosterStatus != 'Cancelled' &&
+      const {'Not Started', 'Absent', 'Substituted'}.contains(attendanceStatus);
+
+  bool get canClockOut => const {'Present', 'Late'}.contains(attendanceStatus);
 
   factory DutyRoster.fromJson(Map<String, dynamic> json) {
     final user = json['user'] as Map<String, dynamic>?;
@@ -39,6 +53,8 @@ class DutyRoster {
       phoneNumber: user?['phone_number'] as String? ?? '',
       department: user?['department'] as String? ?? '',
       jobTitle: user?['job_title'] as String? ?? '',
+      attendanceStatus: json['attendance_status'] as String? ?? 'Not Started',
+      substituteUserId: json['substitute_user_id'] as int?,
     );
   }
 }

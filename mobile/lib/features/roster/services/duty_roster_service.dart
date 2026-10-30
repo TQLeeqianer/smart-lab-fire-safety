@@ -12,6 +12,13 @@ class DutyRosterException implements Exception {
 
 abstract class DutyRosterService {
   Future<List<DutyRoster>> fetchRosters();
+
+  /// The signed-in person, so the screen knows which shift is theirs.
+  Future<int?> currentUserId();
+
+  Future<DutyRoster> clockIn(DutyRoster roster);
+
+  Future<DutyRoster> clockOut(DutyRoster roster, {String? handoverNotes});
 }
 
 class LaravelDutyRosterService implements DutyRosterService {
@@ -35,6 +42,52 @@ class LaravelDutyRosterService implements DutyRosterService {
           .toList();
     } on DioException catch (_) {
       throw const DutyRosterException('Unable to load duty rosters.');
+    }
+  }
+
+  @override
+  Future<int?> currentUserId() async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/user',
+        options: await _authenticatedOptions(),
+      );
+      return response.data?['id'] as int?;
+    } on DioException catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<DutyRoster> clockIn(DutyRoster roster) =>
+      _attendance('/duty-rosters/${roster.id}/clock-in', const {});
+
+  @override
+  Future<DutyRoster> clockOut(DutyRoster roster, {String? handoverNotes}) =>
+      _attendance('/duty-rosters/${roster.id}/clock-out', {
+        if (handoverNotes != null && handoverNotes.trim().isNotEmpty)
+          'handover_notes': handoverNotes.trim(),
+      });
+
+  // Same clock in / clock out the web roster records, so both show the same attendance.
+  Future<DutyRoster> _attendance(String path, Map<String, dynamic> data) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        path,
+        data: data,
+        options: await _authenticatedOptions(),
+      );
+      return DutyRoster.fromJson(response.data!);
+    } on DioException catch (error) {
+      final body = error.response?.data;
+      final errors = body is Map<String, dynamic> ? body['errors'] : null;
+      final first = errors is Map<String, dynamic>
+          ? (errors.values.firstOrNull as List<dynamic>?)?.firstOrNull
+          : null;
+      final message = body is Map<String, dynamic> ? body['message'] : null;
+      throw DutyRosterException(
+        first as String? ?? message as String? ?? 'Unable to save attendance.',
+      );
     }
   }
 

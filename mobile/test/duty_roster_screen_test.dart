@@ -63,12 +63,134 @@ void main() {
     expect(find.text('Today Officer'), findsNothing);
     expect(find.text('Tomorrow Officer'), findsOneWidget);
   });
+
+  testWidgets('clocks the signed-in person in and out of today\'s shift', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final service = _AttendanceRosterService();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DutyRosterScreen(
+          rosterService: service,
+          now: () => DateTime(2026, 10, 30),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Only my own shift offers a button.
+    expect(find.byKey(const Key('clock-in')), findsOneWidget);
+    expect(find.text('Attendance: Not Started'), findsNWidgets(2));
+
+    await tester.tap(find.byKey(const Key('clock-in')));
+    await tester.pumpAndSettle();
+    expect(service.calls, ['clock-in 5']);
+    expect(find.text('Attendance: Present'), findsOneWidget);
+    expect(find.byKey(const Key('clock-out')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('clock-out')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('handover-notes')),
+      'Store room door sticks.',
+    );
+    await tester.tap(find.byKey(const Key('confirm-clock-out')));
+    await tester.pumpAndSettle();
+    expect(service.calls, [
+      'clock-in 5',
+      'clock-out 5: Store room door sticks.',
+    ]);
+    expect(find.text('You have clocked out of this shift.'), findsOneWidget);
+  });
+
+  testWidgets('shows the reason when the server refuses a clock in', (
+    tester,
+  ) async {
+    final service = _AttendanceRosterService(
+      refuse: 'This shift has already been clocked in.',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DutyRosterScreen(
+          rosterService: service,
+          now: () => DateTime(2026, 10, 30),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('clock-in')));
+    await tester.pump();
+    expect(
+      find.text('This shift has already been clocked in.'),
+      findsOneWidget,
+    );
+  });
+}
+
+class _AttendanceRosterService implements DutyRosterService {
+  _AttendanceRosterService({this.refuse});
+
+  final String? refuse;
+  final calls = <String>[];
+
+  DutyRoster _shift(int id, int userId, String name, String attendance) =>
+      DutyRoster(
+        id: id,
+        userId: userId,
+        fullName: name,
+        shiftDate: DateTime(2026, 10, 30),
+        startTime: '08:00',
+        endTime: '16:00',
+        rosterStatus: 'Active',
+        attendanceStatus: attendance,
+      );
+
+  @override
+  Future<List<DutyRoster>> fetchRosters() async => [
+    _shift(5, 3, 'Me', 'Not Started'),
+    _shift(6, 4, 'Someone Else', 'Not Started'),
+  ];
+
+  @override
+  Future<int?> currentUserId() async => 3;
+
+  @override
+  Future<DutyRoster> clockIn(DutyRoster roster) async {
+    if (refuse != null) throw DutyRosterException(refuse!);
+    calls.add('clock-in ${roster.id}');
+    return _shift(roster.id, roster.userId, roster.fullName, 'Present');
+  }
+
+  @override
+  Future<DutyRoster> clockOut(
+    DutyRoster roster, {
+    String? handoverNotes,
+  }) async {
+    calls.add('clock-out ${roster.id}: $handoverNotes');
+    return _shift(roster.id, roster.userId, roster.fullName, 'Clocked Out');
+  }
 }
 
 class _FilteringRosterService implements DutyRosterService {
   const _FilteringRosterService(this.today);
 
   final DateTime today;
+
+  @override
+  Future<int?> currentUserId() async => null;
+
+  @override
+  Future<DutyRoster> clockIn(DutyRoster roster) async => roster;
+
+  @override
+  Future<DutyRoster> clockOut(
+    DutyRoster roster, {
+    String? handoverNotes,
+  }) async => roster;
 
   @override
   Future<List<DutyRoster>> fetchRosters() async => [
@@ -94,6 +216,17 @@ class _FilteringRosterService implements DutyRosterService {
 }
 
 class _FakeRosterService implements DutyRosterService {
+  @override
+  Future<int?> currentUserId() async => null;
+
+  @override
+  Future<DutyRoster> clockIn(DutyRoster roster) async => roster;
+
+  @override
+  Future<DutyRoster> clockOut(
+    DutyRoster roster, {
+    String? handoverNotes,
+  }) async => roster;
   @override
   Future<List<DutyRoster>> fetchRosters() async => [
     DutyRoster(
