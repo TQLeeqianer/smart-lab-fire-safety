@@ -10,6 +10,7 @@ use App\Services\TelegramNotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class DeviceIngestionApiTest extends TestCase
@@ -49,6 +50,14 @@ class DeviceIngestionApiTest extends TestCase
     public function test_a_device_key_must_be_sent(): void
     {
         $this->postJson('/api/device/readings', [])->assertUnauthorized();
+    }
+
+    public function test_device_endpoints_are_rate_limited(): void
+    {
+        foreach (['api/device/readings', 'api/device/heartbeat', 'api/device/configuration'] as $uri) {
+            $route = collect(Route::getRoutes()->getRoutes())->first(fn ($route) => $route->uri() === $uri);
+            $this->assertContains('throttle:240,1,device', $route->gatherMiddleware(), $uri);
+        }
     }
 
     public function test_a_device_key_is_bound_to_its_own_sensor_node(): void

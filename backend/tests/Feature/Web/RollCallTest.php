@@ -61,6 +61,8 @@ class RollCallTest extends TestCase
 
     public function test_the_board_shows_who_is_safe_and_who_on_duty_has_not_answered(): void
     {
+        // Midday, so the one-hour-either-side shift below never crosses midnight.
+        $this->travelTo(now(config('app.operational_timezone'))->setTime(12, 0));
         [$building] = $this->building();
         $admin = $this->administrator();
         $onDuty = User::factory()->create(['role_id' => $admin->role_id, 'user_status' => 'Active', 'full_name' => 'Hafiz Rahman', 'phone_number' => '012-3456789']);

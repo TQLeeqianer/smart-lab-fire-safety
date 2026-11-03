@@ -101,6 +101,32 @@ class TelegramAssistantTest extends TestCase
             && str_contains($request['text'], 'Open alerts: 1'));
     }
 
+    public function test_unregistered_chat_gets_no_safety_information(): void
+    {
+        Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true])]);
+        $setting = $this->bot();
+        AlertEvent::query()->create([
+            'node_id' => $this->node()->id,
+            'alert_type' => 'High Temperature',
+            'severity_level' => 'High',
+            'alert_status' => 'New',
+            'triggered_at' => now(),
+        ]);
+
+        $this->telegram($setting, '555000', '/status')->assertOk();
+        $this->telegram($setting, '555000', 'Where is the alert?')->assertOk();
+
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'generativelanguage.googleapis.com'));
+        Http::assertNotSent(fn ($request) => str_contains((string) $request['text'], 'Open alerts'));
+        Http::assertSent(fn ($request) => $request['chat_id'] === '555000'
+            && str_contains((string) $request['text'], 'not registered with SafeLab'));
+
+        $this->telegramUser('555000', withPermission: false);
+        $this->telegram($setting, '555000', '/status')->assertOk();
+        Http::assertSent(fn ($request) => $request['chat_id'] === '555000'
+            && str_contains((string) $request['text'], 'Open alerts: 1'));
+    }
+
     public function test_free_text_question_is_answered_by_gemini_with_live_context(): void
     {
         Http::fake([

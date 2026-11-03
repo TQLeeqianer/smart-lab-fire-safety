@@ -29,9 +29,12 @@ use App\Http\Controllers\TelegramWebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthenticationController::class, 'login'])->middleware('throttle:5,1');
-Route::post('/device/readings', [DeviceIngestionController::class, 'store']);
-Route::post('/device/heartbeat', [DeviceIngestionController::class, 'heartbeat']);
-Route::get('/device/configuration', [DeviceIngestionController::class, 'configuration']);
+// Each call checks a hashed device key, so a flood from one address is cut off. A node sends at most ~40 a minute.
+Route::middleware('throttle:240,1,device')->group(function (): void {
+    Route::post('/device/readings', [DeviceIngestionController::class, 'store']);
+    Route::post('/device/heartbeat', [DeviceIngestionController::class, 'heartbeat']);
+    Route::get('/device/configuration', [DeviceIngestionController::class, 'configuration']);
+});
 Route::post('/telegram/webhook/{setting}', TelegramWebhookController::class);
 
 Route::middleware(['auth:sanctum', 'active.api'])->group(function (): void {

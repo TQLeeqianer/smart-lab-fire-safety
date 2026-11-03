@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AlertEvent;
+use App\Models\NotificationRecipient;
 use App\Models\SensorNode;
 use App\Models\TelegramBotSetting;
 use App\Services\GeminiAssistantService;
@@ -28,7 +29,10 @@ class TelegramWebhookController extends Controller
             return response()->json(['ok' => true]);
         }
 
-        if (preg_match('/^CONFIRM\s+([A-Z0-9]{8})$/i', $text, $matches)) {
+        if (! $this->isKnownChat($setting, $chatId)) {
+            // Anyone can find a bot, so only chats added in SafeLab hear about alerts.
+            $reply = "This chat is not registered with SafeLab. Ask an administrator to add this chat ID: {$chatId}";
+        } elseif (preg_match('/^CONFIRM\s+([A-Z0-9]{8})$/i', $text, $matches)) {
             $reply = $confirmations->confirm($setting, $chatId, $matches[1]);
         } elseif ($text === '/status') {
             $reply = implode("\n", [
@@ -54,6 +58,12 @@ class TelegramWebhookController extends Controller
         ])->throw();
 
         return response()->json(['ok' => true]);
+    }
+
+    private function isKnownChat(TelegramBotSetting $setting, string $chatId): bool
+    {
+        return ($setting->default_chat_id && hash_equals((string) $setting->default_chat_id, $chatId))
+            || NotificationRecipient::query()->where('telegram_chat_id', $chatId)->where('is_active', true)->exists();
     }
 
     /** @return array<string, mixed> */
