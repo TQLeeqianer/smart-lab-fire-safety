@@ -86,6 +86,8 @@ class AuthenticationController extends Controller
         }
 
         $request->user()->update(['password' => Hash::make($data['password'])]);
+        // Like the web profile: a new password signs out every other phone, so a lost one stops working.
+        $request->user()->tokens()->whereKeyNot($request->user()->currentAccessToken()->getKey())->delete();
         $activityLogger->record('password.changed', $request->user(), [], $request->user());
 
         return response()->json(null, 204);

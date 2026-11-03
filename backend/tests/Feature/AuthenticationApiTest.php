@@ -148,6 +148,30 @@ class AuthenticationApiTest extends TestCase
         ]);
     }
 
+    public function test_changing_the_password_signs_out_other_phones(): void
+    {
+        $user = User::factory()->create([
+            'password' => Hash::make('old-password'),
+            'user_status' => 'Active',
+        ]);
+        $thisPhone = $user->createToken('mobile')->plainTextToken;
+        $lostPhone = $user->createToken('mobile')->plainTextToken;
+
+        $this->withToken($thisPhone)
+            ->putJson('/api/user/password', [
+                'current_password' => 'old-password',
+                'password' => 'new-password',
+                'password_confirmation' => 'new-password',
+            ])
+            ->assertNoContent();
+
+        $this->assertSame(1, $user->tokens()->count());
+        $this->app['auth']->forgetGuards();
+        $this->withToken($lostPhone)->getJson('/api/user')->assertUnauthorized();
+        $this->app['auth']->forgetGuards();
+        $this->withToken($thisPhone)->getJson('/api/user')->assertOk();
+    }
+
     public function test_password_change_rejects_an_incorrect_current_password(): void
     {
         $user = User::factory()->create([

@@ -10,8 +10,10 @@ use App\Models\MusterPoint;
 use App\Models\NotificationRecipient;
 use App\Models\SensorNode;
 use App\Models\TelegramBotSetting;
+use App\Models\User;
 use App\Support\SchedulerStatus;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Hash;
 
 /**
  * Whether the system is ready to protect a lab: the background jobs, the ways alerts reach people, the sensors and
@@ -80,6 +82,14 @@ class SystemReadiness
                 : $attacked->map(fn (array $target) => ($target['user']->full_name ?: $target['user']->name).' ('.$target['user']->email.'): '.$target['count'].' wrong passwords, last '.$target['last']->diffForHumans().($target['ips'] ? ' from '.implode(', ', $target['ips']) : ''))->join('; ').'.',
             'Ask the person whether it was them. If not, reset their password from People & access and tell them to pick a new one.',
             route('admin.users', ['search' => $attacked->first()['user']->email ?? null]));
+
+        // The demo seeder creates these two with the password "password"; on a network anyone could sign in with them.
+        $demo = User::query()->whereIn('email', ['admin@smartlab.test', 'duty@smartlab.test'])->where('user_status', 'Active')->get()
+            ->filter(fn (User $user) => Hash::check('password', $user->password));
+        $checks[] = $this->check($group, 'demo-passwords', $demo->isEmpty() ? 'ok' : 'fail', 'Demo accounts do not use the demo password',
+            $demo->isEmpty() ? 'No active demo account still signs in with "password".' : $demo->pluck('email')->join(' and ').' still '.($demo->count() > 1 ? 'sign' : 'signs').' in with "password". Anyone on the same network can open the admin pages with it.',
+            'Sign in as that account and change the password under Profile, or set a new one from People & access.',
+            route('admin.users', ['search' => $demo->first()?->email]));
 
         if ($host !== null && in_array($host, ['127.0.0.1', 'localhost', '::1'], true)) {
             $checks[] = $this->check($group, 'network', 'warn', 'Phones can reach the system',

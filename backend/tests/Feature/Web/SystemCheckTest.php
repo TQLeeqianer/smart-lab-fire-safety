@@ -13,6 +13,7 @@ use App\Services\SystemReadiness;
 use App\Support\SchedulerStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -47,6 +48,20 @@ class SystemCheckTest extends TestCase
 
         $viewer = User::factory()->create(['role_id' => Role::query()->create(['role_name' => 'Viewer'])->id, 'user_status' => 'Active']);
         $this->actingAs($viewer)->get(route('admin.system-check'))->assertForbidden();
+    }
+
+    public function test_it_flags_demo_accounts_that_still_use_the_demo_password(): void
+    {
+        $admin = User::factory()->create(['email' => 'admin@smartlab.test', 'password' => Hash::make('password'), 'user_status' => 'Active']);
+        User::factory()->create(['email' => 'duty@smartlab.test', 'password' => Hash::make('a-real-password'), 'user_status' => 'Active']);
+
+        $check = app(SystemReadiness::class)->checks()->firstWhere('key', 'demo-passwords');
+        $this->assertSame('fail', $check['status']);
+        $this->assertStringContainsString('admin@smartlab.test still signs in with "password"', $check['detail']);
+        $this->assertStringNotContainsString('duty@smartlab.test', $check['detail']);
+
+        $admin->update(['password' => Hash::make('changed-now')]);
+        $this->assertSame('ok', app(SystemReadiness::class)->checks()->firstWhere('key', 'demo-passwords')['status']);
     }
 
     public function test_checks_turn_ready_once_things_are_in_place(): void
