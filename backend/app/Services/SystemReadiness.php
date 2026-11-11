@@ -9,10 +9,12 @@ use App\Models\FloorPlan;
 use App\Models\MusterPoint;
 use App\Models\NotificationRecipient;
 use App\Models\SensorNode;
+use App\Models\SystemSetting;
 use App\Models\TelegramBotSetting;
 use App\Models\User;
 use App\Support\SchedulerStatus;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 
 /**
@@ -21,29 +23,61 @@ use Illuminate\Support\Facades\Hash;
  */
 class SystemReadiness
 {
+    public const IGNORED_SETTING = 'system_check.ignored';
+
+    public const BADGE_CACHE = 'system-check.fails';
+
     public function __construct(private readonly SensorHealthService $health, private readonly FireSafetyCompliance $fireSafety) {}
 
     /**
-     * Status is ok, warn (works, but not fully), fail (something will not work) or optional.
+     * Status is ok, warn (works, but not fully), fail (something will not work), optional, or ignored: a warn or
+     * fail an administrator chose to set aside for now, which keeps its old status in "was".
      *
      * @return Collection<int, array{group: string, key: string, status: string, title: string, detail: string, fix: ?string, url: ?string}>
      */
     public function checks(?string $host = null): Collection
     {
-        return collect([
+        $checks = collect([
             ...$this->server($host),
             ...$this->alerts(),
             ...$this->sensors(),
             ...$this->buildings(),
         ]);
+        $ignored = self::ignored();
+        // Once an ignored problem is fixed it stops being ignored, so it is counted again if it ever comes back.
+        $fixed = $checks->where('status', 'ok')->pluck('key')->intersect($ignored);
+        if ($fixed->isNotEmpty()) {
+            $ignored = array_values(array_diff($ignored, $fixed->all()));
+            SystemSetting::putValue(self::IGNORED_SETTING, $ignored);
+        }
+
+        return $checks->map(fn (array $check): array => in_array($check['status'], ['warn', 'fail'], true) && in_array($check['key'], $ignored, true)
+            ? ['status' => 'ignored', 'was' => $check['status']] + $check
+            : $check);
     }
 
-    /** @return array{ok: int, warn: int, fail: int, total: int} */
+    /** @return array{ok: int, warn: int, fail: int, ignored: int, total: int} */
     public static function counts(Collection $checks): array
     {
         $needed = $checks->where('status', '!=', 'optional');
 
-        return ['ok' => $needed->where('status', 'ok')->count(), 'warn' => $needed->where('status', 'warn')->count(), 'fail' => $needed->where('status', 'fail')->count(), 'total' => $needed->count()];
+        return ['ok' => $needed->where('status', 'ok')->count(), 'warn' => $needed->where('status', 'warn')->count(), 'fail' => $needed->where('status', 'fail')->count(), 'ignored' => $needed->where('status', 'ignored')->count(), 'total' => $needed->count()];
+    }
+
+    /** @return list<string> the keys of the checks set aside for now */
+    public static function ignored(): array
+    {
+        return array_values(array_filter((array) SystemSetting::settingValue(self::IGNORED_SETTING, []), 'is_string'));
+    }
+
+    /** Sets a check aside, or counts it again, and refreshes the number in the menu. */
+    public static function setIgnored(string $key, bool $ignore, ?int $by = null): SystemSetting
+    {
+        $keys = array_values(array_diff(self::ignored(), [$key]));
+        $setting = SystemSetting::putValue(self::IGNORED_SETTING, $ignore ? [...$keys, $key] : $keys, false, $by);
+        Cache::forget(self::BADGE_CACHE);
+
+        return $setting;
     }
 
     private function check(string $group, string $key, string $status, string $title, string $detail, ?string $fix = null, ?string $url = null): array

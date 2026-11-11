@@ -170,9 +170,11 @@ class SensorNodes extends Component
         $activityLogger->record('sensor_node.deactivated', $node, ['node_code' => $node->node_code]);
     }
 
+    /** Takes a deactivated sensor off the list. Its readings and alerts are kept and it can be brought back. */
     public function delete(int $id, ActivityLogger $activityLogger): void
     {
         $node = SensorNode::query()->findOrFail($id);
+        abort_unless($node->node_status === 'Inactive', 422, 'Deactivate the sensor before removing it.');
         $activityLogger->record('sensor_node.deleted', $node, ['node_code' => $node->node_code]);
         $node->delete();
     }
@@ -218,6 +220,7 @@ class SensorNodes extends Component
                 ->when($this->buildingId, fn ($query, $id) => $query->where('building_id', $id))
                 ->when($this->roomSearch !== '', fn ($query) => $query->where(fn ($rooms) => $rooms->where('name', 'like', "%{$this->roomSearch}%")->orWhere('room_code', 'like', "%{$this->roomSearch}%")))
                 ->where('status', '!=', 'Inactive')->orderBy('name')->limit(50)->get(),
+            'removedNodeCount' => SensorNode::onlyTrashed()->count(),
             'activeNodeCount' => SensorNode::query()->where('node_status', 'Active')->count(),
             'maintenanceNodeCount' => SensorNode::query()->where('node_status', 'Warning')->count(),
             'onlineNodeCount' => $nodes->where('connectivity_status', 'Online')->count(),

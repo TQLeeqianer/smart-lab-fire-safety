@@ -64,6 +64,45 @@ class SystemCheckTest extends TestCase
         $this->assertSame('ok', app(SystemReadiness::class)->checks()->firstWhere('key', 'demo-passwords')['status']);
     }
 
+    public function test_a_known_problem_can_be_ignored_so_the_menu_stops_counting_it(): void
+    {
+        $admin = User::factory()->create(['email' => 'admin@smartlab.test', 'password' => Hash::make('password'), 'role_id' => Role::query()->create(['role_name' => 'System Administrator'])->id, 'user_status' => 'Active']);
+        $fails = fn (): int => SystemReadiness::counts(app(SystemReadiness::class)->checks())['fail'];
+        $before = $fails();
+
+        $page = Livewire::actingAs($admin)->test('admin.system-check')
+            ->assertSeeHtml("wire:click=\"ignore('demo-passwords')\"")
+            ->call('ignore', 'demo-passwords')
+            ->assertSee('Ignored for now')
+            ->assertSeeHtml("wire:click=\"stopIgnoring('demo-passwords')\"");
+
+        $check = app(SystemReadiness::class)->checks()->firstWhere('key', 'demo-passwords');
+        $this->assertSame(['ignored', 'fail'], [$check['status'], $check['was']]);
+        $this->assertSame($before - 1, $fails());
+        $this->assertDatabaseHas('activity_logs', ['action' => 'system_check.ignored']);
+
+        $page->call('stopIgnoring', 'demo-passwords');
+        $this->assertSame($before, $fails());
+
+        // A check that is ready cannot be ignored, and an unknown one is refused.
+        $page->call('ignore', 'no-such-check')->assertStatus(422);
+    }
+
+    public function test_an_ignored_problem_is_counted_again_if_it_is_fixed_and_comes_back(): void
+    {
+        $admin = User::factory()->create(['email' => 'admin@smartlab.test', 'password' => Hash::make('password'), 'user_status' => 'Active']);
+        SystemReadiness::setIgnored('demo-passwords', true);
+        $status = fn (): string => app(SystemReadiness::class)->checks()->firstWhere('key', 'demo-passwords')['status'];
+        $this->assertSame('ignored', $status());
+
+        $admin->update(['password' => Hash::make('changed-now')]);
+        $this->assertSame('ok', $status());
+        $this->assertSame([], SystemReadiness::ignored());
+
+        $admin->update(['password' => Hash::make('password')]);
+        $this->assertSame('fail', $status());
+    }
+
     public function test_checks_turn_ready_once_things_are_in_place(): void
     {
         SchedulerStatus::markRun();

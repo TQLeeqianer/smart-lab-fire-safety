@@ -140,6 +140,35 @@ class SensorNodeManagementTest extends TestCase
         ]);
     }
 
+    public function test_a_deactivated_sensor_can_be_removed_and_restored(): void
+    {
+        $this->actingAs($this->administrator());
+        $old = SensorNode::query()->create(['node_code' => 'NODE-OLD', 'location' => 'Store room', 'smoke_threshold' => 450, 'temperature_threshold' => 45, 'flame_threshold' => true, 'node_status' => 'Inactive']);
+        $live = SensorNode::query()->create(['node_code' => 'NODE-LIVE', 'location' => 'Main Laboratory', 'smoke_threshold' => 450, 'temperature_threshold' => 45, 'flame_threshold' => true, 'node_status' => 'Active']);
+
+        $page = Livewire::test('admin.sensor-nodes')
+            ->assertSeeHtml('wire:click="delete('.$old->id.')"')
+            ->assertDontSeeHtml('wire:click="delete('.$live->id.')"')
+            ->assertDontSee('Show removed (')
+            ->call('delete', $old->id)
+            ->assertDontSee('NODE-OLD')
+            ->assertSee('Show removed (1)');
+        $this->assertSoftDeleted('sensor_nodes', ['id' => $old->id]);
+        $this->assertDatabaseHas('activity_logs', ['action' => 'sensor_node.deleted', 'subject_id' => $old->id]);
+
+        $page->toggle('showDeleted')
+            ->assertSee('NODE-OLD')
+            ->assertSee('Removed')
+            ->assertSeeHtml('wire:click="restore('.$old->id.')"')
+            ->call('restore', $old->id)
+            ->assertSee('NODE-OLD');
+        $this->assertNotSoftDeleted('sensor_nodes', ['id' => $old->id]);
+
+        // A sensor that is still in use has to be deactivated first.
+        Livewire::test('admin.sensor-nodes')->call('delete', $live->id)->assertStatus(422);
+        $this->assertNotSoftDeleted('sensor_nodes', ['id' => $live->id]);
+    }
+
     private function administrator(): User
     {
         $role = Role::query()->create(['role_name' => 'System Administrator', 'description' => 'Admin']);
