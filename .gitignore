@@ -1,1 +1,9 @@
 .worktrees/
+
+# Local database backups, test output and tool scratch folders
+backend/storage/backups/
+backend/test-results/
+mobile/test-results/
+mobile/test-output.txt
+.playwright-mcp/
+.superpowers/
