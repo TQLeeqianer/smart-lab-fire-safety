@@ -1,4 +1,5 @@
-<div class="apple-collection-page">
+{{-- Readings refresh every 5 seconds, but not while a form or a new device key is on screen. --}}
+<div class="apple-collection-page" @unless($showForm || $generatedDeviceKey) wire:poll.5s @endunless>
     <header class="apple-page-header"><div><h1>All sensors</h1><p>Every sensor, the room it watches and its latest reading.</p></div><button class="apple-primary-button" wire:click="create" data-help="add-sensor"><i data-lucide="plus"></i>Add Sensor</button></header>
     <x-admin.section-tabs label="Places sections" :tabs="\App\Support\AdminNavigation::tabs('Places', auth()->user(), request())" />
     <section class="apple-summary-grid apple-sensor-summary">

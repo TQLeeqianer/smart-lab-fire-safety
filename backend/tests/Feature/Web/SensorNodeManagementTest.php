@@ -34,6 +34,16 @@ class SensorNodeManagementTest extends TestCase
         $this->assertDatabaseHas('sensor_nodes', ['node_code' => 'NODE-010', 'location' => 'Testing Laboratory']);
     }
 
+    public function test_the_sensor_list_refreshes_itself_except_while_a_form_is_open(): void
+    {
+        $this->actingAs($this->administrator());
+
+        Livewire::test('admin.sensor-nodes')
+            ->assertSeeHtml('wire:poll.5s')
+            ->call('create')
+            ->assertDontSeeHtml('wire:poll.5s');
+    }
+
     public function test_sensor_node_thresholds_are_validated(): void
     {
         $this->actingAs($this->administrator());
