@@ -60,7 +60,7 @@ class FireBrigadeInfo
      */
     private function contacts(Collection $fireRooms): Collection
     {
-        $onDuty = DutyRoster::query()->onDutyAt()->with(['user', 'substitute'])->get()
+        $onDuty = DutyRoster::query()->onDutyAt()->covering($fireRooms->pluck('building_id')->filter()->unique()->values()->all())->with(['user', 'substitute'])->get()
             ->map(fn (DutyRoster $shift) => $shift->substitute ?? $shift->user)->filter()
             ->map(fn (User $user) => ['name' => $user->full_name, 'role' => 'On duty now', 'phone' => $user->phone_number]);
         $inCharge = Area::query()->with('personInCharge')->whereKey($fireRooms->pluck('id'))->get()

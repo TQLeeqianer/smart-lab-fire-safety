@@ -2,9 +2,11 @@
 
 namespace App\Livewire\Admin;
 
+use App\Models\Building;
 use App\Models\DutyRoster as Roster;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -38,6 +40,18 @@ class DutyRoster extends Component
     public string $endTime = '16:00';
 
     public string $rosterStatus = 'Scheduled';
+
+    /** The building this shift looks after; empty means every building. */
+    public ?int $buildingId = null;
+
+    /** none, daily, weekdays or weekly: adds the same shift on more days, up to $repeatUntil. */
+    public string $repeat = 'none';
+
+    public string $repeatUntil = '';
+
+    public const REPEATS = ['none' => 'Does not repeat', 'daily' => 'Every day', 'weekdays' => 'Every weekday (Mon to Fri)', 'weekly' => 'Every week on the same day'];
+
+    public const MAX_REPEAT_DAYS = 92;
 
     public ?string $successMessage = null;
 
@@ -93,7 +107,8 @@ class DutyRoster extends Component
     public function openForm(): void
     {
         $this->successMessage = null;
-        $this->reset('editingRosterId', 'userId');
+        $this->reset('editingRosterId', 'userId', 'buildingId', 'repeat', 'repeatUntil');
+        $this->resetValidation();
         $this->shiftDate = today(config('app.operational_timezone'))->addWeeks($this->weekOffset)->toDateString();
         $this->startTime = '08:00';
         $this->endTime = '16:00';
@@ -104,8 +119,11 @@ class DutyRoster extends Component
     public function edit(int $id): void
     {
         $roster = Roster::query()->findOrFail($id);
+        $this->resetValidation();
+        $this->reset('repeat', 'repeatUntil');
         $this->editingRosterId = $roster->id;
         $this->userId = $roster->user_id;
+        $this->buildingId = $roster->building_id;
         $this->shiftDate = $roster->shift_date->toDateString();
         $this->startTime = substr((string) $roster->start_time, 0, 5);
         $this->endTime = substr((string) $roster->end_time, 0, 5);
@@ -115,18 +133,28 @@ class DutyRoster extends Component
 
     public function save(ActivityLogger $activityLogger): void
     {
+        $repeating = $this->editingRosterId === null && $this->repeat !== 'none';
         $data = $this->validate([
             'userId' => ['required', Rule::exists('users', 'id')->where('user_status', 'Active')],
+            'buildingId' => ['nullable', 'integer', 'exists:buildings,id'],
             'shiftDate' => ['required', 'date'],
             'startTime' => ['required', 'date_format:H:i'],
-            'endTime' => ['required', 'date_format:H:i', 'after:startTime'],
+            'endTime' => ['required', 'date_format:H:i', 'different:startTime'],
             'rosterStatus' => ['required', 'in:Scheduled,Inactive'],
+            'repeat' => ['required', Rule::in(array_keys(self::REPEATS))],
+            'repeatUntil' => $repeating
+                ? ['required', 'date', 'after:shiftDate', 'before_or_equal:'.Carbon::parse($this->shiftDate ?: 'today')->addDays(self::MAX_REPEAT_DAYS)->toDateString()]
+                : ['nullable'],
         ], [
-            'endTime.after' => 'A shift must end on the same day. For overnight cover, add one shift until 23:59 and another from 00:00.',
+            'endTime.different' => 'The end time must be different from the start time.',
+            'repeatUntil.required' => 'Choose the last day to repeat this shift on.',
+            'repeatUntil.after' => 'The last day must be after the first shift.',
+            'repeatUntil.before_or_equal' => 'Repeat a shift for up to 3 months at a time.',
         ]);
 
         $attributes = [
             'user_id' => $data['userId'],
+            'building_id' => $data['buildingId'] ?: null,
             'shift_date' => $data['shiftDate'],
             'start_time' => $data['startTime'],
             'end_time' => $data['endTime'],
@@ -135,11 +163,17 @@ class DutyRoster extends Component
         if (! $this->isActiveDutyPersonnel($attributes['user_id'])) {
             throw ValidationException::withMessages(['userId' => 'Only active duty personnel can be assigned to a shift.']);
         }
+        if ($repeating) {
+            $this->saveRepeating($attributes, $activityLogger);
+
+            return;
+        }
         $original = $this->editingRosterId ? Roster::query()->find($this->editingRosterId) : null;
         $timesChanged = ! $original
             || $original->shift_date->toDateString() !== $attributes['shift_date']
+            || Roster::normalizeTime($original->start_time) !== Roster::normalizeTime($attributes['start_time'])
             || Roster::normalizeTime($original->end_time) !== Roster::normalizeTime($attributes['end_time']);
-        if ($attributes['roster_status'] === 'Scheduled' && $timesChanged && Roster::hasEnded($attributes['shift_date'], $attributes['end_time'])) {
+        if ($attributes['roster_status'] === 'Scheduled' && $timesChanged && Roster::hasEnded($attributes['shift_date'], $attributes['end_time'], $attributes['start_time'])) {
             throw ValidationException::withMessages(['shiftDate' => 'This shift would already be over. Choose a date and end time in the future.']);
         }
         $this->ensureNoOverlap($attributes);
@@ -150,11 +184,61 @@ class DutyRoster extends Component
             : Roster::query()->create($attributes);
         $activityLogger->record($wasEditing ? 'roster.updated' : 'roster.created', $roster);
 
-        $this->reset('showForm', 'userId', 'editingRosterId');
+        $this->closeForm($wasEditing ? 'Shift updated successfully.' : 'Shift assigned successfully.');
+    }
+
+    /**
+     * Adds the shift on every matching day up to the last day. Days that are already over, or that clash with this
+     * person's other shifts, are left out and named in the message rather than stopping the rest.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function saveRepeating(array $attributes, ActivityLogger $activityLogger): void
+    {
+        $created = 0;
+        $skipped = [];
+        foreach ($this->repeatDates(Carbon::parse($this->shiftDate), Carbon::parse($this->repeatUntil)) as $date) {
+            $shift = ['shift_date' => $date->toDateString()] + $attributes;
+            if ($shift['roster_status'] === 'Scheduled'
+                && (Roster::hasEnded($date, $shift['end_time'], $shift['start_time']) || Roster::clashes($shift['user_id'], $date, $shift['start_time'], $shift['end_time']))) {
+                $skipped[] = $date->format('j M');
+
+                continue;
+            }
+            $activityLogger->record('roster.created', Roster::query()->create($shift));
+            $created++;
+        }
+        if ($created === 0) {
+            throw ValidationException::withMessages(['repeatUntil' => 'No shifts were added: every one of these days is already over or clashes with this person\'s other shifts.']);
+        }
+
+        $message = $created.' '.str('shift')->plural($created).' assigned.';
+        if ($skipped !== []) {
+            $message .= ' Skipped '.implode(', ', $skipped).' (already over or clashing with this person\'s other shifts).';
+        }
+        $this->closeForm($message);
+    }
+
+    /** @return list<Carbon> */
+    private function repeatDates(Carbon $first, Carbon $last): array
+    {
+        $dates = [];
+        for ($day = $first->copy()->startOfDay(); $day->lte($last); $day->addDay()) {
+            if ($this->repeat === 'daily' || ($this->repeat === 'weekdays' && $day->isWeekday()) || ($this->repeat === 'weekly' && $day->dayOfWeek === $first->dayOfWeek)) {
+                $dates[] = $day->copy();
+            }
+        }
+
+        return $dates;
+    }
+
+    private function closeForm(string $message): void
+    {
+        $this->reset('showForm', 'userId', 'editingRosterId', 'buildingId', 'repeat', 'repeatUntil');
         $this->startTime = '08:00';
         $this->endTime = '16:00';
         $this->rosterStatus = 'Scheduled';
-        $this->successMessage = $wasEditing ? 'Shift updated successfully.' : 'Shift assigned successfully.';
+        $this->successMessage = $message;
     }
 
     public function cancel(int $id, ActivityLogger $activityLogger): void
@@ -171,7 +255,7 @@ class DutyRoster extends Component
         $month = $today->copy()->addMonths($this->monthOffset);
         $periodStart = $this->viewMode === 'week' ? $weekStart->copy() : $month->copy()->startOfMonth();
         $periodEnd = $this->viewMode === 'week' ? $weekStart->copy()->addDays(6) : $month->copy()->endOfMonth();
-        $query = Roster::query()->with('user.role')
+        $query = Roster::query()->with(['user.role', 'building'])
             ->betweenDates($periodStart, $periodEnd)
             ->when($this->search !== '', fn ($builder) => $builder->whereHas('user', fn ($user) => $user->where('full_name', 'like', "%{$this->search}%")))
             ->when($this->status !== 'All', fn ($builder) => $builder->where('roster_status', $this->status))
@@ -188,6 +272,7 @@ class DutyRoster extends Component
             'periodEnd' => $periodEnd,
             'rosters' => $rosters,
             'personnel' => User::query()->dutyEligible()->orderBy('full_name')->get(),
+            'buildings' => Building::query()->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -199,19 +284,8 @@ class DutyRoster extends Component
     /** @param array<string, mixed> $attributes */
     private function ensureNoOverlap(array $attributes): void
     {
-        if ($attributes['roster_status'] !== 'Scheduled') {
-            return;
-        }
-
-        $overlap = Roster::query()
-            ->where('user_id', $attributes['user_id'])
-            ->whereDate('shift_date', $attributes['shift_date'])
-            ->where('roster_status', 'Scheduled')
-            ->when($this->editingRosterId, fn ($query) => $query->whereKeyNot($this->editingRosterId))
-            ->overlapping($attributes['start_time'], $attributes['end_time'])
-            ->exists();
-
-        if ($overlap) {
+        if ($attributes['roster_status'] === 'Scheduled'
+            && Roster::clashes($attributes['user_id'], $attributes['shift_date'], $attributes['start_time'], $attributes['end_time'], $this->editingRosterId)) {
             throw ValidationException::withMessages(['startTime' => 'This personnel already has an overlapping scheduled or active shift.']);
         }
     }

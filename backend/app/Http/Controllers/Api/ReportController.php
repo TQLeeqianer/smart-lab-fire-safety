@@ -12,6 +12,7 @@ use App\Models\SensorReading;
 use App\Services\AlertAnalytics;
 use App\Services\AssetStatusService;
 use App\Services\EarlyWarningImpact;
+use App\Services\ResponseTimeReport;
 use Dompdf\Dompdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -82,6 +83,30 @@ class ReportController extends Controller
         }, 'smart-lab-alerts.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
+    /** One row per sensor alert with the seconds each step took, for the evaluation chapter of a report. */
+    public function responseTimesCsv(Request $request, ResponseTimeReport $report): StreamedResponse
+    {
+        $filters = $this->validatedFilters($request);
+        $rows = $report->rows($filters['start_date'] ?? null, $filters['end_date'] ?? null, isset($filters['node_id']) ? (int) $filters['node_id'] : null);
+
+        return response()->streamDownload(function () use ($rows): void {
+            $output = fopen('php://output', 'w');
+            fputcsv($output, ['Alert ID', 'Node Code', 'Room', 'Alert Type', 'Detected At (Malaysia time)', ...array_map(fn (array $stage) => $stage[0].' (s)', array_values(ResponseTimeReport::STAGES))]);
+            $rows->each(function (array $row) use ($output): void {
+                $alert = $row['alert'];
+                fputcsv($output, [
+                    $alert->id,
+                    $alert->sensorNode?->node_code,
+                    $alert->sensorNode?->area?->name,
+                    $alert->alert_type,
+                    $alert->triggered_at?->local()->format('Y-m-d H:i:s'),
+                    ...array_values($row['seconds']),
+                ]);
+            });
+            fclose($output);
+        }, 'smart-lab-response-times.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
     public function dutyCsv(Request $request): StreamedResponse
     {
         $data = $request->validate(['date' => ['required', 'date_format:Y-m-d']]);
@@ -95,8 +120,8 @@ class ReportController extends Controller
             $output = fopen('php://output', 'w');
             fputcsv($output, ['Roster ID', 'Date', 'Scheduled Personnel', 'Substitute', 'Start', 'End', 'Attendance', 'Clock In', 'Clock Out', 'Alerts During Shift', 'Maintenance During Shift', 'Handover']);
             foreach ($rosters as $roster) {
-                $start = Carbon::parse($roster->shift_date->toDateString().' '.$roster->start_time, config('app.operational_timezone'))->utc();
-                $end = Carbon::parse($roster->shift_date->toDateString().' '.$roster->end_time, config('app.operational_timezone'))->utc();
+                $start = $roster->startsAt()->utc();
+                $end = $roster->endsAt()->utc();
                 fputcsv($output, [
                     $roster->id,
                     $roster->shift_date->toDateString(),

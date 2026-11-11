@@ -8,12 +8,13 @@ use App\Models\AlertEvent;
 use App\Models\User;
 use App\Services\AlertBriefing;
 use App\Services\AlertConfidence;
+use App\Services\AlertDelivery;
 use App\Services\AlertLifecycleService;
 use App\Services\HotWorkService;
 use App\Services\RoomSignInService;
-use Illuminate\Support\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 class AlertController extends Controller
 {
@@ -31,6 +32,7 @@ class AlertController extends Controller
             ->orderByDesc('id');
         if (($data['pagination'] ?? 'page') === 'cursor') {
             $alerts = $query->cursorPaginate($data['per_page'] ?? 20);
+            $this->noteShown($alerts->items(), $request);
 
             return response()->json([
                 'data' => AlertEventResource::collection($alerts->items())->resolve(),
@@ -43,6 +45,7 @@ class AlertController extends Controller
             ]);
         }
         $alerts = $query->paginate($data['per_page'] ?? 50);
+        $this->noteShown($alerts->items(), $request);
 
         return response()->json([
             'data' => AlertEventResource::collection($alerts->items())->resolve(),
@@ -54,6 +57,17 @@ class AlertController extends Controller
                 'has_more' => $alerts->hasMorePages(),
             ],
         ]);
+    }
+
+    /**
+     * Remember when each open alert first reached this person's app, for the response times in Reports.
+     *
+     * @param  array<int, AlertEvent>  $alerts
+     */
+    private function noteShown(array $alerts, Request $request): void
+    {
+        $open = collect($alerts)->filter(fn (AlertEvent $alert) => in_array($alert->alert_status, ['New', 'Acknowledged'], true))->pluck('id');
+        AlertDelivery::shown($open, $request->user()->id, AlertDelivery::APP);
     }
 
     public function show(Request $request, AlertEvent $alertEvent): JsonResponse

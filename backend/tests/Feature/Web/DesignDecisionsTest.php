@@ -170,9 +170,14 @@ class DesignDecisionsTest extends TestCase
             ->assertHasErrors('shiftDate')
             ->set('shiftDate', today(config('app.operational_timezone'))->addDay()->toDateString())
             ->set('startTime', '22:00')
+            ->set('endTime', '22:00')
+            ->call('save')
+            ->assertHasErrors('endTime')
+            // An end time before the start time is a night shift that ends the next morning.
             ->set('endTime', '06:00')
             ->call('save')
-            ->assertHasErrors('endTime');
+            ->assertHasNoErrors();
+        $this->assertTrue(DutyRoster::query()->where('start_time', '22:00:00')->sole()->isOvernight());
 
         $cancelled = DutyRoster::query()->create(['user_id' => $person->id, 'shift_date' => today(config('app.operational_timezone'))->toDateString(), 'start_time' => '00:00', 'end_time' => '23:59', 'roster_status' => 'Inactive']);
         $this->expectException(ValidationException::class);

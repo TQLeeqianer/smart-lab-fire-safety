@@ -15,7 +15,8 @@ class TelegramNotificationService
 {
     public function send(AlertEvent $alert, bool $escalation = false): NotificationLog
     {
-        $onDutyUserIds = $this->onDutyUserIds();
+        $alert->loadMissing('sensorNode.area');
+        $onDutyUserIds = $this->onDutyUserIds($alert->sensorNode?->area?->building_id);
         $recipients = NotificationRecipient::query()
             ->where('is_active', true)
             ->get()
@@ -208,10 +209,14 @@ class TelegramNotificationService
         return ! $recipient->receive_escalations_only && ($recipient->user_id === null || $onDuty);
     }
 
-    /** @return list<int> */
-    private function onDutyUserIds(): array
+    /**
+     * Staff on duty now for the alert's building, or for every building.
+     *
+     * @return list<int>
+     */
+    private function onDutyUserIds(?int $buildingId): array
     {
-        return DutyRoster::query()->onDutyAt()->get(['user_id', 'substitute_user_id'])
+        return DutyRoster::query()->onDutyAt()->covering($buildingId)->get(['user_id', 'substitute_user_id'])
             ->map(fn (DutyRoster $roster): int => (int) ($roster->substitute_user_id ?? $roster->user_id))
             ->unique()
             ->values()

@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin;
 
 use App\Models\AlertEvent;
+use App\Services\AlertDelivery;
 use Illuminate\View\View;
 use Livewire\Component;
 
@@ -24,6 +25,7 @@ class AlertWatch extends Component
         $state = $this->state();
         $this->latestId = $state['latest_id'];
         $this->fingerprint = $state['fingerprint'];
+        $this->noteShown();
     }
 
     public function check(): void
@@ -36,6 +38,7 @@ class AlertWatch extends Component
         $newIds = $this->openAlerts()->where('id', '>', $this->latestId)->orderBy('id')->pluck('id')->all();
         $this->fresh = array_slice(array_values(array_unique([...$this->fresh, ...$newIds])), -3);
         $this->latestId = max($this->latestId, $state['latest_id']);
+        $this->noteShown();
         // Pages listing alerts listen for this and redraw; the menu count updates from the second event.
         $this->dispatch('alerts-updated');
         if ($newIds !== []) {
@@ -45,6 +48,12 @@ class AlertWatch extends Component
                 ->all());
         }
         $this->dispatch('open-alerts-changed', url: route('admin.alerts'), count: $state['count']);
+    }
+
+    /** Remember when each open alert first reached this person's web page, for the response times in Reports. */
+    private function noteShown(): void
+    {
+        AlertDelivery::shown($this->openAlerts()->pluck('id'), auth()->id(), AlertDelivery::WEB);
     }
 
     public function dismiss(int $id): void

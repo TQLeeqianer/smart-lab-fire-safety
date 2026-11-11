@@ -218,7 +218,7 @@ class HelpGuide
                 'intro' => 'Making sure someone is always there to respond.',
                 'pages' => ['admin.duty-roster'],
                 'steps' => [
-                    ['text' => 'In Duty roster, click Assign Personnel and pick the person, the date and the shift.', 'route' => 'admin.duty-roster', 'link' => 'Open Duty roster', 'spot' => 'assign-personnel'],
+                    ['text' => 'In Duty roster, click Assign Personnel and pick the person, the building, the date and the shift. Choose Repeat to add the same shift every day, every weekday or every week up to a last day. For a night shift, make the end time earlier than the start, such as 22:00 to 06:00.', 'route' => 'admin.duty-roster', 'link' => 'Open Duty roster', 'spot' => 'assign-personnel'],
                     ['text' => 'Switch between Week, Month and List, and use Previous, Today and Next to move around.', 'route' => 'admin.duty-roster', 'link' => 'Open Duty roster', 'spot' => 'roster-views'],
                     ['text' => 'Home shows who is on duty right now. Duty staff get alerts on the mobile app, where they acknowledge and close them.'],
                 ],
@@ -323,6 +323,7 @@ class HelpGuide
                     ['text' => 'In Reports, pick the dates and click Apply, then export as PDF, Excel or an alerts CSV.', 'route' => 'admin.reports', 'link' => 'Open Reports', 'spot' => 'report-export', 'permission' => 'report.export'],
                     ['text' => 'Early warning on the same page shows how many fire alerts had a warning first, how much earlier it came, how many warnings settled on their own and the value of the equipment in those rooms. Home shows the same for this month.', 'route' => 'admin.reports', 'link' => 'Open Reports', 'spot' => 'early-warning', 'permission' => 'report.export'],
                     ['text' => 'How alerts were handled, under Early warning in Reports, shows how fast people answered, which rooms raise the most false alarms, who answered first and a chart of the days and hours alerts happen. Use it to find a badly placed sensor or a time of day that needs more cover. Export PDF includes it.', 'route' => 'admin.reports', 'link' => 'Open Reports', 'spot' => 'alert-analytics'],
+                    ['text' => 'How fast the system responds, further down in Reports, times every step from the sensor reading to the alert reaching the server, showing on the web and in the app, the Telegram message, someone responding and the alert being closed. Click Response times CSV to use the numbers in a report.', 'route' => 'admin.reports', 'link' => 'Open Reports', 'spot' => 'response-times', 'permission' => 'report.export'],
                     ['text' => 'Scheduled reports makes a PDF or CSV report on a regular schedule and emails it. Click Add Schedule to set one up.', 'route' => 'admin.reports.scheduled', 'link' => 'Open Scheduled reports', 'spot' => 'add-schedule', 'permission' => 'settings.manage'],
                     ['text' => 'The Activity log records who did what and when. Filter it and click Export CSV to keep a copy.', 'route' => 'admin.activity-log', 'link' => 'Open Activity log', 'spot' => 'activity-export', 'permission' => 'audit.view'],
                 ],

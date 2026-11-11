@@ -75,6 +75,7 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::get('/reports/export/pdf', [ReportController::class, 'pdf'])->middleware('permission:report.export')->name('reports.export.pdf');
         Route::get('/reports/export/excel', [ReportController::class, 'excel'])->middleware('permission:report.export')->name('reports.export.excel');
         Route::get('/reports/export/alerts', [ReportController::class, 'alertsCsv'])->middleware('permission:report.export')->name('reports.export.alerts');
+        Route::get('/reports/export/response-times', [ReportController::class, 'responseTimesCsv'])->middleware('permission:report.export')->name('reports.export.response-times');
         Route::get('/settings', fn () => view('admin.settings'))->middleware('permission:settings.manage')->name('settings');
         Route::get('/system-check', fn () => view('admin.system-check'))->middleware('permission:settings.manage')->name('system-check');
         Route::get('/operations', function (Request $request) {

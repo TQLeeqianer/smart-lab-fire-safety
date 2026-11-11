@@ -6,6 +6,7 @@ use App\Models\AlertEvent;
 use App\Models\SensorNode;
 use App\Services\AlertAnalytics;
 use App\Services\EarlyWarningImpact;
+use App\Services\ResponseTimeReport;
 use Illuminate\View\View;
 use Livewire\Component;
 
@@ -51,7 +52,7 @@ class Reports extends Component
         $this->applyFilters();
     }
 
-    public function render(EarlyWarningImpact $earlyWarning, AlertAnalytics $analytics): View
+    public function render(EarlyWarningImpact $earlyWarning, AlertAnalytics $analytics, ResponseTimeReport $responseTimes): View
     {
         $filters = array_filter([
             'start_date' => $this->appliedStartDate,
@@ -71,6 +72,7 @@ class Reports extends Component
             'exportParameters' => $filters,
             'earlyWarning' => $earlyWarning->summarize($this->appliedStartDate, $this->appliedEndDate, $this->appliedNodeId),
             'analytics' => $analytics->summarize($this->appliedStartDate, $this->appliedEndDate, $this->appliedNodeId),
+            'responseTimes' => $responseTimes->summarize($this->appliedStartDate, $this->appliedEndDate, $this->appliedNodeId),
         ]);
     }
 }

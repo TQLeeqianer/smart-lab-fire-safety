@@ -36,6 +36,7 @@
         @endif
     </section>
     @include('livewire.admin.partials.alert-analytics')
+    @include('livewire.admin.partials.response-times')
     <section class="apple-report-grid">
         <article><h2>Alert Severity Breakdown</h2><div class="apple-report-legend">@forelse($severityCounts as $severity => $count)<b>{{ ucfirst($severity) }} <span>{{ $count }} alert(s)</span></b>@empty<p class="apple-empty-state">No alert records available.</p>@endforelse</div></article>
         <article data-help="report-export"><h2>Export Data</h2><p class="apple-empty-state">Exports use the selected date range (Malaysia time) and sensor node. Alerts CSV lists alert records; Readings CSV lists raw sensor readings.</p></article>

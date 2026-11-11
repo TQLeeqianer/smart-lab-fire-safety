@@ -89,7 +89,7 @@ class RollCallService
     {
         $checkIns = $call->checkIns()->orderBy('checked_in_at')->get();
         $answered = $checkIns->map(fn (RollCallCheckIn $checkIn) => $checkIn->user_id ? 'id:'.$checkIn->user_id : 'name:'.Str::lower(trim($checkIn->name)));
-        $onDuty = DutyRoster::query()->onDutyAt()->with(['user', 'substitute'])->get()
+        $onDuty = DutyRoster::query()->onDutyAt()->covering($call->musterPoint?->building_id)->with(['user', 'substitute'])->get()
             ->map(fn (DutyRoster $shift) => $shift->substitute ?? $shift->user)
             ->filter()->unique('id')->values();
         $missing = $onDuty->reject(fn (User $person) => $answered->contains('id:'.$person->id) || $answered->contains('name:'.Str::lower(trim((string) $person->full_name))))->values();

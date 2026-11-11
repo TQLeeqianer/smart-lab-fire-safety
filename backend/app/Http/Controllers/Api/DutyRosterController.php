@@ -51,7 +51,9 @@ class DutyRosterController extends Controller
     public function update(Request $request, DutyRoster $dutyRoster, ActivityLogger $activityLogger): JsonResponse
     {
         $data = $this->validatedData($request);
-        if ($dutyRoster->shift_date->toDateString() !== $data['shift_date'] || DutyRoster::normalizeTime($dutyRoster->end_time) !== DutyRoster::normalizeTime($data['end_time'])) {
+        if ($dutyRoster->shift_date->toDateString() !== $data['shift_date']
+            || DutyRoster::normalizeTime($dutyRoster->start_time) !== DutyRoster::normalizeTime($data['start_time'])
+            || DutyRoster::normalizeTime($dutyRoster->end_time) !== DutyRoster::normalizeTime($data['end_time'])) {
             $this->ensureNotInPast($data);
         }
         $this->ensureNoOverlap($data, $dutyRoster->id);
@@ -97,15 +99,12 @@ class DutyRosterController extends Controller
             'user_id' => ['required', 'integer', Rule::exists('users', 'id')->where('user_status', 'Active')],
             'shift_date' => ['required', 'date'],
             'start_time' => ['required', 'date_format:H:i'],
-            'end_time' => ['required', 'date_format:H:i'],
+            // An end time earlier than the start time is a night shift that ends the next morning.
+            'end_time' => ['required', 'date_format:H:i', 'different:start_time'],
             'roster_status' => ['required', 'in:Scheduled,Inactive'],
-        ]);
+            'building_id' => ['nullable', 'integer', 'exists:buildings,id'],
+        ], ['end_time.different' => 'The end time must be different from the start time.']);
 
-        if ($data['end_time'] <= $data['start_time']) {
-            throw ValidationException::withMessages([
-                'end_time' => 'A shift must end on the same day. For overnight cover, add one shift until 23:59 and another from 00:00.',
-            ]);
-        }
         if (! $this->isActiveDutyPersonnel($data['user_id'])) {
             throw ValidationException::withMessages(['user_id' => 'Only active duty personnel can be assigned to a shift.']);
         }
@@ -121,7 +120,7 @@ class DutyRosterController extends Controller
     /** @param array<string, mixed> $data */
     private function ensureNotInPast(array $data): void
     {
-        if ($data['roster_status'] === 'Scheduled' && DutyRoster::hasEnded($data['shift_date'], $data['end_time'])) {
+        if ($data['roster_status'] === 'Scheduled' && DutyRoster::hasEnded($data['shift_date'], $data['end_time'], $data['start_time'])) {
             throw ValidationException::withMessages(['shift_date' => 'This shift would already be over. Choose a date and end time in the future.']);
         }
     }
@@ -129,19 +128,8 @@ class DutyRosterController extends Controller
     /** @param array<string, mixed> $data */
     private function ensureNoOverlap(array $data, ?int $ignoreRosterId = null): void
     {
-        if ($data['roster_status'] !== 'Scheduled') {
-            return;
-        }
-
-        $overlap = DutyRoster::query()
-            ->where('user_id', $data['user_id'])
-            ->whereDate('shift_date', $data['shift_date'])
-            ->where('roster_status', 'Scheduled')
-            ->when($ignoreRosterId, fn ($query) => $query->whereKeyNot($ignoreRosterId))
-            ->overlapping($data['start_time'], $data['end_time'])
-            ->exists();
-
-        if ($overlap) {
+        if ($data['roster_status'] === 'Scheduled'
+            && DutyRoster::clashes((int) $data['user_id'], $data['shift_date'], $data['start_time'], $data['end_time'], $ignoreRosterId)) {
             throw ValidationException::withMessages(['start_time' => 'This personnel already has an overlapping scheduled or active shift.']);
         }
     }

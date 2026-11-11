@@ -7,6 +7,7 @@ use App\Models\AlertEvent;
 use App\Models\RollCall;
 use App\Models\SensorNode;
 use App\Models\SensorReading;
+use App\Services\AlertDelivery;
 use App\Services\HotWorkService;
 use App\Services\RollCallService;
 use App\Services\SensorHealthService;
@@ -26,6 +27,8 @@ class MonitoringController extends Controller
 
         $open = AlertEvent::query()->whereIn('alert_status', ['New', 'Acknowledged']);
         $canSeeResponse = $request->user()->hasPermission('alert.view');
+        // The home screen shows the open alert count, so this is when an alert first reached this person's app.
+        AlertDelivery::shown((clone $open)->pluck('id'), $request->user()->id, AlertDelivery::APP);
 
         return response()->json([
             'metrics' => [

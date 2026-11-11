@@ -205,13 +205,8 @@ class ShiftHandoverService
      */
     private function slots(string $from, string $to): Collection
     {
-        $timezone = config('app.operational_timezone');
-
         return DutyRoster::query()->where('roster_status', 'Scheduled')->betweenDates($from, $to)->get(['shift_date', 'start_time', 'end_time'])
-            ->map(fn (DutyRoster $shift) => [
-                Carbon::parse($shift->shift_date->toDateString().' '.$shift->start_time, $timezone)->utc(),
-                Carbon::parse($shift->shift_date->toDateString().' '.$shift->end_time, $timezone)->utc(),
-            ])
+            ->map(fn (DutyRoster $shift) => [$shift->startsAt()->utc(), $shift->endsAt()->utc()])
             ->filter(fn (array $slot) => $slot[1]->gt($slot[0]))
             ->unique(fn (array $slot) => $slot[0]->timestamp.'-'.$slot[1]->timestamp)
             ->sortBy(fn (array $slot) => $slot[0]->timestamp)
