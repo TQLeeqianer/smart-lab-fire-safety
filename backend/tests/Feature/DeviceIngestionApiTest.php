@@ -7,6 +7,7 @@ use App\Models\Asset;
 use App\Models\SensorNode;
 use App\Models\SensorReading;
 use App\Services\TelegramNotificationService;
+use Illuminate\Support\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
@@ -99,6 +100,25 @@ class DeviceIngestionApiTest extends TestCase
 
         $this->assertDatabaseHas('sensor_nodes', ['node_code' => 'NODE-SEEN']);
         $this->assertNotNull(SensorNode::query()->where('node_code', 'NODE-SEEN')->value('last_seen_at'));
+    }
+
+    public function test_a_reading_sent_in_malaysia_time_is_stored_at_the_same_moment(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-11 08:23:44', 'UTC'));
+        SensorNode::query()->create([
+            'node_code' => 'NODE-MYT', 'location' => 'Main Laboratory',
+            'smoke_threshold' => 450, 'temperature_threshold' => 80,
+            'flame_threshold' => true, 'node_status' => 'Active',
+            'device_key_hash' => Hash::make('node-myt-secret'),
+        ]);
+
+        // The ESP32 sends its clock in Malaysia time with a +08:00 offset.
+        $this->withHeader('X-Device-Key', 'node-myt-secret')
+            ->postJson('/api/device/readings', [...$this->reading('NODE-MYT', temperature: 25), 'recorded_at' => '2026-11-11T16:23:44+08:00'])
+            ->assertCreated();
+
+        $reading = SensorReading::query()->firstOrFail();
+        $this->assertSame('2026-11-11 08:23:44', $reading->recorded_at->utc()->format('Y-m-d H:i:s'));
     }
 
     public function test_a_device_reading_rejects_values_outside_the_sensor_range(): void

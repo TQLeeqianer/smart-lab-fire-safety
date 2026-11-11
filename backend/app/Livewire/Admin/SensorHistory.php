@@ -16,6 +16,8 @@ class SensorHistory extends Component
 {
     public const RANGES = ['1h' => ['1 hour', 3600], '6h' => ['6 hours', 21600], '24h' => ['24 hours', 86400], '7d' => ['7 days', 604800]];
 
+    public const RECENT_ROWS = 30;
+
     public SensorNode $sensorNode;
 
     #[Url]
@@ -45,7 +47,7 @@ class SensorHistory extends Component
         $readings = $this->sensorNode->readings()->fromDevices()
             ->whereBetween('recorded_at', [$from, $to])
             ->orderBy('recorded_at')
-            ->get(['recorded_at', 'temperature', 'smoke_level', 'flame_detected']);
+            ->get(['recorded_at', 'temperature', 'humidity', 'smoke_level', 'flame_detected']);
         $alerts = AlertEvent::query()->fromDevices()->where('node_id', $this->sensorNode->id)
             ->whereBetween('triggered_at', [$from, $to])->orderBy('triggered_at')->get();
         $markers = $alerts->map(fn (AlertEvent $alert) => [
@@ -70,6 +72,8 @@ class SensorHistory extends Component
             'temperatureChart' => SensorHistoryChart::build($points, 'temperature', (float) $thresholds['temperature_threshold'], $from, $to, $markers, '°C', $gap),
             'smokeChart' => SensorHistoryChart::build($points, 'smoke', (float) $thresholds['smoke_threshold'], $from, $to, $markers, '', $gap),
             'live' => $this->range === '1h',
+            // Every upload in the period, newest first, so each reading can be checked one by one.
+            'recentReadings' => $readings->sortByDesc('recorded_at')->take(self::RECENT_ROWS)->values(),
         ]);
     }
 }

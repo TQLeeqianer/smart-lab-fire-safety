@@ -19,6 +19,15 @@
             <p class="sensor-history__legend"><span><i class="history-chart__key is-danger"></i>Alert</span><span><i class="history-chart__key is-warning"></i>Early warning</span><span><i class="history-chart__key is-flame"></i>Flame seen</span><span>A break in the line means the sensor sent nothing for a while.</span>@if(auth()->user()?->hasPermission('sensor.manage'))<a wire:navigate href="{{ route('admin.threshold-trial', ['sensor' => $sensorNode->id]) }}">Too many false alarms? Try other thresholds</a>@endif</p>
         </section>
     @endif
+    @if($recentReadings->isNotEmpty())
+        <section class="apple-panel sensor-history__alerts sensor-history__readings">
+            <h2>Each reading{{ $readingCount > $recentReadings->count() ? ' (latest '.$recentReadings->count().' of '.number_format($readingCount).')' : '' }}</h2>
+            <div class="apple-table-scroll"><table class="apple-data-table">
+                <thead><tr><th>Time</th><th>Temperature</th><th>Humidity</th><th>Smoke</th><th>Flame</th></tr></thead>
+                <tbody>@foreach($recentReadings as $reading)<tr><td data-label="Time">{{ $reading->recorded_at->local()->format('d M, H:i:s') }}</td><td data-label="Temperature">{{ number_format((float) $reading->temperature, 1) }} °C</td><td data-label="Humidity">{{ number_format((float) $reading->humidity, 0) }}%</td><td data-label="Smoke">{{ $reading->smoke_level }}</td><td data-label="Flame">{{ $reading->flame_detected ? 'Yes' : 'No' }}</td></tr>@endforeach</tbody>
+            </table></div>
+        </section>
+    @endif
     @if($alerts->isNotEmpty())
         <section class="apple-panel sensor-history__alerts">
             <h2>Alerts in this period</h2>

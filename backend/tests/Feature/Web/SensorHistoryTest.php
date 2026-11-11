@@ -45,6 +45,19 @@ class SensorHistoryTest extends TestCase
             ->assertDontSee('Flame Detected');
     }
 
+    public function test_each_reading_is_listed_with_its_time_newest_first(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-11 08:30:00', 'UTC'));
+        $node = $this->node();
+        $this->reading($node, 90, 21.3, 204);
+        $this->reading($node, 60, 21.8, 192);
+
+        $this->actingAs($this->user(['dashboard.view']))->get(route('admin.sensor-nodes.history', $node))->assertOk()
+            ->assertSee('Each reading')
+            // Shown in Malaysia time, newest first.
+            ->assertSeeInOrder(['11 Nov, 16:29:00', '21.8 °C', '50%', '192', '11 Nov, 16:28:30', '21.3 °C', '204']);
+    }
+
     public function test_a_quiet_sensor_opens_on_a_period_with_data_and_ranges_can_change(): void
     {
         $node = $this->node();

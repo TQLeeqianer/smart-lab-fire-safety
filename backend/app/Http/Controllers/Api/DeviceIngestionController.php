@@ -143,6 +143,8 @@ class DeviceIngestionController extends Controller
                 },
             ],
         ]);
+        // The ESP32 sends Malaysia time (+08:00). Convert to UTC first, or the offset is dropped when saved and charts land 8 hours off.
+        $data['recorded_at'] = Carbon::parse($data['recorded_at'])->utc();
         $alert = null;
         $duplicate = false;
         DB::transaction(function () use ($data, $deviceKey, $activityLogger, $hazards, $policy, &$reading, &$alert, &$duplicate): void {
