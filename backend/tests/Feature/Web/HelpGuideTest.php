@@ -24,11 +24,30 @@ class HelpGuideTest extends TestCase
         $this->actingAs($admin)->get(route('admin.help'))
             ->assertOk()
             ->assertSee(route('admin.help'), false)
-            ->assertSeeInOrder(['Find your way around', 'Try a 5-minute fire demo', 'Handle an alert', 'Set up a new building', 'Add and look after sensors', 'Record equipment', 'Plan who is on duty', 'Run and review fire drills', 'Give people access', 'Send alerts to Telegram', 'Reports and records'])
+            ->assertSeeInOrder(['Find your way around', 'Handle an alert', 'Add and look after sensors', 'Plan who is on duty', 'Send alerts to Telegram', 'Reports and records', 'Give people access', 'Try a 5-minute fire demo', 'Set up a new building', 'Record equipment', 'Run and review fire drills'])
             ->assertSee('Click I\'m responding so the team knows someone is on it')
             ->assertSee('href="'.route('admin.alerts', ['show' => 'alert-respond']).'"', false)
             ->assertSee('href="'.route('admin.setup', ['show' => 'setup-buildings']).'"', false)
             ->assertSeeInOrder(['Words and common questions', 'Warning', 'still below the alarm level', 'Can duty staff close an alert?']);
+    }
+
+    public function test_the_main_line_guides_come_first_and_the_rest_sit_under_more(): void
+    {
+        $admin = User::factory()->create(['role_id' => Role::query()->create(['role_name' => 'System Administrator'])->id, 'user_status' => 'Active']);
+        $guides = HelpGuide::for($admin);
+
+        $this->assertSame(
+            ['getting-around', 'alerts', 'sensors', 'duty-roster', 'notifications', 'reports', 'people'],
+            array_column(array_filter($guides, fn (array $guide) => ! $guide['more']), 'key'),
+        );
+        // Once the More guides start, no main-line guide follows.
+        $firstMore = array_search(true, array_column($guides, 'more'), true);
+        $this->assertNotFalse($firstMore);
+        $this->assertNotContains(false, array_slice(array_column($guides, 'more'), $firstMore));
+
+        $this->actingAs($admin)->get(route('admin.help'))
+            ->assertOk()
+            ->assertSeeInOrder(['Start here', 'Handle an alert', 'Give people access', 'More', 'Try a 5-minute fire demo']);
     }
 
     public function test_people_only_see_the_guides_and_steps_their_role_allows(): void

@@ -24,10 +24,16 @@ class HelpGuide
         'Buttons and page names are left in English, as they appear on screen.',
         'Words and common questions',
         'What the labels on alerts mean, and answers to what new users ask most.',
+        'Start here',
+        'More',
+        'The guides under Start here follow one alert, from the sensor to the report. The guides under More are for the pages under More at the bottom of the menu.',
     ];
 
     /**
-     * @return list<array{key: string, title: string, icon: string, intro: string, steps: list<array{text: string, url: ?string, link: ?string}>}>
+     * The guides this person may read: first the main line (one alert from the sensor to the report), then the
+     * guides for the pages under More, marked 'more'.
+     *
+     * @return list<array{key: string, title: string, icon: string, intro: string, steps: list<array{text: string, url: ?string, link: ?string}>, more: bool}>
      */
     public static function for(User $user, string $language = 'en'): array
     {
@@ -51,7 +57,7 @@ class HelpGuide
                 ];
             }
 
-            $guides[] = ['key' => $guide['key'], 'title' => self::text($guide['title'], $language), 'icon' => $guide['icon'], 'intro' => self::text($guide['intro'], $language), 'steps' => $steps];
+            $guides[] = ['key' => $guide['key'], 'title' => self::text($guide['title'], $language), 'icon' => $guide['icon'], 'intro' => self::text($guide['intro'], $language), 'steps' => $steps, 'more' => $guide['more'] ?? false];
         }
 
         return $guides;
@@ -138,22 +144,6 @@ class HelpGuide
                 ],
             ],
             [
-                'key' => 'fire-demo', 'title' => 'Try a 5-minute fire demo', 'icon' => 'flame', 'permission' => 'sensor.manage',
-                'intro' => 'Walk through a whole fire, from the first warning to closing the alert, with the Device simulator standing in for the ESP32 board. Good for training and presentations. The readings and alerts are real, so tell the team before you start.',
-                'pages' => ['admin.demo', 'admin.device-simulator'],
-                'steps' => [
-                    ['text' => 'The quickest way, and the best one for a presentation: open Demo mode, pick a room and click Start demo. It plays the whole fire by itself in six steps (all normal, early warning, fire, someone responds, roll call, alert closed) and shows what to say beside each step. Everything is practice: it never counts in reports and no Telegram or phone messages go out.', 'route' => 'admin.demo', 'link' => 'Open Demo mode', 'spot' => 'demo-start'],
-                    ['text' => 'Open the lobby screen on a second screen before you start, to show the exits change during the fire. Pause or Next step lets you go at your own pace. At the end, Remove this run and start over deletes the practice records.', 'route' => 'admin.demo', 'link' => 'Open Demo mode', 'spot' => 'demo-steps'],
-                    ['text' => 'To drive the fire yourself with the Device simulator instead, follow the steps below. Its readings and alerts are real, so tell the team first.'],
-                    ['text' => 'Open the Device simulator, pick a sensor and paste its device key. No key at hand? Click Make a new key. Then click Connect.', 'route' => 'admin.device-simulator', 'link' => 'Open Device simulator', 'spot' => 'sim-connect'],
-                    ['text' => 'Click Fire starting. The heat climbs about 15 °C a minute and smoke builds up.', 'route' => 'admin.device-simulator', 'link' => 'Open Device simulator', 'spot' => 'sim-scenarios'],
-                    ['text' => 'About 20 seconds in, a Rapid Temperature Rise warning pops up in the corner. About a minute later the heat passes the alarm level and a High Temperature alert follows, then a Flame Detected alert at about 90 seconds.', 'permission' => 'alert.view'],
-                    ['text' => 'Click Open on the notice, write a remark and click I\'m responding.', 'route' => 'admin.alerts', 'link' => 'Open Alerts', 'routePermission' => 'alert.view', 'permission' => 'alert.acknowledge', 'spot' => 'alert-respond'],
-                    ['text' => 'Back in the simulator, click Back to normal. Then close each alert on the Alerts page with Resolve.', 'route' => 'admin.alerts', 'link' => 'Open Alerts', 'routePermission' => 'alert.view', 'permission' => 'alert.resolve', 'spot' => 'alert-list'],
-                    ['text' => 'Click Disconnect when you finish. With no more reports from the board, a Sensor Offline alert appears within about a minute while background checks are running. It closes itself when the sensor connects again.'],
-                ],
-            ],
-            [
                 'key' => 'alerts', 'title' => 'Handle an alert', 'icon' => 'bell-ring', 'permission' => 'alert.view',
                 'intro' => 'What to do from the moment a sensor detects a problem until the room is safe again.',
                 'pages' => ['admin.alerts', 'admin.areas.twin'],
@@ -174,20 +164,6 @@ class HelpGuide
                 ],
             ],
             [
-                'key' => 'building-setup', 'title' => 'Set up a new building', 'icon' => 'square-plus', 'permission' => 'settings.manage',
-                'intro' => 'The order to follow so every room is watched by a sensor and shows up for staff.',
-                'pages' => ['admin.places', 'admin.setup', 'admin.buildings.setup', 'admin.buildings.floor-plans.*', 'admin.buildings.twin', 'admin.areas.twin.builder'],
-                'steps' => [
-                    ['text' => 'In Buildings & rooms, click Add building and give it a name and a code.', 'route' => 'admin.places', 'link' => 'Open Buildings & rooms', 'spot' => 'add-building'],
-                    ['text' => 'Open New building setup and choose the building. It lists the steps below in order and ticks each one off.', 'route' => 'admin.setup', 'link' => 'Open New building setup', 'spot' => 'setup-buildings'],
-                    ['text' => 'Upload a floor plan for each floor. A photo, scan or drawing is fine; the system looks for rooms on it.'],
-                    ['text' => 'Mark the rooms on the plan. Each room needs an outline so it can be shown in 3D and linked to its sensors.'],
-                    ['text' => 'Place the sensors. Add the sensor first, then click where it is installed. A room is only watched once it has a sensor placed on its plan.'],
-                    ['text' => 'Add equipment if you like. Valuable or dangerous items let an alert say what is at risk.'],
-                    ['text' => 'Publish the floor plan. Staff only see published plans.'],
-                ],
-            ],
-            [
                 'key' => 'sensors', 'title' => 'Add and look after sensors', 'icon' => 'radio-tower', 'permission' => 'sensor.manage',
                 'intro' => 'Registering a sensor board, keeping it connected and checking its readings.',
                 'pages' => ['admin.sensor-nodes', 'admin.sensor-nodes.history', 'admin.threshold-trial', 'admin.repairs'],
@@ -204,17 +180,6 @@ class HelpGuide
                 ],
             ],
             [
-                'key' => 'equipment', 'title' => 'Record equipment', 'icon' => 'package', 'permission' => 'asset.manage',
-                'intro' => 'Keeping a list of what is in each room, so an alert can say what is at risk.',
-                'pages' => ['admin.assets', 'admin.equipment-kinds', 'admin.buildings.rooms.*'],
-                'steps' => [
-                    ['text' => 'In All equipment, click Add equipment and choose its kind, room and value.', 'route' => 'admin.assets', 'link' => 'Open All equipment', 'spot' => 'add-equipment'],
-                    ['text' => 'Name chemicals the way they appear on the label, such as Acetone or Hydrogen peroxide 30%. All equipment then lists chemicals kept in the same room that must be stored apart, like a solvent next to an oxidizer or bleach next to an acid, with what can happen and how to store them. Adding one next to a chemical it reacts with shows a warning.', 'route' => 'admin.assets', 'link' => 'Open All equipment', 'spot' => 'chemical-storage'],
-                    ['text' => 'Equipment kinds sets the category, risk level and 3D look for each kind of item.', 'route' => 'admin.equipment-kinds', 'link' => 'Open Equipment kinds', 'spot' => 'add-type', 'routePermission' => 'settings.manage'],
-                    ['text' => 'When an alert starts, the equipment in that room is recorded with it, together with how far each item is from the sensor.'],
-                ],
-            ],
-            [
                 'key' => 'duty-roster', 'title' => 'Plan who is on duty', 'icon' => 'contact-round', 'permission' => 'roster.manage',
                 'intro' => 'Making sure someone is always there to respond.',
                 'pages' => ['admin.duty-roster'],
@@ -222,89 +187,6 @@ class HelpGuide
                     ['text' => 'In Duty roster, click Assign Personnel and pick the person, the building, the date and the shift. Choose Repeat to add the same shift every day, every weekday or every week up to a last day. For a night shift, make the end time earlier than the start, such as 22:00 to 06:00.', 'route' => 'admin.duty-roster', 'link' => 'Open Duty roster', 'spot' => 'assign-personnel'],
                     ['text' => 'Switch between Week, Month and List, and use Previous, Today and Next to move around.', 'route' => 'admin.duty-roster', 'link' => 'Open Duty roster', 'spot' => 'roster-views'],
                     ['text' => 'Home shows who is on duty right now. Duty staff get alerts on the mobile app, where they acknowledge and close them.'],
-                ],
-            ],
-            [
-                'key' => 'drills', 'title' => 'Run and review fire drills', 'icon' => 'list-checks', 'permission' => 'drill.view',
-                'intro' => 'Practising the response and seeing how well it went.',
-                'pages' => ['admin.drills', 'admin.safety-drills.*'],
-                'steps' => [
-                    ['text' => 'Drills are planned and started from the mobile app.'],
-                    ['text' => 'While a drill is running, Watch live in Drills opens the room so you can follow it.', 'route' => 'admin.drills', 'link' => 'Open Drills', 'spot' => 'drill-list'],
-                    ['text' => 'When it ends, Scorecard shows the score out of 100 and where the team missed a target. Replay plays the drill back on the floor plan.', 'route' => 'admin.drills', 'link' => 'Open Drills', 'spot' => 'drill-list'],
-                    ['text' => 'The time targets the score is measured against are set under Safety Drill Training Targets in Settings.', 'route' => 'admin.settings', 'link' => 'Open Settings', 'spot' => 'drill-targets', 'routePermission' => 'settings.manage', 'permission' => 'settings.manage'],
-                ],
-            ],
-            [
-                'key' => 'hot-work', 'title' => 'Issue a hot work permit', 'icon' => 'flame', 'permission' => 'alert.view',
-                'intro' => 'Welding, cutting or soldering in a lab, and the fire watch after it.',
-                'pages' => ['admin.hot-work'],
-                'steps' => [
-                    ['text' => 'Before anyone welds, cuts or solders, open Hot work permits, choose the room, the work, who does it and when, and tick each precaution. All four must be in place before Issue permit works. Print the permit and keep it at the work area.', 'route' => 'admin.hot-work', 'link' => 'Open Hot work permits', 'spot' => 'hot-work-issue', 'routePermission' => 'alert.acknowledge'],
-                    ['text' => 'During the work and the fire watch, alerts from that room still go out as normal. The alert shows that hot work was going on, so whoever answers knows what they may find. Check the room before closing it as a false alarm.', 'route' => 'admin.alerts', 'link' => 'Open Alerts'],
-                    ['text' => 'When the work stops, click Work finished. Someone then watches the area for smoke or smouldering for the fire watch time; Home shows it until then. Afterwards, check the area once more and click Area is safe, sign off.', 'route' => 'admin.hot-work', 'link' => 'Open Hot work permits', 'spot' => 'hot-work-now'],
-                ],
-            ],
-            [
-                'key' => 'handover', 'title' => 'Hand over to the next shift', 'icon' => 'clipboard-list', 'permission' => 'alert.view',
-                'intro' => 'What the next shift needs to know, made for you when a shift ends.',
-                'pages' => ['admin.shift-handovers'],
-                'steps' => [
-                    ['text' => 'A few minutes after each shift in the Duty roster ends, a handover sheet is made by itself: who was on duty, every alert on the shift and who answered it, the alerts still open, sensors that are offline or may go offline soon, fire equipment due for a check and open repairs. Background checks must be running (php artisan schedule:work).', 'route' => 'admin.shift-handovers', 'link' => 'Open Shift handover', 'spot' => 'handover-list'],
-                    ['text' => 'Before you leave, write anything else the next shift should know under Notes for the next shift and click Save notes. Your notes are kept when the sheet is made again at the end of the shift.', 'route' => 'admin.shift-handovers', 'link' => 'Open Shift handover', 'spot' => 'handover-notes'],
-                    ['text' => 'To hand over early, click Make handover now: it covers the shift so far. PDF makes a copy to print and sign. Home shows the latest handover for a few hours after a shift ends.', 'route' => 'admin.shift-handovers', 'link' => 'Open Shift handover', 'spot' => 'handover-make', 'routePermission' => 'alert.acknowledge'],
-                ],
-            ],
-            [
-                'key' => 'roll-call', 'title' => 'Run a roll call at the assembly point', 'icon' => 'user-round-check', 'permission' => 'alert.view',
-                'intro' => 'Knowing who got out safely and who still needs help.',
-                'pages' => ['admin.roll-call'],
-                'steps' => [
-                    ['text' => 'Each building needs an assembly point. In Roll call, type where people gather, for example Car park A, and click Save assembly point.', 'route' => 'admin.roll-call', 'link' => 'Open Roll call', 'spot' => 'roll-call-building', 'permission' => 'settings.manage'],
-                    ['text' => 'Click QR poster, print it and put it up at the assembly point. For phones to open the code, start the server with php artisan serve --host=0.0.0.0 and open the poster from your computer\'s network address instead of 127.0.0.1.', 'route' => 'admin.roll-call', 'link' => 'Open Roll call', 'spot' => 'roll-call-poster'],
-                    ['text' => 'Click Door QR codes, print them and stick one next to each lab door. People scan it to sign in when they go in and again to sign out when they leave.', 'route' => 'admin.roll-call', 'link' => 'Open Roll call', 'spot' => 'door-codes'],
-                    ['text' => 'Click Door safety signs for one A4 sign per lab door: what to do in a fire in English, Malay and Chinese, a floor plan marking you are here and the nearest exits, the assembly point, which extinguisher to use on that room\'s contents, any chemicals there that must be kept apart, and the room\'s sign-in QR code. Each room\'s 3D page has a link to print just its own sign. Reprint after you move exits or chemicals.', 'route' => 'admin.roll-call', 'link' => 'Open Roll call', 'spot' => 'safety-signs'],
-                    ['text' => 'Click Lobby screen and open that link on a TV in the building lobby, full screen (F11). It needs no login. Normally it shows every room and All clear; in a fire it turns red and shows where the fire is, which emergency exit to use and which to avoid, where to gather and how many people have checked in. It updates every few seconds.', 'route' => 'admin.roll-call', 'link' => 'Open Roll call', 'spot' => 'lobby-screen'],
-                    ['text' => 'Click Fire brigade info and print the poster for the building entrance. When the fire brigade scans it, their phones show which rooms must not be fought with water (gas cylinders, chemicals, powered equipment), the extinguishers in each room, the exits and the assembly point. During a fire alarm it also shows where the fire is, who is still signed in to a lab and the duty staff\'s phone numbers; names and numbers are hidden at other times. Printed copy (PDF) on the poster page is a copy to hand over at a BOMBA inspection.', 'route' => 'admin.roll-call', 'link' => 'Open Roll call', 'spot' => 'fire-brigade'],
-                    ['text' => 'A fire alert for flame, high temperature or heavy smoke starts the roll call by itself. For a drill, click Start roll call.', 'route' => 'admin.roll-call', 'link' => 'Open Roll call', 'spot' => 'roll-call-start'],
-                    ['text' => 'People scan the code, type their name and tap I am safe or I need help. No app or sign-in is needed, and the page is in English, Malay and Chinese.'],
-                    ['text' => 'The board updates by itself: who is safe, who needs help and which room they were in, and who is on duty but has not checked in. Call those people first.', 'route' => 'admin.roll-call', 'link' => 'Open Roll call', 'spot' => 'roll-call-building'],
-                    ['text' => 'During a roll call, anyone still signed in to a lab who has not reached the assembly point is listed first, with the room they are in. Their door page also tells them to leave.', 'route' => 'admin.roll-call', 'link' => 'Open Roll call', 'spot' => 'roll-call-building'],
-                    ['text' => 'Click End roll call when everyone is accounted for. The result also appears in the alert\'s incident report.'],
-                ],
-            ],
-            [
-                'key' => 'fire-checks', 'title' => 'Do the monthly fire safety checks', 'icon' => 'clipboard-check', 'permission' => 'asset.manage',
-                'intro' => 'Keeping extinguishers in order and the lab ready for a BOMBA inspection.',
-                'pages' => ['admin.fire-safety', 'admin.room-risk'],
-                'steps' => [
-                    ['text' => 'Once a month, open Fire safety checks and click Check now next to each extinguisher, fire blanket or other piece of fire safety equipment.', 'route' => 'admin.fire-safety', 'link' => 'Open Fire safety checks', 'spot' => 'fire-equipment'],
-                    ['text' => 'Everything starts ticked. Untick anything that is not right, enter the next service date printed on the extinguisher tag, and click Save check.', 'route' => 'admin.fire-safety', 'link' => 'Open Fire safety checks', 'spot' => 'fire-equipment'],
-                    ['text' => 'The score at the top shows how ready the lab is for a BOMBA inspection: equipment in every watched room, monthly checks, service dates, sensor calibration, sensors reporting and a fire drill in the last 12 months. It is a guide, not an official certificate.', 'route' => 'admin.fire-safety', 'link' => 'Open Fire safety checks', 'spot' => 'fire-score'],
-                    ['text' => 'To fix lists what is pulling the score down, with a button to sort out each one.', 'route' => 'admin.fire-safety', 'link' => 'Open Fire safety checks', 'spot' => 'fire-todo'],
-                    ['text' => 'Before an inspection, click BOMBA checklist (PDF) for a printable summary with space for the safety officer and the BOMBA officer to sign.', 'route' => 'admin.fire-safety', 'link' => 'Open Fire safety checks', 'spot' => 'fire-pdf'],
-                    ['text' => 'Room risk, under Places, scores every room from 0 to 100 for fire risk: what is in it, its alerts in the last 90 days, false alarms, whether its sensors are reporting, its fire equipment, its equipment value and recent hot work. Do these first lists the biggest parts of the scores with what to do about each; open a room to see every part. Home lists the rooms at high risk.', 'route' => 'admin.room-risk', 'link' => 'Open Room risk', 'spot' => 'room-risk-fixes'],
-                    ['text' => 'Equipment shows up here when its kind is a Safety Equipment type in All equipment.', 'route' => 'admin.assets', 'link' => 'Open All equipment'],
-                ],
-            ],
-            [
-                'key' => 'people', 'title' => 'Give people access', 'icon' => 'users-round', 'permission' => 'user.manage',
-                'intro' => 'Adding staff and deciding what each of them can do.',
-                'pages' => ['admin.users', 'admin.access-requests'],
-                'steps' => [
-                    ['text' => 'In People, click Invite user and enter their name, email and role. They get an email with a link to set their password.', 'route' => 'admin.users', 'link' => 'Open People', 'spot' => 'invite-user'],
-                    ['text' => 'People can also ask for access from the sign-in page. Their requests appear in Access requests, with a count in the menu, for you to approve or reject.', 'route' => 'admin.access-requests', 'link' => 'Open Access requests', 'spot' => 'access-list'],
-                    ['text' => 'Role Profiles on the People page shows what each role is allowed to do.', 'route' => 'admin.users', 'link' => 'Open People', 'spot' => 'role-profiles'],
-                ],
-            ],
-            [
-                'key' => 'system-check', 'title' => 'Check the system is ready', 'icon' => 'shield-check', 'permission' => 'settings.manage',
-                'intro' => 'Before a presentation or real use, make sure nothing the alerts depend on is missing.',
-                'pages' => ['admin.system-check'],
-                'steps' => [
-                    ['text' => 'System check, under Admin, goes through everything the system needs: background checks running, emails, image support, Telegram, phone notifications, someone on duty for the next 24 hours, a sensor in every room and reporting, floor plans and assembly points. Each item says Ready, Check or Fix this, with how to fix it.', 'route' => 'admin.system-check', 'link' => 'Open System check', 'spot' => 'system-check-summary'],
-                    ['text' => 'The number next to System check in the menu counts the things that will not work until fixed. Click Check again after fixing something. Opening the system from 127.0.0.1 also warns that phones cannot open the QR codes.', 'route' => 'admin.system-check', 'link' => 'Open System check'],
-                    ['text' => 'If a problem is known and accepted for now, such as demo passwords before a presentation, click Ignore for now under it. The menu stops counting it, the page still lists it as ignored, and Count it again brings it back.', 'route' => 'admin.system-check', 'link' => 'Open System check', 'spot' => 'system-check-ignore'],
                 ],
             ],
             [
@@ -328,6 +210,130 @@ class HelpGuide
                     ['text' => 'How fast the system responds, further down in Reports, times every step from the sensor reading to the alert reaching the server, showing on the web and in the app, the Telegram message, someone responding and the alert being closed. Click Response times CSV to use the numbers in a report.', 'route' => 'admin.reports', 'link' => 'Open Reports', 'spot' => 'response-times', 'permission' => 'report.export'],
                     ['text' => 'Scheduled reports makes a PDF or CSV report on a regular schedule and emails it. Click Add Schedule to set one up.', 'route' => 'admin.reports.scheduled', 'link' => 'Open Scheduled reports', 'spot' => 'add-schedule', 'permission' => 'settings.manage'],
                     ['text' => 'The Activity log records who did what and when. Filter it and click Export CSV to keep a copy.', 'route' => 'admin.activity-log', 'link' => 'Open Activity log', 'spot' => 'activity-export', 'permission' => 'audit.view'],
+                ],
+            ],
+            [
+                'key' => 'people', 'title' => 'Give people access', 'icon' => 'users-round', 'permission' => 'user.manage',
+                'intro' => 'Adding staff and deciding what each of them can do.',
+                'pages' => ['admin.users', 'admin.access-requests'],
+                'steps' => [
+                    ['text' => 'In People, click Invite user and enter their name, email and role. They get an email with a link to set their password.', 'route' => 'admin.users', 'link' => 'Open People', 'spot' => 'invite-user'],
+                    ['text' => 'People can also ask for access from the sign-in page. Their requests appear in Access requests, with a count in the menu, for you to approve or reject.', 'route' => 'admin.access-requests', 'link' => 'Open Access requests', 'spot' => 'access-list'],
+                    ['text' => 'Role Profiles on the People page shows what each role is allowed to do.', 'route' => 'admin.users', 'link' => 'Open People', 'spot' => 'role-profiles'],
+                ],
+            ],
+            [
+                'key' => 'fire-demo', 'more' => true, 'title' => 'Try a 5-minute fire demo', 'icon' => 'flame', 'permission' => 'sensor.manage',
+                'intro' => 'Walk through a whole fire, from the first warning to closing the alert, with the Device simulator standing in for the ESP32 board. Good for training and presentations. The readings and alerts are real, so tell the team before you start.',
+                'pages' => ['admin.demo', 'admin.device-simulator'],
+                'steps' => [
+                    ['text' => 'The quickest way, and the best one for a presentation: open Demo mode, pick a room and click Start demo. It plays the whole fire by itself in six steps (all normal, early warning, fire, someone responds, roll call, alert closed) and shows what to say beside each step. Everything is practice: it never counts in reports and no Telegram or phone messages go out.', 'route' => 'admin.demo', 'link' => 'Open Demo mode', 'spot' => 'demo-start'],
+                    ['text' => 'Open the lobby screen on a second screen before you start, to show the exits change during the fire. Pause or Next step lets you go at your own pace. At the end, Remove this run and start over deletes the practice records.', 'route' => 'admin.demo', 'link' => 'Open Demo mode', 'spot' => 'demo-steps'],
+                    ['text' => 'To drive the fire yourself with the Device simulator instead, follow the steps below. Its readings and alerts are real, so tell the team first.'],
+                    ['text' => 'Open the Device simulator, pick a sensor and paste its device key. No key at hand? Click Make a new key. Then click Connect.', 'route' => 'admin.device-simulator', 'link' => 'Open Device simulator', 'spot' => 'sim-connect'],
+                    ['text' => 'Click Fire starting. The heat climbs about 15 °C a minute and smoke builds up.', 'route' => 'admin.device-simulator', 'link' => 'Open Device simulator', 'spot' => 'sim-scenarios'],
+                    ['text' => 'About 20 seconds in, a Rapid Temperature Rise warning pops up in the corner. About a minute later the heat passes the alarm level and a High Temperature alert follows, then a Flame Detected alert at about 90 seconds.', 'permission' => 'alert.view'],
+                    ['text' => 'Click Open on the notice, write a remark and click I\'m responding.', 'route' => 'admin.alerts', 'link' => 'Open Alerts', 'routePermission' => 'alert.view', 'permission' => 'alert.acknowledge', 'spot' => 'alert-respond'],
+                    ['text' => 'Back in the simulator, click Back to normal. Then close each alert on the Alerts page with Resolve.', 'route' => 'admin.alerts', 'link' => 'Open Alerts', 'routePermission' => 'alert.view', 'permission' => 'alert.resolve', 'spot' => 'alert-list'],
+                    ['text' => 'Click Disconnect when you finish. With no more reports from the board, a Sensor Offline alert appears within about a minute while background checks are running. It closes itself when the sensor connects again.'],
+                ],
+            ],
+            [
+                'key' => 'system-check', 'more' => true, 'title' => 'Check the system is ready', 'icon' => 'shield-check', 'permission' => 'settings.manage',
+                'intro' => 'Before a presentation or real use, make sure nothing the alerts depend on is missing.',
+                'pages' => ['admin.system-check'],
+                'steps' => [
+                    ['text' => 'System check, under Admin, goes through everything the system needs: background checks running, emails, image support, Telegram, phone notifications, someone on duty for the next 24 hours, a sensor in every room and reporting, floor plans and assembly points. Each item says Ready, Check or Fix this, with how to fix it.', 'route' => 'admin.system-check', 'link' => 'Open System check', 'spot' => 'system-check-summary'],
+                    ['text' => 'The number next to System check in the menu counts the things that will not work until fixed. Click Check again after fixing something. Opening the system from 127.0.0.1 also warns that phones cannot open the QR codes.', 'route' => 'admin.system-check', 'link' => 'Open System check'],
+                    ['text' => 'If a problem is known and accepted for now, such as demo passwords before a presentation, click Ignore for now under it. The menu stops counting it, the page still lists it as ignored, and Count it again brings it back.', 'route' => 'admin.system-check', 'link' => 'Open System check', 'spot' => 'system-check-ignore'],
+                ],
+            ],
+            [
+                'key' => 'building-setup', 'more' => true, 'title' => 'Set up a new building', 'icon' => 'square-plus', 'permission' => 'settings.manage',
+                'intro' => 'The order to follow so every room is watched by a sensor and shows up for staff.',
+                'pages' => ['admin.places', 'admin.setup', 'admin.buildings.setup', 'admin.buildings.floor-plans.*', 'admin.buildings.twin', 'admin.areas.twin.builder'],
+                'steps' => [
+                    ['text' => 'In Buildings & rooms, click Add building and give it a name and a code.', 'route' => 'admin.places', 'link' => 'Open Buildings & rooms', 'spot' => 'add-building'],
+                    ['text' => 'Open New building setup and choose the building. It lists the steps below in order and ticks each one off.', 'route' => 'admin.setup', 'link' => 'Open New building setup', 'spot' => 'setup-buildings'],
+                    ['text' => 'Upload a floor plan for each floor. A photo, scan or drawing is fine; the system looks for rooms on it.'],
+                    ['text' => 'Mark the rooms on the plan. Each room needs an outline so it can be shown in 3D and linked to its sensors.'],
+                    ['text' => 'Place the sensors. Add the sensor first, then click where it is installed. A room is only watched once it has a sensor placed on its plan.'],
+                    ['text' => 'Add equipment if you like. Valuable or dangerous items let an alert say what is at risk.'],
+                    ['text' => 'Publish the floor plan. Staff only see published plans.'],
+                ],
+            ],
+            [
+                'key' => 'equipment', 'more' => true, 'title' => 'Record equipment', 'icon' => 'package', 'permission' => 'asset.manage',
+                'intro' => 'Keeping a list of what is in each room, so an alert can say what is at risk.',
+                'pages' => ['admin.assets', 'admin.equipment-kinds', 'admin.buildings.rooms.*'],
+                'steps' => [
+                    ['text' => 'In All equipment, click Add equipment and choose its kind, room and value.', 'route' => 'admin.assets', 'link' => 'Open All equipment', 'spot' => 'add-equipment'],
+                    ['text' => 'Name chemicals the way they appear on the label, such as Acetone or Hydrogen peroxide 30%. All equipment then lists chemicals kept in the same room that must be stored apart, like a solvent next to an oxidizer or bleach next to an acid, with what can happen and how to store them. Adding one next to a chemical it reacts with shows a warning.', 'route' => 'admin.assets', 'link' => 'Open All equipment', 'spot' => 'chemical-storage'],
+                    ['text' => 'Equipment kinds sets the category, risk level and 3D look for each kind of item.', 'route' => 'admin.equipment-kinds', 'link' => 'Open Equipment kinds', 'spot' => 'add-type', 'routePermission' => 'settings.manage'],
+                    ['text' => 'When an alert starts, the equipment in that room is recorded with it, together with how far each item is from the sensor.'],
+                ],
+            ],
+            [
+                'key' => 'drills', 'more' => true, 'title' => 'Run and review fire drills', 'icon' => 'list-checks', 'permission' => 'drill.view',
+                'intro' => 'Practising the response and seeing how well it went.',
+                'pages' => ['admin.drills', 'admin.safety-drills.*'],
+                'steps' => [
+                    ['text' => 'Drills are planned and started from the mobile app.'],
+                    ['text' => 'While a drill is running, Watch live in Drills opens the room so you can follow it.', 'route' => 'admin.drills', 'link' => 'Open Drills', 'spot' => 'drill-list'],
+                    ['text' => 'When it ends, Scorecard shows the score out of 100 and where the team missed a target. Replay plays the drill back on the floor plan.', 'route' => 'admin.drills', 'link' => 'Open Drills', 'spot' => 'drill-list'],
+                    ['text' => 'The time targets the score is measured against are set under Safety Drill Training Targets in Settings.', 'route' => 'admin.settings', 'link' => 'Open Settings', 'spot' => 'drill-targets', 'routePermission' => 'settings.manage', 'permission' => 'settings.manage'],
+                ],
+            ],
+            [
+                'key' => 'hot-work', 'more' => true, 'title' => 'Issue a hot work permit', 'icon' => 'flame', 'permission' => 'alert.view',
+                'intro' => 'Welding, cutting or soldering in a lab, and the fire watch after it.',
+                'pages' => ['admin.hot-work'],
+                'steps' => [
+                    ['text' => 'Before anyone welds, cuts or solders, open Hot work permits, choose the room, the work, who does it and when, and tick each precaution. All four must be in place before Issue permit works. Print the permit and keep it at the work area.', 'route' => 'admin.hot-work', 'link' => 'Open Hot work permits', 'spot' => 'hot-work-issue', 'routePermission' => 'alert.acknowledge'],
+                    ['text' => 'During the work and the fire watch, alerts from that room still go out as normal. The alert shows that hot work was going on, so whoever answers knows what they may find. Check the room before closing it as a false alarm.', 'route' => 'admin.alerts', 'link' => 'Open Alerts'],
+                    ['text' => 'When the work stops, click Work finished. Someone then watches the area for smoke or smouldering for the fire watch time; Home shows it until then. Afterwards, check the area once more and click Area is safe, sign off.', 'route' => 'admin.hot-work', 'link' => 'Open Hot work permits', 'spot' => 'hot-work-now'],
+                ],
+            ],
+            [
+                'key' => 'handover', 'more' => true, 'title' => 'Hand over to the next shift', 'icon' => 'clipboard-list', 'permission' => 'alert.view',
+                'intro' => 'What the next shift needs to know, made for you when a shift ends.',
+                'pages' => ['admin.shift-handovers'],
+                'steps' => [
+                    ['text' => 'A few minutes after each shift in the Duty roster ends, a handover sheet is made by itself: who was on duty, every alert on the shift and who answered it, the alerts still open, sensors that are offline or may go offline soon, fire equipment due for a check and open repairs. Background checks must be running (php artisan schedule:work).', 'route' => 'admin.shift-handovers', 'link' => 'Open Shift handover', 'spot' => 'handover-list'],
+                    ['text' => 'Before you leave, write anything else the next shift should know under Notes for the next shift and click Save notes. Your notes are kept when the sheet is made again at the end of the shift.', 'route' => 'admin.shift-handovers', 'link' => 'Open Shift handover', 'spot' => 'handover-notes'],
+                    ['text' => 'To hand over early, click Make handover now: it covers the shift so far. PDF makes a copy to print and sign. Home shows the latest handover for a few hours after a shift ends.', 'route' => 'admin.shift-handovers', 'link' => 'Open Shift handover', 'spot' => 'handover-make', 'routePermission' => 'alert.acknowledge'],
+                ],
+            ],
+            [
+                'key' => 'roll-call', 'more' => true, 'title' => 'Run a roll call at the assembly point', 'icon' => 'user-round-check', 'permission' => 'alert.view',
+                'intro' => 'Knowing who got out safely and who still needs help.',
+                'pages' => ['admin.roll-call'],
+                'steps' => [
+                    ['text' => 'Each building needs an assembly point. In Roll call, type where people gather, for example Car park A, and click Save assembly point.', 'route' => 'admin.roll-call', 'link' => 'Open Roll call', 'spot' => 'roll-call-building', 'permission' => 'settings.manage'],
+                    ['text' => 'Click QR poster, print it and put it up at the assembly point. For phones to open the code, start the server with php artisan serve --host=0.0.0.0 and open the poster from your computer\'s network address instead of 127.0.0.1.', 'route' => 'admin.roll-call', 'link' => 'Open Roll call', 'spot' => 'roll-call-poster'],
+                    ['text' => 'Click Door QR codes, print them and stick one next to each lab door. People scan it to sign in when they go in and again to sign out when they leave.', 'route' => 'admin.roll-call', 'link' => 'Open Roll call', 'spot' => 'door-codes'],
+                    ['text' => 'Click Door safety signs for one A4 sign per lab door: what to do in a fire in English, Malay and Chinese, a floor plan marking you are here and the nearest exits, the assembly point, which extinguisher to use on that room\'s contents, any chemicals there that must be kept apart, and the room\'s sign-in QR code. Each room\'s 3D page has a link to print just its own sign. Reprint after you move exits or chemicals.', 'route' => 'admin.roll-call', 'link' => 'Open Roll call', 'spot' => 'safety-signs'],
+                    ['text' => 'Click Lobby screen and open that link on a TV in the building lobby, full screen (F11). It needs no login. Normally it shows every room and All clear; in a fire it turns red and shows where the fire is, which emergency exit to use and which to avoid, where to gather and how many people have checked in. It updates every few seconds.', 'route' => 'admin.roll-call', 'link' => 'Open Roll call', 'spot' => 'lobby-screen'],
+                    ['text' => 'Click Fire brigade info and print the poster for the building entrance. When the fire brigade scans it, their phones show which rooms must not be fought with water (gas cylinders, chemicals, powered equipment), the extinguishers in each room, the exits and the assembly point. During a fire alarm it also shows where the fire is, who is still signed in to a lab and the duty staff\'s phone numbers; names and numbers are hidden at other times. Printed copy (PDF) on the poster page is a copy to hand over at a BOMBA inspection.', 'route' => 'admin.roll-call', 'link' => 'Open Roll call', 'spot' => 'fire-brigade'],
+                    ['text' => 'A fire alert for flame, high temperature or heavy smoke starts the roll call by itself. For a drill, click Start roll call.', 'route' => 'admin.roll-call', 'link' => 'Open Roll call', 'spot' => 'roll-call-start'],
+                    ['text' => 'People scan the code, type their name and tap I am safe or I need help. No app or sign-in is needed, and the page is in English, Malay and Chinese.'],
+                    ['text' => 'The board updates by itself: who is safe, who needs help and which room they were in, and who is on duty but has not checked in. Call those people first.', 'route' => 'admin.roll-call', 'link' => 'Open Roll call', 'spot' => 'roll-call-building'],
+                    ['text' => 'During a roll call, anyone still signed in to a lab who has not reached the assembly point is listed first, with the room they are in. Their door page also tells them to leave.', 'route' => 'admin.roll-call', 'link' => 'Open Roll call', 'spot' => 'roll-call-building'],
+                    ['text' => 'Click End roll call when everyone is accounted for. The result also appears in the alert\'s incident report.'],
+                ],
+            ],
+            [
+                'key' => 'fire-checks', 'more' => true, 'title' => 'Do the monthly fire safety checks', 'icon' => 'clipboard-check', 'permission' => 'asset.manage',
+                'intro' => 'Keeping extinguishers in order and the lab ready for a BOMBA inspection.',
+                'pages' => ['admin.fire-safety', 'admin.room-risk'],
+                'steps' => [
+                    ['text' => 'Once a month, open Fire safety checks and click Check now next to each extinguisher, fire blanket or other piece of fire safety equipment.', 'route' => 'admin.fire-safety', 'link' => 'Open Fire safety checks', 'spot' => 'fire-equipment'],
+                    ['text' => 'Everything starts ticked. Untick anything that is not right, enter the next service date printed on the extinguisher tag, and click Save check.', 'route' => 'admin.fire-safety', 'link' => 'Open Fire safety checks', 'spot' => 'fire-equipment'],
+                    ['text' => 'The score at the top shows how ready the lab is for a BOMBA inspection: equipment in every watched room, monthly checks, service dates, sensor calibration, sensors reporting and a fire drill in the last 12 months. It is a guide, not an official certificate.', 'route' => 'admin.fire-safety', 'link' => 'Open Fire safety checks', 'spot' => 'fire-score'],
+                    ['text' => 'To fix lists what is pulling the score down, with a button to sort out each one.', 'route' => 'admin.fire-safety', 'link' => 'Open Fire safety checks', 'spot' => 'fire-todo'],
+                    ['text' => 'Before an inspection, click BOMBA checklist (PDF) for a printable summary with space for the safety officer and the BOMBA officer to sign.', 'route' => 'admin.fire-safety', 'link' => 'Open Fire safety checks', 'spot' => 'fire-pdf'],
+                    ['text' => 'Room risk, under Places, scores every room from 0 to 100 for fire risk: what is in it, its alerts in the last 90 days, false alarms, whether its sensors are reporting, its fire equipment, its equipment value and recent hot work. Do these first lists the biggest parts of the scores with what to do about each; open a room to see every part. Home lists the rooms at high risk.', 'route' => 'admin.room-risk', 'link' => 'Open Room risk', 'spot' => 'room-risk-fixes'],
+                    ['text' => 'Equipment shows up here when its kind is a Safety Equipment type in All equipment.', 'route' => 'admin.assets', 'link' => 'Open All equipment'],
                 ],
             ],
         ];

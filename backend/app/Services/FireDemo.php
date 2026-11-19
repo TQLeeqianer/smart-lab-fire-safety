@@ -10,20 +10,21 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * A whole fire played out on one sensor for a presentation: normal readings, an early warning, a flame alert, someone
- * answering, people checking in at the assembly point and the alert being closed. Everything it makes is marked as
+ * A whole fire played out on one sensor for a presentation, following the main line: an empty room, an early warning,
+ * a flame alert for the person on duty, someone responding, a roll call when the building has an assembly point, and
+ * the alert closed with a note. Everything it makes is marked as
  * simulation, so it shows as practice and never counts in reports; no Telegram or phone messages go out.
  */
 class FireDemo
 {
     /** The steps in order, with what the presenter can say while each one is on screen. */
     public const STEPS = [
-        'normal' => ['title' => 'All normal', 'say' => 'The sensor in the room reports temperature, smoke and flame every few seconds. Everything is in the normal range.'],
-        'warning' => ['title' => 'Early warning', 'say' => 'The heat is climbing fast but is still under the alarm level. The system warns now instead of waiting for the alarm, so someone can check the room early.'],
-        'fire' => ['title' => 'Fire detected', 'say' => 'The flame sensor goes off. The warning becomes a critical alert, the alert is read out loud, a roll call starts at the assembly point and the lobby screen shows which exits to use. In a real alert, Telegram and the phone app tell the duty staff; the demo sends no messages.'],
-        'respond' => ['title' => 'Someone responds', 'say' => 'A duty officer acknowledges the alert, so the rest of the team knows it is being handled and it is not sent again after 5 minutes.'],
-        'gather' => ['title' => 'People check in', 'say' => 'People scan the QR code at the assembly point. The roll call shows who is safe, who needs help and who on duty has not answered.'],
-        'close' => ['title' => 'Fire out, alert closed', 'say' => 'The room is checked and safe, so the alert is closed with a remark and the roll call ends. The incident report PDF is ready to print.'],
+        'normal' => ['title' => 'All normal', 'say' => 'It is night and nobody is in the lab. The sensor node in the room reports temperature, smoke and flame every few seconds, and everything is in the normal range.'],
+        'warning' => ['title' => 'Early warning', 'say' => 'The heat is climbing fast but is still under the alarm level. Instead of waiting for the alarm, the system warns now: this is the rate-of-rise early warning, so someone can check the room sooner.'],
+        'fire' => ['title' => 'Fire detected', 'say' => 'The flame sensor goes off and the warning becomes a critical alert for this room. In a real alert, the person on duty right now gets it within seconds on Telegram and the phone app, with where the sensor is and its readings. The demo sends no messages.'],
+        'respond' => ['title' => 'Someone responds', 'say' => 'The person on duty presses I\'m responding, so everyone can see someone is on the way, and the alert is not escalated after 5 minutes.'],
+        'gather' => ['title' => 'People check in', 'say' => 'If the building has an assembly point, a roll call starts by itself: people scan the QR code at the assembly point to say they are safe or need help.'],
+        'close' => ['title' => 'Fire out, alert closed', 'say' => 'The room is checked and safe, so the alert is closed with a closing note. Every step was timed: for real alerts, How fast the system responds in Reports lists the seconds from the reading to the notice, the response and the close. Practice alerts like this one are left out.'],
     ];
 
     /** People who answer the practice roll call. The last one needs help. */
