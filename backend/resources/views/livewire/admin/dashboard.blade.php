@@ -22,6 +22,16 @@
                 <p>No open alerts. Last sensor reading {{ $lastReadingAt?->local()->format('d M, H:i') ?? 'not received yet' }}.</p>
             @endif
         </div>
+        @if($firstAlert)
+            {{-- Where the most serious alert is on the main line: told, someone responding, closed. --}}
+            @php($homeSteps = app(\App\Services\AlertBriefing::class)->for($firstAlert, auth()->user())['steps'])
+            @php($homeNext = collect($homeSteps)->search(fn (array $step) => ! $step['done']))
+            <ol class="home-banner__track" aria-label="Response progress">
+                @foreach($homeSteps as $step)
+                    <li class="{{ $step['done'] ? 'is-done' : ($loop->index === $homeNext ? 'is-current' : '') }}"><b aria-hidden="true"></b><span>{{ $step['label'] }}</span><small>@if($step['at']){{ $loop->first ? $step['at']->local()->format('H:i:s') : '+'.\App\Services\IncidentReport::duration($firstAlert->triggered_at, $step['at']) }}@else{{ $step['done'] ? '--' : 'Waiting' }}@endif</small></li>
+                @endforeach
+            </ol>
+        @endif
         @if($firstAlert && $canViewAlerts)<a wire:navigate class="home-banner__action" href="{{ route('admin.alerts', ['alert' => $firstAlert->id]) }}">Open alert</a>@endif
     </section>
 

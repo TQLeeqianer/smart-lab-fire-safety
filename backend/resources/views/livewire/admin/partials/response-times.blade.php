@@ -5,6 +5,34 @@
     @if($rt['total'] === 0)
         <p class="apple-empty-state">No alerts from sensors in this period.</p>
     @else
+        {{-- The same numbers as the table below, drawn: machine steps take seconds, people take minutes, so each
+             group gets its own scale. Dot = typical (median), bar = fastest to slowest. --}}
+        @php($stagesByKey = collect($rt['stages'])->keyBy('key'))
+        @php($responding = $stagesByKey->get('responding'))
+        @if($responding && $responding['median'] !== null)
+            <p class="ml-rt-headline"><b>{{ $fmt($responding['median']) }}</b><span>typical time from the sensor reading to someone pressing I'm responding &middot; {{ $responding['measured'] }} of {{ $rt['total'] }} {{ str('alert')->plural($rt['total']) }} measured</span></p>
+        @endif
+        <div class="ml-rt-groups">
+            @foreach(['The system' => ['upload', 'web', 'app', 'telegram'], 'People' => ['responding', 'closed']] as $groupTitle => $groupKeys)
+                @php($groupStages = collect($groupKeys)->map(fn (string $key) => $stagesByKey->get($key))->filter())
+                @php($scale = max($loop->first ? 5 : 60, (int) $groupStages->max('slowest')))
+                <section class="ml-rt-group" aria-label="{{ $groupTitle }}">
+                    <h3>{{ $groupTitle }}</h3>
+                    <p>From the sensor reading. Dot: typical. Bar: fastest to slowest. Scale 0 to {{ $fmt($scale) }}.</p>
+                    @foreach($groupStages as $stage)
+                        <div class="ml-rt-row">
+                            <span>{{ $stage['label'] }}</span>
+                            @if($stage['median'] === null)
+                                <span class="ml-rt-track is-empty">Not measured yet</span><b>--</b>
+                            @else
+                                <span class="ml-rt-track" role="img" aria-label="{{ $stage['label'] }}: typical {{ $fmt($stage['median']) }}, fastest {{ $fmt($stage['fastest']) }}, slowest {{ $fmt($stage['slowest']) }}"><span class="ml-rt-range" style="left: {{ round($stage['fastest'] / $scale * 100, 1) }}%; width: {{ max(1, round(($stage['slowest'] - $stage['fastest']) / $scale * 100, 1)) }}%"></span><span class="ml-rt-dot" style="left: {{ round($stage['median'] / $scale * 100, 1) }}%"></span></span>
+                                <b>{{ $fmt($stage['median']) }}</b>
+                            @endif
+                        </div>
+                    @endforeach
+                </section>
+            @endforeach
+        </div>
         <div class="apple-table-scroll">
             <table class="alert-analytics__table">
                 <thead><tr><th>Step</th><th class="num">Typical (median)</th><th class="num">Fastest</th><th class="num">Slowest</th><th class="num">Alerts measured</th></tr></thead>
