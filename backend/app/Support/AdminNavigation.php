@@ -13,13 +13,56 @@ use Illuminate\Support\Facades\Cache;
  * The admin sidebar: four groups that follow how people think about the
  * system (what is happening, where things are, how we respond, who runs it).
  * Every entry keeps the permission of the page it opens.
+ *
+ * The four groups only list the main line: a sensor detects, the person on
+ * duty is told which room, someone responds, and the report shows how fast.
+ * Every other page is kept and sits in a closed "More" group at the bottom.
  */
 class AdminNavigation
 {
+    public const MORE = 'More';
+
     /**
-     * @return list<array{label: string, items: list<array{label: string, icon: string, url: string, active: bool, badge: int}>}>
+     * @return list<array{label: string, items: list<array{label: string, icon: string, url: string, active: bool, badge: int}>, more?: bool, open?: bool, badge?: int}>
      */
     public static function for(User $user, Request $request): array
+    {
+        $groups = [];
+        $more = [];
+
+        foreach (self::visible($user, $request) as $group) {
+            $main = [];
+
+            foreach ($group['items'] as $item) {
+                $isMore = $item['more'];
+                unset($item['more']);
+                $isMore ? $more[] = $item : $main[] = $item;
+            }
+
+            if ($main !== []) {
+                $groups[] = ['label' => $group['label'], 'items' => $main];
+            }
+        }
+
+        if ($more !== []) {
+            $groups[] = [
+                'label' => self::MORE,
+                'items' => $more,
+                'more' => true,
+                'open' => in_array(true, array_column($more, 'active'), true),
+                'badge' => array_sum(array_column($more, 'badge')),
+            ];
+        }
+
+        return $groups;
+    }
+
+    /**
+     * Every page the user may open, in its own group, marked main line or not.
+     *
+     * @return list<array{label: string, items: list<array{label: string, icon: string, url: string, active: bool, badge: int, more: bool}>}>
+     */
+    private static function visible(User $user, Request $request): array
     {
         $groups = [];
 
@@ -40,6 +83,7 @@ class AdminNavigation
                     'url' => route($target[0], $target[2] ?? []),
                     'active' => self::isActive($request, $item),
                     'badge' => isset($item['badge']) ? (int) ($item['badge'])() : 0,
+                    'more' => $item['more'] ?? false,
                 ];
             }
 
@@ -52,7 +96,8 @@ class AdminNavigation
     }
 
     /**
-     * The visible pages of one group as section tabs: [label, url, active, count].
+     * The main-line pages of one group as section tabs: [label, url, active, count].
+     * A page from "More" only shows while it is the open page.
      *
      * @return list<array{0: string, 1: string, 2: bool, 3: int}>
      */
@@ -62,9 +107,11 @@ class AdminNavigation
             return [];
         }
 
-        foreach (self::for($user, $request) as $visible) {
+        foreach (self::visible($user, $request) as $visible) {
             if ($visible['label'] === $group) {
-                return array_map(fn (array $item) => [$item['label'], $item['url'], $item['active'], $item['badge']], $visible['items']);
+                $items = array_filter($visible['items'], fn (array $item) => ! $item['more'] || $item['active']);
+
+                return array_values(array_map(fn (array $item) => [$item['label'], $item['url'], $item['active'], $item['badge']], $items));
             }
         }
 
@@ -111,33 +158,33 @@ class AdminNavigation
             ['label' => 'Overview', 'items' => [
                 ['label' => 'Home', 'icon' => 'house', 'route' => 'admin.dashboard', 'permission' => 'dashboard.view', 'active' => ['admin.dashboard']],
                 ['label' => 'Help', 'icon' => 'circle-help', 'route' => 'admin.help', 'permission' => 'admin.access', 'active' => ['admin.help']],
-                ['label' => 'Demo mode', 'icon' => 'presentation', 'route' => 'admin.demo', 'permission' => 'sensor.manage', 'active' => ['admin.demo']],
+                ['label' => 'Demo mode', 'more' => true, 'icon' => 'presentation', 'route' => 'admin.demo', 'permission' => 'sensor.manage', 'active' => ['admin.demo']],
             ]],
             ['label' => 'Places', 'items' => [
                 ['label' => 'Buildings & rooms', 'icon' => 'building-2', 'route' => 'admin.places', 'permission' => ['dashboard.view', 'settings.manage'], 'active' => ['admin.places', 'admin.areas.*', 'admin.buildings.twin', 'admin.buildings.rooms.*', 'admin.buildings.floor-plans.*'], 'activeQuery' => [['admin.operations', 'tab', ['floor-plans', null]]]],
-                ['label' => 'All equipment', 'icon' => 'package', 'route' => 'admin.assets', 'permission' => 'asset.manage', 'active' => ['admin.assets']],
+                ['label' => 'All equipment', 'more' => true, 'icon' => 'package', 'route' => 'admin.assets', 'permission' => 'asset.manage', 'active' => ['admin.assets']],
                 ['label' => 'All sensors', 'icon' => 'radio-tower', 'route' => 'admin.sensor-nodes', 'permission' => 'sensor.manage', 'active' => ['admin.sensor-nodes']],
-                ['label' => 'Try thresholds', 'icon' => 'sliders-horizontal', 'route' => 'admin.threshold-trial', 'permission' => 'sensor.manage', 'active' => ['admin.threshold-trial']],
-                ['label' => 'Room risk', 'icon' => 'gauge', 'route' => 'admin.room-risk', 'permission' => 'asset.manage', 'active' => ['admin.room-risk']],
-                ['label' => 'Equipment kinds', 'icon' => 'shapes', 'route' => 'admin.equipment-kinds', 'permission' => 'settings.manage', 'active' => ['admin.equipment-kinds'], 'activeQuery' => [['admin.operations', 'tab', ['asset-types']]]],
-                ['label' => 'New building setup', 'icon' => 'square-plus', 'route' => 'admin.setup', 'permission' => 'settings.manage', 'active' => ['admin.setup', 'admin.buildings.setup']],
+                ['label' => 'Try thresholds', 'more' => true, 'icon' => 'sliders-horizontal', 'route' => 'admin.threshold-trial', 'permission' => 'sensor.manage', 'active' => ['admin.threshold-trial']],
+                ['label' => 'Room risk', 'more' => true, 'icon' => 'gauge', 'route' => 'admin.room-risk', 'permission' => 'asset.manage', 'active' => ['admin.room-risk']],
+                ['label' => 'Equipment kinds', 'more' => true, 'icon' => 'shapes', 'route' => 'admin.equipment-kinds', 'permission' => 'settings.manage', 'active' => ['admin.equipment-kinds'], 'activeQuery' => [['admin.operations', 'tab', ['asset-types']]]],
+                ['label' => 'New building setup', 'more' => true, 'icon' => 'square-plus', 'route' => 'admin.setup', 'permission' => 'settings.manage', 'active' => ['admin.setup', 'admin.buildings.setup']],
             ]],
             ['label' => 'Response', 'items' => [
                 ['label' => 'Alerts', 'icon' => 'bell-ring', 'route' => 'admin.alerts', 'permission' => 'alert.view', 'active' => ['admin.alerts'], 'badge' => fn () => AlertEvent::query()->fromDevices()->whereIn('alert_status', ['New', 'Acknowledged'])->count()],
                 ['label' => 'Duty roster', 'icon' => 'contact-round', 'route' => 'admin.duty-roster', 'permission' => 'roster.manage', 'active' => ['admin.duty-roster']],
-                ['label' => 'Drills', 'icon' => 'list-checks', 'route' => 'admin.drills', 'permission' => 'drill.view', 'active' => ['admin.drills', 'admin.safety-drills.*']],
-                ['label' => 'Roll call', 'icon' => 'user-round-check', 'route' => 'admin.roll-call', 'permission' => 'alert.view', 'active' => ['admin.roll-call']],
-                ['label' => 'Hot work permits', 'icon' => 'flame', 'route' => 'admin.hot-work', 'permission' => 'alert.view', 'active' => ['admin.hot-work']],
-                ['label' => 'Shift handover', 'icon' => 'clipboard-list', 'route' => 'admin.shift-handovers', 'permission' => 'alert.view', 'active' => ['admin.shift-handovers']],
-                ['label' => 'Fire safety checks', 'icon' => 'clipboard-check', 'route' => 'admin.fire-safety', 'permission' => 'asset.manage', 'active' => ['admin.fire-safety']],
-                ['label' => 'Repairs', 'icon' => 'wrench', 'route' => 'admin.repairs', 'permission' => 'settings.manage', 'active' => ['admin.repairs'], 'activeQuery' => [['admin.operations', 'tab', ['maintenance']]]],
+                ['label' => 'Drills', 'more' => true, 'icon' => 'list-checks', 'route' => 'admin.drills', 'permission' => 'drill.view', 'active' => ['admin.drills', 'admin.safety-drills.*']],
+                ['label' => 'Roll call', 'more' => true, 'icon' => 'user-round-check', 'route' => 'admin.roll-call', 'permission' => 'alert.view', 'active' => ['admin.roll-call']],
+                ['label' => 'Hot work permits', 'more' => true, 'icon' => 'flame', 'route' => 'admin.hot-work', 'permission' => 'alert.view', 'active' => ['admin.hot-work']],
+                ['label' => 'Shift handover', 'more' => true, 'icon' => 'clipboard-list', 'route' => 'admin.shift-handovers', 'permission' => 'alert.view', 'active' => ['admin.shift-handovers']],
+                ['label' => 'Fire safety checks', 'more' => true, 'icon' => 'clipboard-check', 'route' => 'admin.fire-safety', 'permission' => 'asset.manage', 'active' => ['admin.fire-safety']],
+                ['label' => 'Repairs', 'more' => true, 'icon' => 'wrench', 'route' => 'admin.repairs', 'permission' => 'settings.manage', 'active' => ['admin.repairs'], 'activeQuery' => [['admin.operations', 'tab', ['maintenance']]]],
             ]],
             ['label' => 'Admin', 'items' => [
                 ['label' => 'People & access', 'icon' => 'users-round', 'route' => 'admin.users', 'permission' => 'user.manage', 'active' => ['admin.users', 'admin.access-requests'], 'badge' => fn () => AccessRequest::query()->where('status', 'Pending')->count()],
                 ['label' => 'Notifications', 'icon' => 'send', 'targets' => [['admin.notifications', 'settings.manage'], ['admin.notifications.sent', 'audit.view']], 'active' => ['admin.notifications', 'admin.notifications.sent'], 'activeQuery' => [['admin.operations', 'tab', ['recipients']], ['admin.notification-logs', 'logView', ['notifications', null]]]],
                 ['label' => 'Reports', 'icon' => 'chart-no-axes-column', 'targets' => [['admin.reports', 'report.export'], ['admin.reports.scheduled', 'settings.manage'], ['admin.reports.sensor-health', 'audit.view']], 'active' => ['admin.reports', 'admin.reports.scheduled', 'admin.reports.sensor-health'], 'activeQuery' => [['admin.operations', 'tab', ['scheduled-reports']], ['admin.notification-logs', 'logView', ['sensor-health']]]],
-                ['label' => 'Activity log', 'icon' => 'history', 'route' => 'admin.activity-log', 'permission' => 'audit.view', 'active' => ['admin.activity-log'], 'activeQuery' => [['admin.notification-logs', 'logView', ['audit']]]],
-                ['label' => 'System check', 'icon' => 'shield-check', 'route' => 'admin.system-check', 'permission' => 'settings.manage', 'active' => ['admin.system-check'], 'badge' => fn () => Cache::remember('system-check.fails', 60, fn () => rescue(fn () => SystemReadiness::counts(app(SystemReadiness::class)->checks())['fail'], 0))],
+                ['label' => 'Activity log', 'more' => true, 'icon' => 'history', 'route' => 'admin.activity-log', 'permission' => 'audit.view', 'active' => ['admin.activity-log'], 'activeQuery' => [['admin.notification-logs', 'logView', ['audit']]]],
+                ['label' => 'System check', 'more' => true, 'icon' => 'shield-check', 'route' => 'admin.system-check', 'permission' => 'settings.manage', 'active' => ['admin.system-check'], 'badge' => fn () => Cache::remember('system-check.fails', 60, fn () => rescue(fn () => SystemReadiness::counts(app(SystemReadiness::class)->checks())['fail'], 0))],
                 ['label' => 'Settings', 'icon' => 'settings', 'targets' => [['admin.settings', 'settings.manage'], ['admin.device-simulator', 'sensor.manage']], 'active' => ['admin.settings', 'admin.device-simulator']],
             ]],
         ];

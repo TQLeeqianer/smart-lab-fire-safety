@@ -13,7 +13,7 @@ return [
     'What each part of the portal is for.' => '系统每个部分是做什么用的。',
     'Home shows what needs attention now: the most serious open alert at the top, the rooms, active alerts, who is on duty and any sensor that needs a look.' => 'Home 显示现在需要注意的事：最上面是最严重的未处理警报，然后是各个房间、进行中的警报、谁在值班，以及需要检查的传感器。',
     'Open Home' => '打开 Home',
-    'The menu on the left (behind the menu button on a phone) has three groups. Places is your buildings, rooms, equipment and sensors. Response is alerts, the duty roster, drills and repairs. Admin is people, notifications, reports, the activity log and settings. You only see the pages your role allows.' => '左边的菜单（手机上在菜单按钮里）分成三组。Places 是你的大楼、房间、设备和传感器。Response 是警报、值班表、演练和维修。Admin 是人员、通知、报表、操作记录和设置。你只会看到你的角色可以用的页面。',
+    'The menu on the left (behind the menu button on a phone) follows one line: a sensor detects a problem, the person on duty is told which room, someone responds, and the report shows how fast. Places is your buildings, rooms and sensors. Response is alerts and the duty roster. Admin is people, notifications, reports and settings. Every other page, such as drills, equipment and repairs, is under More at the bottom of the menu. You only see the pages your role allows.' => '左边的菜单（手机上在菜单按钮里）跟着一条主线：传感器发现问题，当值的人知道是哪一间，有人去处理，报表显示用了多久。Places 是你的大楼、房间和传感器。Response 是警报和值班表。Admin 是人员、通知、报表和设置。其他页面，例如演练、设备和维修，都收在菜单最下面的 More 里。你只会看到你的角色可以用的页面。',
     'The question mark at the top of every page opens the guide for that page.' => '每一页顶部的问号会打开跟那一页有关的指南。',
     'The moon and sun button at the top switches between dark and light mode. Your name at the bottom of the menu opens your profile, where you can change your password.' => '顶部的月亮和太阳按钮可以切换深色和浅色模式。点菜单底部你的名字会打开个人资料，可以在那里修改密码。',
     'Open your profile' => '打开个人资料',

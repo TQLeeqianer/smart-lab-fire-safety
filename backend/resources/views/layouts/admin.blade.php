@@ -21,10 +21,22 @@
 
         <nav class="apple-sidebar-nav" aria-label="Admin navigation">
             @foreach(\App\Support\AdminNavigation::for(auth()->user(), request()) as $navGroup)
-                <span class="apple-sidebar-nav-label">{{ strtoupper($navGroup['label']) }}</span>
-                @foreach($navGroup['items'] as $navItem)
-                    <a wire:navigate class="{{ $navItem['active'] ? 'is-active' : '' }}" href="{{ $navItem['url'] }}" data-nav-url="{{ $navItem['url'] }}" @if($navItem['active']) aria-current="page" @endif><i data-lucide="{{ $navItem['icon'] }}"></i><span>{{ $navItem['label'] }}</span>@if($navItem['badge'] > 0)<b class="apple-sidebar-badge" aria-label="{{ $navItem['badge'] }} waiting">{{ $navItem['badge'] }}</b>@endif</a>
-                @endforeach
+                @if($navGroup['more'] ?? false)
+                    {{-- Pages outside the main line: kept, but folded away until asked for. --}}
+                    <details @if($navGroup['open']) open @endif>
+                        <summary class="apple-sidebar-nav-label" style="cursor: pointer;">{{ strtoupper($navGroup['label']) }} · {{ count($navGroup['items']) }}@if($navGroup['badge'] > 0 && ! $navGroup['open']) <b class="apple-sidebar-badge" aria-label="{{ $navGroup['badge'] }} waiting">{{ $navGroup['badge'] }}</b>@endif</summary>
+                        <div style="display: grid; gap: 2px;">
+                            @foreach($navGroup['items'] as $navItem)
+                                <a wire:navigate class="{{ $navItem['active'] ? 'is-active' : '' }}" href="{{ $navItem['url'] }}" data-nav-url="{{ $navItem['url'] }}" @if($navItem['active']) aria-current="page" @endif><i data-lucide="{{ $navItem['icon'] }}"></i><span>{{ $navItem['label'] }}</span>@if($navItem['badge'] > 0)<b class="apple-sidebar-badge" aria-label="{{ $navItem['badge'] }} waiting">{{ $navItem['badge'] }}</b>@endif</a>
+                            @endforeach
+                        </div>
+                    </details>
+                @else
+                    <span class="apple-sidebar-nav-label">{{ strtoupper($navGroup['label']) }}</span>
+                    @foreach($navGroup['items'] as $navItem)
+                        <a wire:navigate class="{{ $navItem['active'] ? 'is-active' : '' }}" href="{{ $navItem['url'] }}" data-nav-url="{{ $navItem['url'] }}" @if($navItem['active']) aria-current="page" @endif><i data-lucide="{{ $navItem['icon'] }}"></i><span>{{ $navItem['label'] }}</span>@if($navItem['badge'] > 0)<b class="apple-sidebar-badge" aria-label="{{ $navItem['badge'] }} waiting">{{ $navItem['badge'] }}</b>@endif</a>
+                    @endforeach
+                @endif
             @endforeach
         </nav>
 
