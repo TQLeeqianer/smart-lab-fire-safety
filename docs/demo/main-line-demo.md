@@ -52,7 +52,7 @@ Labels: **[measured]** our own runs on the real board · **[public]** published 
 | 2 | 30 s | Hair dryer on the DHT22 | **Rapid Temperature Rise** warning pops up, still under the alarm level | "The heat is climbing fast but has not reached the alarm. Instead of waiting, the system warns now: 8 °C a minute, the usual rate-of-rise rule for heat detectors." |
 | 3 | 30 s | Keep the heat on; hold up the phone | **High Temperature** alert. Telegram message and app notice on the duty phone, with where and the readings | "Only the person on duty right now is told, picked from the duty roster for this building." |
 | 4 | 20 s | On the phone: **I'm responding** | Web shows who is responding | "Now everyone knows someone is on the way. If nobody responds in 5 minutes, the alert is escalated." |
-| 5 | 20 s | Hair dryer off. On the phone, close the alert with a note | Readings back to normal; alert closed | "Closing needs a note, so there is a record of what was found." |
+| 5 | 20 s | Hair dryer off. Close the alert with a note (phone or web; both require it) | Readings back to normal; alert closed | "Closing needs a note, so there is a record of what was found." |
 | 6 | 30 s | **Reports → How fast the system responds** | Seconds for each step: Reached the server, Shown on the web, Shown in the mobile app, Telegram sent, Someone responding, Closed by a person. CSV export | "These are measured on our real board, not estimated [measured]. What we still need is how long it takes today without the system. That comes from our interviews [pending]." |
 | 7 | 10 s | Back to the title | | "Detect in an empty room, tell the right person in seconds, and prove it." |
 
@@ -79,9 +79,6 @@ If the board, Wi-Fi or Telegram fails, use **More → Demo mode**:
 
 ## Known gaps to fix or mention
 
-- **Closing note on web:**
-  - The app requires a note to close an alert (at least 3 characters).
-  - The web Resolve button does not. Reports calls the last step "Closed by a person … with a note", so the two should match.
 - **Hardware:** flame sensor and buzzer not wired. NODE-001 smoke threshold to be tuned to about 800.
 - **Telegram:** bot token and chat ID must be set by Lee before the live run.
 - **Evidence:**

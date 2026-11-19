@@ -25,6 +25,25 @@ class SafetyGuardsTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_closing_an_alert_on_the_web_needs_a_closing_note_like_the_app(): void
+    {
+        $alert = $this->alert('Acknowledged');
+        $responder = $this->userWithPermissions(['admin.access', 'alert.view', 'alert.acknowledge', 'alert.resolve']);
+        $page = Livewire::actingAs($responder)->test('admin.alerts')->call('selectAlert', $alert->id);
+
+        foreach (['', '   ', 'ok'] as $note) {
+            foreach (['Resolved', 'False Alarm'] as $type) {
+                $page->set('resolutionRemarks', $note)->call('resolve', $alert->id, $type)->assertHasErrors('resolutionRemarks');
+            }
+        }
+        $page->set('resolutionRemarks', '')->call('resolve', $alert->id, 'Resolved')->assertSee('Write a closing note: what you found and how it was closed.');
+        $this->assertSame('Acknowledged', $alert->fresh()->alert_status);
+
+        $page->set('resolutionRemarks', '  Smoke from a burnt resistor; unplugged the board.  ')->call('resolve', $alert->id, 'Resolved')->assertHasNoErrors();
+        $this->assertSame('Resolved', $alert->fresh()->alert_status);
+        $this->assertSame('Smoke from a burnt resistor; unplugged the board.', $alert->fresh()->resolution_remarks);
+    }
+
     public function test_alert_actions_require_their_own_permissions_and_a_known_resolution(): void
     {
         $alert = $this->alert('New');

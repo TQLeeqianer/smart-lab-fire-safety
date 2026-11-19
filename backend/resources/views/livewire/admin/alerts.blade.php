@@ -69,7 +69,7 @@
                             <label><span>Notes</span><textarea wire:model="incidentRemarks" rows="3" placeholder="Add to what you saw or did"></textarea>@error('incidentRemarks')<small>{{ $message }}</small>@enderror</label>
                         @endif
                         @if($canResolveAlert)
-                            <label><span>Resolution remarks</span><textarea wire:model="resolutionRemarks" rows="2" placeholder="Optional: how the incident was closed"></textarea>@error('resolutionRemarks')<small>{{ $message }}</small>@enderror</label>
+                            <label><span>Resolution remarks</span><textarea wire:model="resolutionRemarks" rows="2" placeholder="Required: what you found and how it was closed" aria-required="true" maxlength="2000"></textarea>@error('resolutionRemarks')<small>{{ $message }}</small>@enderror</label>
                         @endif
                         <div class="apple-alert-action-row">@if($canAcknowledgeAlert)<button class="apple-filter-button" type="button" wire:click="updateRemarks({{ $selectedAlert->id }})" wire:loading.attr="disabled" wire:target="updateRemarks"><i data-lucide="save"></i>Save Remarks</button>@endif @if($canResolveAlert)<button class="apple-filter-button" type="button" wire:click="resolve({{ $selectedAlert->id }}, 'False Alarm')" wire:confirm="Mark this alert as a false alarm?">False Alarm</button><button class="apple-primary-button" type="button" wire:click="resolve({{ $selectedAlert->id }}, 'Resolved')" wire:confirm="Confirm this incident is resolved?"><i data-lucide="circle-check-big"></i>Resolve</button>@endif</div>
                     @elseif(in_array($selectedAlert->alert_status, ['New', 'Acknowledged'], true))

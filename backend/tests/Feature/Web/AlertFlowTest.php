@@ -128,9 +128,9 @@ class AlertFlowTest extends TestCase
             ->assertSee('wire:click="resolve(', false);
         $this->assertSame(1, $alert->acknowledgements()->count());
 
-        Livewire::actingAs($first)->test('admin.alerts')->call('selectAlert', $alert->id)->call('resolve', $alert->id, 'False Alarm');
+        Livewire::actingAs($first)->test('admin.alerts')->call('selectAlert', $alert->id)->set('resolutionRemarks', 'Steam from the kettle.')->call('resolve', $alert->id, 'False Alarm');
         $this->actingAs($second);
-        $late->call('resolve', $alert->id, 'Resolved')
+        $late->set('resolutionRemarks', 'Room checked.')->call('resolve', $alert->id, 'Resolved')
             ->assertSee('Aina Responder already closed this alert as a false alarm at')
             ->assertDontSee('Alert marked as Resolved.');
         $this->assertSame('False Alarm', $alert->fresh()->resolution_type);

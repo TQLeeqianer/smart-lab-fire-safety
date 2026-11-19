@@ -99,6 +99,7 @@ class AlertDetailTest extends TestCase
             ->assertSee('wire:key="alert-'.$open->id.'"', false)
             ->assertDontSee('Old Flame')
             ->call('selectAlert', $open->id)
+            ->set('resolutionRemarks', 'Room checked, nothing burning.')
             ->call('resolve', $open->id, 'Resolved')
             ->assertDispatched('open-alerts-changed', url: route('admin.alerts'), count: 1)
             ->assertDontSee('wire:key="alert-'.$open->id.'"', false)
@@ -107,7 +108,7 @@ class AlertDetailTest extends TestCase
             ->assertSee('Resolved by Aina Responder');
 
         $page->set('status', 'All')->assertSee('Old Flame')->assertSee('wire:key="alert-'.$open->id.'"', false);
-        $page->set('status', 'Open')->call('acknowledge', $other->id)->call('resolve', $other->id, 'Resolved')->assertSee('No open alerts. Everything is clear.');
+        $page->set('status', 'Open')->call('acknowledge', $other->id)->set('resolutionRemarks', 'Room checked, all clear.')->call('resolve', $other->id, 'Resolved')->assertSee('No open alerts. Everything is clear.');
     }
 
     /** @return array{0: Building, 1: Area, 2: SensorNode} */

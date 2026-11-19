@@ -86,8 +86,14 @@ class Alerts extends Component
     {
         abort_unless(auth()->user()?->hasPermission('alert.resolve'), 403);
         abort_unless(in_array($resolutionType, ['Resolved', 'False Alarm'], true), 422);
-        $this->validate(['resolutionRemarks' => ['nullable', 'string', 'max:2000']]);
-        if (! $this->attempt($id, fn (AlertEvent $alert) => $lifecycle->resolve($alert, auth()->user(), $resolutionType, $this->resolutionRemarks ?: null))) {
+        // A closing note is required, the same rule as closing in the mobile app (decision of 22 Oct): it is the record
+        // of what was found, and Reports counts this step as closed by a person with a note.
+        $this->resolutionRemarks = trim($this->resolutionRemarks);
+        $this->validate(
+            ['resolutionRemarks' => ['required', 'string', 'min:3', 'max:2000']],
+            ['resolutionRemarks.required' => 'Write a closing note: what you found and how it was closed.', 'resolutionRemarks.min' => 'Write a closing note of at least 3 characters.'],
+        );
+        if (! $this->attempt($id, fn (AlertEvent $alert) => $lifecycle->resolve($alert, auth()->user(), $resolutionType, $this->resolutionRemarks))) {
             return;
         }
         $this->resolutionRemarks = '';
