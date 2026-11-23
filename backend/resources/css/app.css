@@ -2348,3 +2348,66 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
     .apple-admin-body :is(.apple-primary-button, .apple-secondary-button, .apple-filter-button, .apple-review-button, .apple-delete-button):active { transform: none; }
     .apple-admin-body .apple-sidebar-nav details > summary::before { transition: none; }
 }
+
+/* ===== Glass pages, main line (Phase 3). Colour only where it means something: the alarm card stays red because it is the fire,
+   everything else is a plain card; tinted backgrounds carry state instead of solid tiles. ===== */
+/* Home */
+.apple-admin-body .home-banner { min-height: 0; border: 0; border-radius: var(--ios-radius-lg); animation: none; }
+.apple-admin-body .home-banner.is-danger { background: var(--ios-danger); box-shadow: var(--ios-card-shadow); }
+.apple-admin-body .home-banner.is-success, :root[data-theme="dark"] .apple-admin-body .home-banner.is-success { border: 0; color: var(--ios-label); background: var(--ios-surface); box-shadow: var(--ios-card-shadow); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .apple-admin-body .home-banner.is-success { border: 0; background: var(--ios-surface); } }
+.apple-admin-body .home-banner.is-success :is(h2, .home-banner__word) { color: var(--ios-label); }
+.apple-admin-body .home-banner.is-success p { color: var(--ios-label-2); }
+.apple-admin-body .home-banner.is-success .home-banner__icon { color: var(--ios-success-text); background: var(--ios-success-soft); }
+.apple-admin-body .home-banner.is-success .home-banner__icon svg { color: var(--ios-success-text); }
+.apple-admin-body .home-banner__word { font-size: clamp(56px, 8vw, 104px); font-weight: 800; letter-spacing: -.04em; }
+.apple-admin-body .home-banner__action { height: 40px; border-radius: 10px; font-weight: 700; transition: transform 160ms var(--mix-ease); }
+.apple-admin-body .home-banner__action:active { transform: scale(.97); }
+.apple-admin-body .home-banner__track small, .apple-admin-body .home-banner small { font-family: var(--ios-font-num); font-size: 12px; }
+.apple-admin-body .apple-kpi-grid > .apple-kpi-card:nth-child(3) { color: var(--ios-label); background: var(--ios-surface); }
+.apple-admin-body .apple-kpi-grid > .apple-kpi-card:nth-child(3) p { color: var(--ios-label-2); }
+.apple-admin-body .apple-kpi-grid > .apple-kpi-card:nth-child(3) strong { color: var(--ios-label); }
+.apple-admin-body .apple-kpi-grid > .apple-kpi-card:nth-child(3) .apple-kpi-icon { color: var(--ios-label-2); background: var(--ios-fill); }
+.apple-admin-body .apple-kpi-grid > .apple-kpi-card:nth-child(3) .apple-kpi-trend { color: var(--ios-label-2); background: var(--ios-muted-soft); }
+.apple-admin-body .apple-kpi-card strong { font-size: 44px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.apple-admin-body .apple-kpi-card p { color: var(--ios-label-2); font-weight: 500; }
+.apple-admin-body .apple-kpi-icon { width: 32px; height: 32px; border-radius: 9px; }
+.apple-admin-body .apple-kpi-icon svg { width: 17px; height: 17px; }
+.apple-admin-body .apple-kpi-icon.is-danger { color: #ffffff; background: var(--ios-danger); }
+.apple-admin-body .apple-kpi-icon.is-primary { color: var(--ios-label-2); background: var(--ios-fill); }
+.apple-admin-body .home-room { border: 0; border-radius: var(--ios-radius-md); background: var(--ios-surface-2); box-shadow: inset 0 0 0 .5px var(--ios-separator-soft); transition: background-color 150ms ease; }
+.apple-admin-body .home-room:hover { border-color: transparent; box-shadow: inset 0 0 0 .5px var(--ios-separator-soft); transform: none; }
+.apple-admin-body .home-room.is-warning { color: var(--ios-label); background: var(--ios-warning-soft); box-shadow: none; }
+.apple-admin-body .home-room.is-warning small { color: var(--ios-label-2); }
+.apple-admin-body .home-room.is-warning em { color: var(--ios-warning-text); }
+.apple-admin-body .home-room.is-warning .home-room__dot { background: var(--ios-warning); }
+.apple-admin-body .home-room.is-danger { color: var(--ios-label); background: var(--ios-danger-soft); box-shadow: none; }
+.apple-admin-body .home-room.is-danger small { color: var(--ios-label-2); }
+.apple-admin-body .home-room.is-danger em { color: var(--ios-danger-text); }
+.apple-admin-body .home-room.is-danger .home-room__dot { background: var(--ios-danger); box-shadow: none; }
+.apple-admin-body .home-duty__call { min-height: 34px; padding: 0 12px; border-radius: 9px; color: var(--ios-accent-text); background: var(--ios-accent-soft); font-weight: 600; transition: transform 160ms var(--mix-ease); }
+.apple-admin-body .home-duty__call:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) { .apple-admin-body a.home-room:hover { background: var(--ios-row-hover); } .apple-admin-body a.home-room:is(.is-warning, .is-danger):hover { filter: brightness(.98); } }
+
+/* People: role names are labels, not links */
+.apple-admin-body .apple-role-chip { min-height: 22px; align-items: center; padding: 0 8px; color: var(--ios-label-2); background: var(--ios-muted-soft); font-size: 12px; }
+
+/* Duty roster */
+.apple-admin-body .apple-roster-today { color: var(--ios-label-2); }
+
+/* Icon chips beside a number or a heading are labels: grey, red only for danger */
+.apple-admin-body .apple-summary-grid article > span { width: 32px; height: 32px; border-radius: 9px; color: var(--ios-label-2); background: var(--ios-fill); }
+.apple-admin-body .apple-summary-grid article > span svg { width: 17px; height: 17px; }
+.apple-admin-body .apple-summary-grid article > span.is-danger { color: #ffffff; background: var(--ios-danger); }
+.apple-admin-body .apple-summary-grid article strong { font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.apple-admin-body :is(.early-warning, .alert-analytics) > header > span { width: 32px; height: 32px; border-radius: 9px; color: var(--ios-label-2); background: var(--ios-fill); }
+.apple-admin-body :is(.early-warning, .alert-analytics) > header > span svg { width: 17px; height: 17px; }
+
+/* Profile: the initial is a label, not a button */
+.apple-admin-body .apple-admin-content .apple-profile-avatar { border-radius: 999px; color: var(--ios-label); background: var(--ios-fill); box-shadow: none; font-weight: 600; }
+.apple-admin-body .apple-profile-hero p span { color: var(--ios-label-2); background: var(--ios-muted-soft); }
+
+/* Sign-in pages: same mark as the sidebar, card radius 14, no decorative glow */
+.apple-login-card { border: 0; border-radius: var(--ios-radius-lg); background: var(--ios-surface); box-shadow: var(--ios-card-shadow); }
+.apple-login-card::after { content: none; }
+.apple-login-mark, .apple-activation-brand .apple-login-mark { width: 44px; height: 44px; border: 0; border-radius: 12px; color: var(--ios-bg); background: var(--ios-label); box-shadow: none; font-size: 20px; font-weight: 700; }

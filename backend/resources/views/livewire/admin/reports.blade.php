@@ -1,7 +1,7 @@
 <div class="apple-reports-page">
     <header class="apple-page-header">
         <div><h1>Reports</h1><p>Analytical overview of facility safety metrics and sensor data. Demo and drill alerts are not counted.</p></div>
-        <div class="apple-header-actions"><a class="apple-filter-button" href="{{ route('admin.reports.export.pdf', $exportParameters) }}"><i data-lucide="download"></i>Export PDF</a><a class="apple-filter-button" href="{{ route('admin.reports.export.excel', $exportParameters) }}"><i data-lucide="sheet"></i>Readings CSV</a><a class="apple-primary-button" href="{{ route('admin.reports.export.alerts', $exportParameters) }}"><i data-lucide="sheet"></i>Alerts CSV</a></div>
+        <div class="apple-header-actions"><a class="apple-filter-button" href="{{ route('admin.reports.export.pdf', $exportParameters) }}"><i data-lucide="download"></i>Export PDF</a><a class="apple-filter-button" href="{{ route('admin.reports.export.excel', $exportParameters) }}"><i data-lucide="sheet"></i>Readings CSV</a><a class="apple-filter-button" href="{{ route('admin.reports.export.alerts', $exportParameters) }}"><i data-lucide="sheet"></i>Alerts CSV</a></div>
     </header>
     <x-admin.section-tabs label="Reports sections" :tabs="\App\Support\AdminNavigation::subTabs('Reports', auth()->user(), request())" />
     <section class="apple-table-controls admin-toolbar">
