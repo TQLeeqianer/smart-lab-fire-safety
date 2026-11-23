@@ -28,7 +28,7 @@ class AdminNavigationPermissionTest extends TestCase
 
         $response = $this->actingAs($user)->get('/admin/dashboard')->assertOk();
 
-        $response->assertSee('OVERVIEW')->assertSee('RESPONSE');
+        $response->assertSee('<span class="apple-sidebar-nav-label">Overview</span>', false)->assertSee('<span class="apple-sidebar-nav-label">Response</span>', false);
         $response->assertSee(route('admin.dashboard'), false);
         $response->assertSee(route('admin.alerts'), false);
         $response->assertDontSee(route('admin.sensor-nodes'), false);
@@ -48,14 +48,14 @@ class AdminNavigationPermissionTest extends TestCase
 
         $response = $this->actingAs($administrator)->get(route('admin.repairs'))->assertOk();
 
-        $response->assertSeeInOrder(['OVERVIEW', 'PLACES', 'RESPONSE', 'ADMIN', 'MORE · 14']);
+        $response->assertSeeInOrder(['<span class="apple-sidebar-nav-label">Overview</span>', '<span class="apple-sidebar-nav-label">Places</span>', '<span class="apple-sidebar-nav-label">Response</span>', '<span class="apple-sidebar-nav-label">Admin</span>', 'More · 14'], false);
         // The four groups carry the main line; every other page follows under More.
-        $response->assertSeeInOrder(['<span>Home</span>', '<span>Buildings &amp; rooms</span>', '<span>All sensors</span>', '<span>Alerts</span>', '<span>Duty roster</span>', '<span>People &amp; access</span>', '<span>Notifications</span>', '<span>Reports</span>', '<span>Settings</span>', 'MORE · 14', '<span>All equipment</span>', '<span>Drills</span>', '<span>Repairs</span>', '<span>Activity log</span>', '<span>System check</span>'], false);
+        $response->assertSeeInOrder(['<span>Home</span>', '<span>Buildings &amp; rooms</span>', '<span>All sensors</span>', '<span>Alerts</span>', '<span>Duty roster</span>', '<span>People &amp; access</span>', '<span>Notifications</span>', '<span>Reports</span>', '<span>Settings</span>', 'More · 14', '<span>All equipment</span>', '<span>Drills</span>', '<span>Repairs</span>', '<span>Activity log</span>', '<span>System check</span>'], false);
         // Repairs is a More page, so More is open while it is on screen.
         $response->assertSee('<details  open >', false);
         $response->assertSee('aria-current="page" ><i data-lucide="wrench"></i><span>Repairs</span>', false);
         $response->assertSee('<b class="apple-sidebar-badge" aria-label="1 waiting">1</b>', false);
-        $response->assertDontSee('<span class="apple-sidebar-nav-label">MONITORING</span>', false);
+        $response->assertDontSee('<span class="apple-sidebar-nav-label">Monitoring</span>', false);
     }
 
     public function test_more_stays_closed_on_a_main_line_page_and_section_tabs_keep_to_the_main_line(): void

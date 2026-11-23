@@ -7,6 +7,7 @@ import { initializeDeviceSimulators } from './device-simulator';
 import { announceAlerts, initializeVoiceAlerts, syncVoiceToggles } from './voice-alerts';
 import { initializeConnectionWatch } from './connection-watch';
 import { initializeGlobalSearch } from './global-search';
+import { initializePageMotion, swapAlertDetail } from './page-motion.js';
 import {
     Activity, ArrowRight, Badge, BadgeCheck, Bell, BellRing, Box, Building2, CalendarDays, CalendarRange, CalendarX,
     ChartNoAxesColumn, ChevronLeft, ChevronRight, CircleCheck, CircleCheckBig, CircleDashed, CircleX,
@@ -305,7 +306,7 @@ document.addEventListener('livewire:initialized', () => {
         updateCommandConnectivity();
         startCommandConnectivityMonitor();
     });
-    window.Livewire.on('alert-selected', () => requestAnimationFrame(showAlertDetail));
+    window.Livewire.on('alert-selected', () => requestAnimationFrame(() => { swapAlertDetail(); showAlertDetail(); }));
     window.Livewire.on('alerts-announce', ({ alerts }) => announceAlerts(alerts));
     // Acknowledging or resolving an alert changes the menu count without a page reload.
     window.Livewire.on('open-alerts-changed', ({ url, count }) => {
@@ -319,6 +320,7 @@ document.addEventListener('livewire:initialized', () => {
     });
 });
 
+initializePageMotion();
 initializeVoiceAlerts();
 initializeConnectionWatch(refreshIcons);
 initializeGlobalSearch(refreshIcons);

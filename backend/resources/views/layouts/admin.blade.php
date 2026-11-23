@@ -6,9 +6,6 @@
     <meta name="color-scheme" content="light dark">
     <script>try { const theme = localStorage.getItem('smartlab.theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme; } catch (error) {}</script>
     <title>{{ $title ?? 'SafeLab Sentinel' }}</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>
@@ -24,7 +21,7 @@
                 @if($navGroup['more'] ?? false)
                     {{-- Pages outside the main line: kept, but folded away until asked for. --}}
                     <details @if($navGroup['open']) open @endif>
-                        <summary class="apple-sidebar-nav-label" style="cursor: pointer;">{{ strtoupper($navGroup['label']) }} · {{ count($navGroup['items']) }}@if($navGroup['badge'] > 0 && ! $navGroup['open']) <b class="apple-sidebar-badge" aria-label="{{ $navGroup['badge'] }} waiting">{{ $navGroup['badge'] }}</b>@endif</summary>
+                        <summary class="apple-sidebar-nav-label" style="cursor: pointer;">{{ $navGroup['label'] }} · {{ count($navGroup['items']) }}@if($navGroup['badge'] > 0 && ! $navGroup['open']) <b class="apple-sidebar-badge" aria-label="{{ $navGroup['badge'] }} waiting">{{ $navGroup['badge'] }}</b>@endif</summary>
                         <div style="display: grid; gap: 2px;">
                             @foreach($navGroup['items'] as $navItem)
                                 <a wire:navigate class="{{ $navItem['active'] ? 'is-active' : '' }}" href="{{ $navItem['url'] }}" data-nav-url="{{ $navItem['url'] }}" @if($navItem['active']) aria-current="page" @endif><i data-lucide="{{ $navItem['icon'] }}"></i><span>{{ $navItem['label'] }}</span>@if($navItem['badge'] > 0)<b class="apple-sidebar-badge" aria-label="{{ $navItem['badge'] }} waiting">{{ $navItem['badge'] }}</b>@endif</a>
@@ -32,7 +29,7 @@
                         </div>
                     </details>
                 @else
-                    <span class="apple-sidebar-nav-label">{{ strtoupper($navGroup['label']) }}</span>
+                    <span class="apple-sidebar-nav-label">{{ $navGroup['label'] }}</span>
                     @foreach($navGroup['items'] as $navItem)
                         <a wire:navigate class="{{ $navItem['active'] ? 'is-active' : '' }}" href="{{ $navItem['url'] }}" data-nav-url="{{ $navItem['url'] }}" @if($navItem['active']) aria-current="page" @endif><i data-lucide="{{ $navItem['icon'] }}"></i><span>{{ $navItem['label'] }}</span>@if($navItem['badge'] > 0)<b class="apple-sidebar-badge" aria-label="{{ $navItem['badge'] }} waiting">{{ $navItem['badge'] }}</b>@endif</a>
                     @endforeach

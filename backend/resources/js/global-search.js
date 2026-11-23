@@ -1,6 +1,8 @@
 // Ctrl+K search: one box on every admin page that finds pages, rooms, buildings, sensors, equipment, alerts, people
 // and help guides. The server decides what each user may see (/admin/search); this file draws the box and the list.
 
+import { skipNextPageMotion } from './page-motion.js';
+
 const DEBOUNCE_MS = 120;
 
 /** Ctrl+K or Cmd+K anywhere, or "/" when not typing in a field. */
@@ -52,7 +54,10 @@ let refreshIcons = () => {};
 const go = (url) => {
     close();
     // Help guide links jump to a heading, which a full load handles best.
-    if (window.Livewire?.navigate && !url.includes('#')) window.Livewire.navigate(url);
+    if (window.Livewire?.navigate && !url.includes('#')) {
+        skipNextPageMotion();
+        window.Livewire.navigate(url);
+    }
     else window.location.assign(url);
 };
 

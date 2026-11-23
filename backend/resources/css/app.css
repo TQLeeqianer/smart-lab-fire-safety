@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
 @import './digital-twin.css';
 @import './incident-command-centre.css';
 
@@ -10,7 +12,7 @@
 [x-cloak] { display: none !important; }
 
 @theme {
-    --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Figtree', 'Segoe UI', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    --font-sans: 'Geist Variable', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
 
@@ -1897,62 +1899,87 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 /* ===== SafeLab look "3 + 10": black and white bento cards with big type; colour only where it means something
    (green safe, orange to do, red danger, purple people). Kept last so it wins over the earlier theme. ===== */
 :root {
-    --ios-font: 'Inter Tight', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+    /* Glass look (2026-11-22): token names kept, values from the approved Glass direction. */
+    --ios-font: "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+    --ios-font-num: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
     --ios-bg: #f2f2f5;
     --ios-surface: #ffffff;
-    --ios-surface-2: #f4f4f6;
-    --ios-fill: #ececf0;
-    --ios-sidebar: #fafafa;
-    --ios-bar: rgb(250 250 250 / 92%);
+    --ios-surface-2: #f7f7f9;
+    --ios-fill: rgba(0, 0, 0, .05);
+    --ios-sidebar: rgba(236, 236, 240, .72);
+    --ios-bar: rgba(242, 242, 245, .72);
     --ios-separator: #d9d9de;
-    --ios-separator-soft: #ececef;
-    --ios-label: #111111;
-    --ios-label-2: #3a3a40;
-    --ios-label-3: #66666c;
-    --ios-accent: #111111;
-    --ios-accent-hover: #2b2b30;
-    --ios-accent-text: #4b3fc4;
-    --ios-accent-soft: #ececf0;
+    --ios-separator-soft: rgba(0, 0, 0, .08);
+    --ios-label: #1d1d1f;
+    --ios-label-2: #4f4f55;
+    --ios-label-3: #6c6c72;
+    --ios-accent: #0071e3;
+    --ios-accent-hover: #0077ed;
+    --ios-accent-text: #0071e3;
+    --ios-accent-soft: rgba(0, 113, 227, .1);
     --ios-on-accent: #ffffff;
     --ios-danger: #d70015;
-    --ios-danger-text: #c4000f;
-    --ios-danger-soft: #ffe7e8;
+    --ios-danger-text: #c4001a;
+    --ios-danger-soft: rgba(215, 0, 21, .08);
     --ios-warning: #ff9f0a;
-    --ios-warning-text: #9a5300;
-    --ios-warning-soft: #fff1dc;
+    --ios-warning-text: #9a4a00;
+    --ios-warning-soft: rgba(255, 149, 0, .14);
     --ios-success: #34c759;
-    --ios-success-text: #17803e;
-    --ios-success-soft: #e4f6e9;
+    --ios-success-text: #18763a;
+    --ios-success-soft: rgba(52, 199, 89, .14);
     --ios-indigo: #5b4ad8;
     --ios-indigo-text: #4b3fc4;
     --ios-indigo-soft: #edeafd;
-    --ios-card-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 18px 36px -22px rgb(0 0 0 / 18%);
-    --mix-radius: 24px;
-    --mix-ease: cubic-bezier(.2, .8, .2, 1);
+    --ios-card-shadow: 0 0 0 .5px rgba(0, 0, 0, .08), 0 1px 2px rgba(0, 0, 0, .04), 0 2px 8px rgba(0, 0, 0, .03);
+    --ios-shadow-2: 0 0 0 .5px rgba(0, 0, 0, .1), 0 12px 32px rgba(0, 0, 0, .14), 0 2px 6px rgba(0, 0, 0, .06);
+    --ios-glass: rgba(255, 255, 255, .72);
+    --ios-glass-strong: rgba(250, 250, 252, .86);
+    --ios-row-hover: rgba(0, 0, 0, .04);
+    --ios-muted-soft: rgba(0, 0, 0, .06);
+    --ios-scrim: rgba(0, 0, 0, .18);
+    --ios-sidebar-icon: #0071e3;
+    --ios-seg-active: #ffffff;
+    --ios-chart-grid: rgba(0, 0, 0, .06);
+    --ios-chart-line: #0071e3;
+    --ios-chart-area: rgba(0, 113, 227, .08);
+    --ios-radius-lg: 14px;
+    --ios-radius-md: 10px;
+    --ios-radius-sm: 8px;
+    --ios-sidebar-width: 248px;
+    --ios-topbar-height: 52px;
+    --ios-ease-drawer: cubic-bezier(.32, .72, 0, 1);
+    --mix-radius: 14px;
+    --mix-ease: cubic-bezier(.23, 1, .32, 1);
 }
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-        --ios-bg: #000000; --ios-surface: #161618; --ios-surface-2: #232326; --ios-fill: #2c2c30; --ios-sidebar: #0d0d0e;
-        --ios-separator: #38383c; --ios-separator-soft: #26262a;
-        --ios-label: #ffffff; --ios-label-2: #e4e4ea; --ios-label-3: #a1a1a8;
-        --ios-accent: #ffffff; --ios-accent-hover: #e4e4ea; --ios-accent-text: #a59bff; --ios-accent-soft: #2c2c30; --ios-on-accent: #111111;
-        --ios-danger: #ff453a; --ios-danger-text: #ff6961; --ios-danger-soft: #3b0b0e;
-        --ios-warning: #ff9f0a; --ios-warning-text: #ffb340; --ios-warning-soft: #3a2a0f;
-        --ios-success: #30d158; --ios-success-text: #30d158; --ios-success-soft: #0f3a1c;
+        --ios-bg: #141416; --ios-surface: #1d1d20; --ios-surface-2: #232326; --ios-fill: rgba(255, 255, 255, .07); --ios-sidebar: rgba(28, 28, 31, .72); --ios-bar: rgba(20, 20, 22, .72);
+        --ios-separator: #38383c; --ios-separator-soft: rgba(255, 255, 255, .08);
+        --ios-label: #f5f5f7; --ios-label-2: #c4c4ca; --ios-label-3: #9a9aa1;
+        --ios-accent: #0a74e0; --ios-accent-hover: #0077ed; --ios-accent-text: #2997ff; --ios-accent-soft: rgba(41, 151, 255, .18); --ios-on-accent: #ffffff;
+        --ios-danger: #d70015; --ios-danger-text: #ff6961; --ios-danger-soft: rgba(255, 69, 58, .16);
+        --ios-warning: #ff9f0a; --ios-warning-text: #ffb340; --ios-warning-soft: rgba(255, 159, 10, .16);
+        --ios-success: #30d158; --ios-success-text: #4cd964; --ios-success-soft: rgba(48, 209, 88, .16);
         --ios-indigo: #5b4ad8; --ios-indigo-text: #a59bff; --ios-indigo-soft: #24213f;
-        --ios-card-shadow: none;
+        --ios-card-shadow: 0 0 0 .5px rgba(255, 255, 255, .07), 0 1px 2px rgba(0, 0, 0, .3);
+        --ios-shadow-2: 0 0 0 .5px rgba(255, 255, 255, .1), 0 16px 40px rgba(0, 0, 0, .5);
+        --ios-glass: rgba(40, 40, 44, .72); --ios-glass-strong: rgba(36, 36, 40, .88); --ios-row-hover: rgba(255, 255, 255, .05); --ios-muted-soft: rgba(255, 255, 255, .08); --ios-scrim: rgba(0, 0, 0, .45);
+        --ios-sidebar-icon: #2997ff; --ios-seg-active: #1d1d20; --ios-chart-grid: rgba(255, 255, 255, .07); --ios-chart-line: #2997ff; --ios-chart-area: rgba(41, 151, 255, .12);
     }
 }
 :root[data-theme="dark"] {
-    --ios-bg: #000000; --ios-surface: #161618; --ios-surface-2: #232326; --ios-fill: #2c2c30; --ios-sidebar: #0d0d0e;
-    --ios-separator: #38383c; --ios-separator-soft: #26262a;
-    --ios-label: #ffffff; --ios-label-2: #e4e4ea; --ios-label-3: #a1a1a8;
-    --ios-accent: #ffffff; --ios-accent-hover: #e4e4ea; --ios-accent-text: #a59bff; --ios-accent-soft: #2c2c30; --ios-on-accent: #111111;
-    --ios-danger: #ff453a; --ios-danger-text: #ff6961; --ios-danger-soft: #3b0b0e;
-    --ios-warning: #ff9f0a; --ios-warning-text: #ffb340; --ios-warning-soft: #3a2a0f;
-    --ios-success: #30d158; --ios-success-text: #30d158; --ios-success-soft: #0f3a1c;
+    --ios-bg: #141416; --ios-surface: #1d1d20; --ios-surface-2: #232326; --ios-fill: rgba(255, 255, 255, .07); --ios-sidebar: rgba(28, 28, 31, .72); --ios-bar: rgba(20, 20, 22, .72);
+    --ios-separator: #38383c; --ios-separator-soft: rgba(255, 255, 255, .08);
+    --ios-label: #f5f5f7; --ios-label-2: #c4c4ca; --ios-label-3: #9a9aa1;
+    --ios-accent: #0a74e0; --ios-accent-hover: #0077ed; --ios-accent-text: #2997ff; --ios-accent-soft: rgba(41, 151, 255, .18); --ios-on-accent: #ffffff;
+    --ios-danger: #d70015; --ios-danger-text: #ff6961; --ios-danger-soft: rgba(255, 69, 58, .16);
+    --ios-warning: #ff9f0a; --ios-warning-text: #ffb340; --ios-warning-soft: rgba(255, 159, 10, .16);
+    --ios-success: #30d158; --ios-success-text: #4cd964; --ios-success-soft: rgba(48, 209, 88, .16);
     --ios-indigo: #5b4ad8; --ios-indigo-text: #a59bff; --ios-indigo-soft: #24213f;
-    --ios-card-shadow: none;
+    --ios-card-shadow: 0 0 0 .5px rgba(255, 255, 255, .07), 0 1px 2px rgba(0, 0, 0, .3);
+    --ios-shadow-2: 0 0 0 .5px rgba(255, 255, 255, .1), 0 16px 40px rgba(0, 0, 0, .5);
+    --ios-glass: rgba(40, 40, 44, .72); --ios-glass-strong: rgba(36, 36, 40, .88); --ios-row-hover: rgba(255, 255, 255, .05); --ios-muted-soft: rgba(255, 255, 255, .08); --ios-scrim: rgba(0, 0, 0, .45);
+    --ios-sidebar-icon: #2997ff; --ios-seg-active: #1d1d20; --ios-chart-grid: rgba(255, 255, 255, .07); --ios-chart-line: #2997ff; --ios-chart-area: rgba(41, 151, 255, .12);
 }
 
 .apple-admin-body { font-family: var(--ios-font); letter-spacing: -.005em; }
@@ -2154,4 +2181,170 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
     .apple-admin-content :is(.apple-primary-button, .apple-filter-button, .apple-review-button, .apple-alert-card, .apple-kpi-card, .home-room):is(:hover, :active) { transform: none; }
     .help-spot { animation: none; }
     .alert-watch__toast { animation-name: none; }
+}
+
+/* ===== Glass shell (2026-11-22). Overrides the "3 + 10" shell above: translucent sidebar and top bar,
+   one blue for things you can press, red only for fire and danger. Page bodies are restyled page by page. ===== */
+.apple-admin-body { background: var(--ios-bg); font-size: 14px; letter-spacing: 0; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+.apple-admin-body :is(time, .num, .apple-sidebar-badge, .apple-kpi-card strong, .apple-data-table td) { font-variant-numeric: tabular-nums; }
+.apple-admin-body :is(code, kbd, .mono, .apple-system-code) { font-family: var(--ios-font-num); }
+
+/* Sidebar */
+.apple-admin-body .apple-sidebar { width: var(--ios-sidebar-width); gap: 0; padding: 0; border-right: 0; background: var(--ios-sidebar); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); box-shadow: 1px 0 0 var(--ios-separator-soft); }
+.apple-admin-body .apple-admin-main { margin-left: var(--ios-sidebar-width); }
+.apple-admin-body .apple-sidebar-brand { gap: 10px; margin: 0; padding: 18px 16px 14px; }
+.apple-admin-body .apple-brand-mark { width: 30px; height: 30px; border-radius: 9px; color: var(--ios-bg); background: var(--ios-label); font-size: 15px; box-shadow: none; }
+.apple-admin-body .apple-sidebar-brand strong { font-size: 15px; font-weight: 600; line-height: 20px; letter-spacing: -.01em; }
+.apple-admin-body .apple-sidebar-brand small { margin-top: 1px; color: var(--ios-label-3); font-size: 12px; line-height: 16px; }
+.apple-admin-body .apple-sidebar-nav { position: relative; flex: 1; align-content: start; gap: 1px; padding: 4px 10px 16px; }
+.apple-admin-body .apple-sidebar-nav-label { display: block; padding: 14px 10px 4px; color: var(--ios-label-3); font-size: 11.5px; font-weight: 600; letter-spacing: 0; }
+.apple-admin-body .apple-sidebar-nav a { position: relative; z-index: 1; min-height: 30px; height: 30px; gap: 10px; padding: 0 10px; border-radius: 7px; color: var(--ios-label); font-size: 13.5px; font-weight: 500; transition: background-color 150ms ease, color 150ms ease; }
+.apple-admin-body .apple-sidebar-nav a span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apple-admin-body .apple-sidebar-nav a svg { width: 16px; height: 16px; flex: 0 0 auto; color: var(--ios-sidebar-icon); stroke-width: 1.9; }
+.apple-admin-body .apple-sidebar-nav a.is-active, .apple-admin-body .apple-sidebar-nav a.is-active svg { color: var(--ios-label); }
+.apple-admin-body .apple-sidebar-nav a.is-active svg { color: var(--ios-sidebar-icon); }
+.apple-admin-body .apple-sidebar-nav a.is-active { background: var(--ios-fill); font-weight: 600; }
+.apple-admin-body .apple-sidebar-nav.has-indicator a.is-active { background: transparent; }
+.apple-admin-body .apple-sidebar-indicator { position: absolute; top: 0; left: 0; z-index: 0; border-radius: 7px; background: var(--ios-fill); pointer-events: none; }
+.apple-admin-body .apple-sidebar-badge { min-width: 20px; height: 18px; padding: 0 6px; border-radius: 999px; color: #ffffff; background: var(--ios-danger); font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; }
+.apple-admin-body .apple-sidebar-nav a.is-active .apple-sidebar-badge { color: #ffffff; background: var(--ios-danger); }
+.apple-admin-body .apple-sidebar-nav details > summary { display: flex; align-items: center; gap: 8px; height: 30px; margin-top: 10px; padding: 0 10px; border-radius: 7px; list-style: none; user-select: none; }
+.apple-admin-body .apple-sidebar-nav details > summary::-webkit-details-marker { display: none; }
+.apple-admin-body .apple-sidebar-nav details > summary::before { width: 12px; height: 12px; flex: 0 0 auto; order: -1; background: currentColor; content: ''; transition: transform 200ms var(--mix-ease); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center / contain no-repeat; }
+.apple-admin-body .apple-sidebar-nav details[open] > summary::before { transform: rotate(90deg); }
+.apple-admin-body .apple-sidebar-nav details > summary .apple-sidebar-badge { margin-left: auto; }
+.apple-admin-body .apple-sidebar-footer { gap: 2px; padding: 10px; box-shadow: 0 -.5px 0 var(--ios-separator-soft); }
+.apple-admin-body .apple-sidebar-footer a, .apple-admin-body .apple-sidebar-footer button { min-height: 40px; gap: 10px; padding: 0 8px; border-radius: 9px; color: var(--ios-label); font-size: 13px; font-weight: 500; }
+.apple-admin-body .apple-sidebar-footer small { color: var(--ios-label-3); font-size: 12px; }
+.apple-admin-body .apple-sidebar-account-avatar { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; border-radius: 999px; color: var(--ios-label); background: var(--ios-fill); font-size: 13px; font-weight: 600; }
+
+/* Top bar */
+.apple-admin-body .apple-topbar { height: var(--ios-topbar-height); gap: 12px; padding: 0 24px; border-bottom: 0; background: var(--ios-bar); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); }
+.apple-admin-body .apple-topbar::after { position: absolute; top: 100%; right: 0; left: 0; height: 14px; background: linear-gradient(var(--ios-bar), transparent); content: ''; opacity: .9; pointer-events: none; }
+.apple-admin-body .apple-topbar-status { color: var(--ios-label-2); font-size: 13px; font-weight: 500; }
+.apple-admin-body .apple-topbar-status svg { width: 16px; height: 16px; color: var(--ios-sidebar-icon); }
+.apple-admin-body .apple-search-trigger { width: min(260px, 30vw); height: 30px; padding: 0 6px 0 10px; border: 0; border-radius: var(--ios-radius-sm); color: var(--ios-label-3); background: var(--ios-fill); font-size: 13px; transition: background-color 150ms ease; }
+.apple-admin-body .apple-search-trigger svg { width: 15px; height: 15px; }
+.apple-admin-body .apple-search-trigger kbd { padding: 2px 6px; border: 0; border-radius: 5px; color: var(--ios-label-3); background: var(--ios-surface); box-shadow: var(--ios-card-shadow); font-family: inherit; font-size: 11px; }
+.apple-admin-body .apple-topbar-actions { gap: 2px; }
+.apple-admin-body .apple-topbar-actions > button, .apple-admin-body .apple-topbar-actions > a { width: 32px; height: 32px; border-radius: var(--ios-radius-sm); color: var(--ios-label-2); background: transparent; transition: background-color 150ms ease, color 150ms ease; }
+.apple-admin-body .apple-topbar-actions svg { width: 18px; height: 18px; }
+.apple-admin-body .apple-topbar-actions > .apple-avatar { width: 28px; height: 28px; margin-left: 6px; border-radius: 999px; color: var(--ios-label); background: var(--ios-fill); font-size: 12px; font-weight: 600; }
+
+/* Page title */
+.apple-admin-body .apple-admin-content { padding: 24px 28px 120px; }
+.apple-admin-body .apple-admin-content :is(h1, h2, h3) { letter-spacing: -.018em; }
+.apple-admin-body .apple-admin-content :is(.apple-page-header h1, .apple-dashboard-masthead h1) { font-size: 28px; font-weight: 700; line-height: 1.1; letter-spacing: -.022em; }
+.apple-admin-body .apple-admin-content :is(.apple-page-header p, .apple-dashboard-masthead p) { color: var(--ios-label-2); font-size: 14px; line-height: 20px; }
+
+/* Buttons: 34 px with a mouse, 44 px on touch. Blue for the main action, grey for the rest, red tint for delete. */
+.apple-admin-body :is(.apple-primary-button, .apple-secondary-button, .apple-filter-button, .apple-review-button, .apple-delete-button) { min-height: 34px; height: auto; gap: 6px; padding: 0 14px; border: 0; border-radius: 9px; font-size: 13.5px; font-weight: 600; box-shadow: none; transition: background-color 150ms ease, box-shadow 150ms ease, transform 160ms var(--mix-ease); }
+.apple-admin-body .apple-primary-button { color: var(--ios-on-accent); background: var(--ios-accent); }
+.apple-admin-body .apple-primary-button:hover { transform: none; }
+.apple-admin-body :is(.apple-secondary-button, .apple-filter-button, .apple-review-button) { color: var(--ios-label); background: var(--ios-fill); }
+.apple-admin-body .apple-delete-button { color: var(--ios-danger-text) !important; background: var(--ios-danger-soft); }
+.apple-admin-body :is(.apple-primary-button, .apple-secondary-button, .apple-filter-button, .apple-review-button, .apple-delete-button) svg { width: 16px; height: 16px; }
+.apple-admin-body :is(.apple-primary-button, .apple-secondary-button, .apple-filter-button, .apple-review-button, .apple-delete-button):active { transform: scale(.97); }
+.apple-admin-body :is(.apple-primary-button, .apple-secondary-button, .apple-filter-button, .apple-review-button, .apple-delete-button):disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.apple-admin-body .apple-admin-content .admin-toolbar:not(.roster-view-toolbar) > :is(button, a) { border-radius: 9px; }
+.apple-admin-body :is(button, a, input, select, textarea, summary):focus-visible { outline: 2px solid var(--ios-accent); outline-offset: 2px; }
+@media (pointer: coarse) { .apple-admin-body :is(.apple-primary-button, .apple-secondary-button, .apple-filter-button, .apple-review-button, .apple-delete-button) { min-height: 44px; } }
+
+/* Segmented tabs */
+.apple-admin-body .apple-admin-content :is(.apple-log-tabs, .apple-operations-tabs) { position: relative; gap: 2px; padding: 2px; border-radius: 9px; background: var(--ios-fill); }
+.apple-admin-body .apple-admin-content :is(.apple-log-tabs, .apple-operations-tabs) > :is(button, a) { position: relative; z-index: 1; min-height: 28px; height: 28px; padding: 0 12px; border-radius: 7px; color: var(--ios-label-2); background: transparent; box-shadow: none; font-size: 13px; font-weight: 500; transition: color 150ms ease; }
+.apple-admin-body .apple-admin-content :is(.apple-log-tabs, .apple-operations-tabs) > :is(button, a):is(.is-active, [aria-selected="true"]) { color: var(--ios-label); background: var(--ios-surface); box-shadow: var(--ios-card-shadow); font-weight: 600; }
+.apple-admin-body .apple-admin-content :is(.apple-log-tabs, .apple-operations-tabs).has-indicator > :is(button, a):is(.is-active, [aria-selected="true"]) { background: transparent; box-shadow: none; }
+.apple-admin-body .apple-tabs-indicator { position: absolute; top: 0; left: 0; z-index: 0; border-radius: 7px; background: var(--ios-surface); box-shadow: var(--ios-card-shadow); pointer-events: none; }
+
+/* Fields and selects */
+.apple-admin-body .apple-admin-content :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), textarea) { border: 0; border-radius: var(--ios-radius-md); color: var(--ios-label); background: var(--ios-surface-2); box-shadow: inset 0 0 0 .5px var(--ios-separator-soft); transition: box-shadow 150ms ease; }
+.apple-admin-body .apple-admin-content select, .apple-admin-body .apple-filter-select { min-height: 32px; border: 0; border-radius: var(--ios-radius-sm); color: var(--ios-label); background-color: var(--ios-surface); box-shadow: var(--ios-card-shadow); font-size: 13px; font-weight: 500; transition: box-shadow 150ms ease, transform 160ms var(--mix-ease); }
+.apple-admin-body .apple-admin-content :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), select, textarea):focus { border-color: transparent; outline: 0; box-shadow: inset 0 0 0 .5px var(--ios-separator-soft), 0 0 0 3px var(--ios-accent-soft); }
+.apple-admin-body :is(input[type=checkbox], input[type=radio], input[type=range]) { accent-color: var(--ios-accent); }
+.apple-admin-body .apple-action-drawer :is(input, select) { border: 0; border-radius: var(--ios-radius-md); background: var(--ios-surface-2); box-shadow: inset 0 0 0 .5px var(--ios-separator-soft); }
+@supports (appearance: base-select) {
+    .apple-admin-body select::picker(select) { padding: 5px; border: 0; border-radius: 11px; background: var(--ios-glass-strong); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); box-shadow: var(--ios-shadow-2); transform-origin: top; opacity: 1; transform: scale(1); transition: opacity 120ms ease-out, transform 120ms ease-out, overlay 120ms allow-discrete, display 120ms allow-discrete; }
+    .apple-admin-body select:open::picker(select) { transition-duration: 180ms; transition-timing-function: var(--mix-ease); }
+    @starting-style { .apple-admin-body select:open::picker(select) { opacity: 0; transform: scale(.96); } }
+    .apple-admin-body select:not(:open)::picker(select) { opacity: 0; transform: scale(.96); }
+    .apple-admin-body select option { min-height: 28px; padding: 0 10px 0 8px; border-radius: 6px; font-size: 13px; transition: none; }
+    .apple-admin-body select option:is(:hover, :focus-visible) { color: #ffffff; background: var(--ios-accent); }
+    .apple-admin-body select option:checked { color: inherit; background: transparent; font-weight: 600; }
+    .apple-admin-body select option:checked:is(:hover, :focus-visible) { color: #ffffff; background: var(--ios-accent); }
+    .apple-admin-body select option::checkmark { color: var(--ios-accent); }
+    .apple-admin-body select option:is(:hover, :focus-visible)::checkmark { color: #ffffff; }
+    .apple-admin-body select:open { border-color: transparent; }
+}
+@supports not (appearance: base-select) {
+    .apple-admin-body .apple-admin-content select:not([multiple], [size]), .apple-admin-body .apple-filter-select { -webkit-appearance: none; appearance: none; padding-right: 30px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9aa1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E"); background-position: right 9px center; background-repeat: no-repeat; background-size: 14px 14px; }
+}
+
+/* Status pills */
+.apple-admin-body :is(.apple-severity, .apple-table-status, .admin-status, .apple-status-pill) { min-height: 22px; gap: 5px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.apple-admin-body :is(.apple-table-status, .apple-status-pill) { color: var(--ios-label-2); background: var(--ios-muted-soft); }
+.apple-admin-body :is(.apple-table-status.is-ok, .apple-status-pill.is-online) { color: var(--ios-success-text); background: var(--ios-success-soft); }
+.apple-admin-body .apple-table-status.is-warn { color: var(--ios-warning-text); background: var(--ios-warning-soft); }
+.apple-admin-body :is(.apple-table-status.is-risk, .apple-status-pill.is-maintenance) { color: var(--ios-danger-text); background: var(--ios-danger-soft); }
+
+/* Cards */
+.apple-admin-body :is(.apple-panel, .apple-kpi-card, .apple-data-card, .apple-settings-card, .apple-integrity-card) { border: 0; border-radius: var(--ios-radius-lg); background: var(--ios-surface); box-shadow: var(--ios-card-shadow); }
+.apple-admin-body .apple-kpi-card { transition: none; }
+.apple-admin-body .apple-kpi-card:hover { transform: none; box-shadow: var(--ios-card-shadow); }
+
+/* Tables */
+.apple-admin-body .apple-admin-content table th, .apple-admin-body .apple-data-table th { padding: 10px 16px; border-bottom: 0; color: var(--ios-label-3); background: transparent; box-shadow: inset 0 -.5px 0 var(--ios-separator-soft); font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.apple-admin-body .apple-data-table td { padding: 12px 16px; border-bottom: 0; box-shadow: inset 0 -.5px 0 var(--ios-separator-soft); font-size: 13.5px; }
+.apple-admin-body .apple-data-table tbody tr:last-child td { box-shadow: none; }
+.apple-admin-body .apple-data-table tbody tr { transition: background-color 150ms ease; }
+.apple-admin-body .apple-data-table tbody tr:is([aria-selected="true"], .is-selected) { background: var(--ios-accent-soft); }
+
+/* Drawers, dialogs, the alert pop-up and Ctrl+K search: frosted glass above the page */
+.apple-admin-body .apple-action-drawer { border: 0; border-radius: var(--ios-radius-lg); background: var(--ios-surface); box-shadow: var(--ios-shadow-2); }
+.apple-admin-body :is(.apple-modal, .admin-modal, [role=dialog]) { border-radius: var(--ios-radius-lg); }
+.alert-watch__toast { border-left: 0; border-radius: 14px; background: var(--ios-glass-strong); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); box-shadow: var(--ios-shadow-2); }
+.alert-watch__toast > svg { box-sizing: content-box; width: 18px; height: 18px; padding: 7px; border-radius: 9px; color: #ffffff; background: var(--ios-warning); }
+.alert-watch__toast:is(.is-critical, .is-high) > svg { color: #ffffff; background: var(--ios-danger); }
+.global-search__backdrop { background: var(--ios-scrim); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.global-search__panel { border: 0; border-radius: 14px; background: var(--ios-glass-strong); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%); box-shadow: var(--ios-shadow-2); }
+.global-search__field { border-bottom: .5px solid var(--ios-separator-soft); }
+.global-search__option { min-height: 40px; border-radius: 8px; }
+
+/* Hover only where there is a mouse */
+@media (hover: hover) and (pointer: fine) {
+    .apple-admin-body .apple-sidebar-nav a:hover:not(.is-active), .apple-admin-body .apple-sidebar-nav details > summary:hover, .apple-admin-body .apple-sidebar-footer :is(a, button):hover { color: var(--ios-label); background: var(--ios-row-hover); }
+    .apple-admin-body .apple-search-trigger:hover { border-color: transparent; color: var(--ios-label-2); background: var(--ios-muted-soft); }
+    .apple-admin-body .apple-topbar-actions > :is(button, a):hover { color: var(--ios-label); background: var(--ios-fill); }
+    .apple-admin-body .apple-primary-button:hover { background: var(--ios-accent-hover); box-shadow: none; }
+    .apple-admin-body :is(.apple-secondary-button, .apple-filter-button, .apple-review-button):hover { background: var(--ios-muted-soft); box-shadow: inset 0 0 0 .5px var(--ios-separator-soft); }
+    .apple-admin-body .apple-admin-content :is(.apple-log-tabs, .apple-operations-tabs) > :is(button, a):hover:not(.is-active) { color: var(--ios-label); }
+    .apple-admin-body .apple-data-table tbody tr:hover:not([aria-selected="true"], .is-selected) { background: var(--ios-row-hover); }
+}
+@media not ((hover: hover) and (pointer: fine)) {
+    .apple-admin-body .apple-sidebar-nav a:hover:not(.is-active), .apple-admin-body .apple-topbar-actions > :is(button, a):hover, .apple-admin-body .apple-search-trigger:hover { background: transparent; }
+    .apple-admin-body .apple-search-trigger:hover { background: var(--ios-fill); }
+}
+
+/* Phone: sidebar slides in as before, glass stays */
+@media (max-width: 768px) {
+    .apple-admin-body .apple-sidebar { width: min(280px, 86vw); box-shadow: var(--ios-shadow-2); }
+    .apple-admin-body .apple-admin-main { margin-left: 0; }
+    .apple-admin-body .apple-topbar { padding: 0 12px; }
+    .apple-admin-body .apple-topbar-status { flex: 0 0 auto; }
+    .apple-admin-body .apple-topbar-status span { display: none; }
+    .apple-admin-body .apple-search-trigger { flex: 1; width: auto; min-width: 0; }
+    .apple-admin-body .apple-search-trigger kbd { display: none; }
+    .apple-admin-body .apple-admin-content { padding: 20px 16px 96px; }
+    .apple-admin-body .apple-admin-content :is(.apple-page-header h1, .apple-dashboard-masthead h1) { font-size: 26px; line-height: 1.15; }
+}
+
+/* People who ask for less transparency get solid surfaces, no blur */
+@media (prefers-reduced-transparency: reduce) {
+    html:root:root { --ios-sidebar: var(--ios-bg); --ios-bar: var(--ios-bg); --ios-glass: var(--ios-surface); --ios-glass-strong: var(--ios-surface); }
+    .apple-admin-body :is(.apple-sidebar, .apple-topbar), .alert-watch__toast, .global-search__panel { -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .apple-admin-body select::picker(select) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .apple-admin-body :is(.apple-primary-button, .apple-secondary-button, .apple-filter-button, .apple-review-button, .apple-delete-button):active { transform: none; }
+    .apple-admin-body .apple-sidebar-nav details > summary::before { transition: none; }
 }
