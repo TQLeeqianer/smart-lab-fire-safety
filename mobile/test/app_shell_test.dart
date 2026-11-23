@@ -48,8 +48,21 @@ void main() {
     }
     expect(find.byKey(const Key('dock-emergency')), findsOneWidget);
     expect(_selected(tester), 'Alerts');
+    final alertsMark = tester.getRect(find.byKey(const Key('dock-indicator')));
     await tester.tap(find.byKey(const Key('dock-More')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+
+    // The grey mark is on its way from Alerts to More, not jumping there.
+    final midway = tester.getRect(find.byKey(const Key('dock-indicator')));
+    expect(midway.left, greaterThan(alertsMark.left));
     await tester.pumpAndSettle();
+    final moreMark = tester.getRect(find.byKey(const Key('dock-indicator')));
+    expect(midway.left, lessThan(moreMark.left));
+    expect(
+      moreMark.center.dx,
+      closeTo(tester.getCenter(find.byKey(const Key('dock-More'))).dx, 1),
+    );
 
     expect(find.text('Operations destination'), findsOneWidget);
     expect(_selected(tester), 'More');

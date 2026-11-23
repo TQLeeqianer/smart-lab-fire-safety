@@ -204,7 +204,7 @@ class _ActiveFireAlertScreenState extends State<ActiveFireAlertScreen> {
               DeckTile(
                 color: const Color(0x38000000),
                 foreground: fg,
-                radius: 22,
+                radius: 14,
                 child: Row(
                   children: [
                     const Icon(Icons.campaign_outlined, size: 22),
@@ -325,7 +325,7 @@ class _EmergencyMetric extends StatelessWidget {
   Widget build(BuildContext context) => DeckTile(
     color: const Color(0x38000000),
     foreground: foreground,
-    radius: 22,
+    radius: 14,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

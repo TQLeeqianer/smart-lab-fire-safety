@@ -255,28 +255,25 @@ class _OperationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (bg, fg) = switch (item.tone) {
-      _Tone.ink => (
-        AppColors.current.brightness == Brightness.dark
-            ? const Color(0xFF2C2C30)
-            : DeckColors.ink,
-        Colors.white,
-      ),
-      _Tone.indigo => (DeckColors.indigo, Colors.white),
-      _Tone.plain => (AppColors.surface, AppColors.text),
+    // Every tile is a plain card. Emergency tools keep a red icon, the
+    // equipment check a blue one, so they still stand out without a fill.
+    final iconColor = switch (item.tone) {
+      _Tone.ink => AppColors.danger,
+      _Tone.indigo => AppColors.accent,
+      _Tone.plain => AppColors.text,
     };
     return DeckTile(
       height: 108,
-      color: bg,
-      foreground: fg,
-      radius: 24,
+      color: AppColors.surface,
+      foreground: AppColors.text,
+      radius: 14,
       padding: const EdgeInsets.all(14),
       onTap: () => context.push(item.path),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Icon(item.icon, size: 24),
+          Icon(item.icon, size: 24, color: iconColor),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -295,12 +292,7 @@ class _OperationTile extends StatelessWidget {
                   item.description,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: item.tone == _Tone.plain
-                        ? AppColors.textMuted
-                        : fg.withValues(alpha: 0.75),
-                  ),
+                  style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                 ),
             ],
           ),

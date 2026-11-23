@@ -71,23 +71,16 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 children: [
                   Container(
-                    width: 88,
-                    height: 88,
+                    width: 64,
+                    height: 64,
                     decoration: BoxDecoration(
-                      color: AppColors.danger,
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.danger.withValues(alpha: 0.3),
-                          blurRadius: 28,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
+                      color: AppColors.text,
+                      borderRadius: BorderRadius.circular(16),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.local_fire_department_rounded,
-                      color: Colors.white,
-                      size: 48,
+                      color: AppColors.background,
+                      size: 34,
                     ),
                   ),
                   const SizedBox(height: 28),
@@ -97,8 +90,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       color: AppColors.text,
                       fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.6,
                     ),
                   ),
                   const SizedBox(height: 4),

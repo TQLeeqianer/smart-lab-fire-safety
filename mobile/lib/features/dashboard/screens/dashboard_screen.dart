@@ -266,21 +266,26 @@ class _SystemStatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    const muted = Color(0xFFD4D4D8);
+    // Red only when there is a fire to deal with; otherwise a plain card.
+    final ink = hasWarning ? Colors.white : AppColors.text;
+    final muted = hasWarning ? const Color(0xFFF2D4D6) : AppColors.textMuted;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 350),
       curve: Curves.easeOutCubic,
       decoration: BoxDecoration(
-        color: hasWarning
-            ? DeckColors.alarm
-            : (dark ? const Color(0xFF1C1C1F) : DeckColors.ink),
-        borderRadius: BorderRadius.circular(28),
+        color: hasWarning ? DeckColors.alarm : AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: hasWarning
+              ? Colors.transparent
+              : AppColors.outlineVariant.withValues(alpha: 0.6),
+          width: 0.5,
+        ),
       ),
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(14),
           onTap: hasWarning ? () => context.push('/current-alert') : null,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
@@ -296,7 +301,7 @@ class _SystemStatusBanner extends StatelessWidget {
                             : roomCount == 0
                             ? 'Monitoring active'
                             : 'All $roomCount room${roomCount == 1 ? '' : 's'}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: muted,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -311,7 +316,7 @@ class _SystemStatusBanner extends StatelessWidget {
                     const SizedBox(width: 6),
                     Text(
                       hasWarning ? 'Action required' : 'Live',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: muted,
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -322,12 +327,12 @@ class _SystemStatusBanner extends StatelessWidget {
                 const SizedBox(height: 34),
                 Text(
                   hasWarning ? 'Alert.' : 'Safe.',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 92,
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 88,
                     height: 0.9,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -4.5,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -335,10 +340,10 @@ class _SystemStatusBanner extends StatelessWidget {
                   hasWarning
                       ? 'Safety Attention Required'
                       : 'Global System Integrity',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: ink,
                     fontSize: 17,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -346,7 +351,7 @@ class _SystemStatusBanner extends StatelessWidget {
                   hasWarning
                       ? 'One or more active alerts need a response.'
                       : 'Nothing needs you right now.',
-                  style: const TextStyle(color: muted, fontSize: 14),
+                  style: TextStyle(color: muted, fontSize: 14),
                 ),
                 if (hasWarning) ...[
                   const SizedBox(height: 16),
@@ -367,7 +372,7 @@ class _SystemStatusBanner extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: DeckColors.alarm,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               fontSize: 15,
                             ),
                           ),
@@ -440,8 +445,8 @@ class _SafetySummary extends StatelessWidget {
             label: 'Sensors online',
             value: '$online',
             suffix: '/${nodes.length}',
-            color: online < nodes.length ? DeckColors.watch : null,
-            dark: false,
+            color: online < nodes.length ? _watchTint : null,
+            foreground: online < nodes.length ? AppColors.warning : null,
           ),
         ),
         const SizedBox(width: 10),
@@ -449,7 +454,6 @@ class _SafetySummary extends StatelessWidget {
           child: _SummaryCell(
             label: 'Hot work now',
             value: '$hotWork',
-            color: hotWork > 0 ? DeckColors.indigo : null,
             onTap: () => context.push('/hot-work'),
           ),
         ),
@@ -464,7 +468,7 @@ class _SummaryCell extends StatelessWidget {
     required this.value,
     this.suffix,
     this.color,
-    this.dark = true,
+    this.foreground,
     this.onTap,
   });
 
@@ -472,18 +476,17 @@ class _SummaryCell extends StatelessWidget {
   final String value;
   final String? suffix;
 
-  /// A filled colour when the number needs attention; plain otherwise.
+  /// A colour when the number needs attention; plain otherwise.
+  /// Red is filled (it is the fire); other states are a soft tint.
   final Color? color;
 
-  /// Whether the filled colour is dark enough for white text.
-  final bool dark;
+  /// Text colour on a tinted tile; white on a filled one when left out.
+  final Color? foreground;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final fg = color == null
-        ? AppColors.text
-        : (dark ? Colors.white : DeckColors.ink);
+    final fg = color == null ? AppColors.text : (foreground ?? Colors.white);
     return DeckTile(
       height: 104,
       color: color,
@@ -619,20 +622,24 @@ class _RoomStrip extends StatelessWidget {
           final color = room.offline
               ? AppColors.surfaceContainer
               : level.over
-              ? DeckColors.alarm
+              ? AppColors.dangerSoft
               : level.near
-              ? DeckColors.watch
+              ? _watchTint
               : null;
-          final fg = level.over && !room.offline
-              ? Colors.white
-              : (color == DeckColors.watch ? DeckColors.ink : AppColors.text);
+          final fg = room.offline
+              ? AppColors.text
+              : level.over
+              ? AppColors.danger
+              : level.near
+              ? AppColors.warning
+              : AppColors.text;
           final reading = room.reading;
           return SizedBox(
             width: 140,
             child: DeckTile(
               color: color,
               foreground: fg,
-              radius: 22,
+              radius: 14,
               padding: const EdgeInsets.all(14),
               onTap: () => context.push('/sensors/${room.node.id}/history'),
               child: Column(
@@ -914,12 +921,15 @@ class _RollCallCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = call.practice ? DeckColors.ink : Colors.white;
-    final soft = fg.withValues(alpha: 0.8);
+    // A plain card (orange tint for a practice); the check-in button is the blue.
+    final fg = call.practice ? AppColors.warning : AppColors.text;
+    final soft = call.practice
+        ? AppColors.warning.withValues(alpha: 0.85)
+        : AppColors.textMuted;
     return DeckTile(
-      color: call.practice ? DeckColors.watch : DeckColors.indigo,
+      color: call.practice ? _watchTint : AppColors.surface,
       foreground: fg,
-      radius: 28,
+      radius: 14,
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -985,12 +995,6 @@ class _RollCallCard extends StatelessWidget {
           SizedBox(
             height: 50,
             child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: fg,
-                foregroundColor: call.practice
-                    ? DeckColors.watch
-                    : DeckColors.indigo,
-              ),
               onPressed: call.checkInUrl.isEmpty
                   ? null
                   : () => launchUrl(
@@ -1006,3 +1010,6 @@ class _RollCallCard extends StatelessWidget {
     );
   }
 }
+
+/// Soft orange behind a number or room that needs watching (not danger).
+Color get _watchTint => DeckColors.watch.withValues(alpha: 0.16);

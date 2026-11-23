@@ -1,19 +1,27 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import 'page_motion.dart';
 
 class AppTheme {
   static ThemeData lightTheme() => _build(AppColors.light);
 
   static ThemeData darkTheme() => _build(AppColors.dark);
 
-  /// iOS keeps San Francisco; other platforms use the bundled Figtree.
-  static String? get _fontFamily =>
-      defaultTargetPlatform == TargetPlatform.iOS ||
-          defaultTargetPlatform == TargetPlatform.macOS
-      ? null
-      : 'Figtree';
+  /// The bundled Geist, the same type as the web admin, on every platform.
+  static const String _fontFamily = 'Geist';
+
+  /// Pages fade in and settle; iOS keeps its own slide so swipe-back still works.
+  static const _pageTransitions = PageTransitionsTheme(
+    builders: {
+      TargetPlatform.android: FadeShiftPageTransitionsBuilder(),
+      TargetPlatform.fuchsia: FadeShiftPageTransitionsBuilder(),
+      TargetPlatform.linux: FadeShiftPageTransitionsBuilder(),
+      TargetPlatform.macOS: FadeShiftPageTransitionsBuilder(),
+      TargetPlatform.windows: FadeShiftPageTransitionsBuilder(),
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+    },
+  );
 
   static ThemeData _build(AppPalette colors) {
     final base = ThemeData(
@@ -24,15 +32,15 @@ class AppTheme {
     final textTheme = base
         .copyWith(
           displaySmall: base.displaySmall?.copyWith(
-            fontWeight: FontWeight.w800,
-            letterSpacing: -1.6,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -1.4,
           ),
           headlineLarge: base.headlineLarge?.copyWith(
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
             letterSpacing: -1.0,
           ),
           headlineMedium: base.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
             letterSpacing: -0.5,
           ),
           headlineSmall: base.headlineSmall?.copyWith(
@@ -50,11 +58,12 @@ class AppTheme {
       useMaterial3: true,
       brightness: colors.brightness,
       fontFamily: _fontFamily,
+      // Material's own "primary" is the blue of things you can press.
       colorScheme: ColorScheme.fromSeed(
-        seedColor: colors.primary,
+        seedColor: colors.accent,
         brightness: colors.brightness,
-        primary: colors.primary,
-        onPrimary: colors.onPrimary,
+        primary: colors.accent,
+        onPrimary: Colors.white,
         secondary: colors.accent,
         error: colors.danger,
         surface: colors.surface,
@@ -65,6 +74,7 @@ class AppTheme {
       ),
       scaffoldBackgroundColor: colors.background,
       textTheme: textTheme,
+      pageTransitionsTheme: _pageTransitions,
       dividerTheme: DividerThemeData(
         color: colors.outlineVariant,
         thickness: 0.5,
@@ -89,42 +99,37 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.5)),
+          borderRadius: BorderRadius.circular(_radiusLarge),
+          side: BorderSide(
+            color: colors.outlineVariant.withValues(alpha: 0.6),
+            width: 0.5,
+          ),
         ),
       ),
       listTileTheme: ListTileThemeData(
-        iconColor: colors.primary,
+        iconColor: colors.textMuted,
         textColor: colors.text,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: colors.surfaceLow,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 15,
+          horizontal: 14,
+          vertical: 14,
         ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: colors.primary, width: 2),
-        ),
+        border: _field(colors.outlineVariant, 0.5),
+        enabledBorder: _field(colors.outlineVariant, 0.5),
+        focusedBorder: _field(colors.accent, 2),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: colors.primary,
-          foregroundColor: colors.onPrimary,
-          minimumSize: const Size(0, 52),
-          shape: const StadiumBorder(),
+          backgroundColor: colors.accentFill,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(0, _buttonHeight),
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          shape: _buttonShape,
           textStyle: textTheme.titleMedium?.copyWith(
-            fontSize: 17,
+            fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -133,21 +138,29 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: colors.text,
           backgroundColor: colors.surfaceContainer,
-          minimumSize: const Size(0, 52),
+          minimumSize: const Size(0, _buttonHeight),
+          padding: const EdgeInsets.symmetric(horizontal: 18),
           side: BorderSide.none,
-          shape: const StadiumBorder(),
+          shape: _buttonShape,
+          textStyle: textTheme.titleMedium?.copyWith(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: colors.accent),
+        style: TextButton.styleFrom(
+          foregroundColor: colors.accent,
+          shape: _buttonShape,
+        ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: colors.primary,
-          foregroundColor: colors.onPrimary,
+          backgroundColor: colors.accentFill,
+          foregroundColor: Colors.white,
           elevation: 0,
-          minimumSize: const Size(0, 52),
-          shape: const StadiumBorder(),
+          minimumSize: const Size(0, _buttonHeight),
+          shape: _buttonShape,
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
@@ -161,9 +174,11 @@ class AppTheme {
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
           elevation: const WidgetStatePropertyAll(8),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(_radiusMenu),
+            ),
           ),
-          padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
+          padding: const WidgetStatePropertyAll(EdgeInsets.all(5)),
         ),
       ),
       menuTheme: MenuThemeData(
@@ -171,7 +186,9 @@ class AppTheme {
           backgroundColor: WidgetStatePropertyAll(colors.surface),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(_radiusMenu),
+            ),
           ),
         ),
       ),
@@ -179,7 +196,9 @@ class AppTheme {
         color: colors.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 8,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(_radiusMenu),
+        ),
         textStyle: textTheme.bodyLarge?.copyWith(color: colors.text),
       ),
       bottomSheetTheme: BottomSheetThemeData(
@@ -188,13 +207,17 @@ class AppTheme {
         showDragHandle: true,
         dragHandleColor: colors.surfaceContainerHigh,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(_radiusSheet),
+          ),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(_radiusSheet),
+        ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
@@ -202,7 +225,12 @@ class AppTheme {
         contentTextStyle: textTheme.bodyMedium?.copyWith(
           color: colors.onPrimary,
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        actionTextColor: colors.brightness == Brightness.dark
+            ? AppColors.light.accent
+            : AppColors.dark.accent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(_radiusLarge),
+        ),
       ),
       switchTheme: SwitchThemeData(
         thumbColor: const WidgetStatePropertyAll(Colors.white),
@@ -216,40 +244,62 @@ class AppTheme {
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith(
           (states) =>
-              states.contains(WidgetState.selected) ? colors.primary : null,
+              states.contains(WidgetState.selected) ? colors.accentFill : null,
         ),
-        checkColor: WidgetStatePropertyAll(colors.onPrimary),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        checkColor: const WidgetStatePropertyAll(Colors.white),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
       ),
       radioTheme: RadioThemeData(
         fillColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? colors.primary
+              ? colors.accentFill
               : colors.outline,
         ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: colors.primary,
+        color: colors.accent,
         linearTrackColor: colors.surfaceContainer,
       ),
+      // Like the web tabs: a grey track and a raised white chip on the open one.
       segmentedButtonTheme: SegmentedButtonThemeData(
-        style: SegmentedButton.styleFrom(
-          backgroundColor: colors.surfaceContainer,
-          selectedBackgroundColor: colors.primary,
-          selectedForegroundColor: colors.onPrimary,
-          foregroundColor: colors.textMuted,
-          side: BorderSide.none,
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? (colors.brightness == Brightness.dark
+                      ? colors.surfaceContainerHigh
+                      : colors.surface)
+                : colors.surfaceContainer,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? colors.text
+                : colors.textMuted,
+          ),
+          iconColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? colors.text
+                : colors.textMuted,
+          ),
+          textStyle: WidgetStatePropertyAll(
+            textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          side: const WidgetStatePropertyAll(BorderSide.none),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(_radiusSmall),
+            ),
+          ),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         height: 72,
         elevation: 0,
-        backgroundColor: colors.brightness == Brightness.dark
-            ? const Color(0xF0161618)
-            : const Color(0xF0F9F9F9),
+        backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: colors.primary,
-        indicatorShape: const StadiumBorder(),
+        indicatorColor: colors.surfaceContainer,
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(_radiusSmall),
+        ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => textTheme.labelSmall?.copyWith(
             fontSize: 11,
@@ -257,28 +307,50 @@ class AppTheme {
                 ? FontWeight.w600
                 : FontWeight.w500,
             color: states.contains(WidgetState.selected)
-                ? colors.primary
-                : colors.outline,
+                ? colors.text
+                : colors.textMuted,
           ),
         ),
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
-            size: 26,
+            size: 24,
             color: states.contains(WidgetState.selected)
-                ? colors.onPrimary
-                : colors.outline,
+                ? colors.text
+                : colors.textMuted,
           ),
         ),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: colors.surfaceContainer,
-        selectedColor: colors.primary,
-        secondarySelectedColor: colors.primary,
-        checkmarkColor: colors.onPrimary,
-        labelStyle: textTheme.labelLarge,
-        shape: const StadiumBorder(),
+        selectedColor: colors.accentSoft,
+        secondarySelectedColor: colors.accentSoft,
+        checkmarkColor: colors.accent,
+        labelStyle: textTheme.labelLarge?.copyWith(color: colors.text),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(_radiusSmall),
+        ),
         side: BorderSide.none,
       ),
     );
   }
+
+  /// Corner sizes shared with the web admin: cards, fields, small controls.
+  static const double _radiusLarge = 14;
+  static const double _radiusMedium = 10;
+  static const double _radiusSmall = 8;
+  static const double _radiusMenu = 12;
+  static const double _radiusSheet = 20;
+
+  /// Phones are touch screens, so buttons keep a full finger-sized height.
+  static const double _buttonHeight = 48;
+
+  static final _buttonShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(12),
+  );
+
+  static OutlineInputBorder _field(Color color, double width) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(_radiusMedium),
+        borderSide: BorderSide(color: color, width: width),
+      );
 }

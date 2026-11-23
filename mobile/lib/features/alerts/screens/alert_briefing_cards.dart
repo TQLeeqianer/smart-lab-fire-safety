@@ -289,7 +289,7 @@ class _Panel extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         border: accent == null
             ? null
             : Border.all(color: accent!.withValues(alpha: 0.4)),

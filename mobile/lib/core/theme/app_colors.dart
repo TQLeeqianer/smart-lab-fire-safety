@@ -20,6 +20,7 @@ class AppPalette {
     required this.primaryContainer,
     required this.accent,
     required this.accentSoft,
+    required this.accentFill,
     required this.live,
     required this.danger,
     required this.dangerSoft,
@@ -45,6 +46,9 @@ class AppPalette {
   final Color primaryContainer;
   final Color accent;
   final Color accentSoft;
+
+  /// Background of a filled button; white text sits on it.
+  final Color accentFill;
   final Color live;
   final Color danger;
   final Color dangerSoft;
@@ -56,58 +60,61 @@ class AppPalette {
 }
 
 class AppColors {
-  /// Light "3 + 10" look: black and white with big type; colour only where it
-  /// means something (green safe, orange to do, red danger, purple people).
+  /// Light Glass look: grey page, white cards, dark labels. Blue is only for
+  /// things you can press ([accent]); [primary] is the strong label colour
+  /// for icons and initials. Red means fire or danger, nothing else.
   static const light = AppPalette(
     brightness: Brightness.light,
     background: Color(0xFFF2F2F5),
     surface: Color(0xFFFFFFFF),
-    surfaceLow: Color(0xFFF4F4F6),
+    surfaceLow: Color(0xFFF7F7F9),
     surfaceContainer: Color(0xFFECECF0),
     surfaceContainerHigh: Color(0xFFD9D9DE),
     outline: Color(0xFF8A8A90),
-    outlineVariant: Color(0xFFDCDCE1),
-    text: Color(0xFF111111),
-    textMuted: Color(0xFF66666C),
-    primary: Color(0xFF111111),
+    outlineVariant: Color(0xFFD9D9DE),
+    text: Color(0xFF1D1D1F),
+    textMuted: Color(0xFF6C6C72),
+    primary: Color(0xFF1D1D1F),
     onPrimary: Color(0xFFFFFFFF),
     primaryContainer: Color(0xFF2B2B30),
-    accent: Color(0xFF4B3FC4),
-    accentSoft: Color(0xFFEDEAFD),
+    accent: Color(0xFF0071E3),
+    accentSoft: Color(0xFFE6F1FC),
+    accentFill: Color(0xFF0071E3),
     live: Color(0xFF34C759),
-    danger: Color(0xFFC4000F),
-    dangerSoft: Color(0xFFFFE7E8),
+    danger: Color(0xFFD70015),
+    dangerSoft: Color(0xFFFCE5E7),
     dangerTint: Color(0xFFFFF3F3),
-    warning: Color(0xFF9A5300),
-    success: Color(0xFF17803E),
-    secondary: Color(0xFF66666C),
+    warning: Color(0xFF9A4A00),
+    success: Color(0xFF18763A),
+    secondary: Color(0xFF6C6C72),
     secondarySoft: Color(0xFFECECF0),
   );
 
-  /// Dark "3 + 10" look: white on true black, same status colours.
+  /// Dark Glass look: soft black page, raised grey cards, same rules.
   static const dark = AppPalette(
     brightness: Brightness.dark,
-    background: Color(0xFF000000),
-    surface: Color(0xFF161618),
+    background: Color(0xFF141416),
+    surface: Color(0xFF1D1D20),
     surfaceLow: Color(0xFF232326),
     surfaceContainer: Color(0xFF2C2C30),
     surfaceContainerHigh: Color(0xFF3A3A3E),
     outline: Color(0xFF8E8E93),
     outlineVariant: Color(0xFF38383C),
-    text: Color(0xFFFFFFFF),
-    textMuted: Color(0xFFA1A1A8),
-    primary: Color(0xFFFFFFFF),
-    onPrimary: Color(0xFF111111),
+    text: Color(0xFFF5F5F7),
+    textMuted: Color(0xFF9A9AA1),
+    primary: Color(0xFFF5F5F7),
+    onPrimary: Color(0xFF1D1D1F),
     primaryContainer: Color(0xFFE4E4EA),
-    accent: Color(0xFFA59BFF),
-    accentSoft: Color(0xFF24213F),
+    accent: Color(0xFF2997FF),
+    accentSoft: Color(0xFF1F3348),
+    accentFill: Color(0xFF0A74E0),
     live: Color(0xFF30D158),
     danger: Color(0xFFFF453A),
     dangerSoft: Color(0xFF3B0B0E),
-    dangerTint: Color(0xFF1A0507),
+    dangerTint: Color(0xFF1F0A0B),
     warning: Color(0xFFFFB340),
     success: Color(0xFF30D158),
-    secondary: Color(0xFFA1A1A8),
+    secondary: Color(0xFF9A9AA1),
     secondarySoft: Color(0xFF2C2C30),
   );
 
@@ -134,6 +141,7 @@ class AppColors {
   static Color get primaryContainer => _current.primaryContainer;
   static Color get accent => _current.accent;
   static Color get accentSoft => _current.accentSoft;
+  static Color get accentFill => _current.accentFill;
   static Color get live => _current.live;
   static Color get danger => _current.danger;
   static Color get dangerSoft => _current.dangerSoft;

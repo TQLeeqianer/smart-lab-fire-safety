@@ -118,7 +118,7 @@ class _RoomRiskScreenState extends State<RoomRiskScreen> {
           key: const Key('room-risk-building'),
           initialValue: _building,
           isExpanded: true,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(14),
           icon: const Icon(Icons.keyboard_arrow_down_rounded),
           decoration: const InputDecoration(
             labelText: 'Building',
@@ -178,7 +178,7 @@ class _RoomRiskScreenState extends State<RoomRiskScreen> {
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(14),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

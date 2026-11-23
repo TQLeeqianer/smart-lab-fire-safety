@@ -24,7 +24,7 @@ class DeckTile extends StatelessWidget {
     this.foreground,
     this.height,
     this.padding = const EdgeInsets.all(16),
-    this.radius = 26,
+    this.radius = 14,
     this.onTap,
   });
 
@@ -286,7 +286,7 @@ class _SheetAction extends StatelessWidget {
     return DeckTile(
       color: color,
       foreground: foreground,
-      radius: 22,
+      radius: 14,
       onTap: onTap,
       child: Row(
         children: [

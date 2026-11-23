@@ -62,7 +62,7 @@ class _ThresholdConfigurationScreenState
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: AppColors.surface,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(14),
               ),
               child: Row(
                 children: [
@@ -171,7 +171,7 @@ class _ThresholdConfigurationScreenState
                     DropdownButtonFormField<String>(
                       initialValue: _nodeStatus,
                       isExpanded: true,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(14),
                       icon: const Icon(Icons.keyboard_arrow_down_rounded),
                       decoration: const InputDecoration(
                         labelText: 'Sensor status',
@@ -258,7 +258,7 @@ class _ThresholdSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: AppColors.surface,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(14),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

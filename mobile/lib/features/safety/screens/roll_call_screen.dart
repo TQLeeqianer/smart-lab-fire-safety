@@ -164,7 +164,7 @@ class _BuildingCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         border: call == null
             ? null
             : Border.all(color: AppColors.danger.withValues(alpha: 0.5)),

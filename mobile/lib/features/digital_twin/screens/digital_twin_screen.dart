@@ -131,7 +131,7 @@ class _DigitalTwinScreenState extends State<DigitalTwinScreen> {
           DropdownButtonFormField<int>(
             initialValue: _areaId,
             isExpanded: true,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(14),
             icon: const Icon(Icons.keyboard_arrow_down_rounded),
             decoration: const InputDecoration(
               labelText: 'Area',
@@ -237,7 +237,7 @@ class _TwinStage extends StatelessWidget {
     return AspectRatio(
       aspectRatio: 1.2,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         child: LayoutBuilder(
           builder: (context, constraints) => Stack(
             fit: StackFit.expand,
@@ -424,7 +424,7 @@ class _EmergencyHeader extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: color.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
