@@ -88,6 +88,12 @@ class ShiftHandoverTest extends TestCase
         $this->assertTrue($handover->complete);
         $this->assertSame('Fume hood in Chemistry Lab is being repaired.', $handover->notes);
 
+        app(ShiftHandoverService::class)->addNotes($handover, 'All clear now.', $admin);
+        $log = \App\Models\ActivityLog::query()->where('action', 'handover.notes')->latest('id')->first();
+        $this->assertSame('Fume hood in Chemistry Lab is being repaired.', $log->metadata['previous_notes']);
+        app(ShiftHandoverService::class)->addNotes($handover, 'Fume hood in Chemistry Lab is being repaired.', $admin);
+        $handover->refresh();
+
         $this->actingAs($admin)->get(route('admin.shift-handovers'))->assertOk()->assertSee('Shift handover');
         $this->get(route('admin.shift-handovers.pdf', $handover))->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $html = view('pdf.shift-handover', ['handover' => $handover, 's' => $handover->summary])->render();

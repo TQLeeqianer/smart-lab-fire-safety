@@ -23,14 +23,11 @@ class DetectStaleSensorNodes extends Command
         $offlineAfter = $policy->cadence()['offline_after_seconds'];
         SensorNode::query()
             ->where('node_status', 'Active')
-            ->where(function ($query) use ($offlineAfter): void {
-                $query->where('last_heartbeat_at', '<', now()->subSeconds($offlineAfter))
-                    ->orWhere(function ($legacy) use ($offlineAfter): void {
-                        $legacy->whereNull('last_heartbeat_at')
-                            ->whereNotNull('last_seen_at')
-                            ->where('last_seen_at', '<', now()->subSeconds($offlineAfter));
-                    });
-            })
+            // Offline only when neither heartbeats nor readings have arrived lately. A node that still sends
+            // readings is alive, and marking it offline would raise and clear an offline alert every minute.
+            ->where(fn ($query) => $query->whereNotNull('last_heartbeat_at')->orWhereNotNull('last_seen_at'))
+            ->where(fn ($query) => $query->whereNull('last_heartbeat_at')->orWhere('last_heartbeat_at', '<', now()->subSeconds($offlineAfter)))
+            ->where(fn ($query) => $query->whereNull('last_seen_at')->orWhere('last_seen_at', '<', now()->subSeconds($offlineAfter)))
             ->each(function (SensorNode $node) use ($telegram, $activityLogger, $maintenanceTickets): void {
                 $alert = DB::transaction(function () use ($node, $activityLogger): ?AlertEvent {
                     $lockedNode = SensorNode::query()->lockForUpdate()->findOrFail($node->id);

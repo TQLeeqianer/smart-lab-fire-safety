@@ -119,4 +119,26 @@ void main() {
     );
     expect(find.text('NODE-009'), findsOneWidget);
   });
+
+  test(
+    'counts online and offline from health status, not the Active setting',
+    () {
+      SensorNode node(String status, String? health) => SensorNode(
+        id: 1,
+        nodeCode: 'NODE-X',
+        location: 'Lab',
+        smokeThreshold: 450,
+        temperatureThreshold: 45,
+        flameThreshold: true,
+        nodeStatus: status,
+        healthStatus: health,
+      );
+
+      expect(sensorConnection(node('Active', 'Online')), 'Online');
+      expect(sensorConnection(node('Active', 'Offline')), 'Offline');
+      expect(sensorConnection(node('Active', 'Unknown')), 'No data');
+      expect(sensorConnection(node('Warning', null)), 'No data');
+      expect(sensorConnection(node('Inactive', 'Online')), 'Inactive');
+    },
+  );
 }

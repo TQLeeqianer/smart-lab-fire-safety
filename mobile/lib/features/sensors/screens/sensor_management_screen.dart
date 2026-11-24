@@ -9,6 +9,18 @@ import '../models/sensor_node.dart';
 import '../services/sensor_node_service.dart';
 import 'threshold_configuration_screen.dart';
 
+/// Online and Offline come from the node's heartbeat (health status), not from its
+/// Active/Inactive setting: an Active node whose board is unplugged is Offline.
+/// A removed (Inactive) node is shown as Inactive and not counted as either.
+String sensorConnection(SensorNode node) {
+  if (node.nodeStatus == 'Inactive') return 'Inactive';
+  return switch (node.healthStatus) {
+    'Online' => 'Online',
+    'Offline' => 'Offline',
+    _ => 'No data',
+  };
+}
+
 class SensorManagementScreen extends StatefulWidget {
   const SensorManagementScreen({super.key, this.sensorNodeService});
 
@@ -99,13 +111,13 @@ class _SensorManagementScreenState extends State<SensorManagementScreen> {
               ),
               _SensorMetric(
                 'ONLINE',
-                '${_nodes.where((node) => node.nodeStatus == 'Active').length}',
+                '${_nodes.where((node) => sensorConnection(node) == 'Online').length}',
                 Icons.verified_outlined,
                 blue: true,
               ),
               _SensorMetric(
                 'OFFLINE',
-                '${_nodes.where((node) => node.nodeStatus == 'Inactive').length}',
+                '${_nodes.where((node) => sensorConnection(node) == 'Offline').length}',
                 Icons.error_outline,
                 danger: true,
               ),
@@ -190,10 +202,12 @@ class _SensorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final latestReading = node.latestReading;
-    final severity = switch (node.nodeStatus) {
-      'Active' => StatusSeverity.success,
-      'Warning' => StatusSeverity.warning,
-      _ => StatusSeverity.danger,
+    final connection = sensorConnection(node);
+    final severity = switch (connection) {
+      'Online' => StatusSeverity.success,
+      'Offline' => StatusSeverity.danger,
+      'No data' => StatusSeverity.warning,
+      _ => StatusSeverity.neutral,
     };
 
     return Card(
@@ -229,7 +243,7 @@ class _SensorCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  StatusBadge(label: node.nodeStatus, severity: severity),
+                  StatusBadge(label: connection, severity: severity),
                 ],
               ),
               const SizedBox(height: 14),

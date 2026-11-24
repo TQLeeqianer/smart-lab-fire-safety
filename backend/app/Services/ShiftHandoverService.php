@@ -67,8 +67,10 @@ class ShiftHandoverService
 
     public function addNotes(ShiftHandover $handover, string $notes, User $user): void
     {
+        // Notes are replaced, so the audit record keeps what was there before; another person's notes are never lost.
+        $previous = $handover->notes;
         $handover->update(['notes' => trim($notes) ?: null, 'notes_by' => $user->id, 'notes_at' => now()]);
-        $this->activity->record('handover.notes', $handover, [], $user);
+        $this->activity->record('handover.notes', $handover, $previous !== null && $previous !== $handover->notes ? ['previous_notes' => $previous] : [], $user);
     }
 
     /** @return array<string, mixed> */

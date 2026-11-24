@@ -313,6 +313,24 @@ class DeviceIngestionApiTest extends TestCase
         ]);
     }
 
+    public function test_a_node_that_still_sends_readings_is_not_marked_offline_when_heartbeats_stop(): void
+    {
+        $node = SensorNode::query()->create([
+            'node_code' => 'NODE-READING-ONLY', 'location' => 'Main Laboratory',
+            'smoke_threshold' => 450, 'temperature_threshold' => 45,
+            'flame_threshold' => true, 'node_status' => 'Active',
+        ]);
+        SensorNode::query()->whereKey($node->id)->update([
+            'created_at' => now()->subHour(),
+            'last_heartbeat_at' => now()->subMinutes(6),
+            'last_seen_at' => now()->subSeconds(10),
+        ]);
+
+        $this->artisan('safety:detect-stale-nodes')->assertExitCode(0);
+
+        $this->assertDatabaseMissing('alert_events', ['node_id' => $node->id, 'alert_type' => 'Sensor Offline']);
+    }
+
     public function test_an_active_node_without_a_first_reading_is_not_marked_offline(): void
     {
         config(['services.telegram.chat_id' => 'test-chat', 'services.telegram.bot_token' => 'test-token']);
