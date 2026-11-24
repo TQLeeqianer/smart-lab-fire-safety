@@ -2411,3 +2411,12 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .apple-login-card { border: 0; border-radius: var(--ios-radius-lg); background: var(--ios-surface); box-shadow: var(--ios-card-shadow); }
 .apple-login-card::after { content: none; }
 .apple-login-mark, .apple-activation-brand .apple-login-mark { width: 44px; height: 44px; border: 0; border-radius: 12px; color: var(--ios-bg); background: var(--ios-label); box-shadow: none; font-size: 20px; font-weight: 700; }
+
+/* ===== Text boxes (2026-11-24). The shared field rule above gives every textarea the 40px height of a
+   one-line input, and it outranks the textarea reset under it, so notes boxes were squashed to one
+   line with no top padding. Give textareas back their own height and padding. ===== */
+.apple-admin-body .apple-admin-content textarea:not(.cc-root *, .digital-twin-layout *) { height: auto; min-height: 88px; padding: 10px 12px; line-height: 20px; resize: vertical; }
+.apple-admin-body .apple-admin-content .alert-respond textarea { min-height: 80px; }
+.apple-admin-body .apple-admin-content .alert-respond textarea[rows="2"] { min-height: 64px; }
+.apple-admin-body .apple-admin-content .alert-respond textarea::placeholder { color: var(--ios-label-3); }
+.apple-admin-body .apple-admin-content .alert-respond textarea:not(:focus) { box-shadow: none; }
