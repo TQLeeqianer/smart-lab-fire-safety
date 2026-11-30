@@ -34,6 +34,10 @@ class DigitalTwinData {
   final TwinPresentation presentation;
   final TwinIncident? incident;
 
+  /// True when the open alert is a sensor that stopped reporting, not heat, smoke or flame.
+  bool get isDeviceAlert =>
+      presentation.alertKind == 'device' || incident?.type == 'Sensor Offline';
+
   factory DigitalTwinData.fromJson(Map<String, dynamic> json) =>
       DigitalTwinData(
         area: DigitalTwinArea.fromJson(json['area'] as Map<String, dynamic>),
@@ -61,10 +65,12 @@ class TwinPresentation {
     this.incidentZoneId,
     this.source,
     this.exitGuidance,
+    this.alertKind = 'hazard',
   });
 
   const TwinPresentation.fallback()
     : state = 'normal',
+      alertKind = 'hazard',
       evidence = const [],
       exitGuidanceStatus = 'not_required',
       updatedAt = null,
@@ -82,6 +88,9 @@ class TwinPresentation {
   final TwinExitGuidance? exitGuidance;
   final String exitGuidanceStatus;
 
+  /// 'hazard' for heat, smoke or flame; 'device' when a sensor stopped reporting.
+  final String alertKind;
+
   factory TwinPresentation.fromJson(Map<String, dynamic> json) =>
       TwinPresentation(
         state: json['state'] as String? ?? 'normal',
@@ -89,6 +98,7 @@ class TwinPresentation {
         incidentId: json['incident_id'] as int?,
         incidentZoneId: json['incident_zone_id'] as int?,
         source: json['source'] as String?,
+        alertKind: json['alert_kind'] as String? ?? 'hazard',
         evidence: _maps(json['evidence']).map(TwinEvidence.fromJson).toList(),
         exitGuidance: json['exit_guidance'] == null
             ? null

@@ -147,7 +147,9 @@ void main() {
       );
       expect(find.byTooltip('NODE-001'), findsOneWidget);
       expect(find.text('Exit route'), findsOneWidget);
-      expect(find.text('Offline / alarm'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Fire alarm'), 100);
+      expect(find.text('Offline'), findsWidgets);
+      expect(find.text('Fire alarm'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.tap(find.byTooltip('Open full map'));
@@ -190,6 +192,49 @@ void main() {
     },
   );
 
+  testWidgets('an offline sensor reads as a device problem, not a fire', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final fixture = Map<String, dynamic>.from(twinJson);
+    fixture['incident'] = {
+      ...Map<String, dynamic>.from(twinJson['incident'] as Map),
+      'type': 'Sensor Offline',
+      'severity': 'High',
+      'source': 'physical',
+      'status': 'Active',
+    };
+    fixture['presentation'] = {
+      ...Map<String, dynamic>.from(twinJson['presentation'] as Map),
+      'state': 'critical',
+      'alert_kind': 'device',
+      'source': 'physical',
+      'exit_guidance': null,
+      'exit_guidance_status': 'not_required',
+      'evidence': [
+        {
+          'metric': 'connection',
+          'value': null,
+          'message': 'NODE-001 has not reported since 14:05.',
+        },
+      ],
+    };
+
+    await tester.pumpWidget(
+      MaterialApp(home: DigitalTwinScreen(service: _FakeTwinService(fixture))),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sensor offline'), findsOneWidget);
+    expect(find.text('Critical'), findsNothing);
+    expect(find.text('NODE-001 has not reported since 14:05.'), findsOneWidget);
+    expect(find.textContaining('Check the sensor board'), findsOneWidget);
+    expect(find.textContaining('Affected:'), findsNothing);
+    expect(find.text('Exit route'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('missing zone and physical source remain accurate on mobile', (
     tester,
   ) async {
@@ -220,7 +265,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Zone not configured'), findsOneWidget);
+    expect(find.text('Main Laboratory · Zone not configured'), findsOneWidget);
     expect(find.text('Exit route'), findsNothing);
     expect(find.text('SIMULATION'), findsNothing);
     expect(

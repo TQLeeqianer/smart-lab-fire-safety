@@ -39,16 +39,23 @@ final class DigitalTwinPresentationService
         $warning = $alert ? null : $this->warning($nodes);
         $state = $this->state($alert, $warning);
         $zoneId = $alert?->sensorNode?->floor_plan_zone_id ?? $warning['zone_id'] ?? null;
-        [$guidance, $guidanceStatus] = $this->exitGuidance($plan->zones, $zoneId, $alert !== null);
+        // A sensor that stopped reporting is a device problem, not a fire: nobody needs to leave the room.
+        $kind = $alert && $alert->alert_type === 'Sensor Offline' ? 'device' : 'hazard';
+        [$guidance, $guidanceStatus] = $kind === 'device'
+            ? [null, 'not_required']
+            : $this->exitGuidance($plan->zones, $zoneId, $alert !== null);
 
         return [
             'state' => $state,
             'updated_at' => $this->updatedAt($nodes, $alert),
             'warning_ratio' => self::WARNING_RATIO,
             'incident_id' => $alert?->id,
+            'alert_kind' => $kind,
             'incident_zone_id' => $zoneId,
             'source' => $alert ? ($alert->source ?: $alert->triggerReading?->source ?: 'physical') : null,
-            'evidence' => $alert ? $this->alertEvidence($alert) : ($warning ? [$warning['evidence']] : []),
+            'evidence' => $alert
+                ? ($kind === 'device' ? $this->offlineEvidence($alert) : $this->alertEvidence($alert))
+                : ($warning ? [$warning['evidence']] : []),
             'exit_guidance' => $guidance,
             'exit_guidance_status' => $guidanceStatus,
             'physical_link' => [
@@ -121,6 +128,23 @@ final class DigitalTwinPresentationService
             'Resolved' => 'resolved',
             default => $warning ? 'warning' : 'normal',
         };
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function offlineEvidence(AlertEvent $alert): array
+    {
+        $node = $alert->sensorNode;
+        $lastContact = collect([$node?->last_heartbeat_at, $node?->last_seen_at])->filter()->max();
+        $code = $node?->node_code ?? 'The sensor';
+
+        return [[
+            'metric' => 'connection',
+            'value' => $lastContact?->toIso8601String(),
+            'threshold' => null,
+            'message' => $lastContact
+                ? sprintf('%s has not reported since %s.', $code, $lastContact->timezone(config('app.operational_timezone'))->format('H:i'))
+                : sprintf('%s has not reported yet.', $code),
+        ]];
     }
 
     /** @return array<int, array<string, mixed>> */

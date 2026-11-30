@@ -383,7 +383,8 @@ class _TwinStageState extends State<_TwinStage> {
     final data = widget.data;
     final mode = widget.mode;
     final state = data.presentation.state;
-    final alarm = state == 'critical' || state == 'response';
+    final device = data.isDeviceAlert;
+    final alarm = !device && (state == 'critical' || state == 'response');
     final guidance = mode == TwinMode.assets
         ? null
         : data.presentation.exitGuidance;
@@ -433,7 +434,7 @@ class _TwinStageState extends State<_TwinStage> {
                   painter: _ZonePainter(
                     data.plan.zones,
                     mode,
-                    data.presentation.incidentZoneId,
+                    device ? null : data.presentation.incidentZoneId,
                     state,
                     guidance,
                     DefaultTextStyle.of(context).style.fontFamily,
@@ -671,7 +672,8 @@ class _MapLegend extends StatelessWidget {
       TwinMode.live => [
         (const Color(0xFF2FBF71), 'Online'),
         (const Color(0xFFE0A030), 'No data'),
-        (AppColors.danger, 'Offline / alarm'),
+        (_offlineColor, 'Offline'),
+        (AppColors.danger, 'Fire alarm'),
       ],
       TwinMode.assets => [(const Color(0xFF8A6A1C), 'Equipment')],
       TwinMode.risk => [
@@ -908,9 +910,12 @@ Color _mapStateColor(String state) => switch (state) {
   _ => const Color(0xFF2FBF71),
 };
 
+// Grey, not red: an offline board is a device problem, not a fire.
+const _offlineColor = Color(0xFF8A8F98);
+
 Color _healthColor(String health) => switch (health) {
   'Online' => const Color(0xFF2FBF71),
-  'Offline' => AppColors.danger,
+  'Offline' => _offlineColor,
   _ => const Color(0xFFE0A030),
 };
 
@@ -923,11 +928,34 @@ class _EmergencyHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final incident = data.incident;
     final presentation = data.presentation;
-    final stateLabel = _stateLabel(presentation.state);
-    final color = _stateColor(presentation.state);
+    final device = data.isDeviceAlert;
+    final state = presentation.state;
+    final color = device ? const Color(0xFFB7791F) : _stateColor(state);
     final zone = data.plan.zones
         .where((item) => item.id == presentation.incidentZoneId)
         .firstOrNull;
+    final where = [
+      data.area.name,
+      if (zone != null && zone.name != data.area.name) zone.name,
+    ].join(' · ');
+    final title = device
+        ? (state == 'resolved' ? 'Sensor back online' : 'Sensor offline')
+        : _stateLabel(state);
+    final happened = device
+        ? (presentation.evidence.isNotEmpty
+              ? presentation.evidence.first.message
+              : 'A sensor in this room stopped reporting.')
+        : incident == null
+        ? (presentation.evidence.isNotEmpty
+              ? presentation.evidence.first.message
+              : 'A reading is close to its alarm level.')
+        : '${incident.type} · ${incident.severity}';
+    final detail = device
+        ? 'This room is not being watched until the sensor reconnects.'
+        : incident != null && presentation.evidence.isNotEmpty
+        ? presentation.evidence.first.message
+        : null;
+    final todo = _whatToDo(device, state, presentation.exitGuidance != null);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -939,11 +967,14 @@ class _EmergencyHeader extends StatelessWidget {
         children: [
           Row(
             children: [
-              IosIconTile(icon: Icons.local_fire_department, color: color),
+              IosIconTile(
+                icon: device ? Icons.wifi_off : Icons.local_fire_department,
+                color: color,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  stateLabel,
+                  title,
                   style: TextStyle(
                     color: color,
                     fontWeight: FontWeight.w800,
@@ -956,39 +987,50 @@ class _EmergencyHeader extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            incident == null
-                ? 'Approaching configured threshold'
-                : '${incident.severity} · ${incident.type}',
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
+          Text(happened, style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
-          Wrap(
-            children: [
-              Text(data.area.name),
-              const Text(' · '),
-              Text(
-                zone?.name ?? 'Zone not configured',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
+          Text(
+            zone == null && !device ? '$where · Zone not configured' : where,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
           ),
-          if (presentation.evidence.isNotEmpty) ...[
+          if (detail != null) ...[
             const SizedBox(height: 4),
             Text(
-              presentation.evidence.first.message,
+              detail,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: AppColors.textMuted),
             ),
           ],
-          if (incident?.affectedAssetNames.isNotEmpty == true) ...[
+          if (!device && incident?.affectedAssetNames.isNotEmpty == true) ...[
             const SizedBox(height: 4),
             Text(
               'Affected: ${incident!.affectedAssetNames.first}',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
+            ),
+          ],
+          if (todo != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: .10),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    const TextSpan(
+                      text: 'What to do: ',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    TextSpan(text: todo),
+                  ],
+                ),
+              ),
             ),
           ],
           if (incident != null) ...[
@@ -1023,6 +1065,23 @@ class _EmergencyHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+String? _whatToDo(bool device, String state, bool hasExitRoute) {
+  if (state == 'resolved') return null;
+  if (device) {
+    return "Check the sensor board's power and Wi-Fi. The alert closes by itself once it reports again.";
+  }
+  return switch (state) {
+    'critical' =>
+      hasExitRoute
+          ? 'Leave by the green exit route on the map, then open the alert and press I\'m responding.'
+          : 'Leave the room, then open the alert and press I\'m responding.',
+    'response' =>
+      'Someone is handling it. Stay out of the room and follow the exit route if you are inside.',
+    'warning' => 'Check the room before the reading reaches its alarm level.',
+    _ => null,
+  };
 }
 
 class _SourceBadge extends StatelessWidget {
@@ -1210,18 +1269,15 @@ String _activeZoneSemantics(DigitalTwinData data) {
 }
 
 String _elapsedLabel(DateTime? triggeredAt) {
-  if (triggeredAt == null) return 'Response --:--';
+  if (triggeredAt == null) return '';
   final elapsed = DateTime.now().toUtc().difference(triggeredAt.toUtc());
   final seconds = elapsed.isNegative ? 0 : elapsed.inSeconds;
-  // An alert left open for hours or days reads better as "Open 2d 5h".
   if (seconds >= 86400) {
-    return 'Open ${seconds ~/ 86400}d ${(seconds % 86400) ~/ 3600}h';
+    return 'Open for ${seconds ~/ 86400}d ${(seconds % 86400) ~/ 3600}h';
   }
   if (seconds >= 3600) {
-    final minutes = ((seconds % 3600) ~/ 60).toString().padLeft(2, '0');
-    return 'Open ${seconds ~/ 3600}h ${minutes}m';
+    return 'Open for ${seconds ~/ 3600}h ${(seconds % 3600) ~/ 60}m';
   }
-  final minutes = (seconds ~/ 60).toString().padLeft(2, '0');
-  final remainder = (seconds % 60).toString().padLeft(2, '0');
-  return 'Response $minutes:$remainder';
+  if (seconds < 60) return 'Just now';
+  return 'Open for ${seconds ~/ 60} min';
 }

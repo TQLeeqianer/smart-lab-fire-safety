@@ -1,6 +1,7 @@
 @php
     $commandState = $presentation['state'] ?? 'normal';
-    $stateLabel = match($commandState) {
+    $isDeviceAlert = ($presentation['alert_kind'] ?? 'hazard') === 'device';
+    $stateLabel = $isDeviceAlert && in_array($commandState, ['critical', 'response'], true) ? 'Sensor offline' : match($commandState) {
         'warning' => 'Warning',
         'critical' => 'Critical',
         'response' => 'Someone responding',
@@ -72,7 +73,7 @@
                         <button type="button" wire:click="selectEntity('asset', {{ $asset->id }})" class="cc-marker cc-asset-marker {{ $presentationAffected->contains(fn($item) => (int) ($item->asset_id ?? $item->id) === $asset->id) ? 'is-affected' : '' }}" style="left:{{ $asset->map_x * 100 }}%;top:{{ $asset->map_y * 100 }}%" aria-label="Asset {{ $asset->asset_name }}"><i data-lucide="package"></i><span>{{ $asset->asset_name }}</span></button>
                     @endforeach
 
-                    @if(in_array($commandState, ['critical', 'response', 'resolved'], true) && $presentationNode?->map_x !== null)
+                    @if(! $isDeviceAlert && in_array($commandState, ['critical', 'response', 'resolved'], true) && $presentationNode?->map_x !== null)
                         <div class="cc-risk-field" style="left:{{ $presentationNode->map_x * 100 }}%;top:{{ $presentationNode->map_y * 100 }}%" aria-hidden="true"></div>
                         <span class="cc-risk-caption" style="left:{{ $presentationNode->map_x * 100 }}%;top:{{ min(94, ($presentationNode->map_y * 100) + 14) }}%">Danger area</span>
                     @endif

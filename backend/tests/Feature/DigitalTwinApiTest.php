@@ -144,6 +144,22 @@ class DigitalTwinApiTest extends TestCase
         $this->getJson("/api/areas/{$other->id}/digital-twin")->assertOk()->assertJsonPath('data.plan.id', $shared->id);
     }
 
+    public function test_an_offline_sensor_is_shown_as_a_device_problem_without_an_exit_route(): void
+    {
+        [$area, $plan, , $node] = $this->scenario('Published');
+        $plan->zones()->create(['name' => 'Safety Exit', 'baseline_risk_level' => 'Low', 'polygon' => [[.6, .7], [.9, .7], [.9, .9], [.6, .9]]]);
+        $node->forceFill(['last_seen_at' => now()->subMinutes(20), 'last_heartbeat_at' => now()->subMinutes(20)])->save();
+        AlertEvent::query()->create(['node_id' => $node->id, 'alert_type' => 'Sensor Offline', 'severity_level' => 'High', 'alert_status' => 'New', 'triggered_at' => now()->subMinutes(19)]);
+        Sanctum::actingAs($this->userWithPermission('dashboard.view'));
+
+        $this->getJson("/api/areas/{$area->id}/digital-twin")->assertOk()
+            ->assertJsonPath('data.presentation.alert_kind', 'device')
+            ->assertJsonPath('data.presentation.exit_guidance', null)
+            ->assertJsonPath('data.presentation.exit_guidance_status', 'not_required')
+            ->assertJsonPath('data.presentation.evidence.0.metric', 'connection')
+            ->assertJsonPath('data.presentation.evidence.0.message', 'NODE-001 has not reported since '.now()->subMinutes(20)->timezone(config('app.operational_timezone'))->format('H:i').'.');
+    }
+
     private function scenario(string $status): array
     {
         $area = Area::query()->create(['code' => 'LAB-01', 'name' => 'Main Laboratory', 'area_type' => 'Laboratory', 'status' => 'Active']);
