@@ -117,7 +117,19 @@ void main() {
         findsOneWidget,
       );
       expect(find.byTooltip('NODE-001'), findsOneWidget);
+      expect(find.text('Exit route'), findsOneWidget);
+      expect(find.text('Offline / alarm'), findsOneWidget);
       expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byTooltip('Open full map'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Pinch to zoom. Tap a marker for details.'),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('NODE-001'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(find.text('Sensor health'), 200);
       expect(find.text('Sensor health'), findsOneWidget);
@@ -180,6 +192,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Zone not configured'), findsOneWidget);
+    expect(find.text('Exit route'), findsNothing);
     expect(find.text('SIMULATION'), findsNothing);
     expect(
       find.textContaining('Very Long Laboratory Asset Name'),
