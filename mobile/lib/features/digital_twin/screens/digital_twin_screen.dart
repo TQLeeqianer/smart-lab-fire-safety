@@ -715,6 +715,9 @@ class _ZonePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // Room outlines carry their name in the top-left corner; smaller zones inside a
+    // room put theirs in the bottom-left corner so the two names do not overlap.
+    final hasRoomBoundaries = zones.any((zone) => zone.isRoomBoundary);
     for (final zone in zones) {
       if (zone.polygon.length < 3) continue;
       final otherRoom = zone.areaId != null && zone.areaId != areaId;
@@ -753,7 +756,12 @@ class _ZonePainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = active ? 3 : 1.5,
       );
-      _label(canvas, size, zone);
+      _label(
+        canvas,
+        size,
+        zone,
+        atBottom: hasRoomBoundaries && !zone.isRoomBoundary,
+      );
     }
     final route = guidance;
     if (route != null) _route(canvas, size, route);
@@ -761,11 +769,17 @@ class _ZonePainter extends CustomPainter {
 
   // Zone names sit in the top-left corner of each zone so they do not
   // collide with sensor markers, which are usually near the middle.
-  void _label(Canvas canvas, Size size, TwinZone zone) {
+  void _label(
+    Canvas canvas,
+    Size size,
+    TwinZone zone, {
+    bool atBottom = false,
+  }) {
     final xs = zone.polygon.map((p) => p.x * size.width);
     final ys = zone.polygon.map((p) => p.y * size.height);
     final left = xs.reduce(math.min);
     final top = ys.reduce(math.min);
+    final bottom = ys.reduce(math.max);
     final width = xs.reduce(math.max) - left;
     final painter = TextPainter(
       text: TextSpan(
@@ -782,7 +796,10 @@ class _ZonePainter extends CustomPainter {
       maxLines: 1,
       ellipsis: '…',
     )..layout(maxWidth: math.max(24, width - 10));
-    painter.paint(canvas, Offset(left + 5, top + 4));
+    painter.paint(
+      canvas,
+      Offset(left + 5, atBottom ? bottom - painter.height - 4 : top + 4),
+    );
   }
 
   void _route(Canvas canvas, Size size, TwinExitGuidance route) {
