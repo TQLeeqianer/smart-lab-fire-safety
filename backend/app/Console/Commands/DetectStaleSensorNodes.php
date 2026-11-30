@@ -40,6 +40,19 @@ class DetectStaleSensorNodes extends Command
                         return null;
                     }
 
+                    // One alert per outage: once staff have closed the alert for this outage, do not raise it
+                    // again every minute while the node is still off. A new alert comes only after the node
+                    // has been heard from again and then goes quiet.
+                    $lastContact = collect([$lockedNode->last_heartbeat_at, $lockedNode->last_seen_at])->filter()->max();
+                    $outageAlreadyReported = AlertEvent::query()
+                        ->where('node_id', $lockedNode->id)
+                        ->where('alert_type', 'Sensor Offline')
+                        ->where('triggered_at', '>=', $lastContact)
+                        ->exists();
+                    if ($outageAlreadyReported) {
+                        return null;
+                    }
+
                     $previousStatus = $lockedNode->health_status;
                     $lockedNode->update(['health_status' => 'Offline']);
                     $healthEvent = SensorHealthEvent::query()->create([

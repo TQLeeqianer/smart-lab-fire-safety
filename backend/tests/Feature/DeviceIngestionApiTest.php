@@ -313,6 +313,37 @@ class DeviceIngestionApiTest extends TestCase
         ]);
     }
 
+    public function test_a_closed_offline_alert_is_not_raised_again_while_the_same_outage_continues(): void
+    {
+        $node = SensorNode::query()->create([
+            'node_code' => 'NODE-STILL-OFF', 'location' => 'Main Laboratory',
+            'smoke_threshold' => 450, 'temperature_threshold' => 45,
+            'flame_threshold' => true, 'node_status' => 'Active',
+            'device_key_hash' => Hash::make('still-off-secret'),
+        ]);
+        SensorNode::query()->whereKey($node->id)->update([
+            'created_at' => now()->subHour(),
+            'last_heartbeat_at' => now()->subMinutes(6),
+            'last_seen_at' => now()->subMinutes(6),
+        ]);
+
+        $this->artisan('safety:detect-stale-nodes')->assertExitCode(0);
+        AlertEvent::query()->where('node_id', $node->id)->update(['alert_status' => 'Resolved', 'resolved_at' => now()]);
+        $this->travel(2)->minutes();
+        $this->artisan('safety:detect-stale-nodes')->assertExitCode(0);
+
+        $this->assertSame(1, AlertEvent::query()->where('node_id', $node->id)->where('alert_type', 'Sensor Offline')->count());
+
+        // The node comes back and then goes quiet again: that is a new outage and gets a new alert.
+        $this->withHeader('X-Device-Key', 'still-off-secret')
+            ->postJson('/api/device/readings', $this->reading('NODE-STILL-OFF', temperature: 25))
+            ->assertCreated();
+        $this->travel(5)->minutes();
+        $this->artisan('safety:detect-stale-nodes')->assertExitCode(0);
+
+        $this->assertSame(2, AlertEvent::query()->where('node_id', $node->id)->where('alert_type', 'Sensor Offline')->count());
+    }
+
     public function test_a_node_that_still_sends_readings_is_not_marked_offline_when_heartbeats_stop(): void
     {
         $node = SensorNode::query()->create([
