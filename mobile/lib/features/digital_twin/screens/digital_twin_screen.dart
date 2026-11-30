@@ -330,7 +330,8 @@ class _TwinStageState extends State<_TwinStage> {
   @override
   void didUpdateWidget(covariant _TwinStage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.data.plan.imageUrl != widget.data.plan.imageUrl) {
+    if (oldWidget.data.plan.imageUrl != widget.data.plan.imageUrl ||
+        oldWidget.data.plan.imageAspect != widget.data.plan.imageAspect) {
       _resolvePlanSize();
     }
   }
@@ -340,6 +341,11 @@ class _TwinStageState extends State<_TwinStage> {
   void _resolvePlanSize() {
     final url = widget.data.plan.imageUrl;
     _stopListening();
+    final known = widget.data.plan.imageAspect;
+    if (known != null && known > 0) {
+      _aspect = known.clamp(0.6, 2.4).toDouble();
+      return;
+    }
     if (url == null) {
       _aspect = _fallbackAspect;
       return;
@@ -431,6 +437,7 @@ class _TwinStageState extends State<_TwinStage> {
                     state,
                     guidance,
                     DefaultTextStyle.of(context).style.fontFamily,
+                    data.area.id,
                   ),
                 ),
               ),
@@ -693,9 +700,11 @@ class _ZonePainter extends CustomPainter {
     this.state,
     this.guidance,
     this.fontFamily,
+    this.areaId,
   );
 
   final String? fontFamily;
+  final int areaId;
   final List<TwinZone> zones;
   final TwinMode mode;
   final int? incidentZoneId;
@@ -708,8 +717,13 @@ class _ZonePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     for (final zone in zones) {
       if (zone.polygon.length < 3) continue;
-      final active = zone.id == incidentZoneId && state != 'normal';
-      final color = active
+      final otherRoom = zone.areaId != null && zone.areaId != areaId;
+      final active =
+          !otherRoom && zone.id == incidentZoneId && state != 'normal';
+      // A building floor plan also shows the other rooms on that floor: draw them quietly.
+      final color = otherRoom
+          ? const Color(0xFF7B8794)
+          : active
           ? _mapStateColor(state)
           : (mode == TwinMode.risk ? _riskColor(zone.risk) : _cyan);
       final path = Path()
@@ -725,7 +739,11 @@ class _ZonePainter extends CustomPainter {
         path,
         Paint()
           ..color = color.withValues(
-            alpha: active ? .32 : (mode == TwinMode.risk ? .24 : .10),
+            alpha: otherRoom
+                ? .04
+                : active
+                ? .32
+                : (mode == TwinMode.risk ? .24 : .10),
           ),
       );
       canvas.drawPath(
@@ -805,7 +823,8 @@ class _ZonePainter extends CustomPainter {
       oldDelegate.state != state ||
       oldDelegate.zones != zones ||
       oldDelegate.guidance != guidance ||
-      oldDelegate.fontFamily != fontFamily;
+      oldDelegate.fontFamily != fontFamily ||
+      oldDelegate.areaId != areaId;
 }
 
 Color _mapStateColor(String state) => switch (state) {

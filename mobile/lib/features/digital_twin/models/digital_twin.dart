@@ -149,6 +149,7 @@ class TwinPlan {
     required this.status,
     required this.zones,
     this.imageUrl,
+    this.imageAspect,
   });
 
   final String name;
@@ -156,12 +157,22 @@ class TwinPlan {
   final String? imageUrl;
   final List<TwinZone> zones;
 
-  factory TwinPlan.fromJson(Map<String, dynamic> json) => TwinPlan(
-    name: json['name'] as String? ?? '',
-    status: json['status'] as String? ?? '',
-    imageUrl: json['image_url'] as String?,
-    zones: _maps(json['zones']).map(TwinZone.fromJson).toList(),
-  );
+  /// Width / height of the plan image; markers are fractions of the image, so the map must keep this shape.
+  final double? imageAspect;
+
+  factory TwinPlan.fromJson(Map<String, dynamic> json) {
+    final width = json['image_width'] as num?;
+    final height = json['image_height'] as num?;
+    return TwinPlan(
+      name: json['name'] as String? ?? '',
+      status: json['status'] as String? ?? '',
+      imageUrl: json['image_url'] as String?,
+      imageAspect: width != null && height != null && height > 0
+          ? width / height
+          : null,
+      zones: _maps(json['zones']).map(TwinZone.fromJson).toList(),
+    );
+  }
 }
 
 class TwinZone {
@@ -170,6 +181,8 @@ class TwinZone {
     required this.name,
     required this.risk,
     required this.polygon,
+    this.areaId,
+    this.isRoomBoundary = false,
   });
 
   final int id;
@@ -177,10 +190,16 @@ class TwinZone {
   final String risk;
   final List<TwinPoint> polygon;
 
+  /// The room this outline belongs to; a building floor plan also shows the other rooms on that floor.
+  final int? areaId;
+  final bool isRoomBoundary;
+
   factory TwinZone.fromJson(Map<String, dynamic> json) => TwinZone(
     id: json['id'] as int,
     name: json['name'] as String? ?? '',
     risk: json['baseline_risk_level'] as String? ?? 'Low',
+    areaId: json['area_id'] as int?,
+    isRoomBoundary: json['geometry_role'] == 'RoomBoundary',
     polygon: (json['polygon'] as List<dynamic>? ?? [])
         .map((point) => point as List<dynamic>)
         .where((point) => point.length == 2)

@@ -23,6 +23,33 @@ void main() {
     expect(data.incident!.thresholdSnapshot['temperature_threshold'], 45);
   });
 
+  test('reads the plan image size and which room each outline belongs to', () {
+    final fixture = Map<String, dynamic>.from(twinJson);
+    fixture['plan'] = {
+      ...Map<String, dynamic>.from(twinJson['plan'] as Map),
+      'image_width': 1600,
+      'image_height': 800,
+      'zones': [
+        {
+          'id': 10,
+          'name': 'Main Laboratory',
+          'area_id': 1,
+          'geometry_role': 'RoomBoundary',
+          'polygon': [
+            [0.1, 0.1],
+            [0.4, 0.1],
+            [0.4, 0.5],
+          ],
+        },
+      ],
+    };
+    final plan = DigitalTwinData.fromJson(fixture).plan;
+
+    expect(plan.imageAspect, 2);
+    expect(plan.zones.single.areaId, 1);
+    expect(plan.zones.single.isRoomBoundary, isTrue);
+  });
+
   test('missing presentation and exit guidance use safe fallbacks', () {
     final fixture = Map<String, dynamic>.from(twinJson)..remove('presentation');
     fixture['incident'] = {
@@ -32,6 +59,8 @@ void main() {
     final data = DigitalTwinData.fromJson(fixture);
 
     expect(data.presentation.state, 'normal');
+    expect(data.plan.imageAspect, isNull);
+    expect(data.plan.zones.first.areaId, isNull);
     expect(data.presentation.exitGuidance, isNull);
     expect(data.presentation.exitGuidanceStatus, 'not_required');
     expect(data.incident!.affectedAssetsSource, 'current_placement');

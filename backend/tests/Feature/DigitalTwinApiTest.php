@@ -125,6 +125,25 @@ class DigitalTwinApiTest extends TestCase
             ->assertJsonPath('data.presentation.incident_id', null);
     }
 
+    public function test_a_room_drawn_on_the_building_floor_plan_uses_that_plan_like_the_web(): void
+    {
+        [$area] = $this->scenario('Published');
+        $building = \App\Models\Building::query()->create(['code' => 'BLD-SCI', 'name' => 'Science Block']);
+        $area->update(['building_id' => $building->id]);
+        $shared = $building->floorPlans()->create(['name' => 'Ground floor', 'location' => 'Science Block', 'scan_source' => 'manual', 'status' => 'Published']);
+        $shared->zones()->create(['area_id' => $area->id, 'name' => 'Main Laboratory', 'geometry_role' => \App\Models\FloorPlanZone::ROLE_ROOM_BOUNDARY, 'baseline_risk_level' => 'High', 'polygon' => [[.1, .1], [.4, .1], [.4, .5], [.1, .5]]]);
+        $other = Area::query()->create(['code' => 'LAB-02', 'name' => 'Instrument Room', 'area_type' => 'Laboratory', 'status' => 'Active', 'building_id' => $building->id]);
+        $shared->zones()->create(['area_id' => $other->id, 'name' => 'Instrument Room', 'baseline_risk_level' => 'Low', 'polygon' => [[.5, .1], [.9, .1], [.9, .5], [.5, .5]]]);
+        Sanctum::actingAs($this->userWithPermission('dashboard.view'));
+
+        $this->getJson('/api/areas')->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('data.1.name', 'Main Laboratory');
+        $this->getJson("/api/areas/{$area->id}/digital-twin")->assertOk()
+            ->assertJsonPath('data.plan.id', $shared->id)
+            ->assertJsonPath('data.plan.zones.0.area_id', $area->id)
+            ->assertJsonPath('data.plan.zones.0.geometry_role', 'RoomBoundary');
+        $this->getJson("/api/areas/{$other->id}/digital-twin")->assertOk()->assertJsonPath('data.plan.id', $shared->id);
+    }
+
     private function scenario(string $status): array
     {
         $area = Area::query()->create(['code' => 'LAB-01', 'name' => 'Main Laboratory', 'area_type' => 'Laboratory', 'status' => 'Active']);

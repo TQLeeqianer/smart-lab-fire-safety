@@ -31,9 +31,13 @@ class DigitalTwinService
                 'name' => $plan->name,
                 'status' => $plan->status,
                 'image_url' => $plan->image_path ? url(Storage::url($plan->image_path)) : null,
+                // The app sizes the map to the image so markers placed as fractions of the plan land in the right spot.
+                ...$this->imageSize($plan),
                 'zones' => $plan->zones->map(fn ($zone) => [
                     'id' => $zone->id,
                     'name' => $zone->name,
+                    'area_id' => $zone->area_id,
+                    'geometry_role' => $zone->geometry_role,
                     'baseline_risk_level' => $zone->baseline_risk_level,
                     'polygon' => $zone->polygon,
                 ])->values(),
@@ -68,6 +72,15 @@ class DigitalTwinService
             'incident' => $this->incident($alert, $assets),
             'presentation' => $this->presentation->forArea($area, $plan),
         ];
+    }
+
+    /** @return array{image_width: ?int, image_height: ?int} */
+    private function imageSize(FloorPlan $plan): array
+    {
+        $path = $plan->image_path ? Storage::disk('public')->path($plan->image_path) : null;
+        $size = $path && is_file($path) ? @getimagesize($path) : false;
+
+        return ['image_width' => $size ? $size[0] : null, 'image_height' => $size ? $size[1] : null];
     }
 
     /** @return array<string, mixed>|null */
