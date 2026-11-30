@@ -52,6 +52,7 @@ bool incidentMode = false;
 
 unsigned long lastSensorCheckAt = 0;
 unsigned long lastDhtReadAt = 0;
+unsigned long lastGoodDhtAt = 0;
 unsigned long lastReadingAt = 0;
 unsigned long lastHeartbeatAt = 0;
 unsigned long lastConfigAt = 0;
@@ -118,20 +119,30 @@ void readSensors() {
     lastDhtReadAt = millis();
     float t = dht.readTemperature();
     float h = dht.readHumidity();
-    // Keep the last good value when the DHT22 misses a read.
+    // Keep the last good value when the DHT22 misses a read, but only for a short time (see dhtWorking).
     if (!isnan(t) && !isnan(h)) {
       temperature = t;
       humidity = h;
+      lastGoodDhtAt = millis();
     }
   }
   smokeLevel = analogRead(smokePin);
   flameDetected = digitalRead(flamePin) == LOW;
 }
 
+// The DHT22 counts as working only if it gave a good value in the last 30 seconds. Otherwise the
+// temperature is too old to report: readings stop and heartbeats pause, so the server marks this node
+// offline and tells the staff on duty, instead of showing it as online while it is not protecting the room.
+// Smoke and flame still drive the local alarm.
+constexpr unsigned long dhtStaleMs = 30000;
+bool dhtWorking() {
+  return lastGoodDhtAt != 0 && millis() - lastGoodDhtAt < dhtStaleMs;
+}
+
 bool emergencyNow() {
   bool flame = flameThreshold && flameDetected;
   bool smoke = smokeWarmedUp() && smokeLevel >= smokeThreshold;
-  bool heat = !isnan(temperature) && temperature >= temperatureThreshold;
+  bool heat = dhtWorking() && temperature >= temperatureThreshold;
   return flame || smoke || heat;
 }
 
@@ -193,7 +204,7 @@ int postJson(const char* path, JsonDocument& body) {
 }
 
 bool sendReading() {
-  if (isnan(temperature) || !wifiReady() || !clockReady()) return false;
+  if (!dhtWorking() || !wifiReady() || !clockReady()) return false;
   String timestamp = nowIso();
   if (timestamp.length() == 0) return false;
 
@@ -218,6 +229,11 @@ bool sendReading() {
 
 void sendHeartbeat() {
   if (!wifiReady() || !clockReady()) return;
+  // Give the DHT22 its first read after power-up before treating it as faulty.
+  if (!dhtWorking() && millis() > dhtStaleMs) {
+    Serial.println("DHT22 not responding: heartbeat paused so the server reports this node offline.");
+    return;
+  }
   String timestamp = nowIso();
   if (timestamp.length() == 0) return;
 
