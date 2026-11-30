@@ -438,6 +438,20 @@ class _TwinStageState extends State<_TwinStage> {
                     guidance,
                     DefaultTextStyle.of(context).style.fontFamily,
                     data.area.id,
+                    [
+                      if (mode != TwinMode.assets)
+                        for (final sensor in data.sensors)
+                          if (sensor.x != null && sensor.y != null)
+                            Offset(sensor.x!, sensor.y!),
+                      if (mode != TwinMode.live)
+                        for (final asset in data.assets)
+                          if (asset.x != null && asset.y != null)
+                            Offset(asset.x!, asset.y!),
+                    ],
+                    guidance != null ||
+                        (alarm &&
+                            data.presentation.exitGuidanceStatus ==
+                                'not_configured'),
                   ),
                 ),
               ),
@@ -701,10 +715,18 @@ class _ZonePainter extends CustomPainter {
     this.guidance,
     this.fontFamily,
     this.areaId,
+    this.markers,
+    this.reserveBottomLeft,
   );
 
   final String? fontFamily;
   final int areaId;
+
+  /// Marker positions (0-1) so zone names can be placed where no marker covers them.
+  final List<Offset> markers;
+
+  /// The exit route chip sits in the bottom-left corner of the map.
+  final bool reserveBottomLeft;
   final List<TwinZone> zones;
   final TwinMode mode;
   final int? incidentZoneId;
@@ -715,9 +737,6 @@ class _ZonePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Room outlines carry their name in the top-left corner; smaller zones inside a
-    // room put theirs in the bottom-left corner so the two names do not overlap.
-    final hasRoomBoundaries = zones.any((zone) => zone.isRoomBoundary);
     for (final zone in zones) {
       if (zone.polygon.length < 3) continue;
       final otherRoom = zone.areaId != null && zone.areaId != areaId;
@@ -756,31 +775,45 @@ class _ZonePainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = active ? 3 : 1.5,
       );
-      _label(
-        canvas,
-        size,
-        zone,
-        atBottom: hasRoomBoundaries && !zone.isRoomBoundary,
-      );
     }
     final route = guidance;
     if (route != null) _route(canvas, size, route);
+    _labels(canvas, size);
   }
 
-  // Zone names sit in the top-left corner of each zone so they do not
-  // collide with sensor markers, which are usually near the middle.
-  void _label(
-    Canvas canvas,
-    Size size,
-    TwinZone zone, {
-    bool atBottom = false,
-  }) {
+  // Each zone name goes in a corner of its zone where it does not cover a marker,
+  // another name, the exit chip or the full-map button. Room outlines are placed
+  // first so a room's name keeps its top-left corner.
+  void _labels(Canvas canvas, Size size) {
+    final taken = <Rect>[
+      for (final marker in markers)
+        Rect.fromLTWH(
+          marker.dx * size.width - 42,
+          marker.dy * size.height - 17,
+          84,
+          50,
+        ),
+      Rect.fromLTWH(size.width - 52, 0, 52, 52),
+      if (reserveBottomLeft) Rect.fromLTWH(0, size.height - 42, 220, 42),
+    ];
+    final ordered = [
+      ...zones.where((zone) => zone.isRoomBoundary),
+      ...zones.where((zone) => !zone.isRoomBoundary),
+    ];
+    for (final zone in ordered) {
+      if (zone.polygon.length < 3) continue;
+      final placed = _label(canvas, size, zone, taken);
+      if (placed != null) taken.add(placed);
+    }
+  }
+
+  Rect? _label(Canvas canvas, Size size, TwinZone zone, List<Rect> taken) {
     final xs = zone.polygon.map((p) => p.x * size.width);
     final ys = zone.polygon.map((p) => p.y * size.height);
     final left = xs.reduce(math.min);
+    final right = xs.reduce(math.max);
     final top = ys.reduce(math.min);
     final bottom = ys.reduce(math.max);
-    final width = xs.reduce(math.max) - left;
     final painter = TextPainter(
       text: TextSpan(
         text: zone.name,
@@ -795,11 +828,34 @@ class _ZonePainter extends CustomPainter {
       textDirection: TextDirection.ltr,
       maxLines: 1,
       ellipsis: '…',
-    )..layout(maxWidth: math.max(24, width - 10));
-    painter.paint(
-      canvas,
-      Offset(left + 5, atBottom ? bottom - painter.height - 4 : top + 4),
-    );
+    )..layout(maxWidth: math.max(24, right - left - 10));
+    final w = painter.width;
+    final h = painter.height;
+    final candidates = [
+      Offset(left + 5, top + 4),
+      Offset(right - w - 5, top + 4),
+      Offset(left + 5, bottom - h - 4),
+      Offset(right - w - 5, bottom - h - 4),
+      Offset(left + 5, top + h + 8),
+    ].map((origin) => Rect.fromLTWH(origin.dx, origin.dy, w, h)).toList();
+    double overlap(Rect rect) => taken.fold(0, (sum, other) {
+      final hit = rect.intersect(other);
+      return hit.width > 0 && hit.height > 0
+          ? sum + hit.width * hit.height
+          : sum;
+    });
+    var best = candidates.first;
+    var bestOverlap = overlap(best);
+    for (final rect in candidates.skip(1)) {
+      if (bestOverlap == 0) break;
+      final value = overlap(rect);
+      if (value < bestOverlap) {
+        best = rect;
+        bestOverlap = value;
+      }
+    }
+    painter.paint(canvas, best.topLeft);
+    return best;
   }
 
   void _route(Canvas canvas, Size size, TwinExitGuidance route) {
@@ -841,7 +897,9 @@ class _ZonePainter extends CustomPainter {
       oldDelegate.zones != zones ||
       oldDelegate.guidance != guidance ||
       oldDelegate.fontFamily != fontFamily ||
-      oldDelegate.areaId != areaId;
+      oldDelegate.areaId != areaId ||
+      oldDelegate.reserveBottomLeft != reserveBottomLeft ||
+      oldDelegate.markers.length != markers.length;
 }
 
 Color _mapStateColor(String state) => switch (state) {
