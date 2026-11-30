@@ -406,6 +406,10 @@ class _TwinStageState extends State<_TwinStage> {
                         child: Image.network(
                           data.plan.imageUrl!,
                           fit: BoxFit.fill,
+                          // The plan comes from the web server on another port; in the browser show it
+                          // as a plain image when that server does not let the app read it directly.
+                          webHtmlElementStrategy:
+                              WebHtmlElementStrategy.fallback,
                           errorBuilder: (_, _, _) => const Center(
                             child: Icon(
                               Icons.broken_image_outlined,
@@ -1115,6 +1119,14 @@ String _elapsedLabel(DateTime? triggeredAt) {
   if (triggeredAt == null) return 'Response --:--';
   final elapsed = DateTime.now().toUtc().difference(triggeredAt.toUtc());
   final seconds = elapsed.isNegative ? 0 : elapsed.inSeconds;
+  // An alert left open for hours or days reads better as "Open 2d 5h".
+  if (seconds >= 86400) {
+    return 'Open ${seconds ~/ 86400}d ${(seconds % 86400) ~/ 3600}h';
+  }
+  if (seconds >= 3600) {
+    final minutes = ((seconds % 3600) ~/ 60).toString().padLeft(2, '0');
+    return 'Open ${seconds ~/ 3600}h ${minutes}m';
+  }
   final minutes = (seconds ~/ 60).toString().padLeft(2, '0');
   final remainder = (seconds % 60).toString().padLeft(2, '0');
   return 'Response $minutes:$remainder';
