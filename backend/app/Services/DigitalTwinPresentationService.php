@@ -136,13 +136,16 @@ final class DigitalTwinPresentationService
         $node = $alert->sensorNode;
         $lastContact = collect([$node?->last_heartbeat_at, $node?->last_seen_at])->filter()->max();
         $code = $node?->node_code ?? 'The sensor';
+        $local = $lastContact?->copy()->timezone(config('app.operational_timezone'));
+        // Add the date once it is not today, so "since 16:58" is never read as this afternoon.
+        $since = $local?->isSameDay(now(config('app.operational_timezone'))) ? $local->format('H:i') : $local?->format('j M H:i');
 
         return [[
             'metric' => 'connection',
             'value' => $lastContact?->toIso8601String(),
             'threshold' => null,
             'message' => $lastContact
-                ? sprintf('%s has not reported since %s.', $code, $lastContact->timezone(config('app.operational_timezone'))->format('H:i'))
+                ? sprintf('%s has not reported since %s.', $code, $since)
                 : sprintf('%s has not reported yet.', $code),
         ]];
     }

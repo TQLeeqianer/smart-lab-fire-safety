@@ -146,6 +146,7 @@ class DigitalTwinApiTest extends TestCase
 
     public function test_an_offline_sensor_is_shown_as_a_device_problem_without_an_exit_route(): void
     {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-11-30 14:00', config('app.operational_timezone')));
         [$area, $plan, , $node] = $this->scenario('Published');
         $plan->zones()->create(['name' => 'Safety Exit', 'baseline_risk_level' => 'Low', 'polygon' => [[.6, .7], [.9, .7], [.9, .9], [.6, .9]]]);
         $node->forceFill(['last_seen_at' => now()->subMinutes(20), 'last_heartbeat_at' => now()->subMinutes(20)])->save();
@@ -157,7 +158,12 @@ class DigitalTwinApiTest extends TestCase
             ->assertJsonPath('data.presentation.exit_guidance', null)
             ->assertJsonPath('data.presentation.exit_guidance_status', 'not_required')
             ->assertJsonPath('data.presentation.evidence.0.metric', 'connection')
-            ->assertJsonPath('data.presentation.evidence.0.message', 'NODE-001 has not reported since '.now()->subMinutes(20)->timezone(config('app.operational_timezone'))->format('H:i').'.');
+            ->assertJsonPath('data.presentation.evidence.0.message', 'NODE-001 has not reported since 13:40.');
+
+        // An outage from an earlier day carries its date.
+        $node->forceFill(['last_seen_at' => now()->subDays(19)->subMinutes(62), 'last_heartbeat_at' => null])->save();
+        $this->getJson("/api/areas/{$area->id}/digital-twin")->assertOk()
+            ->assertJsonPath('data.presentation.evidence.0.message', 'NODE-001 has not reported since 11 Nov 12:58.');
     }
 
     private function scenario(string $status): array
