@@ -77,7 +77,7 @@ class TelegramNotificationService
 
     public function deliver(NotificationLog $log): NotificationLog
     {
-        $alert = $log->alert()->with(['sensorNode', 'triggerReading'])->firstOrFail();
+        $alert = $log->alert()->with(['sensorNode', 'triggerReading', 'assetSnapshots'])->firstOrFail();
         $reading = $alert->triggerReading;
         $chatId = $log->telegram_chat_id;
         $token = $this->botToken();
@@ -142,6 +142,7 @@ class TelegramNotificationService
             'Sensor Node: '.($node?->node_code ?? 'Unknown node'),
             "Triggered At: {$triggeredAt}",
             $this->peopleLine($alert),
+            ...$this->assetLines($alert),
             ...array_filter([app(AlertConfidence::class)->line($alert)]),
             '',
             'Trigger Reading',
@@ -154,6 +155,24 @@ class TelegramNotificationService
             '2. Review the incident in SafeLab Monitor.',
             '3. Press I\'m responding below, then Close with a note once the room has been checked.',
         ]);
+    }
+
+    /**
+     * The equipment in the room when the alert started (the snapshot saved with the alert), most valuable first, so the
+     * person who answers knows what is at stake before opening the app.
+     *
+     * @return list<string>
+     */
+    private function assetLines(AlertEvent $alert): array
+    {
+        $assets = $alert->assetSnapshots->sortByDesc(fn ($asset) => (float) $asset->estimated_value)->values();
+        if ($assets->isEmpty()) {
+            return ['Assets At Risk: none recorded for this room'];
+        }
+        $shown = $assets->take(5)->map(fn ($asset) => '- '.$asset->asset_name.($asset->estimated_value !== null ? ' (RM '.number_format((float) $asset->estimated_value, 2).')' : ''));
+        $more = $assets->count() > 5 ? ['- and '.($assets->count() - 5).' more'] : [];
+
+        return ['Assets At Risk: '.$assets->count().', total RM '.number_format((float) $assets->sum('estimated_value'), 2), ...$shown, ...$more];
     }
 
     /** Who signed in at the lab door and has not signed out, so whoever answers knows if someone may be inside. */
