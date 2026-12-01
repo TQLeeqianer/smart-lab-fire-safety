@@ -66,6 +66,18 @@ class FireSafetyCompliance
             ->map(fn (Asset $asset): array => $this->describe($asset));
     }
 
+    /** Fire safety equipment kept in one room, with its latest check. */
+    public function inRoom(int $areaId): Collection
+    {
+        return Asset::query()
+            ->with(['area', 'assetType', 'latestFireCheck.checker'])
+            ->where('area_id', $areaId)
+            ->whereHas('assetType', fn ($query) => $query->where('category', FirefightingAdvice::SAFETY_CATEGORY))
+            ->orderBy('asset_name')
+            ->get()
+            ->map(fn (Asset $asset): array => $this->describe($asset));
+    }
+
     /** @return array<string, mixed> */
     public function summary(?Collection $equipment = null): array
     {

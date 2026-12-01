@@ -154,6 +154,8 @@ class TelegramNotificationService
             '1. Inspect the affected area immediately.',
             '2. Review the incident in SafeLab Monitor.',
             '3. Press I\'m responding below, then Close with a note once the room has been checked.',
+            '',
+            "\u{1F4AC} Reply to this message to ask about this alert, e.g. \"what should I do?\" or \"is it getting worse?\"",
         ]);
     }
 

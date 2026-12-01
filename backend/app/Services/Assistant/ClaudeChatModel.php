@@ -31,19 +31,23 @@ final class ClaudeChatModel implements ChatModel
             'transporter' => $this->transporter,
         ], fn ($value) => $value !== null));
 
-        $message = $client->messages->create(
-            model: $this->model,
-            maxTokens: 8000,
-            system: $system,
-            messages: array_map(fn (array $entry) => $this->message($entry), $conversation),
-            tools: array_map(fn (array $tool) => [
+        $request = [
+            'model' => $this->model,
+            'maxTokens' => 8000,
+            'system' => $system,
+            'messages' => array_map(fn (array $entry) => $this->message($entry), $conversation),
+            // Thinking is always on for this model; medium effort keeps chat replies quick.
+            'outputConfig' => ['effort' => 'medium'],
+        ];
+        // A call without tools (the closing-note writer) leaves the field out.
+        if ($tools !== []) {
+            $request['tools'] = array_map(fn (array $tool) => [
                 'name' => $tool['name'],
                 'description' => $tool['description'],
                 'inputSchema' => $tool['parameters'],
-            ], $tools),
-            // Thinking is always on for this model; medium effort keeps chat replies quick.
-            outputConfig: ['effort' => 'medium'],
-        );
+            ], $tools);
+        }
+        $message = $client->messages->create(...$request);
 
         if ($message->stopReason === 'refusal') {
             throw new \RuntimeException('Claude declined to answer (refusal).');

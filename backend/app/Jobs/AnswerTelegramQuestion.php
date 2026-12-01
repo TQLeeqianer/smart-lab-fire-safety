@@ -26,6 +26,7 @@ class AnswerTelegramQuestion implements ShouldQueue
         public readonly string $chatId,
         public readonly string $fromId,
         public readonly string $question,
+        public readonly ?int $aboutAlert = null,
     ) {}
 
     public function handle(SafetyAssistant $assistant, TelegramBotApi $telegram): void
@@ -35,7 +36,7 @@ class AnswerTelegramQuestion implements ShouldQueue
             return;
         }
         $telegram->typing($setting, $this->chatId);
-        $answer = $assistant->answer($this->question, TelegramAlertButtons::userFor($this->fromId), SafetyAssistant::modelFor($setting), $setting, $this->chatId);
+        $answer = $assistant->answer($this->question, TelegramAlertButtons::userFor($this->fromId), SafetyAssistant::modelFor($setting), $setting, $this->chatId, $this->aboutAlert);
         $telegram->send($setting, $this->chatId, $answer['text']);
     }
 }

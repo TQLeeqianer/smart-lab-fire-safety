@@ -19,9 +19,11 @@ final class GeminiChatModel implements ChatModel
         $payload = [
             'systemInstruction' => ['parts' => [['text' => $system]]],
             'contents' => array_map(fn (array $entry) => $this->content($entry), $conversation),
-            'tools' => [['functionDeclarations' => array_map(fn (array $tool) => $this->declaration($tool), $tools)]],
-            'toolConfig' => ['functionCallingConfig' => ['mode' => 'AUTO']],
         ];
+        if ($tools !== []) {
+            $payload['tools'] = [['functionDeclarations' => array_map(fn (array $tool) => $this->declaration($tool), $tools)]];
+            $payload['toolConfig'] = ['functionCallingConfig' => ['mode' => 'AUTO']];
+        }
         $response = Http::timeout(25)
             ->withHeaders(['x-goog-api-key' => $this->apiKey])
             ->post("https://generativelanguage.googleapis.com/v1beta/models/{$this->model}:generateContent", $payload)
