@@ -36,6 +36,32 @@ class TelegramBotSettingsTest extends TestCase
         $this->assertStringNotContainsString('telegram-new-secret', json_encode($this->getConnection()->table('activity_logs')->get()));
     }
 
+    public function test_administrator_can_choose_claude_and_save_an_encrypted_anthropic_key(): void
+    {
+        $this->actingAs($this->administrator());
+
+        Livewire::test('admin.system-settings')
+            ->set('telegramName', 'Ason')
+            ->set('telegramDefaultChatId', '-1009988')
+            ->set('telegramBotToken', 'telegram-new-secret')
+            ->set('aiProvider', 'claude')
+            ->set('anthropicApiKey', 'anthropic-new-secret')
+            ->call('saveTelegramSettings')
+            ->assertHasNoErrors()
+            ->assertSet('anthropicApiKey', '')
+            ->assertDontSee('anthropic-new-secret');
+
+        $setting = TelegramBotSetting::query()->active()->firstOrFail();
+        $this->assertSame('claude', $setting->ai_provider);
+        $this->assertSame('claude-opus-5-5', $setting->claude_model);
+        $this->assertSame('anthropic-new-secret', $setting->anthropic_api_key);
+        $this->assertNotSame('anthropic-new-secret', $setting->getRawOriginal('anthropic_api_key'));
+        $this->assertArrayNotHasKey('anthropic_api_key', $setting->toArray());
+        $this->assertStringNotContainsString('anthropic-new-secret', json_encode($this->getConnection()->table('activity_logs')->get()));
+
+        Livewire::test('admin.system-settings')->set('aiProvider', 'chatgpt')->call('saveTelegramSettings')->assertHasErrors('aiProvider');
+    }
+
     public function test_blank_secret_fields_keep_existing_values_and_webhook_secret_can_rotate(): void
     {
         $this->actingAs($this->administrator());

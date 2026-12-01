@@ -28,13 +28,16 @@ final class SafetyAssistant
         private readonly ActivityLogger $activity,
     ) {}
 
+    /** The provider chosen in Settings (Claude by default); the other one is used only if the chosen one has no key. */
     public static function modelFor(?TelegramBotSetting $setting): ?ChatModel
     {
-        if (! $setting?->gemini_api_key) {
+        if (! $setting) {
             return null;
         }
+        $claude = $setting->anthropic_api_key ? new ClaudeChatModel($setting->anthropic_api_key, $setting->claude_model ?: ClaudeChatModel::DEFAULT_MODEL) : null;
+        $gemini = $setting->gemini_api_key ? new GeminiChatModel($setting->gemini_api_key, $setting->gemini_model ?: 'gemini-3.1-pro-preview') : null;
 
-        return new GeminiChatModel($setting->gemini_api_key, $setting->gemini_model ?: 'gemini-3.1-pro-preview');
+        return ($setting->ai_provider ?? 'claude') === 'gemini' ? ($gemini ?? $claude) : ($claude ?? $gemini);
     }
 
     /**

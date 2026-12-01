@@ -31,6 +31,10 @@ class SystemSettings extends Component
 
     public string $geminiApiKey = '';
 
+    public string $aiProvider = 'claude';
+
+    public string $anthropicApiKey = '';
+
     public string $telegramConnectionMessage = '';
 
     public function mount(): void
@@ -45,6 +49,7 @@ class SystemSettings extends Component
         $telegram = TelegramBotSetting::query()->active()->latest('id')->first();
         $this->telegramName = $telegram?->name ?? 'Ason';
         $this->telegramDefaultChatId = $telegram?->default_chat_id ?? '';
+        $this->aiProvider = $telegram?->ai_provider ?? 'claude';
     }
 
     public function saveTelegramSettings(ActivityLogger $activityLogger): void
@@ -54,9 +59,11 @@ class SystemSettings extends Component
             'telegramDefaultChatId' => ['required', 'string', 'max:100'],
             'telegramBotToken' => ['nullable', 'string', 'min:10'],
             'geminiApiKey' => ['nullable', 'string', 'min:10'],
+            'aiProvider' => ['required', 'in:claude,gemini'],
+            'anthropicApiKey' => ['nullable', 'string', 'min:10'],
         ]);
         $existing = TelegramBotSetting::query()->active()->latest('id')->first();
-        // Gemini only powers optional AI replies; alerts need just the bot token.
+        // The AI keys only power optional replies to questions; alerts need just the bot token.
         if (! $existing && $data['telegramBotToken'] === '') {
             $this->addError('telegramBotToken', 'A bot token is required for the first setup.');
 
@@ -72,6 +79,8 @@ class SystemSettings extends Component
                 'name' => $data['telegramName'],
                 'default_chat_id' => $data['telegramDefaultChatId'],
                 'gemini_model' => 'gemini-3.1-pro-preview',
+                'ai_provider' => $data['aiProvider'],
+                'claude_model' => 'claude-opus-5-5',
                 'is_active' => true,
                 'updated_by' => auth()->id(),
             ]);
@@ -80,6 +89,9 @@ class SystemSettings extends Component
             }
             if ($data['geminiApiKey'] !== '') {
                 $setting->gemini_api_key = $data['geminiApiKey'];
+            }
+            if ($data['anthropicApiKey'] !== '') {
+                $setting->anthropic_api_key = $data['anthropicApiKey'];
             }
             if (! $setting->webhook_secret) {
                 $setting->webhook_secret = Str::random(64);
@@ -90,12 +102,15 @@ class SystemSettings extends Component
         });
         $activityLogger->record('settings.telegram_bot_updated', $setting, [
             'name' => $setting->name,
-            'model' => $setting->gemini_model,
+            'ai_provider' => $setting->ai_provider,
+            'model' => $setting->ai_provider === 'gemini' ? $setting->gemini_model : $setting->claude_model,
             'bot_token_rotated' => $data['telegramBotToken'] !== '',
             'gemini_key_rotated' => $data['geminiApiKey'] !== '',
+            'anthropic_key_rotated' => $data['anthropicApiKey'] !== '',
         ]);
         $this->telegramBotToken = '';
         $this->geminiApiKey = '';
+        $this->anthropicApiKey = '';
         $this->telegramConnectionMessage = 'Settings saved. Run Test Connection before using this bot.';
         $this->dispatch('settings-saved');
     }
@@ -218,6 +233,7 @@ class SystemSettings extends Component
                 ? (bool) $telegram->bot_token && (bool) $telegram->default_chat_id
                 : (bool) config('services.telegram.bot_token') && (bool) config('services.telegram.chat_id'),
             'geminiConfigured' => (bool) $telegram?->gemini_api_key,
+            'claudeConfigured' => (bool) $telegram?->anthropic_api_key,
             'telegramTestedAt' => $telegram?->tested_at,
             'deviceKeyConfigured' => (bool) config('services.device.api_key'),
         ]);

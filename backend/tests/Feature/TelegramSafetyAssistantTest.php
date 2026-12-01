@@ -14,10 +14,16 @@ use App\Models\User;
 use App\Services\Assistant\AssistantEval;
 use App\Services\Assistant\AssistantTools;
 use App\Services\Assistant\ChatModel;
+use App\Services\Assistant\ClaudeChatModel;
+use App\Services\Assistant\SafetyAssistant;
 use App\Services\TelegramNotificationService;
+use GuzzleHttp\Psr7\Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
+use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
 use Tests\TestCase;
 
 class TelegramSafetyAssistantTest extends TestCase
@@ -108,6 +114,55 @@ class TelegramSafetyAssistantTest extends TestCase
 
         $this->assertSame('permission_denied', $result['error']);
         $this->assertArrayHasKey('result', app(AssistantTools::class)->run('calculate', ['expression' => '(1 + 3) / 4'], $user));
+    }
+
+    public function test_claude_answers_through_the_official_sdk_with_tools_and_the_number_check(): void
+    {
+        $this->alert('New');
+        $transport = new class implements ClientInterface
+        {
+            public array $bodies = [];
+
+            public array $replies = [];
+
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                $this->bodies[] = json_decode((string) $request->getBody(), true);
+
+                return new Response(200, ['content-type' => 'application/json'], json_encode(array_shift($this->replies)));
+            }
+        };
+        $message = fn (array $content, string $stop) => ['id' => 'msg_'.count($transport->replies), 'type' => 'message', 'role' => 'assistant', 'model' => 'claude-opus-5-5', 'content' => $content, 'stop_reason' => $stop, 'stop_sequence' => null, 'usage' => ['input_tokens' => 1, 'output_tokens' => 1]];
+        $transport->replies = [
+            $message([['type' => 'thinking', 'thinking' => '', 'signature' => 'sig-1'], ['type' => 'tool_use', 'id' => 'toolu_1', 'name' => 'get_safety_status', 'input' => new \stdClass]], 'tool_use'),
+            $message([['type' => 'text', 'text' => 'There are 17 open alerts.']], 'end_turn'),
+            $message([['type' => 'text', 'text' => 'There is one open alert: a High Smoke Level alert in the Main Laboratory.']], 'end_turn'),
+        ];
+
+        $answer = app(SafetyAssistant::class)->answer('Any alerts?', null, new ClaudeChatModel('test-key-not-real', 'claude-opus-5-5', $transport));
+
+        $this->assertSame('ai', $answer['brain']);
+        $this->assertSame('claude:claude-opus-5-5', $answer['model']);
+        $this->assertSame(1, $answer['rewrites']);
+        $this->assertStringContainsString('one open alert', $answer['text']);
+        $this->assertSame('claude-opus-5-5', $transport->bodies[0]['model']);
+        $this->assertSame('medium', $transport->bodies[0]['output_config']['effort']);
+        $this->assertContains('get_alert_stats', array_column($transport->bodies[0]['tools'], 'name'));
+        $this->assertSame('sig-1', $transport->bodies[1]['messages'][1]['content'][0]['signature']);
+        $this->assertSame('toolu_1', $transport->bodies[1]['messages'][2]['content'][0]['tool_use_id']);
+        $this->assertStringContainsString('not in any tool result: 17', $transport->bodies[2]['messages'][4]['content']);
+    }
+
+    public function test_claude_is_used_by_default_and_gemini_only_when_chosen_or_alone(): void
+    {
+        $both = $this->bot(['anthropic_api_key' => 'anthropic-key-test']);
+        $this->assertInstanceOf(ClaudeChatModel::class, SafetyAssistant::modelFor($both));
+        $both->update(['ai_provider' => 'gemini']);
+        $this->assertSame('gemini:gemini-3.1-pro-preview', SafetyAssistant::modelFor($both)->name());
+        $both->update(['ai_provider' => 'claude', 'anthropic_api_key' => null]);
+        $this->assertSame('gemini:gemini-3.1-pro-preview', SafetyAssistant::modelFor($both->fresh())->name());
+        $both->update(['gemini_api_key' => null]);
+        $this->assertNull(SafetyAssistant::modelFor($both->fresh()));
     }
 
     // ---- buttons on alert messages ----

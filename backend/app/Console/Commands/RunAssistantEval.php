@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\File;
 
 /**
  * Runs the assistant test set against the real AI. It never touches the SafeLab database: the made-up lab is built
- * in a separate in-memory SQLite database that disappears when the command ends. Only the AI key and model are read
+ * in a separate in-memory SQLite database that disappears when the command ends. Only the AI provider, key and model are read
  * from the active Telegram bot settings. Each case costs one to a few AI calls.
  */
 class RunAssistantEval extends Command
@@ -30,7 +30,7 @@ class RunAssistantEval extends Command
         }
         $model = SafetyAssistant::modelFor(TelegramBotSetting::query()->active()->latest('id')->first());
         if (! $model) {
-            $this->error('No active Telegram bot with a Gemini key. Add the key in Settings > Telegram first.');
+            $this->error('No active Telegram bot with an AI key. Add the Anthropic (Claude) or Gemini key in Settings > Telegram first.');
 
             return self::FAILURE;
         }

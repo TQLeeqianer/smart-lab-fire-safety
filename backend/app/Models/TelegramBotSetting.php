@@ -7,9 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class TelegramBotSetting extends Model
 {
-    protected $fillable = ['name', 'bot_token', 'webhook_secret', 'gemini_api_key', 'gemini_model', 'default_chat_id', 'is_active', 'tested_at', 'updated_by'];
+    protected $fillable = ['name', 'bot_token', 'webhook_secret', 'gemini_api_key', 'gemini_model', 'ai_provider', 'anthropic_api_key', 'claude_model', 'default_chat_id', 'is_active', 'tested_at', 'updated_by'];
 
-    protected $hidden = ['bot_token', 'webhook_secret', 'gemini_api_key'];
+    protected $hidden = ['bot_token', 'webhook_secret', 'gemini_api_key', 'anthropic_api_key'];
 
     protected function casts(): array
     {
@@ -17,6 +17,7 @@ class TelegramBotSetting extends Model
             'bot_token' => 'encrypted',
             'webhook_secret' => 'encrypted',
             'gemini_api_key' => 'encrypted',
+            'anthropic_api_key' => 'encrypted',
             'is_active' => 'boolean',
             'tested_at' => 'datetime',
         ];

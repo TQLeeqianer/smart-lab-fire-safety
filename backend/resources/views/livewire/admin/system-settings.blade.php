@@ -8,9 +8,10 @@
                 <label><span>Bot display name</span><input wire:model="telegramName" type="text" autocomplete="off">@error('telegramName')<small>{{ $message }}</small>@enderror</label>
                 <label><span>Default Telegram Chat ID</span><input wire:model="telegramDefaultChatId" type="text" autocomplete="off">@error('telegramDefaultChatId')<small>{{ $message }}</small>@enderror</label>
                 <label><span>New Bot Token</span><input wire:model="telegramBotToken" type="password" autocomplete="new-password" placeholder="Leave blank to keep current token">@error('telegramBotToken')<small>{{ $message }}</small>@enderror</label>
-                <label><span>New Gemini API Key (optional)</span><input wire:model="geminiApiKey" type="password" autocomplete="new-password" placeholder="Only needed for AI replies in Telegram">@error('geminiApiKey')<small>{{ $message }}</small>@enderror</label>
-                <div class="apple-setting-field"><span>Gemini model</span><b>gemini-3.1-pro-preview</b></div>
-                <div class="apple-setting-field"><span>Secrets</span><b>{{ $telegramConfigured ? ($geminiConfigured ? 'Encrypted and configured' : 'Bot token configured, AI replies off') : 'Setup required' }}</b></div>
+                <label><span>AI for questions in Telegram</span><select wire:model="aiProvider"><option value="claude">Claude (claude-opus-5-5)</option><option value="gemini">Gemini (gemini-3.1-pro-preview)</option></select>@error('aiProvider')<small>{{ $message }}</small>@enderror</label>
+                <label><span>New Anthropic API Key (Claude){{ $claudeConfigured ? ' · saved' : '' }}</span><input wire:model="anthropicApiKey" type="password" autocomplete="new-password" placeholder="Leave blank to keep the current key">@error('anthropicApiKey')<small>{{ $message }}</small>@enderror</label>
+                <label><span>New Gemini API Key (optional){{ $geminiConfigured ? ' · saved' : '' }}</span><input wire:model="geminiApiKey" type="password" autocomplete="new-password" placeholder="Leave blank to keep the current key">@error('geminiApiKey')<small>{{ $message }}</small>@enderror</label>
+                <div class="apple-setting-field"><span>Secrets</span><b>{{ $telegramConfigured ? (($claudeConfigured || $geminiConfigured) ? 'Encrypted and configured' : 'Bot token configured, AI off (keyword answers only)') : 'Setup required' }}</b></div>
             </div>
             @error('telegramConnection')<small>{{ $message }}</small>@enderror
             @if($telegramConnectionMessage !== '')<p class="apple-inline-message">{{ $telegramConnectionMessage }}</p>@endif
