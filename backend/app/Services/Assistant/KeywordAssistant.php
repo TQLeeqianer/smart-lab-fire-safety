@@ -37,7 +37,7 @@ final class KeywordAssistant
                 default => 'now',
             };
             $reply = $this->duty($call('get_on_duty', ['when' => $when]), $lang);
-        } elseif (preg_match('/temp|smoke|reading|humid|温度|烟|读数|湿度|几度|suhu|asap|bacaan|kelembapan/u', $t)) {
+        } elseif (preg_match('/temp|smoke|reading|humid|\bhot\b|heat|温度|烟|读数|湿度|几度|热|suhu|asap|bacaan|kelembapan|panas/u', $t)) {
             $result = $call('get_room_readings', ['room' => $text]);
             if (! ($result['match'] ?? false)) {
                 $result = $call('get_room_readings', ['room' => '']);

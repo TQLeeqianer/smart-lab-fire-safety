@@ -360,6 +360,30 @@ class TelegramSafetyAssistantTest extends TestCase
         $this->assertFalse(app(AssistantTools::class)->run('get_alert_briefing', ['alert_id' => 987654], $fixture['asker'])['match']);
     }
 
+    public function test_a_replaced_reply_still_answers_the_topic_the_ai_looked_up(): void
+    {
+        $fixture = app(AssistantEval::class)->fixture();
+        $model = new class implements ChatModel
+        {
+            public function name(): string
+            {
+                return 'scripted';
+            }
+
+            public function turn(string $system, array $conversation, array $tools): array
+            {
+                return end($conversation)['role'] === 'user' && count($conversation) === 1
+                    ? ['text' => null, 'calls' => [['id' => 'c1', 'name' => 'get_room_readings', 'args' => ['room' => 'chem lab']]], 'raw' => null]
+                    : ['text' => 'It is 3.6 degrees hotter than usual.', 'calls' => [], 'raw' => null];
+            }
+        };
+
+        $answer = app(SafetyAssistant::class)->answer('eh chem lab now how hot ah?', $fixture['asker'], $model);
+
+        $this->assertSame('safe_answer', $answer['brain']);
+        $this->assertStringContainsString('41.4', $answer['text']);
+    }
+
     // ---- reply to an alert, closing record ----
 
     public function test_a_reply_to_an_alert_message_asks_about_that_alert(): void
