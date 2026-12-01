@@ -254,9 +254,9 @@ class HelpGuide
                 'pages' => ['admin.places', 'admin.setup', 'admin.buildings.setup', 'admin.buildings.floor-plans.*', 'admin.buildings.twin', 'admin.areas.twin.builder'],
                 'steps' => [
                     ['text' => 'In Buildings & rooms, click Add building and give it a name and a code.', 'route' => 'admin.places', 'link' => 'Open Buildings & rooms', 'spot' => 'add-building'],
-                    ['text' => 'Open New building setup and choose the building. It lists the steps below in order and ticks each one off.', 'route' => 'admin.setup', 'link' => 'Open New building setup', 'spot' => 'setup-buildings'],
+                    ['text' => 'You land on the building page. Its setup bar lists the steps below in order, ticks each one off and has a button for the next one.'],
                     ['text' => 'Upload a floor plan for each floor. A photo, scan or drawing is fine; the system looks for rooms on it.'],
-                    ['text' => 'Mark the rooms on the plan. Each room needs an outline so it can be shown in 3D and linked to its sensors.'],
+                    ['text' => 'Name each outline the system finds as a room: pick a room you already added, or choose New room to create it from the outline. Each room needs an outline so it can be shown in 3D and linked to its sensors.'],
                     ['text' => 'Place the sensors. Add the sensor first, then click where it is installed. A room is only watched once it has a sensor placed on its plan.'],
                     ['text' => 'Add equipment if you like. Valuable or dangerous items let an alert say what is at risk.'],
                     ['text' => 'Publish the floor plan. Staff only see published plans.'],

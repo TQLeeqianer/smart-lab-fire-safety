@@ -2,12 +2,14 @@
 
 namespace App\Livewire\Admin;
 
+use App\Models\Area;
 use App\Models\Building;
 use App\Models\FloorPlan;
 use App\Models\FloorPlanFeature;
 use App\Models\FloorPlanZone;
 use App\Services\ActivityLogger;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Component;
@@ -37,6 +39,13 @@ class BuildingFloorPlanImporter extends Component
 
     /** @var list<string> */
     public array $pendingRemovals = [];
+
+    /**
+     * Rooms being created straight from an outline, keyed by proposal id.
+     *
+     * @var array<string, array{code?: string, name?: string, type?: string}>
+     */
+    public array $newRooms = [];
 
     public ?string $successMessage = null;
 
@@ -193,6 +202,58 @@ class BuildingFloorPlanImporter extends Component
         ));
         unset($this->assignments[$proposalId]);
         $this->pendingRemovals = [];
+    }
+
+    /** Creates a room in this building from an outline, so rooms do not have to exist before the plan is marked. */
+    public function createRoomFromOutline(string $proposalId): void
+    {
+        $this->authorizeManagement();
+        abort_unless(collect($this->proposals)->contains('id', $proposalId), 404);
+        $key = 'newRooms.'.$proposalId;
+        $data = validator(['room' => $this->newRooms[$proposalId] ?? []], [
+            'room.code' => ['required', 'string', 'max:100', Rule::unique('areas', 'room_code')->where('building_id', $this->building->id)],
+            'room.name' => ['required', 'string', 'max:255'],
+            'room.type' => ['nullable', 'in:Laboratory,Storage,Server Room,Workshop,Other'],
+        ], [], ['room.code' => 'room code', 'room.name' => 'room name']);
+        if ($data->fails()) {
+            foreach ($data->errors()->messages() as $field => $messages) {
+                $this->addError($key.'.'.str($field)->after('room.'), $messages[0]);
+            }
+
+            return;
+        }
+        $room = $data->validated()['room'];
+        $roomCode = strtoupper(trim($room['code']));
+        $area = Area::query()->create([
+            'building_id' => $this->building->id,
+            'code' => Area::systemCodeFor($this->building, $roomCode),
+            'name' => trim($room['name']),
+            'area_type' => $room['type'] ?? 'Laboratory',
+            'building' => $this->building->name,
+            'floor' => $this->currentPlan()?->floor_label ?? $this->floorLabel,
+            'room_code' => $roomCode,
+            'status' => 'Active',
+        ]);
+        app(ActivityLogger::class)->record('room.created', $area, ['room_id' => $area->id, 'source' => 'floor_plan_outline', 'after' => $area->only(['code', 'name', 'room_code', 'floor'])]);
+        $this->assignments[$proposalId] = $area->id;
+        unset($this->newRooms[$proposalId]);
+        $this->resetErrorBag([$key.'.code', $key.'.name', $key.'.type', 'assignments']);
+    }
+
+    public function unpublishPlan(): void
+    {
+        $this->authorizeManagement();
+        $plan = $this->currentPlan();
+        if (! $plan || $plan->status !== 'Published') {
+            return;
+        }
+        $plan->update(['status' => 'Draft']);
+        app(ActivityLogger::class)->record('floor_plan.status_changed', $plan, [
+            'building_id' => $this->building->id,
+            'before' => ['status' => 'Published'],
+            'after' => ['status' => 'Draft'],
+        ]);
+        $this->successMessage = 'Floor plan moved back to Draft. Only managers can see it.';
     }
 
     public function saveFeature(string $type, int $areaId, float $x, float $y, float $rotation): void

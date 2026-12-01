@@ -79,10 +79,11 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::get('/settings', fn () => view('admin.settings'))->middleware('permission:settings.manage')->name('settings');
         Route::get('/system-check', fn () => view('admin.system-check'))->middleware('permission:settings.manage')->name('system-check');
         Route::get('/operations', function (Request $request) {
-            // Tabs that moved to their own pages; buildings and rooms stay here.
+            // Every tab has moved to its own page; old links still land on the right one.
             $moved = ['asset-types' => 'admin.equipment-kinds', 'maintenance' => 'admin.repairs', 'recipients' => 'admin.notifications', 'scheduled-reports' => 'admin.reports.scheduled'];
 
-            return isset($moved[$request->query('tab')]) ? redirect()->route($moved[$request->query('tab')]) : view('admin.operations');
+            // Buildings and rooms are now set up on Places and each building's own page.
+            return redirect()->route($moved[$request->query('tab')] ?? 'admin.places');
         })->middleware('permission:settings.manage')->name('operations');
         Route::get('/places', fn () => view('admin.places'))->name('places');
         Route::get('/equipment-kinds', fn () => view('admin.equipment-kinds'))->middleware('permission:settings.manage')->name('equipment-kinds');

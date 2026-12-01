@@ -7,7 +7,7 @@
     @endif
 @else
     <header class="digital-twin-header">
-        <div><a wire:navigate href="{{ $canManage ? route('admin.operations') : route(auth()->user()->adminHomeRoute()) }}">{{ $canManage ? 'Buildings & Rooms' : (auth()->user()->hasPermission('dashboard.view') ? 'Dashboard' : 'Home') }}</a><h1>{{ $area->name }} Digital Twin</h1><p>{{ $area->code }} &bull; {{ $area->area_type }} &bull; {{ $area->buildingName() ?: 'Building not set' }}{{ $area->floor ? ' / '.$area->floor : '' }}</p></div>
+        <div><a wire:navigate href="{{ $canManage ? route('admin.places') : route(auth()->user()->adminHomeRoute()) }}">{{ $canManage ? 'Buildings & Rooms' : (auth()->user()->hasPermission('dashboard.view') ? 'Dashboard' : 'Home') }}</a><h1>{{ $area->name }} Digital Twin</h1><p>{{ $area->code }} &bull; {{ $area->area_type }} &bull; {{ $area->buildingName() ?: 'Building not set' }}{{ $area->floor ? ' / '.$area->floor : '' }}</p></div>
         <div class="digital-twin-actions">@if($canManage)<a wire:navigate href="{{ route('admin.areas.twin.builder', $area) }}"><i data-lucide="waypoints"></i>Build Twin</a><button type="button" wire:click="toggleEditMode"><i data-lucide="scan-line"></i>{{ $editMode ? 'Finish Layout' : 'Edit Layout' }}</button>@endif<button type="button" data-reset-view aria-label="Reset view"><i data-lucide="focus"></i></button><button type="button" data-fullscreen aria-label="Fullscreen"><i data-lucide="maximize-2"></i></button></div>
     </header>
 

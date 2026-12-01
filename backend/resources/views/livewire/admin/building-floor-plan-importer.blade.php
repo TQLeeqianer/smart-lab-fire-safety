@@ -3,10 +3,10 @@
     <script type="application/json" data-floor-features>@json($features)</script>
     <header class="floor-importer__header">
         <div>
-            <a wire:navigate href="{{ route('admin.buildings.twin', $building) }}" class="floor-importer__back">&larr; Back to building twin</a>
+            <a wire:navigate href="{{ route('admin.buildings.twin', $building) }}" class="floor-importer__back">&larr; Back to {{ $building->name }}</a>
             <p class="floor-importer__eyebrow">3D TWIN STUDIO</p>
             <h1>Import Floor Plan</h1>
-            <p>Convert one approved building plan into verified room boundaries before generating the 3D twin.</p>
+            <p>Upload the drawing of one floor, check the room outlines the system finds, and name each one as a room. Rooms you have not added yet can be created right here.</p>
         </div>
         <div class="floor-importer__steps" aria-label="Import progress">
             <span class="is-active">1 Upload</span><span class="{{ $stage !== 'upload' ? 'is-active' : '' }}">2 Review</span><span class="{{ $stage === 'complete' ? 'is-active' : '' }}">3 Build</span>
@@ -61,8 +61,10 @@
             @error('publish')<p class="floor-importer__error">{{ $message }}</p>@enderror
             <div class="floor-importer__complete-actions">
                 <button type="button" class="floor-importer__secondary" wire:click="editBoundaries"><i data-lucide="pencil"></i> Edit boundaries</button>
-                <a wire:navigate class="floor-importer__secondary" href="{{ route('admin.buildings.twin', $building) }}"><i data-lucide="map"></i> Building twin</a>
-                @if($plan->status !== 'Published')
+                <a wire:navigate class="floor-importer__secondary" href="{{ route('admin.buildings.twin', $building) }}"><i data-lucide="map"></i> Back to {{ $building->name }}</a>
+                @if($plan->status === 'Published')
+                    <button type="button" class="floor-importer__secondary" wire:click="unpublishPlan" wire:confirm="Move this floor plan back to Draft? Viewers will no longer see its rooms."><i data-lucide="eye-off"></i> Move back to draft</button>
+                @else
                     <button type="button" class="floor-importer__primary" wire:click="publishPlan" wire:confirm="Publish this floor plan so viewers can see these rooms?" wire:loading.attr="disabled" wire:target="publishPlan"><i data-lucide="send"></i> Publish to viewers</button>
                 @endif
             </div>
@@ -99,13 +101,21 @@
             <aside class="floor-importer__review">
                 <p class="floor-importer__eyebrow">ROOM ASSIGNMENT</p>
                 <h2>{{ count($proposals) }} boundaries</h2>
-                <p>Every outline must map to one existing room in {{ $building->name }}.</p>
+                <p>Pick the room for each outline, or choose <b>New room</b> to create it from the outline.</p>
                 <div class="floor-importer__room-list">
                     @foreach($proposals as $index => $proposal)
                         <div class="floor-importer__room-row" wire:key="proposal-{{ $proposal['id'] }}">
                             <div><strong>Boundary {{ $index + 1 }}</strong><small>{{ str_starts_with($proposal['id'], 'saved-') ? 'Saved outline' : round($proposal['confidence'] * 100).'% confidence' }}</small></div>
-                            <select data-room-assignment="{{ $proposal['id'] }}" wire:model="assignments.{{ $proposal['id'] }}"><option value="">Select room</option>@foreach($rooms as $room)<option value="{{ $room->id }}">{{ $room->room_code ?: $room->code }} &middot; {{ $room->name }}</option>@endforeach</select>
+                            <select data-room-assignment="{{ $proposal['id'] }}" wire:model.live="assignments.{{ $proposal['id'] }}"><option value="">Select room</option>@foreach($rooms as $room)<option value="{{ $room->id }}">{{ $room->room_code ?: $room->code }} &middot; {{ $room->name }}</option>@endforeach<option value="new">+ New room from this outline</option></select>
                             <button type="button" class="floor-importer__icon-button" title="Delete boundary" wire:click="deleteProposal('{{ $proposal['id'] }}')"><i data-lucide="trash-2"></i></button>
+                            @if(($assignments[$proposal['id']] ?? null) === 'new')
+                                <div class="floor-importer__new-room" data-new-room-form="{{ $proposal['id'] }}">
+                                    <label>Room code<input wire:model="newRooms.{{ $proposal['id'] }}.code" placeholder="R01">@error('newRooms.'.$proposal['id'].'.code')<small>{{ $message }}</small>@enderror</label>
+                                    <label>Room name<input wire:model="newRooms.{{ $proposal['id'] }}.name" placeholder="Chemistry Lab">@error('newRooms.'.$proposal['id'].'.name')<small>{{ $message }}</small>@enderror</label>
+                                    <label>Type<select wire:model="newRooms.{{ $proposal['id'] }}.type">@foreach(['Laboratory','Storage','Server Room','Workshop','Other'] as $option)<option>{{ $option }}</option>@endforeach</select></label>
+                                    <button type="button" class="floor-importer__primary" wire:click="createRoomFromOutline('{{ $proposal['id'] }}')" wire:loading.attr="disabled">Create room</button>
+                                </div>
+                            @endif
                         </div>
                     @endforeach
                 </div>

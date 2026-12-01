@@ -221,3 +221,34 @@
 .apple-admin-content .room-3d .room-assistant .room-assistant__fields input{border:1px solid var(--ios-separator);background:var(--ios-surface)}
 @media(max-width:800px){.apple-admin-content .room-3d .room-assistant .room-assistant__bar input{flex-basis:100%}}
 :root[data-speech=no] .apple-admin-content .room-3d .room-assistant .room-assistant__bar select{display:none}
+
+/* One place to set up a building: Add building on Places, then rooms, floor plan and progress on the building page. */
+.places-add-building .twin-management-form { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.places-add-building .twin-management-form h3,.places-add-building .twin-management-form > small { grid-column:1/-1; }
+.places-add-building__actions { grid-column:1/-1; display:flex; justify-content:flex-end; gap:10px; }
+.building-edit-card .twin-management-form { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.building-edit-card .twin-management-form h3 { grid-column:1/-1; }
+.building-twin-manage { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.building-twin-manage .building-twin-import { margin:0; border:0; cursor:pointer; font:inherit; }
+.building-setup-steps { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; margin:0; padding:0; list-style:none; }
+.building-setup-steps li { display:flex; gap:10px; align-items:flex-start; padding:12px 14px; border:1px solid var(--ios-separator-soft); border-radius:12px; background:var(--ios-surface); }
+.building-setup-steps li > span { display:grid; place-items:center; flex:0 0 24px; height:24px; border-radius:50%; background:var(--ios-fill); color:var(--ios-label-2); font-size:12px; font-weight:700; }
+.building-setup-steps li b { display:block; font-size:14px; }
+.building-setup-steps li small { color:var(--ios-label-3); font-size:12px; }
+.building-setup-steps li.is-done { border-color:color-mix(in srgb, var(--ios-success-text) 35%, transparent); }
+.building-setup-steps li.is-done > span { background:var(--ios-success-text); color:#fff; }
+.building-setup-steps li.is-current { border:2px solid var(--ios-accent-text); }
+.building-setup-steps li.is-current > span { background:var(--ios-accent-text); color:#fff; }
+.building-rooms-card { scroll-margin-top:80px; }
+.building-rooms-layout { display:grid; grid-template-columns:minmax(260px,340px) minmax(0,1fr); gap:1px; border-top:1px solid var(--ios-separator-soft); background:var(--ios-fill); }
+.building-rooms-layout > .apple-table-scroll { background:var(--ios-surface); padding:8px 16px; }
+@media (max-width: 960px) {
+    .building-setup-steps { grid-template-columns:1fr; }
+    .building-rooms-layout, .places-add-building .twin-management-form, .building-edit-card .twin-management-form { grid-template-columns:1fr; }
+}
+.floor-importer__new-room { grid-column:1/-1; display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:10px; border:1px dashed var(--ios-warning-text); border-radius:10px; background:var(--ios-warning-soft); }
+.floor-importer__new-room label { display:grid; gap:4px; font-size:12px; font-weight:650; color:var(--ios-label-2); }
+.floor-importer__new-room input,.floor-importer__new-room select { width:100%; min-width:0; height:36px; padding:0 9px; border:1px solid var(--ios-separator); border-radius:7px; background:var(--ios-surface); }
+.floor-importer__new-room label small { color:var(--ios-danger-text); }
+.floor-importer__new-room button { align-self:end; }
+.building-rooms-mark { color:var(--ios-accent-text); font-weight:650; }

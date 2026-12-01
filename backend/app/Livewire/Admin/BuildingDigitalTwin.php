@@ -2,15 +2,20 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Concerns\ManagesBuildingsAndRooms;
 use App\Models\AlertEvent;
 use App\Models\Asset;
 use App\Models\Building;
+use App\Services\ActivityLogger;
 use App\Services\BuildingSetupProgress;
 use Illuminate\View\View;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 class BuildingDigitalTwin extends Component
 {
+    use ManagesBuildingsAndRooms;
+
     public Building $building;
 
     public ?int $selectedFloorPlanId = null;
@@ -21,6 +26,14 @@ class BuildingDigitalTwin extends Component
 
     public string $mode = 'live';
 
+    /** Set when the user arrives straight after creating the building. */
+    #[Url(as: 'new', except: false)]
+    public bool $justCreated = false;
+
+    public bool $editingBuilding = false;
+
+    public ?string $successMessage = null;
+
     public function mount(Building $building): void
     {
         $user = auth()->user();
@@ -28,6 +41,38 @@ class BuildingDigitalTwin extends Component
 
         $this->building = $building;
         $this->selectedFloorPlanId = $building->floorPlans()->visibleTo($user)->latest()->value('id');
+        $this->areaFloor = $building->floorPlans()->whereNull('area_id')->orderBy('floor_label')->value('floor_label') ?? 'Ground';
+    }
+
+    protected function scopedBuildingId(): ?int
+    {
+        return $this->building->id;
+    }
+
+    public function startEditingBuilding(): void
+    {
+        $this->editBuilding($this->building->id);
+        $this->editingBuilding = true;
+    }
+
+    public function stopEditingBuilding(): void
+    {
+        $this->cancelBuildingEdit();
+        $this->editingBuilding = false;
+    }
+
+    public function saveBuilding(ActivityLogger $logger): void
+    {
+        $this->buildingEditId = $this->building->id;
+        $this->building = $this->storeBuilding($logger);
+        $this->editingBuilding = false;
+    }
+
+    public function saveArea(ActivityLogger $logger): void
+    {
+        $room = $this->storeArea($logger);
+        $this->justCreated = false;
+        $this->selectedRoomId = $room->id;
     }
 
     public function selectFloorPlan(int $id): void
@@ -78,10 +123,11 @@ class BuildingDigitalTwin extends Component
             ->get()->pluck('sensorNode.area_id')->filter()->unique();
         $canManage = auth()->user()?->hasPermission('settings.manage') ?? false;
         $setup = $setupProgress->for($this->building, auth()->user());
+        $setupMappedRoomIds = collect($setup['roomList'])->where('mapped', true)->map(fn (array $row) => $row['room']->id)->values();
 
         return view('livewire.admin.building-digital-twin', compact(
             'floorPlans', 'plan', 'rooms', 'mappedRoomIds', 'unmappedRooms', 'selectedRoom', 'assets', 'nodes',
-            'alerts', 'selectedAsset', 'categories', 'criticalRoomIds', 'threeDReadyRoomIds', 'canManage', 'displayZones', 'setup'
+            'alerts', 'selectedAsset', 'categories', 'criticalRoomIds', 'threeDReadyRoomIds', 'canManage', 'displayZones', 'setup', 'setupMappedRoomIds'
         ));
     }
 }

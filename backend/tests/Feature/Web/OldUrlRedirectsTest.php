@@ -29,8 +29,9 @@ class OldUrlRedirectsTest extends TestCase
             $this->actingAs($admin)->get($old)->assertRedirect(route($new));
         }
 
-        $this->actingAs($admin)->get('/admin/operations')->assertOk()->assertSee('Operations Management');
-        $this->actingAs($admin)->get('/admin/operations?tab=floor-plans')->assertOk();
+        // Buildings and rooms are set up on Places and each building's page now.
+        $this->actingAs($admin)->get('/admin/operations')->assertRedirect(route('admin.places'));
+        $this->actingAs($admin)->get('/admin/operations?tab=floor-plans')->assertRedirect(route('admin.places'));
     }
 
     public function test_old_links_keep_their_permission_checks_and_login_lands_on_a_page_that_exists(): void
