@@ -19,6 +19,7 @@ use App\Services\Assistant\SafetyAssistant;
 use App\Services\TelegramNotificationService;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Psr\Http\Client\ClientInterface;
@@ -235,7 +236,8 @@ class TelegramSafetyAssistantTest extends TestCase
     public function test_close_needs_a_note_and_a_confirm_from_the_same_person(): void
     {
         Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true])]);
-        $setting = $this->bot();
+        // No AI model: the note is shown and saved exactly as written.
+        $setting = $this->bot(['gemini_api_key' => null]);
         $user = $this->linkedUser('5003', ['alert.view', 'alert.acknowledge', 'alert.resolve']);
         $this->linkedUser('5004', ['alert.view', 'alert.acknowledge', 'alert.resolve']);
         $alert = $this->alert('Acknowledged');
@@ -335,7 +337,143 @@ class TelegramSafetyAssistantTest extends TestCase
         $this->assertSame('Tan Wei Ming', $tools->run('get_on_duty', ['when' => 'tomorrow'], $asker)['shifts'][0]['person']);
         $this->assertSame(34.3, $tools->run('calculate', ['expression' => '(41.4 + 27.2) / 2'], $asker)['result']);
         $this->assertSame(['NODE-103'], array_column($tools->run('get_safety_status', [], $asker)['offline_sensors'], 'sensor'));
-        $this->assertCount(36, AssistantEval::cases());
+        $this->assertCount(47, AssistantEval::cases());
+    }
+
+    public function test_alert_briefing_gives_the_trend_people_equipment_and_fixed_guidance(): void
+    {
+        $fixture = app(AssistantEval::class)->fixture();
+        $brief = app(AssistantTools::class)->run('get_alert_briefing', ['alert_id' => $fixture['ids']['A1']], $fixture['asker']);
+
+        $this->assertSame('Chemistry Lab', $brief['room']);
+        $this->assertSame('falling', $brief['trend']['direction']);
+        $this->assertSame(47.5, $brief['trend']['temperature_c']['first']);
+        $this->assertSame(41.4, $brief['trend']['temperature_c']['latest']);
+        $this->assertSame(-6.1, $brief['trend']['temperature_c']['change']);
+        $this->assertSame(['Lim Mei Ling'], array_column($brief['people_signed_in_to_room'], 'name'));
+        $this->assertSame('Car Park B', $brief['muster_point']);
+        $this->assertSame('overdue', $brief['fire_equipment_in_room'][0]['monthly_check']);
+        $this->assertFalse($brief['firefighting']['water_is_safe']);
+        $this->assertSame(AssistantTools::GUIDANCE_SOURCE, $brief['firefighting']['source']);
+        $this->assertSame(['Aisyah Rahman'], $brief['on_duty_now']);
+        $this->assertSame(335.0, $brief['assets_at_risk']['total_value_rm']);
+        $this->assertFalse(app(AssistantTools::class)->run('get_alert_briefing', ['alert_id' => 987654], $fixture['asker'])['match']);
+    }
+
+    // ---- reply to an alert, closing record ----
+
+    public function test_a_reply_to_an_alert_message_asks_about_that_alert(): void
+    {
+        $alert = $this->alert('New');
+        Http::fake([
+            'https://api.telegram.org/*' => Http::response(['ok' => true]),
+            'https://generativelanguage.googleapis.com/*' => Http::sequence()
+                ->push($this->gemini([['functionCall' => ['name' => 'get_alert_briefing', 'args' => ['alert_id' => $alert->id]]]]))
+                ->push($this->gemini([['text' => "Alert #{$alert->id}: leave if the fire spreads and call 999."]])),
+        ]);
+        $setting = $this->bot();
+
+        $this->withHeader('X-Telegram-Bot-Api-Secret-Token', 'webhook-secret')->postJson("/api/telegram/webhook/{$setting->id}", [
+            'update_id' => 1,
+            'message' => [
+                'chat' => ['id' => '-100123'], 'from' => ['id' => '-100123'], 'text' => 'what should I do?',
+                'reply_to_message' => ['from' => ['id' => 1, 'is_bot' => true], 'text' => "FIRE SAFETY ALERT - High\n\nAlert ID: #{$alert->id}\nType: High Smoke Level"],
+            ],
+        ])->assertOk();
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'generativelanguage')
+            && str_contains((string) data_get($request->data(), 'systemInstruction.parts.0.text'), "replying to the SafeLab message about alert #{$alert->id}"));
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'generativelanguage')
+            && str_contains(json_encode($request->data()), AssistantTools::GUIDANCE_SOURCE));
+        Http::assertSent(fn ($request) => str_contains((string) data_get($request->data(), 'text'), 'leave if the fire spreads and call 999'));
+        $log = ActivityLog::query()->where('action', 'telegram.assistant_reply')->sole();
+        $this->assertSame($alert->id, $log->metadata['about_alert']);
+        $this->assertSame(['get_alert_briefing'], $log->metadata['tools']);
+    }
+
+    public function test_only_a_reply_to_the_bot_names_an_alert(): void
+    {
+        $request = fn (array $original) => Request::create('/', 'POST', ['message' => ['text' => 'hi', 'reply_to_message' => $original]]);
+
+        $this->assertSame(12, TelegramWebhookController::repliedAlert($request(['from' => ['is_bot' => true], 'text' => "Alert ID: #12\nType: Flame"])));
+        $this->assertSame(7, TelegramWebhookController::repliedAlert($request(['from' => ['is_bot' => true], 'text' => 'Alert #7 closed as Resolved'])));
+        $this->assertNull(TelegramWebhookController::repliedAlert($request(['from' => ['is_bot' => false], 'text' => 'Alert ID: #12'])));
+        $this->assertNull(TelegramWebhookController::repliedAlert($request(['from' => ['is_bot' => true], 'text' => 'SafeLab operational status'])));
+    }
+
+    public function test_a_closing_note_becomes_a_record_that_the_person_confirms(): void
+    {
+        $record = ['cause' => 'A kettle gave off steam.', 'action_taken' => 'Power switched off.', 'follow_up' => 'Not stated', 'suggested_outcome' => 'False Alarm'];
+        Http::fake([
+            'https://api.telegram.org/*' => Http::response(['ok' => true]),
+            'https://generativelanguage.googleapis.com/*' => Http::response($this->gemini([['text' => "```json\n".json_encode($record)."\n```"]])),
+        ]);
+        $setting = $this->bot();
+        $user = $this->linkedUser('5010', ['alert.view', 'alert.acknowledge', 'alert.resolve']);
+        $alert = $this->alert('Acknowledged');
+
+        $this->press($setting, '-100123', '5010', "close:{$alert->id}")->assertOk();
+        $this->telegram($setting, '-100123', '烧水壶冒烟，已关电，误报', '5010')->assertOk();
+
+        $card = collect(Http::recorded())->map(fn ($r) => $r[0])->last(fn ($request) => str_contains((string) data_get($request->data(), 'text'), 'with this record?'));
+        $this->assertNotNull($card);
+        $text = data_get($card->data(), 'text');
+        $this->assertStringContainsString('Cause: A kettle gave off steam.', $text);
+        $this->assertStringContainsString('AI suggestion: False Alarm. You decide.', $text);
+        $this->assertSame('Use my words only', trim(preg_replace('/^\S+\s/u', '', data_get($card->data(), 'reply_markup.inline_keyboard.1.0.text'))));
+        $this->assertSame('Acknowledged', $alert->fresh()->alert_status);
+        $false = data_get($card->data(), 'reply_markup.inline_keyboard.0.1.callback_data');
+
+        $this->press($setting, '-100123', '5010', $false)->assertOk();
+        $alert->refresh();
+        $this->assertSame('False Alarm', $alert->resolution_type);
+        $this->assertSame("Cause: A kettle gave off steam.\nAction taken: Power switched off.\nFollow-up: Not stated\nOriginal note: 烧水壶冒烟，已关电，误报", $alert->resolution_remarks);
+        $this->assertSame($user->id, $alert->resolved_by);
+        $closed = ActivityLog::query()->where('action', 'telegram.button_closed')->sole();
+        $this->assertSame('ai_record_confirmed', $closed->metadata['note_written_by']);
+        $this->assertSame('ai', ActivityLog::query()->where('action', 'telegram.closing_record')->sole()->metadata['brain']);
+    }
+
+    public function test_use_my_words_only_saves_the_note_as_written(): void
+    {
+        Http::fake([
+            'https://api.telegram.org/*' => Http::response(['ok' => true]),
+            'https://generativelanguage.googleapis.com/*' => Http::response($this->gemini([['text' => json_encode(['cause' => 'Dust.', 'action_taken' => 'Cleaned.', 'follow_up' => 'Not stated', 'suggested_outcome' => 'False Alarm'])]])),
+        ]);
+        $setting = $this->bot();
+        $this->linkedUser('5011', ['alert.view', 'alert.acknowledge', 'alert.resolve']);
+        $alert = $this->alert('Acknowledged');
+
+        $this->press($setting, '-100123', '5011', "close:{$alert->id}")->assertOk();
+        $this->telegram($setting, '-100123', 'Dust from sweeping, cleaned up.', '5011')->assertOk();
+        $card = collect(Http::recorded())->map(fn ($r) => $r[0])->last(fn ($request) => str_contains((string) data_get($request->data(), 'text'), 'with this record?'));
+        $this->press($setting, '-100123', '5011', data_get($card->data(), 'reply_markup.inline_keyboard.1.0.callback_data'))->assertOk();
+
+        $plain = collect(Http::recorded())->map(fn ($r) => $r[0])->last(fn ($request) => str_contains((string) data_get($request->data(), 'text'), 'with this note?'));
+        $this->assertNotNull($plain);
+        $this->press($setting, '-100123', '5011', data_get($plain->data(), 'reply_markup.inline_keyboard.0.0.callback_data'))->assertOk();
+        $this->assertSame('Dust from sweeping, cleaned up.', $alert->fresh()->resolution_remarks);
+        $this->assertSame('person', ActivityLog::query()->where('action', 'telegram.button_closed')->sole()->metadata['note_written_by']);
+    }
+
+    public function test_a_record_with_a_detail_not_in_the_note_is_not_offered(): void
+    {
+        Http::fake([
+            'https://api.telegram.org/*' => Http::response(['ok' => true]),
+            'https://generativelanguage.googleapis.com/*' => Http::response($this->gemini([['text' => json_encode(['cause' => 'Hot plate at 380 C.', 'action_taken' => 'Switched off at 14:05.', 'follow_up' => 'Not stated', 'suggested_outcome' => 'Resolved'])]])),
+        ]);
+        $setting = $this->bot();
+        $this->linkedUser('5012', ['alert.view', 'alert.acknowledge', 'alert.resolve']);
+        $alert = $this->alert('Acknowledged');
+
+        $this->press($setting, '-100123', '5012', "close:{$alert->id}")->assertOk();
+        $this->telegram($setting, '-100123', 'Hot plate left on, switched it off.', '5012')->assertOk();
+
+        Http::assertSent(fn ($request) => str_contains((string) data_get($request->data(), 'text'), "Close alert #{$alert->id} with this note?"));
+        Http::assertNotSent(fn ($request) => str_contains((string) data_get($request->data(), 'text'), 'with this record?'));
+        $log = ActivityLog::query()->where('action', 'telegram.closing_record')->sole();
+        $this->assertSame('rejected', $log->metadata['brain']);
+        $this->assertContains('380', $log->metadata['ungrounded']);
     }
 
     public function test_eval_runner_scores_replies_with_a_scripted_model(): void

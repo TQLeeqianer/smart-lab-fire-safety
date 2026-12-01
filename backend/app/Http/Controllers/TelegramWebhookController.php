@@ -74,7 +74,7 @@ class TelegramWebhookController extends Controller
             $reply = 'This chat has asked '.self::QUESTIONS_PER_HOUR.' questions in the last hour. Please wait a while, or use /status. Alerts and buttons still work.';
         } else {
             RateLimiter::hit($this->limitKey($setting, $chatId), 3600);
-            AnswerTelegramQuestion::dispatch($setting->id, $chatId, $fromId, mb_substr($text, 0, 2000));
+            AnswerTelegramQuestion::dispatch($setting->id, $chatId, $fromId, mb_substr($text, 0, 2000), self::repliedAlert($request));
             $reply = '';
         }
         if ($reply !== '') {
@@ -82,6 +82,17 @@ class TelegramWebhookController extends Controller
         }
 
         return response()->json(['ok' => true]);
+    }
+
+    /** The alert a question is about, when it is a reply to one of the bot's alert messages. */
+    public static function repliedAlert(Request $request): ?int
+    {
+        $original = $request->input('message.reply_to_message');
+        if (! is_array($original) || ! data_get($original, 'from.is_bot')) {
+            return null;
+        }
+
+        return preg_match('/Alert ID: #(\d{1,9})|alert #(\d{1,9})/i', (string) ($original['text'] ?? ''), $m) ? (int) ($m[1] ?: $m[2]) : null;
     }
 
     private function isKnownChat(TelegramBotSetting $setting, string $chatId): bool

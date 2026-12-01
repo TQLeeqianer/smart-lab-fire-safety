@@ -3,10 +3,17 @@
 namespace App\Services\Assistant;
 
 use App\Models\AlertEvent;
+use App\Models\Building;
 use App\Models\DutyRoster;
+use App\Models\HotWorkPermit;
+use App\Models\RoomPresence;
 use App\Models\SensorNode;
+use App\Models\SensorReading;
 use App\Models\User;
+use App\Services\AlertBriefing;
+use App\Services\FireSafetyCompliance;
 use App\Services\ResponseTimeReport;
+use App\Services\RollCallService;
 use App\Services\SensorPolicyService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -25,13 +32,25 @@ final class AssistantTools
         'get_safety_status' => 'alert.view',
         'list_open_alerts' => 'alert.view',
         'get_alert' => 'alert.view',
+        'get_alert_briefing' => 'alert.view',
         'get_room_readings' => 'alert.view',
         'get_on_duty' => 'alert.view',
         'get_alert_stats' => 'alert.view',
         'calculate' => null,
     ];
 
-    public function __construct(private readonly ResponseTimeReport $responseTimes) {}
+    /** Readings from this many minutes before a sensor's latest one show whether things are getting worse. */
+    public const TREND_MINUTES = 15;
+
+    /** Where the firefighting steps in a briefing come from, so a reply can name its source. */
+    public const GUIDANCE_SOURCE = 'SafeLab firefighting guidance, worked out by code from the equipment recorded in the room';
+
+    public function __construct(
+        private readonly ResponseTimeReport $responseTimes,
+        private readonly AlertBriefing $briefings,
+        private readonly FireSafetyCompliance $compliance,
+        private readonly RollCallService $rollCalls,
+    ) {}
 
     /** @return list<array{name: string, description: string, parameters: array<string, mixed>}> */
     public function definitions(): array
@@ -42,6 +61,9 @@ final class AssistantTools
             ['name' => 'get_safety_status', 'description' => 'Right now: how many alerts are open (New or Acknowledged), the most urgent ones, and which sensors are online or offline.', 'parameters' => $none],
             ['name' => 'list_open_alerts', 'description' => 'Every open alert with its room, type, severity, status, time and who is responding.', 'parameters' => $none],
             ['name' => 'get_alert', 'description' => 'One alert by its number: room, readings that triggered it, who responded, how and when it was closed.', 'parameters' => [
+                'type' => 'object', 'properties' => ['alert_id' => ['type' => 'integer', 'description' => 'Alert number, for example 12 for alert #12']], 'required' => ['alert_id'],
+            ]],
+            ['name' => 'get_alert_briefing', 'description' => 'For one alert, what a responder needs now: whether readings are rising or falling (last '.self::TREND_MINUTES.' minutes), who is signed in to the room, hot work there, assets at risk, how to fight a fire there (which extinguisher, whether water is safe, when to leave), the fire equipment in the room and whether its check is overdue, the muster point and roll call, and who is on duty. Use it for questions such as "what should I do", "is it getting worse", "who is inside" or "where do we gather" about an alert.', 'parameters' => [
                 'type' => 'object', 'properties' => ['alert_id' => ['type' => 'integer', 'description' => 'Alert number, for example 12 for alert #12']], 'required' => ['alert_id'],
             ]],
             ['name' => 'get_room_readings', 'description' => 'Latest temperature, humidity, smoke and flame readings and thresholds for a room or sensor. Leave room empty for every room.', 'parameters' => [
@@ -79,6 +101,7 @@ final class AssistantTools
             'get_safety_status' => $this->status(),
             'list_open_alerts' => ['open_alerts' => $this->openAlerts()->map(fn (AlertEvent $a) => $this->alertLine($a))->values()->all()],
             'get_alert' => $this->alert((int) ($args['alert_id'] ?? 0)),
+            'get_alert_briefing' => $this->briefing((int) ($args['alert_id'] ?? 0)),
             'get_room_readings' => $this->readings(trim((string) ($args['room'] ?? ''))),
             'get_on_duty' => $this->onDuty(trim((string) ($args['when'] ?? 'now'))),
             'get_alert_stats' => $this->alertStats((string) ($args['period'] ?? '')),
@@ -156,6 +179,111 @@ final class AssistantTools
                 'closing_note' => $alert->resolution_remarks,
             ] : null,
             'demo' => $alert->source === 'simulation',
+        ];
+    }
+
+    /**
+     * What the person handling an alert needs, from AlertBriefing (the alert page) and the room's records. The
+     * firefighting part is fixed guidance worked out by code, never written by the AI.
+     *
+     * @return array<string, mixed>
+     */
+    private function briefing(int $id): array
+    {
+        $alert = AlertEvent::query()->with(['sensorNode.area', 'triggerReading', 'acknowledgements.user', 'assetSnapshots', 'rollCall.musterPoint'])->find($id);
+        if (! $alert) {
+            return ['match' => false, 'message' => "There is no alert #{$id}."];
+        }
+        $node = $alert->sensorNode;
+        $room = $node?->area;
+        $building = $room?->building_id ? Building::query()->with('musterPoint')->find($room->building_id) : null;
+        $brief = $this->briefings->for($alert, null);
+        $atRisk = collect($brief['atRisk']['items'])->sortByDesc(fn (array $item) => $item['value'] ?? 0)->values();
+        $advice = $brief['advice'];
+        $rollCall = $alert->rollCall;
+        $board = $rollCall && $rollCall->musterPoint ? $this->rollCalls->board($rollCall) : null;
+
+        return [
+            ...$this->alertLine($alert),
+            'building' => $building?->name,
+            'readings_when_it_started' => collect($brief['readings'])->map(fn (array $r) => ['reading' => $r['label'], 'value' => $r['value'], 'alert_level' => $r['limit'], 'over_the_level' => $r['over']])->all(),
+            'trend' => $node ? $this->trend($node) : null,
+            'early_warning' => $brief['trend'],
+            'escalation' => $brief['escalation']['state'] === 'waiting'
+                ? 'Escalates to the next people at '.$this->time($brief['escalation']['at']).' if nobody responds'
+                : $brief['escalation']['state'],
+            'people_signed_in_to_room' => $room ? RoomPresence::query()->inside()->where('area_id', $room->id)->orderBy('signed_in_at')->get()
+                ->map(fn (RoomPresence $p) => ['name' => $p->user?->full_name ?? $p->name, 'since' => $this->time($p->signed_in_at)])->values()->all() : [],
+            'hot_work_in_room' => $room ? HotWorkPermit::query()->covering($room->id, now())->get()
+                ->map(fn (HotWorkPermit $permit) => ['work' => $permit->work, 'by' => $permit->done_by, 'status' => $permit->status(), 'until' => $this->time($permit->ends_at)])->values()->all() : [],
+            'assets_at_risk' => [
+                'count' => $atRisk->count(),
+                'total_value_rm' => round((float) $atRisk->sum('value'), 2),
+                'most_valuable' => $atRisk->take(5)->map(fn (array $item) => ['name' => $item['name'], 'type' => $item['type'], 'value_rm' => $item['value']])->all(),
+            ],
+            'firefighting' => [
+                'source' => self::GUIDANCE_SOURCE,
+                'headline' => $advice['headline'],
+                'extinguisher_to_use' => $advice['extinguisher'],
+                'water_is_safe' => $advice['water'],
+                'hazards' => collect($advice['hazards'])->map(fn (array $h) => ['what' => $h['label'], 'advice' => $h['advice'], 'items' => $h['items']])->all(),
+                'when_to_leave' => $advice['leave'],
+            ],
+            'fire_equipment_in_room' => $room ? $this->compliance->inRoom($room->id)->map(fn (array $e) => [
+                'name' => $e['name'],
+                'extinguisher' => $e['extinguisher'],
+                'monthly_check' => $e['monthly'],
+                'last_checked' => $this->time($e['check']?->checked_at),
+                'check_note' => $e['monthlyText'],
+                'service' => $e['serviceText'],
+            ])->values()->all() : [],
+            'muster_point' => $building?->musterPoint?->name,
+            'roll_call' => $board ? [
+                'started' => $this->time($rollCall->started_at),
+                'checked_in_safe' => $board['safe']->count(),
+                'need_help' => $board['help']->map(fn ($c) => $c->name)->values()->all(),
+                'on_duty_not_checked_in' => $board['missing']->map(fn (User $u) => $u->full_name)->values()->all(),
+                'signed_in_to_a_lab_not_checked_in' => $board['inside']->map(fn (RoomPresence $p) => $p->user?->full_name ?? $p->name)->values()->all(),
+            ] : null,
+            'on_duty_now' => DutyRoster::query()->onDutyAt()->covering($building?->id)->with(['user', 'substitute'])->get()
+                ->map(fn (DutyRoster $shift) => ($shift->substitute ?? $shift->user)?->full_name)->filter()->unique()->values()->all(),
+            'demo' => $alert->source === 'simulation',
+        ];
+    }
+
+    /**
+     * How a sensor's readings moved over the minutes before its latest one, worked out here so the AI never has
+     * to do the arithmetic.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function trend(SensorNode $node): ?array
+    {
+        $latest = SensorReading::query()->where('node_id', $node->id)->latest('recorded_at')->first();
+        if (! $latest) {
+            return null;
+        }
+        $rows = SensorReading::query()->where('node_id', $node->id)
+            ->where('recorded_at', '>=', $latest->recorded_at->copy()->subMinutes(self::TREND_MINUTES))
+            ->orderBy('recorded_at')->get();
+        $first = $rows->first();
+        $minutes = max(1, abs($first->recorded_at->diffInSeconds($latest->recorded_at))) / 60;
+        $temperature = round((float) $latest->temperature - (float) $first->temperature, 1);
+        $smoke = (int) $latest->smoke_level - (int) $first->smoke_level;
+        $limits = app(SensorPolicyService::class)->thresholds($node);
+
+        return [
+            'from' => $this->time($first->recorded_at),
+            'to' => $this->time($latest->recorded_at),
+            'readings' => $rows->count(),
+            'temperature_c' => ['first' => (float) $first->temperature, 'latest' => (float) $latest->temperature, 'change' => $temperature, 'change_per_minute' => $rows->count() > 1 ? round($temperature / $minutes, 2) : 0, 'alert_level' => (float) $limits['temperature_threshold']],
+            'smoke' => ['first' => (int) $first->smoke_level, 'latest' => (int) $latest->smoke_level, 'change' => $smoke, 'alert_level' => $limits['smoke_threshold']],
+            'flame_now' => (bool) $latest->flame_detected,
+            'direction' => match (true) {
+                (bool) $latest->flame_detected || $temperature >= 1 || $smoke >= 30 => 'rising',
+                $temperature <= -1 || $smoke <= -30 => 'falling',
+                default => 'steady',
+            },
         ];
     }
 

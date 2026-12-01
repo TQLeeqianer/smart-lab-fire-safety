@@ -2,17 +2,21 @@
 
 namespace App\Services;
 
+use App\Jobs\PrepareClosingRecord;
 use App\Models\AlertEvent;
 use App\Models\NotificationRecipient;
 use App\Models\TelegramBotSetting;
 use App\Models\User;
+use App\Services\Assistant\ClosingNoteWriter;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
  * The buttons under each alert message. "I'm responding" records who is going, the same as the button in the app.
  * "Close" asks for a closing note first, shows it back with Resolved / False alarm / Cancel, and only closes the
- * alert when the same person presses one of those. The AI never presses these: they are plain code.
+ * alert when the same person presses one of those. When an AI model is set up, the note is shown as a short incident
+ * record (cause, action taken, follow-up) written from the person's own words by ClosingNoteWriter, and "Use my words
+ * only" drops it. The AI never presses these buttons and never closes anything: they are plain code.
  */
 class TelegramAlertButtons
 {
@@ -56,7 +60,7 @@ class TelegramAlertButtons
             $this->respond($setting, $callbackId, $chatId, $messageId, $user, (int) $m[1]);
         } elseif (preg_match('/^close:(\d+)$/', $data, $m)) {
             $this->askForNote($setting, $callbackId, $chatId, $fromId, $user, (int) $m[1]);
-        } elseif (preg_match('/^fin:([A-Za-z0-9]{12}):([rfx])$/', $data, $m)) {
+        } elseif (preg_match('/^fin:([A-Za-z0-9]{12}):([rfxw])$/', $data, $m)) {
             $this->finish($setting, $callbackId, $chatId, $messageId, $fromId, $user, $m[1], $m[2]);
         } else {
             $this->telegram->answerButton($setting, $callbackId, 'This button is no longer used.');
@@ -84,18 +88,45 @@ class TelegramAlertButtons
             return 'Please write a closing note of at least 3 characters: what you found and how it was handled. Send /cancel to stop.';
         }
         Cache::forget($key);
+        // Writing the record may take a few seconds with the AI, so it runs outside the webhook request.
+        PrepareClosingRecord::dispatch($setting->id, $chatId, $fromId, (int) $alertId, mb_substr($note, 0, 1000));
+
+        return '';
+    }
+
+    /**
+     * Shows the note (as a record when there is one) with the outcome buttons. Nothing is saved until the person who
+     * wrote the note presses Resolved or False alarm.
+     *
+     * @param  array{cause: string, action_taken: string, follow_up: string, suggested_outcome: string}|null  $record
+     */
+    public function offerClose(TelegramBotSetting $setting, string $chatId, string $fromId, int $alertId, string $note, ?array $record): void
+    {
         $token = Str::random(12);
         Cache::put($this->confirmKey($token), [
-            'setting_id' => $setting->id, 'chat_id' => $chatId, 'from_id' => $fromId, 'alert_id' => (int) $alertId, 'note' => mb_substr($note, 0, 1000),
+            'setting_id' => $setting->id, 'chat_id' => $chatId, 'from_id' => $fromId, 'alert_id' => $alertId, 'note' => $note, 'record' => $record,
         ], now()->addMinutes(self::NOTE_MINUTES));
-
-        $this->telegram->send($setting, $chatId, "Close alert #{$alertId} with this note?\n\n\u{201C}".mb_substr($note, 0, 1000)."\u{201D}\n\nPick how it ended:", ['inline_keyboard' => [[
+        $buttons = [[
             self::button("\u{2705} Resolved", "fin:{$token}:r"),
             self::button("\u{26AA} False alarm", "fin:{$token}:f"),
             self::button("\u{2716} Cancel", "fin:{$token}:x"),
-        ]]]);
+        ]];
+        if (! $record) {
+            $this->telegram->send($setting, $chatId, "Close alert #{$alertId} with this note?\n\n\u{201C}{$note}\u{201D}\n\nPick how it ended:", ['inline_keyboard' => $buttons]);
 
-        return '';
+            return;
+        }
+        $buttons[] = [self::button("\u{270F}\u{FE0F} Use my words only", "fin:{$token}:w")];
+        $lines = array_map(fn (string $key, string $label) => "{$label}: {$record[$key]}", array_keys(ClosingNoteWriter::FIELDS), ClosingNoteWriter::FIELDS);
+        $suggestion = $record['suggested_outcome'] === 'Unclear' ? '' : "\nAI suggestion: {$record['suggested_outcome']}. You decide.";
+        $this->telegram->send($setting, $chatId, implode("\n", [
+            "Close alert #{$alertId} with this record?",
+            '',
+            ...$lines,
+            "Your words: \u{201C}{$note}\u{201D}",
+            '',
+            "The record was written by AI from your words only; check it before you pick.{$suggestion}",
+        ]), ['inline_keyboard' => $buttons]);
     }
 
     public static function userFor(string $telegramId): ?User
@@ -171,6 +202,12 @@ class TelegramAlertButtons
         if ($messageId) {
             $this->telegram->replaceButtons($setting, $chatId, $messageId, []);
         }
+        if ($choice === 'w') {
+            $this->telegram->answerButton($setting, $callbackId);
+            $this->offerClose($setting, $chatId, $fromId, (int) $pending['alert_id'], $pending['note'], null);
+
+            return;
+        }
         if ($choice === 'x') {
             $this->telegram->answerButton($setting, $callbackId, "Cancelled. Alert #{$pending['alert_id']} is still open.");
 
@@ -188,10 +225,17 @@ class TelegramAlertButtons
             return;
         }
         $type = $choice === 'f' ? 'False Alarm' : 'Resolved';
-        $alert = $this->lifecycle->resolve($alert, $user, $type, $pending['note']);
-        $this->activity->record('telegram.button_closed', $alert, ['outcome' => $type, 'chat_hash' => hash('sha256', $chatId)], $user);
+        $record = $pending['record'] ?? null;
+        $remarks = $record ? ClosingNoteWriter::remarks($record, $pending['note']) : $pending['note'];
+        $alert = $this->lifecycle->resolve($alert, $user, $type, $remarks);
+        $this->activity->record('telegram.button_closed', $alert, [
+            'outcome' => $type,
+            'note_written_by' => $record ? 'ai_record_confirmed' : 'person',
+            'ai_suggested_outcome' => $record['suggested_outcome'] ?? null,
+            'chat_hash' => hash('sha256', $chatId),
+        ], $user);
         $this->telegram->answerButton($setting, $callbackId, "Alert #{$alert->id} closed.");
-        $this->telegram->send($setting, $chatId, "\u{2705} Alert #{$alert->id} closed as {$type} by {$user->full_name} at ".$alert->resolved_at->local()->format('H:i').".\nNote: {$pending['note']}");
+        $this->telegram->send($setting, $chatId, "\u{2705} Alert #{$alert->id} closed as {$type} by {$user->full_name} at ".$alert->resolved_at->local()->format('H:i').".\n".($record ? $remarks : "Note: {$pending['note']}"));
     }
 
     private function deny(TelegramBotSetting $setting, string $callbackId, ?AlertEvent $alert, User $user, string $action): void
