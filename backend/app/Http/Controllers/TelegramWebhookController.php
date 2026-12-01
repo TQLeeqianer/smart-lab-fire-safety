@@ -2,60 +2,84 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\AnswerTelegramQuestion;
 use App\Models\AlertEvent;
 use App\Models\NotificationRecipient;
 use App\Models\SensorNode;
 use App\Models\TelegramBotSetting;
-use App\Services\GeminiAssistantService;
+use App\Services\Assistant\KeywordAssistant;
 use App\Services\TelegramActionConfirmationService;
+use App\Services\TelegramAlertButtons;
+use App\Services\TelegramBotApi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 
 class TelegramWebhookController extends Controller
 {
+    /** Questions to the AI per chat per hour, the same cap as the BossBuddy bot. Buttons and commands are not counted. */
+    public const QUESTIONS_PER_HOUR = 60;
+
     public function __invoke(
         Request $request,
         TelegramBotSetting $setting,
-        GeminiAssistantService $gemini,
         TelegramActionConfirmationService $confirmations,
+        TelegramAlertButtons $buttons,
+        TelegramBotApi $telegram,
     ): JsonResponse {
         abort_unless($setting->is_active, 404);
         $provided = (string) $request->header('X-Telegram-Bot-Api-Secret-Token');
         abort_unless($setting->webhook_secret && hash_equals($setting->webhook_secret, $provided), 401);
+
+        $callback = $request->input('callback_query');
+        if (is_array($callback)) {
+            $chatId = (string) data_get($callback, 'message.chat.id', '');
+            if ($chatId !== '' && $this->isKnownChat($setting, $chatId)) {
+                $buttons->press($setting, $callback);
+            } else {
+                $telegram->answerButton($setting, (string) ($callback['id'] ?? ''), 'This chat is not registered with SafeLab.', true);
+            }
+
+            return response()->json(['ok' => true]);
+        }
+
         $chatId = (string) $request->input('message.chat.id', '');
+        $fromId = (string) $request->input('message.from.id', $chatId);
         $text = trim((string) $request->input('message.text', ''));
         if ($chatId === '' || $text === '') {
             return response()->json(['ok' => true]);
         }
+        $command = strtolower((string) preg_replace('/@\w+$/', '', strtok($text, ' ')));
 
         if (! $this->isKnownChat($setting, $chatId)) {
             // Anyone can find a bot, so only chats added in SafeLab hear about alerts.
             $reply = "This chat is not registered with SafeLab. Ask an administrator to add this chat ID: {$chatId}";
+        } elseif (($note = $buttons->takeNote($setting, $chatId, $fromId, $text)) !== null) {
+            $reply = $note;
         } elseif (preg_match('/^CONFIRM\s+([A-Z0-9]{8})$/i', $text, $matches)) {
             $reply = $confirmations->confirm($setting, $chatId, $matches[1]);
-        } elseif ($text === '/status') {
+        } elseif (preg_match('/^(?:\/?ack|acknowledge|respond(?:ing)?(?:\s+to)?)\s+(?:alert\s+)?#?(\d{1,9})$/i', $text, $matches)) {
+            // Typed instead of the button: still needs the one-time CONFIRM code, and no AI is involved.
+            $reply = $confirmations->request($setting, $chatId, ['action' => 'acknowledge_alert', 'parameters' => ['alert_id' => (int) $matches[1]]]);
+        } elseif ($command === '/status') {
             $reply = implode("\n", [
                 'SafeLab operational status',
                 'Open alerts: '.AlertEvent::query()->whereIn('alert_status', ['New', 'Acknowledged'])->count(),
                 'Online sensors: '.SensorNode::query()->where('health_status', 'Online')->count(),
                 'Offline sensors: '.SensorNode::query()->where('health_status', 'Offline')->count(),
             ]);
+        } elseif (in_array($command, ['/start', '/help'], true)) {
+            $reply = KeywordAssistant::say(KeywordAssistant::language($text), 'help');
+        } elseif (RateLimiter::tooManyAttempts($this->limitKey($setting, $chatId), self::QUESTIONS_PER_HOUR)) {
+            $reply = 'This chat has asked '.self::QUESTIONS_PER_HOUR.' questions in the last hour. Please wait a while, or use /status. Alerts and buttons still work.';
         } else {
-            try {
-                $result = $gemini->interpret($text, $this->operationalContext());
-                $reply = ($result['type'] ?? null) === 'action'
-                    ? $confirmations->request($setting, $chatId, $result)
-                    : (string) ($result['message'] ?? 'I could not safely answer that request.');
-            } catch (\Throwable $exception) {
-                report($exception);
-                $reply = 'The AI assistant is temporarily unavailable. Use /status for current safety information.';
-            }
+            RateLimiter::hit($this->limitKey($setting, $chatId), 3600);
+            AnswerTelegramQuestion::dispatch($setting->id, $chatId, $fromId, mb_substr($text, 0, 2000));
+            $reply = '';
         }
-        Http::timeout(5)->post("https://api.telegram.org/bot{$setting->bot_token}/sendMessage", [
-            'chat_id' => $chatId,
-            'text' => $reply,
-        ])->throw();
+        if ($reply !== '') {
+            $telegram->send($setting, $chatId, $reply);
+        }
 
         return response()->json(['ok' => true]);
     }
@@ -66,30 +90,8 @@ class TelegramWebhookController extends Controller
             || NotificationRecipient::query()->where('telegram_chat_id', $chatId)->where('is_active', true)->exists();
     }
 
-    /** @return array<string, mixed> */
-    private function operationalContext(): array
+    private function limitKey(TelegramBotSetting $setting, string $chatId): string
     {
-        return [
-            'generated_at' => now()->toIso8601String(),
-            'sensor_counts' => [
-                'online' => SensorNode::query()->where('health_status', 'Online')->count(),
-                'offline' => SensorNode::query()->where('health_status', 'Offline')->count(),
-            ],
-            'open_alerts' => AlertEvent::query()
-                ->whereIn('alert_status', ['New', 'Acknowledged'])
-                ->with('sensorNode:id,node_code,location')
-                ->latest('triggered_at')
-                ->limit(10)
-                ->get(['id', 'node_id', 'alert_type', 'severity_level', 'alert_status', 'triggered_at'])
-                ->map(fn (AlertEvent $alert) => [
-                    'id' => $alert->id,
-                    'type' => $alert->alert_type,
-                    'severity' => $alert->severity_level,
-                    'status' => $alert->alert_status,
-                    'node' => $alert->sensorNode?->node_code,
-                    'location' => $alert->sensorNode?->location,
-                    'triggered_at' => $alert->triggered_at?->toIso8601String(),
-                ])->all(),
-        ];
+        return "telegram-assistant:{$setting->id}:".hash('sha256', $chatId);
     }
 }

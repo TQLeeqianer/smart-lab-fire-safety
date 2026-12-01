@@ -92,10 +92,12 @@ class TelegramNotificationService
         $log->increment('attempt_count');
 
         try {
-            $response = Http::timeout(5)->retry(2, 200)->post("https://api.telegram.org/bot{$token}/sendMessage", [
+            // The buttons let staff respond to and close the alert from Telegram (see TelegramAlertButtons).
+            $response = Http::timeout(5)->retry(2, 200)->post("https://api.telegram.org/bot{$token}/sendMessage", array_filter([
                 'chat_id' => $chatId,
                 'text' => $this->messageFor($alert, $reading),
-            ]);
+                'reply_markup' => TelegramAlertButtons::keyboardFor($alert),
+            ], fn ($value) => $value !== null));
             $log->update([
                 'message_status' => $response->successful() ? 'sent' : 'failed',
                 'sent_at' => $response->successful() ? now() : null,
@@ -150,7 +152,7 @@ class TelegramNotificationService
             'Required Action',
             '1. Inspect the affected area immediately.',
             '2. Review the incident in SafeLab Monitor.',
-            '3. Acknowledge after inspection.',
+            '3. Press I\'m responding below, then Close with a note once the room has been checked.',
         ]);
     }
 

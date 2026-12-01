@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Models\TelegramBotSetting;
+use App\Services\Assistant\SafetyAssistant;
+use App\Services\TelegramAlertButtons;
+use App\Services\TelegramBotApi;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Queue\Queueable;
+
+/**
+ * Answers a free-text question outside the webhook request. The AI may need a few calls, and Telegram resends a
+ * webhook that is slow to reply, which would answer the same question twice.
+ */
+class AnswerTelegramQuestion implements ShouldQueue
+{
+    use Queueable;
+
+    public int $tries = 1;
+
+    public int $timeout = 150;
+
+    public function __construct(
+        public readonly int $settingId,
+        public readonly string $chatId,
+        public readonly string $fromId,
+        public readonly string $question,
+    ) {}
+
+    public function handle(SafetyAssistant $assistant, TelegramBotApi $telegram): void
+    {
+        $setting = TelegramBotSetting::query()->active()->find($this->settingId);
+        if (! $setting) {
+            return;
+        }
+        $telegram->typing($setting, $this->chatId);
+        $answer = $assistant->answer($this->question, TelegramAlertButtons::userFor($this->fromId), SafetyAssistant::modelFor($setting), $setting, $this->chatId);
+        $telegram->send($setting, $this->chatId, $answer['text']);
+    }
+}
