@@ -106,7 +106,23 @@ final class SafetyAssistant
             return $this->fallback($this->keywordQuestion($question, $aboutAlert), $user, 'keyword', $model->name(), class_basename($exception).': '.mb_substr($exception->getMessage(), 0, 200));
         }
 
-        return $this->fallback($this->keywordQuestion($question, $aboutAlert), $user, 'safe_answer', $model->name(), null, $used, $rewrites, $last);
+        return $this->fallback($this->keywordQuestion($question, $aboutAlert).self::topicHint($used), $user, 'safe_answer', $model->name(), null, $used, $rewrites, $last);
+    }
+
+    /**
+     * When the AI's reply is replaced, the keyword brain should answer the same kind of question the AI looked up,
+     * even if the person's wording has none of its keywords ("chem lab now how hot ah?").
+     *
+     * @param  list<string>  $used
+     */
+    private static function topicHint(array $used): string
+    {
+        return match (true) {
+            in_array('get_room_readings', $used, true) => ' (temperature)',
+            in_array('get_on_duty', $used, true) => ' (duty)',
+            in_array('get_safety_status', $used, true), in_array('list_open_alerts', $used, true) => ' (alerts)',
+            default => '',
+        };
     }
 
     /** The keyword brain finds an alert by its number, so a reply to an alert message names that alert for it. */
