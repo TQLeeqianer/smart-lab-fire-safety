@@ -24,6 +24,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -145,6 +146,7 @@ class DesignDecisionsTest extends TestCase
 
     public function test_telegram_first_setup_does_not_need_a_gemini_key(): void
     {
+        Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['username' => 'safelab_bot']])]);
         $this->actingAs($this->userWithPermissions(['admin.access', 'settings.manage']));
 
         Livewire::test('admin.system-settings')

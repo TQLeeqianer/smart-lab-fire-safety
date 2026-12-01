@@ -37,6 +37,9 @@ class SystemSettings extends Component
 
     public string $telegramConnectionMessage = '';
 
+    /** The chat ID this page loaded, so a save from an old page cannot quietly undo a change made elsewhere. */
+    public string $telegramLoadedChatId = '';
+
     public function mount(): void
     {
         $thresholds = SystemSetting::settingValue('sensor_thresholds', []);
@@ -49,6 +52,7 @@ class SystemSettings extends Component
         $telegram = TelegramBotSetting::query()->active()->latest('id')->first();
         $this->telegramName = $telegram?->name ?? 'Ason';
         $this->telegramDefaultChatId = $telegram?->default_chat_id ?? '';
+        $this->telegramLoadedChatId = $this->telegramDefaultChatId;
         $this->aiProvider = $telegram?->ai_provider ?? 'claude';
     }
 
@@ -66,6 +70,12 @@ class SystemSettings extends Component
         // The AI keys only power optional replies to questions; alerts need just the bot token.
         if (! $existing && $data['telegramBotToken'] === '') {
             $this->addError('telegramBotToken', 'A bot token is required for the first setup.');
+
+            return;
+        }
+        $savedChatId = (string) ($existing?->default_chat_id ?? '');
+        if ($existing && $savedChatId !== $this->telegramLoadedChatId && $data['telegramDefaultChatId'] === $this->telegramLoadedChatId) {
+            $this->addError('telegramDefaultChatId', "The chat ID was changed to {$savedChatId} after this page was opened. Reload the page before saving.");
 
             return;
         }
@@ -111,7 +121,15 @@ class SystemSettings extends Component
         $this->telegramBotToken = '';
         $this->geminiApiKey = '';
         $this->anthropicApiKey = '';
-        $this->telegramConnectionMessage = 'Settings saved. Run Test Connection before using this bot.';
+        $this->telegramLoadedChatId = (string) $setting->default_chat_id;
+        // Test the bot straight away, so the page never asks for a test that has already been done.
+        $username = $this->checkTelegramConnection($setting, $activityLogger);
+        if ($username === null && $data['telegramBotToken'] !== '') {
+            $setting->update(['tested_at' => null]);
+        }
+        $this->telegramConnectionMessage = $username !== null
+            ? "Settings saved. Connected to @{$username}. If the public URL (APP_URL) has changed, press Register Webhook so the bot can receive messages."
+            : '';
         $this->dispatch('settings-saved');
     }
 
@@ -123,7 +141,13 @@ class SystemSettings extends Component
 
             return;
         }
+        $username = $this->checkTelegramConnection($setting, $activityLogger);
+        $this->telegramConnectionMessage = $username !== null ? "Connected to @{$username}." : '';
+    }
 
+    /** Calls Telegram getMe. Returns the bot's username, or null after showing the error. */
+    private function checkTelegramConnection(TelegramBotSetting $setting, ActivityLogger $activityLogger): ?string
+    {
         try {
             $response = Http::timeout(8)
                 ->get("https://api.telegram.org/bot{$setting->bot_token}/getMe")
@@ -133,7 +157,7 @@ class SystemSettings extends Component
             $activityLogger->record('settings.telegram_connection_tested', $setting, ['success' => false]);
             $this->addError('telegramConnection', 'Connection failed. Check the bot token and internet connection.');
 
-            return;
+            return null;
         }
         $username = (string) data_get($response->json(), 'result.username', 'Telegram bot');
         $setting->update(['tested_at' => now()]);
@@ -141,7 +165,8 @@ class SystemSettings extends Component
             'success' => true,
             'bot_username' => $username,
         ]);
-        $this->telegramConnectionMessage = "Connected to @{$username}.";
+
+        return $username;
     }
 
     public function rotateTelegramWebhookSecret(ActivityLogger $activityLogger): void
