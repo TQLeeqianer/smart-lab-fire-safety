@@ -90,7 +90,8 @@ class TelegramBotSettingsTest extends TestCase
 
         Http::assertSent(fn ($request) => str_contains($request->url(), 'bottelegram-existing/setWebhook')
             && $request['url'] === "https://safelab.example.test/api/telegram/webhook/{$setting->id}"
-            && $request['secret_token'] === 'webhook-existing');
+            && $request['secret_token'] === 'webhook-existing'
+            && $request['allowed_updates'] === ['message', 'callback_query']);
         $this->assertDatabaseHas('activity_logs', ['action' => 'settings.telegram_webhook_registered']);
     }
 

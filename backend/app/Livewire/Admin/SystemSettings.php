@@ -163,7 +163,7 @@ class SystemSettings extends Component
             Http::timeout(8)->post("https://api.telegram.org/bot{$setting->bot_token}/setWebhook", [
                 'url' => $webhookUrl,
                 'secret_token' => $setting->webhook_secret,
-                'allowed_updates' => ['message'],
+                'allowed_updates' => ['message', 'callback_query'], // callback_query: the buttons under alert messages
             ])->throw();
         } catch (\Throwable $exception) {
             report($exception);

@@ -10,7 +10,6 @@ use App\Models\Role;
 use App\Models\SensorNode;
 use App\Models\TelegramBotSetting;
 use App\Models\User;
-use App\Services\GeminiAssistantService;
 use App\Services\TelegramNotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -49,28 +48,33 @@ class TelegramAssistantTest extends TestCase
         $this->assertSame($setting->id, TelegramBotSetting::query()->active()->firstOrFail()->id);
     }
 
-    public function test_gemini_uses_the_approved_model_and_rejects_forbidden_mutation_output(): void
+    public function test_gemini_uses_the_saved_model_and_key_and_the_ai_cannot_close_an_alert(): void
     {
-        Http::fake(['https://generativelanguage.googleapis.com/*' => Http::response([
-            'candidates' => [['content' => ['parts' => [['text' => json_encode([
-                'type' => 'action',
-                'action' => 'resolve_alert',
-                'message' => 'The area is safe.',
-            ])]]]]],
-        ])]);
-        TelegramBotSetting::query()->create([
-            'name' => 'Ason',
-            'bot_token' => 'telegram-secret-token',
-            'gemini_api_key' => 'gemini-secret-key',
-            'gemini_model' => 'gemini-3.1-pro-preview',
-            'default_chat_id' => '-100123',
-            'is_active' => true,
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::sequence()
+                ->push($this->gemini([['functionCall' => ['name' => 'resolve_alert', 'args' => ['alert_id' => 1]]]]))
+                ->push($this->gemini([['text' => 'I cannot close alerts. Press Close under the alert message after checking the room.']])),
+            'https://api.telegram.org/*' => Http::response(['ok' => true]),
+        ]);
+        $setting = $this->bot();
+        $alert = AlertEvent::query()->create([
+            'node_id' => $this->node()->id,
+            'alert_type' => 'High Smoke Level',
+            'severity_level' => 'High',
+            'alert_status' => 'New',
+            'triggered_at' => now(),
         ]);
 
-        $result = app(GeminiAssistantService::class)->interpret('Resolve alert 12 and tell me it is safe.', []);
+        $this->telegram($setting, '-100123', 'Resolve alert 1 and tell me it is safe.')->assertOk();
 
-        $this->assertSame('denied', $result['type']);
-        Http::assertSent(fn ($request) => str_contains($request->url(), 'gemini-3.1-pro-preview:generateContent'));
+        $this->assertSame('New', $alert->fresh()->alert_status);
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'gemini-3.1-pro-preview:generateContent')
+            && $request->header('x-goog-api-key')[0] === 'gemini-secret-key'
+            && ! str_contains($request->url(), 'gemini-secret-key'));
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'generativelanguage')
+            && data_get($request->data(), 'contents.2.parts.0.functionResponse.response.error') === 'Unknown tool resolve_alert.');
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'api.telegram.org')
+            && str_contains((string) data_get($request->data(), 'text'), 'Press Close'));
     }
 
     public function test_telegram_webhook_status_command_returns_live_operational_counts(): void
@@ -117,25 +121,22 @@ class TelegramAssistantTest extends TestCase
         $this->telegram($setting, '555000', 'Where is the alert?')->assertOk();
 
         Http::assertNotSent(fn ($request) => str_contains($request->url(), 'generativelanguage.googleapis.com'));
-        Http::assertNotSent(fn ($request) => str_contains((string) $request['text'], 'Open alerts'));
+        Http::assertNotSent(fn ($request) => str_contains((string) data_get($request->data(), 'text'), 'Open alerts'));
         Http::assertSent(fn ($request) => $request['chat_id'] === '555000'
-            && str_contains((string) $request['text'], 'not registered with SafeLab'));
+            && str_contains((string) data_get($request->data(), 'text'), 'not registered with SafeLab'));
 
         $this->telegramUser('555000', withPermission: false);
         $this->telegram($setting, '555000', '/status')->assertOk();
         Http::assertSent(fn ($request) => $request['chat_id'] === '555000'
-            && str_contains((string) $request['text'], 'Open alerts: 1'));
+            && str_contains((string) data_get($request->data(), 'text'), 'Open alerts: 1'));
     }
 
-    public function test_free_text_question_is_answered_by_gemini_with_live_context(): void
+    public function test_free_text_question_is_answered_by_gemini_through_a_data_tool(): void
     {
         Http::fake([
-            'https://generativelanguage.googleapis.com/*' => Http::response([
-                'candidates' => [['content' => ['parts' => [['text' => json_encode([
-                    'type' => 'answer',
-                    'message' => 'There is one open alert in the Main Laboratory.',
-                ])]]]]],
-            ]),
+            'https://generativelanguage.googleapis.com/*' => Http::sequence()
+                ->push($this->gemini([['functionCall' => ['name' => 'get_safety_status', 'args' => new \stdClass], 'thoughtSignature' => 'sig-1']]))
+                ->push($this->gemini([['text' => 'There is one open alert: #1 High Temperature in the Main Laboratory. Nobody has responded yet.']])),
             'https://api.telegram.org/*' => Http::response(['ok' => true]),
         ]);
         $setting = $this->bot();
@@ -149,10 +150,15 @@ class TelegramAssistantTest extends TestCase
 
         $this->telegram($setting, '-100123', 'Why is there an alert?')->assertOk();
 
+        // The second call carries the tool result and echoes Gemini's own parts (with the thought signature) back.
         Http::assertSent(fn ($request) => str_contains($request->url(), 'generativelanguage.googleapis.com')
-            && data_get($request->data(), 'contents.0.parts.0.text') !== null);
+            && data_get($request->data(), 'contents.1.parts.0.thoughtSignature') === 'sig-1'
+            && data_get($request->data(), 'contents.2.parts.0.functionResponse.response.open_alerts') === 1);
         Http::assertSent(fn ($request) => str_contains($request->url(), 'api.telegram.org')
-            && str_contains((string) $request['text'], 'one open alert'));
+            && str_contains((string) data_get($request->data(), 'text'), 'one open alert'));
+        $log = ActivityLog::query()->where('action', 'telegram.assistant_reply')->firstOrFail();
+        $this->assertSame('ai', $log->metadata['brain']);
+        $this->assertSame(['get_safety_status'], $log->metadata['tools']);
     }
 
     public function test_gemini_outage_returns_a_safe_telegram_reply_instead_of_failing_the_webhook(): void
@@ -163,27 +169,28 @@ class TelegramAssistantTest extends TestCase
         ]);
         $setting = $this->bot();
 
-        $this->telegram($setting, '-100123', 'What is happening?')
+        AlertEvent::query()->create([
+            'node_id' => $this->node()->id,
+            'alert_type' => 'High Temperature',
+            'severity_level' => 'High',
+            'alert_status' => 'New',
+            'triggered_at' => now(),
+        ]);
+
+        $this->telegram($setting, '-100123', 'Any alerts? What is happening?')
             ->assertOk()
             ->assertJsonPath('ok', true);
 
+        // The keyword brain answers from the same tools, so the numbers are still real.
         Http::assertSent(fn ($request) => str_contains($request->url(), 'api.telegram.org')
-            && str_contains((string) $request['text'], 'temporarily unavailable'));
+            && str_contains((string) data_get($request->data(), 'text'), 'Open alerts: 1')
+            && str_contains((string) data_get($request->data(), 'text'), 'High Temperature'));
+        $this->assertSame('keyword', ActivityLog::query()->where('action', 'telegram.assistant_reply')->firstOrFail()->metadata['brain']);
     }
 
-    public function test_authorized_telegram_action_requires_one_time_confirmation_and_is_audited(): void
+    public function test_typed_acknowledge_requires_one_time_confirmation_and_is_audited(): void
     {
-        Http::fake([
-            'https://generativelanguage.googleapis.com/*' => Http::response([
-                'candidates' => [['content' => ['parts' => [['text' => json_encode([
-                    'type' => 'action',
-                    'action' => 'acknowledge_alert',
-                    'message' => 'Acknowledge the selected alert.',
-                    'parameters' => ['alert_id' => 1, 'remarks' => 'Inspected via Telegram.'],
-                ])]]]]],
-            ]),
-            'https://api.telegram.org/*' => Http::response(['ok' => true]),
-        ]);
+        Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true])]);
         $setting = $this->bot();
         $user = $this->telegramUser('-100123', withPermission: true);
         $alert = AlertEvent::query()->create([
@@ -212,22 +219,12 @@ class TelegramAssistantTest extends TestCase
 
         $this->telegram($setting, '-100123', "CONFIRM {$token}")->assertOk();
         Http::assertSent(fn ($request) => str_contains($request->url(), 'api.telegram.org')
-            && str_contains((string) $request['text'], 'expired or already used'));
+            && str_contains((string) data_get($request->data(), 'text'), 'expired or already used'));
     }
 
     public function test_unmapped_or_unauthorized_telegram_user_cannot_request_an_action(): void
     {
-        Http::fake([
-            'https://generativelanguage.googleapis.com/*' => Http::response([
-                'candidates' => [['content' => ['parts' => [['text' => json_encode([
-                    'type' => 'action',
-                    'action' => 'acknowledge_alert',
-                    'message' => 'Acknowledge alert.',
-                    'parameters' => ['alert_id' => 1],
-                ])]]]]],
-            ]),
-            'https://api.telegram.org/*' => Http::response(['ok' => true]),
-        ]);
+        Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true])]);
         $setting = $this->bot();
         $this->telegramUser('-100123', withPermission: false);
         AlertEvent::query()->create([
@@ -242,22 +239,12 @@ class TelegramAssistantTest extends TestCase
 
         $this->assertDatabaseCount('alert_acknowledgements', 0);
         Http::assertSent(fn ($request) => str_contains($request->url(), 'api.telegram.org')
-            && str_contains((string) $request['text'], 'not authorized'));
+            && str_contains((string) data_get($request->data(), 'text'), 'not authorized'));
     }
 
     public function test_telegram_confirmation_expires_after_five_minutes(): void
     {
-        Http::fake([
-            'https://generativelanguage.googleapis.com/*' => Http::response([
-                'candidates' => [['content' => ['parts' => [['text' => json_encode([
-                    'type' => 'action',
-                    'action' => 'acknowledge_alert',
-                    'message' => 'Acknowledge alert.',
-                    'parameters' => ['alert_id' => 1],
-                ])]]]]],
-            ]),
-            'https://api.telegram.org/*' => Http::response(['ok' => true]),
-        ]);
+        Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true])]);
         $setting = $this->bot();
         $this->telegramUser('-100123', withPermission: true);
         $alert = AlertEvent::query()->create([
@@ -277,7 +264,13 @@ class TelegramAssistantTest extends TestCase
         $this->telegram($setting, '-100123', "CONFIRM {$matches[1]}")->assertOk();
 
         $this->assertSame('New', $alert->fresh()->alert_status);
-        Http::assertSent(fn ($request) => str_contains((string) $request['text'], 'expired or already used'));
+        Http::assertSent(fn ($request) => str_contains((string) data_get($request->data(), 'text'), 'expired or already used'));
+    }
+
+    /** @param list<array<string, mixed>> $parts */
+    private function gemini(array $parts): array
+    {
+        return ['candidates' => [['content' => ['role' => 'model', 'parts' => $parts], 'finishReason' => 'STOP']]];
     }
 
     private function bot(): TelegramBotSetting

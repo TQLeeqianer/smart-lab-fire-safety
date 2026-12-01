@@ -31,3 +31,5 @@ Schedule::call(fn () => app(DutyAttendanceService::class)->markOverdueShiftsAbse
     ->withoutOverlapping();
 // The next shift finds the handover ready within a few minutes of the last one ending.
 Schedule::command('safety:shift-handovers')->everyFiveMinutes()->withoutOverlapping();
+// Monday 08:00: last week's alerts, response times and offline sensors to the Telegram safety group (code, no AI).
+Schedule::command('safety:weekly-telegram-report')->weeklyOn(1, '08:00')->timezone(config('app.operational_timezone'))->withoutOverlapping();
