@@ -16,6 +16,7 @@ class TelegramBotSettingsTest extends TestCase
 
     public function test_administrator_can_save_encrypted_bot_and_gemini_configuration(): void
     {
+        Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['username' => 'ason_bot']])]);
         $this->actingAs($this->administrator());
 
         Livewire::test('admin.system-settings')
@@ -38,6 +39,7 @@ class TelegramBotSettingsTest extends TestCase
 
     public function test_administrator_can_choose_claude_and_save_an_encrypted_anthropic_key(): void
     {
+        Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['username' => 'ason_bot']])]);
         $this->actingAs($this->administrator());
 
         Livewire::test('admin.system-settings')
@@ -64,6 +66,7 @@ class TelegramBotSettingsTest extends TestCase
 
     public function test_blank_secret_fields_keep_existing_values_and_webhook_secret_can_rotate(): void
     {
+        Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['username' => 'ason_bot']])]);
         $this->actingAs($this->administrator());
         $setting = $this->setting();
         $oldWebhookSecret = $setting->webhook_secret;
@@ -131,6 +134,55 @@ class TelegramBotSettingsTest extends TestCase
             ->call('testTelegramConnection')
             ->assertHasErrors(['telegramConnection'])
             ->assertSet('telegramConnectionMessage', '');
+    }
+
+    public function test_saving_tests_the_bot_straight_away_and_says_what_to_do_next(): void
+    {
+        Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['username' => 'ason_bot']])]);
+        $this->actingAs($this->administrator());
+        $setting = $this->setting();
+
+        Livewire::test('admin.system-settings')
+            ->call('saveTelegramSettings')
+            ->assertHasNoErrors()
+            ->assertSet('telegramConnectionMessage', 'Settings saved. Connected to @ason_bot. If the public URL (APP_URL) has changed, press Register Webhook so the bot can receive messages.')
+            ->assertDontSee('Run Test Connection');
+
+        $this->assertNotNull($setting->fresh()->tested_at);
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'bottelegram-existing/getMe'));
+    }
+
+    public function test_a_new_token_that_telegram_rejects_is_saved_but_shown_as_untested(): void
+    {
+        Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => false], 401)]);
+        $this->actingAs($this->administrator());
+        $setting = $this->setting();
+        $setting->update(['tested_at' => now()]);
+
+        Livewire::test('admin.system-settings')
+            ->set('telegramBotToken', 'telegram-wrong-token')
+            ->call('saveTelegramSettings')
+            ->assertHasErrors(['telegramConnection'])
+            ->assertSet('telegramConnectionMessage', '');
+
+        $setting->refresh();
+        $this->assertSame('telegram-wrong-token', $setting->bot_token);
+        $this->assertNull($setting->tested_at);
+    }
+
+    public function test_saving_an_old_page_does_not_undo_a_chat_id_changed_elsewhere(): void
+    {
+        Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['username' => 'ason_bot']])]);
+        $this->actingAs($this->administrator());
+        $setting = $this->setting();
+        $page = Livewire::test('admin.system-settings');
+        $setting->update(['default_chat_id' => '880373015']);
+
+        $page->call('saveTelegramSettings')->assertHasErrors(['telegramDefaultChatId']);
+        $this->assertSame('880373015', $setting->fresh()->default_chat_id);
+
+        $page->set('telegramDefaultChatId', '-100555')->call('saveTelegramSettings')->assertHasNoErrors();
+        $this->assertSame('-100555', $setting->fresh()->default_chat_id);
     }
 
     private function setting(): TelegramBotSetting
