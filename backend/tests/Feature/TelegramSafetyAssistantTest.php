@@ -180,6 +180,23 @@ class TelegramSafetyAssistantTest extends TestCase
             && data_get($request->data(), 'reply_markup.inline_keyboard.0.1.callback_data') === "close:{$alert->id}");
     }
 
+    public function test_alert_messages_list_the_assets_at_risk_most_valuable_first(): void
+    {
+        Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true])]);
+        $this->bot();
+        $alert = $this->alert('New');
+        $alert->assetSnapshots()->create(['asset_name' => 'Fume hood', 'asset_type' => 'Equipment', 'location' => 'Main Laboratory', 'estimated_value' => 12000, 'asset_status' => 'Active']);
+        $alert->assetSnapshots()->create(['asset_name' => 'Server rack', 'asset_type' => 'IT', 'location' => 'Main Laboratory', 'estimated_value' => 50000, 'asset_status' => 'Active']);
+        $empty = $this->alert('New');
+
+        $service = app(TelegramNotificationService::class);
+        $service->deliver($service->send($alert));
+        $service->deliver($service->send($empty));
+
+        Http::assertSent(fn ($request) => str_contains((string) data_get($request->data(), 'text'), "Assets At Risk: 2, total RM 62,000.00\n- Server rack (RM 50,000.00)\n- Fume hood (RM 12,000.00)"));
+        Http::assertSent(fn ($request) => str_contains((string) data_get($request->data(), 'text'), 'Assets At Risk: none recorded for this room'));
+    }
+
     public function test_im_responding_button_acknowledges_the_alert_for_the_linked_person(): void
     {
         Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true])]);
