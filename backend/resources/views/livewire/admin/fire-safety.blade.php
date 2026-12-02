@@ -1,6 +1,6 @@
 <div class="apple-collection-page fire-safety-page">
     <header class="apple-page-header"><div><h1>Fire safety checks</h1><p>Monthly checks of extinguishers and other fire safety equipment, their service dates, and how ready the lab is for a BOMBA inspection.</p></div><div class="apple-header-actions"><a class="apple-filter-button" href="{{ route('admin.fire-safety.pdf') }}" target="_blank" rel="noopener" data-help="fire-pdf"><i data-lucide="file-text"></i>BOMBA checklist (PDF)</a></div></header>
-    <x-admin.section-tabs label="Response sections" :tabs="\App\Support\AdminNavigation::tabs('Response', auth()->user(), request())" />
+    <x-admin.section-tabs label="Places sections" :tabs="\App\Support\AdminNavigation::tabs('Places', auth()->user(), request())" />
     @if($successMessage)<div class="apple-action-success"><i data-lucide="circle-check"></i>{{ $successMessage }}</div>@endif
 
     @php($tone = $summary['score'] >= 90 ? 'ok' : ($summary['score'] >= 70 ? 'warn' : 'risk'))

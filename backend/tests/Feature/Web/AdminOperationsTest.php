@@ -30,7 +30,7 @@ class AdminOperationsTest extends TestCase
             ->assertSee('Maintenance')
             ->assertSee('Recipients')
             ->assertSee('Scheduled Reports')
-            ->assertSee('Camera-generated layouts are planned for a future phase.');
+            ->assertDontSee('planned for a future phase');
     }
 
     public function test_operations_forms_use_dedicated_responsive_layouts(): void

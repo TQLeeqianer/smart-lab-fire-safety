@@ -48,9 +48,10 @@ class AdminNavigationPermissionTest extends TestCase
 
         $response = $this->actingAs($administrator)->get(route('admin.repairs'))->assertOk();
 
-        $response->assertSeeInOrder(['<span class="apple-sidebar-nav-label">Overview</span>', '<span class="apple-sidebar-nav-label">Places</span>', '<span class="apple-sidebar-nav-label">Response</span>', '<span class="apple-sidebar-nav-label">Admin</span>', 'More · 14'], false);
+        $response->assertSeeInOrder(['<span class="apple-sidebar-nav-label">Overview</span>', '<span class="apple-sidebar-nav-label">Places</span>', '<span class="apple-sidebar-nav-label">Response</span>', '<span class="apple-sidebar-nav-label">Admin</span>', 'More · 11'], false);
         // The four groups carry the main line; every other page follows under More.
-        $response->assertSeeInOrder(['<span>Home</span>', '<span>Buildings &amp; rooms</span>', '<span>All sensors</span>', '<span>Alerts</span>', '<span>Duty roster</span>', '<span>People &amp; access</span>', '<span>Notifications</span>', '<span>Reports</span>', '<span>Settings</span>', 'More · 14', '<span>All equipment</span>', '<span>Drills</span>', '<span>Repairs</span>', '<span>Activity log</span>', '<span>System check</span>'], false);
+        // All equipment, Drills and Roll call are used often, so they are on the main line too.
+        $response->assertSeeInOrder(['<span>Home</span>', '<span>Buildings &amp; rooms</span>', '<span>All equipment</span>', '<span>All sensors</span>', '<span>Alerts</span>', '<span>Duty roster</span>', '<span>Drills</span>', '<span>Roll call</span>', '<span>People &amp; access</span>', '<span>Notifications</span>', '<span>Reports</span>', '<span>Settings</span>', 'More · 11', '<span>Repairs</span>', '<span>Activity log</span>', '<span>System check</span>'], false);
         // Repairs is a More page, so More is open while it is on screen.
         $response->assertSee('<details  open >', false);
         $response->assertSee('aria-current="page" ><i data-lucide="wrench"></i><span>Repairs</span>', false);
@@ -66,16 +67,16 @@ class AdminNavigationPermissionTest extends TestCase
         $alerts = $this->actingAs($administrator)->get(route('admin.alerts'))->assertOk();
         $alerts->assertSee('<details >', false)->assertDontSee('<details  open >', false);
         // Every page is still one click away inside More.
-        $alerts->assertSee(route('admin.drills'), false)->assertSee(route('admin.hot-work'), false);
+        $alerts->assertSee(route('admin.repairs'), false)->assertSee(route('admin.hot-work'), false);
 
         $request = Request::create(route('admin.alerts'));
         $request->setRouteResolver(fn () => app('router')->getRoutes()->match($request));
-        $this->assertSame(['Alerts', 'Duty roster'], array_column(AdminNavigation::tabs('Response', $administrator, $request), 0));
+        $this->assertSame(['Alerts', 'Duty roster', 'Drills', 'Roll call'], array_column(AdminNavigation::tabs('Response', $administrator, $request), 0));
 
         // A More page shows itself next to the main-line tabs while it is open.
-        $request = Request::create(route('admin.drills'));
+        $request = Request::create(route('admin.hot-work'));
         $request->setRouteResolver(fn () => app('router')->getRoutes()->match($request));
-        $this->assertSame(['Alerts', 'Duty roster', 'Drills'], array_column(AdminNavigation::tabs('Response', $administrator, $request), 0));
+        $this->assertSame(['Alerts', 'Duty roster', 'Drills', 'Roll call', 'Hot work permits'], array_column(AdminNavigation::tabs('Response', $administrator, $request), 0));
     }
 
     public function test_every_page_in_the_menu_still_opens_including_the_ones_under_more(): void

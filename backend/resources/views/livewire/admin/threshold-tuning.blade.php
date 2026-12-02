@@ -23,7 +23,7 @@
         @if($result)
             @php($s = $result['summary'])
             @if(! $result['enough'])
-                <p class="threshold__note"><i data-lucide="circle-alert"></i>Only {{ number_format($result['readings']) }} {{ str('reading')->plural($result['readings']) }} from {{ $result['node']->node_code }} in the last {{ $result['days'] }} days, so the results below say little yet. They become useful once the board has been sending readings for a few days.@unless($result['simulated']) Until the ESP32 boards arrive, tick Include Device simulator readings to try it on simulated data.@endunless</p>
+                <p class="threshold__note"><i data-lucide="circle-alert"></i>Only {{ number_format($result['readings']) }} {{ str('reading')->plural($result['readings']) }} from {{ $result['node']->node_code }} in the last {{ $result['days'] }} days, so the results below say little yet. They become useful once the board has been sending readings for a few days.@unless($result['simulated']) To try it on more data now, tick Include Device simulator readings.@endunless</p>
             @endif
 
             <section class="threshold__summary" aria-label="What these thresholds would have done" wire:loading.class="is-loading">

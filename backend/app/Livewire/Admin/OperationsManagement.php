@@ -41,7 +41,7 @@ class OperationsManagement extends Component
     /** Sections that have their own page, with the menu group they belong to. */
     public const STANDALONE_PAGES = [
         'asset-types' => ['title' => 'Equipment kinds', 'subtitle' => 'The kinds of equipment you keep and how each looks in 3D. Adding an item from a photo creates its kind for you.', 'group' => 'Places'],
-        'maintenance' => ['title' => 'Repairs', 'subtitle' => 'Sensor inspections and repair work, from reported to done.', 'group' => 'Response'],
+        'maintenance' => ['title' => 'Repairs', 'subtitle' => 'Sensor inspections and repair work, from reported to done.', 'group' => 'Places'],
         'recipients' => ['title' => 'Notifications', 'subtitle' => 'Who gets Telegram alerts, and the messages that were sent.', 'item' => 'Notifications'],
         'scheduled-reports' => ['title' => 'Scheduled reports', 'subtitle' => 'Reports that are created and sent automatically.', 'item' => 'Reports'],
     ];

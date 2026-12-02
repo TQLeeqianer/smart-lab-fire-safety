@@ -43,7 +43,6 @@
                 <div>
                     <h2>Buildings &amp; Rooms</h2>
                     <p>Organise each room under its building before mapping sensors and assets.</p>
-                    <small>Camera-generated layouts are planned for a future phase.</small>
                 </div>
             </header>
 

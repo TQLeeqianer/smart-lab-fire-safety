@@ -54,7 +54,7 @@
                         @endforeach
                     </tbody>
                 </table>
-                <p class="room-risk__links"><a wire:navigate href="{{ route('admin.areas.twin', $item['room']) }}">Open the room</a></p>
+                <p class="room-risk__links"><a wire:navigate href="{{ $roomLinks[$item['room']->id] ?? route('admin.areas.twin', $item['room']) }}">Open the room</a></p>
             </details>
         @empty
             @if($rooms->isEmpty())<p class="apple-empty-state">No rooms yet. Add rooms in Buildings &amp; rooms.</p>@endif

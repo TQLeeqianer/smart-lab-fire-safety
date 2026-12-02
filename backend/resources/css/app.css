@@ -2446,3 +2446,9 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .alert-open-3d { display:inline-flex; width:fit-content; margin-top:10px; }
 
 .asset-alert-chip { display:inline-flex; margin-top:4px; }
+
+/* The same three tabs on every room view. */
+.room-views { display:flex; flex-wrap:wrap; gap:4px; width:fit-content; margin-top:12px; padding:4px; border-radius:10px; background:var(--ios-fill); }
+.room-views a { display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border-radius:8px; color:var(--ios-label-2) !important; font-size:13px !important; font-weight:650; text-decoration:none; }
+.room-views a svg { width:16px; height:16px; }
+.room-views a.is-active { color:var(--ios-label) !important; background:var(--ios-surface); box-shadow:0 1px 2px rgb(0 0 0 / 8%); }

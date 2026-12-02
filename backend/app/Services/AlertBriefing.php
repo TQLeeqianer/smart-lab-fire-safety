@@ -80,7 +80,7 @@ class AlertBriefing
 
         return [
             ['key' => 'detected', 'label' => 'Detected', 'at' => $alert->triggered_at, 'done' => true],
-            ['key' => 'notified', 'label' => $this->onlyDefaultGroup($alert) ? 'Default group notified' : 'Team notified', 'at' => $notifiedAt ? Carbon::parse($notifiedAt) : null, 'done' => $notifiedAt !== null],
+            ['key' => 'notified', 'label' => $this->onlyDefaultGroup($alert) ? 'Default chat notified' : 'Team notified', 'at' => $notifiedAt ? Carbon::parse($notifiedAt) : null, 'done' => $notifiedAt !== null],
             ['key' => 'responding', 'label' => 'Someone responding', 'at' => $respondedAt ? Carbon::parse($respondedAt) : null, 'done' => $respondedAt !== null || $alert->alert_status === 'Acknowledged' || $alert->resolved_by !== null],
             ['key' => 'resolved', 'label' => match ($alert->resolution_type) {
                 'False Alarm' => 'False alarm',
@@ -230,21 +230,29 @@ class AlertBriefing
         if ($log->user) {
             return $log->user->full_name;
         }
-        $recipient = NotificationRecipient::query()->where('telegram_chat_id', $log->telegram_chat_id)->value('display_name');
-        if ($recipient) {
-            return $recipient;
+        if ($this->wentToDefaultChat($log)) {
+            // Nobody on duty was due to get it, so it went to the default chat set in Settings.
+            $owner = NotificationRecipient::query()->where('telegram_chat_id', $log->telegram_chat_id)->value('display_name');
+
+            return 'the default chat in Settings'.($owner ? ' ('.$owner.')' : '').', because nobody on duty gets alerts';
         }
 
-        return $this->isDefaultChat($log->telegram_chat_id) ? 'the default Telegram group (nobody on duty gets alerts)' : 'chat '.$log->telegram_chat_id;
+        return NotificationRecipient::query()->where('telegram_chat_id', $log->telegram_chat_id)->value('display_name') ?? 'chat '.$log->telegram_chat_id;
+    }
+
+    /** A message with no staff member that went to the default chat, and not to a recipient who always gets alerts. */
+    private function wentToDefaultChat(NotificationLog $log): bool
+    {
+        return ! $log->user_id
+            && $this->isDefaultChat($log->telegram_chat_id)
+            && ! NotificationRecipient::query()->where('telegram_chat_id', $log->telegram_chat_id)->whereNull('user_id')->where('is_active', true)->exists();
     }
 
     private function onlyDefaultGroup(AlertEvent $alert): bool
     {
         $sent = $alert->notifications->where('message_status', 'sent');
 
-        return $sent->isNotEmpty() && $sent->every(fn (NotificationLog $log) => ! $log->user_id
-            && ! NotificationRecipient::query()->where('telegram_chat_id', $log->telegram_chat_id)->exists()
-            && $this->isDefaultChat($log->telegram_chat_id));
+        return $sent->isNotEmpty() && $sent->every(fn (NotificationLog $log) => $this->wentToDefaultChat($log));
     }
 
     private function isDefaultChat(?string $chatId): bool

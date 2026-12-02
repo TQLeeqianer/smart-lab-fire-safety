@@ -179,7 +179,7 @@ class SystemReadiness
                 'Add a sensor for each room in All sensors.', route('admin.sensor-nodes')),
             $this->check($group, 'online', $nodes->isEmpty() ? 'fail' : ($offline->isEmpty() ? 'ok' : 'warn'), 'Sensors are reporting',
                 $nodes->isEmpty() ? 'There are no sensors yet.' : ($offline->isEmpty() ? 'All '.$nodes->count().' sensors reported recently.' : self::names($offline->pluck('node_code')).' '.($offline->count() === 1 ? 'is' : 'are').' not reporting.'),
-                $nodes->isEmpty() ? 'Add a sensor in All sensors.' : 'Check the board\'s power and Wi-Fi. Until the ESP32 boards arrive, the Device simulator can stand in for one.', route('admin.sensor-nodes')),
+                $nodes->isEmpty() ? 'Add a sensor in All sensors.' : 'Check the board\'s power and Wi-Fi. The Device simulator can stand in for a board while it is being fixed.', route('admin.sensor-nodes')),
             $this->check($group, 'keys', $noKey->isEmpty() ? 'ok' : 'warn', 'Every sensor has a device key',
                 $noKey->isEmpty() ? 'Each sensor can sign its readings.' : self::names($noKey->pluck('node_code')).' '.($noKey->count() === 1 ? 'has' : 'have').' no device key, so readings from '.($noKey->count() === 1 ? 'it' : 'them').' are refused.',
                 'Make a key for each sensor in All sensors and put it on the board.', route('admin.sensor-nodes')),

@@ -17,6 +17,7 @@ use App\Models\NotificationLog;
 use App\Models\NotificationRecipient;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\SafetyDrill;
 use App\Models\SensorNode;
 use App\Models\SensorReading;
 use App\Models\SystemSetting;
@@ -116,8 +117,8 @@ class LogicFixesTest extends TestCase
 
         $briefing = app(AlertBriefing::class)->for($alert->fresh(), $admin);
 
-        $this->assertSame('Default group notified', collect($briefing['steps'])->firstWhere('key', 'notified')['label']);
-        $this->assertContains('Telegram alert sent to the default Telegram group (nobody on duty gets alerts)', collect($briefing['timeline'])->pluck('text')->all());
+        $this->assertSame('Default chat notified', collect($briefing['steps'])->firstWhere('key', 'notified')['label']);
+        $this->assertContains('Telegram alert sent to the default chat in Settings, because nobody on duty gets alerts', collect($briefing['timeline'])->pluck('text')->all());
     }
 
     public function test_home_says_where_alerts_go_while_nobody_is_on_duty(): void
@@ -227,6 +228,54 @@ class LogicFixesTest extends TestCase
         Livewire::actingAs($this->user(['admin.access', 'asset.manage']))->test('admin.assets')
             ->set('areaId', $room->id)
             ->assertSet('nodeId', $node->id);
+    }
+
+    public function test_every_room_view_carries_the_same_three_tabs(): void
+    {
+        $room = $this->room();
+        $building = Building::query()->findOrFail($room->building_id);
+        $plan = FloorPlan::query()->create(['building_id' => $building->id, 'name' => 'Ground', 'floor_label' => 'Ground', 'location' => $building->name, 'image_path' => 'floor-plans/x.png', 'scan_source' => 'contour-import', 'status' => 'Published']);
+        $plan->zones()->create(['area_id' => $room->id, 'name' => $room->name, 'zone_type' => 'Operational', 'geometry_role' => 'RoomBoundary', 'polygon' => [[0.1, 0.1], [0.5, 0.1], [0.5, 0.5], [0.1, 0.5]]]);
+        $manager = $this->user(['admin.access', 'dashboard.view', 'settings.manage']);
+
+        foreach ([route('admin.buildings.rooms.twin-3d', [$building, $room]), route('admin.areas.twin', $room), route('admin.areas.twin.builder', $room)] as $url) {
+            $this->actingAs($manager)->get($url)->assertOk()
+                ->assertSee('data-room-views', false)
+                ->assertSeeInOrder(['3D room', 'Floor map &amp; replays', 'Edit layout'], false);
+        }
+    }
+
+    public function test_drills_are_planned_and_started_on_the_website_and_scored_against_targets_set_there(): void
+    {
+        $room = $this->room();
+        $building = Building::query()->findOrFail($room->building_id);
+        $plan = FloorPlan::query()->create(['building_id' => $building->id, 'name' => 'Ground', 'floor_label' => 'Ground', 'location' => $building->name, 'image_path' => 'floor-plans/x.png', 'scan_source' => 'contour-import', 'status' => 'Published']);
+        $plan->zones()->create(['area_id' => $room->id, 'name' => $room->name, 'zone_type' => 'Operational', 'geometry_role' => 'RoomBoundary', 'polygon' => [[0.1, 0.1], [0.5, 0.1], [0.5, 0.5], [0.1, 0.5]]]);
+        $manager = $this->user(['admin.access', 'drill.view', 'drill.manage', 'settings.manage', 'dashboard.view']);
+
+        $component = Livewire::actingAs($manager)->test('admin.drills')
+            ->set('acknowledgementTarget', 45)
+            ->call('saveTargets')
+            ->assertHasNoErrors()
+            ->set('planAreaId', $room->id)
+            ->set('planScenario', SafetyDrill::SCENARIO_HIGH_TEMPERATURE)
+            ->call('planDrill')
+            ->assertHasNoErrors();
+
+        $drill = SafetyDrill::query()->sole();
+        $this->assertSame('Draft', $drill->status);
+        $this->assertSame(45, SystemSetting::settingValue('safety_drill_training_profile')['acknowledgement_target_seconds']);
+        // The room has no sensor yet, so the drill cannot be made ready, and the page says why.
+        $component->call('markReady', $drill->id)->assertHasErrors(['readiness']);
+        $this->assertSame('Draft', $drill->refresh()->status);
+    }
+
+    public function test_pages_no_longer_show_developer_commands_or_placeholders(): void
+    {
+        $admin = $this->user(['admin.access', 'alert.view', 'settings.manage', 'sensor.manage']);
+
+        Livewire::actingAs($admin)->test('admin.shift-handovers')->assertDontSee('php artisan');
+        Livewire::actingAs($admin)->test('admin.system-settings')->assertDontSee('PLANNED')->assertDontSee('before the ESP32 boards arrive');
     }
 
     private function room(): Area

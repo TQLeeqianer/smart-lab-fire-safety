@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Models\Building;
 use App\Services\RoomRisk;
+use App\Support\RoomLinks;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Livewire\Attributes\Url;
@@ -60,6 +61,7 @@ class RoomRiskRanking extends Component
             'shown' => $shown,
             'filtered' => $this->search !== '' || $this->building !== '' || $this->level !== '',
             'buildings' => Building::query()->pluck('name', 'id'),
+            'roomLinks' => RoomLinks::for(auth()->user()),
             // The biggest parts of the scores that someone can act on; equipment value is not one of them.
             'firstFixes' => $rooms->flatMap(fn (array $item) => collect($item['parts'])->filter(fn (array $part) => $part['fix'] && $part['points'] >= 5 && $part['key'] !== 'value')
                 ->map(fn (array $part) => $part + ['room' => $item['room']]))

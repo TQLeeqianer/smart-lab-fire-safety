@@ -7,8 +7,8 @@
     @endif
 @else
     <header class="digital-twin-header">
-        <div><a wire:navigate href="{{ $canManage ? route('admin.places') : route(auth()->user()->adminHomeRoute()) }}">{{ $canManage ? 'Buildings & Rooms' : (auth()->user()->hasPermission('dashboard.view') ? 'Dashboard' : 'Home') }}</a><h1>{{ $area->name }} Digital Twin</h1><p>{{ $area->code }} &bull; {{ $area->area_type }} &bull; {{ $area->buildingName() ?: 'Building not set' }}{{ $area->floor ? ' / '.$area->floor : '' }}</p></div>
-        <div class="digital-twin-actions">@if($canManage)<a wire:navigate href="{{ route('admin.areas.twin.builder', $area) }}"><i data-lucide="waypoints"></i>Build Twin</a><button type="button" wire:click="toggleEditMode"><i data-lucide="scan-line"></i>{{ $editMode ? 'Finish Layout' : 'Edit Layout' }}</button>@endif<button type="button" data-reset-view aria-label="Reset view"><i data-lucide="focus"></i></button><button type="button" data-fullscreen aria-label="Fullscreen"><i data-lucide="maximize-2"></i></button></div>
+        <div><x-admin.breadcrumb :items="array_values(array_filter([['Places', route('admin.places')], $area->building_id ? [$area->buildingName(), route('admin.buildings.twin', $area->building_id)] : null, [$area->name, null]]))" /><h1>{{ $area->name }}</h1><p>{{ $area->code }} &bull; {{ $area->area_type }} &bull; {{ $area->buildingName() ?: 'Building not set' }}{{ $area->floor ? ' / '.$area->floor : '' }}</p><x-admin.room-views :room="$area" active="map" /></div>
+        <div class="digital-twin-actions">@if($canManage)<button type="button" wire:click="toggleEditMode"><i data-lucide="scan-line"></i>{{ $editMode ? 'Finish Layout' : 'Edit Layout' }}</button>@endif<button type="button" data-reset-view aria-label="Reset view"><i data-lucide="focus"></i></button><button type="button" data-fullscreen aria-label="Fullscreen"><i data-lucide="maximize-2"></i></button></div>
     </header>
 
     <div class="digital-twin-toolbar">

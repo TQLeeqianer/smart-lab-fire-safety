@@ -311,3 +311,8 @@
 .building-assembly input { height:42px; padding:0 11px; border:1px solid var(--ios-separator); border-radius:8px; background:var(--ios-surface-2); }
 .building-assembly label small { color:var(--ios-danger-text); }
 @media (max-width: 960px) { .building-assembly { grid-template-columns:1fr; } }
+
+.drills-plan__form { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.drills-plan__form h3 { grid-column:1/-1; }
+@media (max-width: 760px) { .drills-plan__form { grid-template-columns:1fr; } }
+.drills-error { margin:0; }

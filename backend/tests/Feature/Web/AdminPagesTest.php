@@ -58,13 +58,13 @@ class AdminPagesTest extends TestCase
             ->assertHeader('content-type', 'text/csv; charset=UTF-8');
     }
 
-    public function test_settings_show_when_the_device_key_is_configured(): void
+    public function test_settings_explain_that_each_sensor_has_its_own_key(): void
     {
-        config(['services.device.api_key' => 'configured-device-key']);
-
+        // Each board signs in with its own key, so Settings no longer shows a shared key as "Not configured".
         Livewire::test('admin.system-settings')
-            ->assertSee('Device Ingestion Key')
-            ->assertSee('Configured securely');
+            ->assertSee('One key per sensor')
+            ->assertDontSee('Device Ingestion Key')
+            ->assertDontSee('PLANNED');
     }
 
     public function test_settings_explain_why_telegram_is_kept_as_a_backup_channel(): void
@@ -72,7 +72,7 @@ class AdminPagesTest extends TestCase
         Livewire::test('admin.system-settings')
             ->assertSee('out-of-app backup channel')
             ->assertSee('delivery history')
-            ->assertSee('Device Ingestion');
+            ->assertSee('Sensor keys');
     }
 
     public function test_filterable_management_pages_render_the_shared_toolbar_contract(): void
