@@ -90,9 +90,9 @@ class BuildingSetupProgress
             return match ($step) {
                 'plan' => ['step' => $step, 'title' => 'Upload a floor plan', 'detail' => 'Start with a photo or drawing of each floor.', 'url' => $import, 'label' => 'Upload floor plan'],
                 'rooms' => ['step' => $step, 'title' => $unmappedRoom ? 'Mark '.$unmappedRoom->name.' on the plan' : 'Add rooms to this building', 'detail' => 'Rooms must be drawn on the floor plan before they appear in 3D.', 'url' => $import, 'label' => 'Mark rooms'],
-                'sensors' => ['step' => $step, 'title' => 'Place a sensor in '.$roomWithoutSensor?->name, 'detail' => 'A room without a placed sensor is not being watched.', 'url' => $canManage && $roomWithoutSensor ? route('admin.areas.twin.builder', $roomWithoutSensor) : null, 'label' => 'Place sensor'],
+                'sensors' => ['step' => $step, 'title' => 'Place a sensor in '.$roomWithoutSensor?->name, 'detail' => 'A room without a placed sensor is not being watched. Add the sensor in the room panel, then click where it is installed.', 'url' => $canManage && $roomWithoutSensor ? route('admin.buildings.twin', ['building' => $building, 'room' => $roomWithoutSensor->id]) : null, 'label' => 'Place sensor'],
                 'equipment' => ['step' => $step, 'title' => 'Add equipment (optional)', 'detail' => 'Alerts can then say which items are at risk.', 'url' => $canAddEquipment && $mappedRoom ? route('admin.buildings.rooms.twin-3d', [$building, $mappedRoom]) : null, 'label' => 'Add equipment'],
-                'publish' => ['step' => $step, 'title' => 'Publish the floor plan', 'detail' => 'Staff only see published floor plans.', 'url' => $import, 'label' => 'Review and publish'],
+                'publish' => ['step' => $step, 'title' => 'Publish the floor plan', 'detail' => 'Until it is published, the staff app cannot show these rooms, sensors or alerts.', 'url' => $import, 'label' => 'Review and publish'],
             };
         }
 

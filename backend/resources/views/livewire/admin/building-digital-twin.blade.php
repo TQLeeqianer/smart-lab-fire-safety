@@ -27,6 +27,15 @@
         </ol>
     @endif
 
+    @foreach($draftPlans as $draft)
+        <section class="apple-next-step is-danger building-draft-plan" data-draft-plan="{{ $draft->id }}">
+            <span class="apple-next-step__icon"><i data-lucide="eye-off" aria-hidden="true"></i></span>
+            <div class="apple-next-step__text"><strong>The staff app cannot see {{ $draft->floor_label ?: $draft->name }} yet</strong><p>This floor plan is still a draft, so its rooms, sensors and alerts are not on the app map. Publish it once its rooms are marked.</p></div>
+            <button type="button" class="apple-primary-button" wire:click="publishFloorPlan({{ $draft->id }})" wire:confirm="Publish this floor plan so staff can see its rooms in the app?">Publish to staff app</button>
+        </section>
+    @endforeach
+    @error('publish')<p class="apple-form-error">{{ $message }}</p>@enderror
+
     @if($setup['next'])
         <x-admin.next-step tone="warning" :title="'Setup '.$setup['done'].' of '.$setup['total'].': '.$setup['next']['title']" :action-url="$setup['next']['url']" :action-label="$setup['next']['label']">{{ $justCreated ? 'Building created. Upload its floor plan and name each room straight from its outline, or add the rooms first in the Rooms list below.' : $setup['next']['detail'] }}</x-admin.next-step>
     @endif
@@ -42,7 +51,9 @@
         <main class="building-twin-stage {{ $mode === 'risk' ? 'is-risk-mode' : '' }}">
             @if(!$plan)<div class="building-twin-empty"><i data-lucide="map"></i><h2>No building floor plan</h2><p>@if($canManage)<a wire:navigate href="{{ route('admin.buildings.floor-plans.import', $building) }}">Upload a floor plan</a> to see the rooms on a map.@else A manager has not published a floor plan yet.@endif</p></div>@else
                 <div class="building-twin-grid"></div>
-                <div class="twin-plan-frame" style="--plan-aspect: {{ $plan->imageAspectRatio() ?? 1.6 }}">
+                @if($placingSensor)<div class="building-twin-placing" role="status"><i data-lucide="crosshair"></i><span>Click where <b>{{ $placingSensor->node_code }}</b> is installed in {{ $selectedRoom?->name }}.</span><button type="button" wire:click="cancelPlacingSensor">Cancel</button></div>@endif
+                @error('placement')<p class="apple-form-error building-twin-placing-error">{{ $message }}</p>@enderror
+                <div class="twin-plan-frame {{ $placingSensor ? 'is-placing' : '' }}" style="--plan-aspect: {{ $plan->imageAspectRatio() ?? 1.6 }}" @if($placingSensor) data-placing-sensor x-on:click="const r = $el.getBoundingClientRect(); $wire.placeSensorAt((event.clientX - r.left) / r.width, (event.clientY - r.top) / r.height)" @endif>
                 @if($plan->image_path)<img src="{{ Storage::url($plan->image_path) }}" alt="{{ $plan->name }} floor plan">@endif
                 <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="{{ $plan->name }} room map">
                     @foreach($displayZones as $zone)
@@ -71,6 +82,27 @@
                     <div class="building-twin-3d-state"><span>Needs 3D setup</span>@if($canManage)<a wire:navigate href="{{ route('admin.buildings.floor-plans.import', $building) }}">Import Floor Plan</a>@endif</div>
                 @endif
                 <dl><dt>Asset value</dt><dd>RM {{ number_format($assets->sum('estimated_value'), 2) }}</dd><dt>Linked sensors</dt><dd>{{ $nodes->count() }}</dd><dt>Active alerts</dt><dd class="{{ $alerts->isNotEmpty() ? 'is-critical' : '' }}">{{ $alerts->count() }}</dd></dl>
+                @if($canManage)
+                    <section class="building-twin-sensors" data-room-sensors>
+                        <h3>Sensors in this room</h3>
+                        @if($newDeviceKey)
+                            <div class="building-twin-device-key"><b>Device key for {{ $newDeviceKeyFor }}</b><code>{{ $newDeviceKey }}</code><small>Put this key in the ESP32 firmware now. It is shown only once.</small><button type="button" wire:click="dismissDeviceKey">I have copied it</button></div>
+                        @endif
+                        @forelse($nodes as $node)
+                            <div class="building-twin-sensor-row" wire:key="room-sensor-{{ $node->id }}">
+                                <span><b>{{ $node->node_code }}</b><small>{{ $node->map_x !== null ? 'Placed on the plan' : 'Not placed yet' }}</small></span>
+                                <button type="button" wire:click="startPlacingSensor({{ $node->id }})" @class(['is-active' => $placingSensorId === $node->id])>{{ $node->map_x !== null ? 'Move' : 'Place on plan' }}</button>
+                            </div>
+                        @empty
+                            <p class="building-twin-sensors__empty">No sensor yet. A room is only watched once it has a sensor placed on the plan.</p>
+                        @endforelse
+                        <form wire:submit="addSensor" class="building-twin-sensor-form">
+                            <label>Sensor code<input wire:model="newSensorCode" placeholder="NODE-002">@error('newSensorCode')<small>{{ $message }}</small>@enderror</label>
+                            <label>Where in the room<input wire:model="newSensorLocation" placeholder="Above the fume hood"></label>
+                            <button type="submit" class="apple-secondary-button"><i data-lucide="radio-tower"></i>Add sensor</button>
+                        </form>
+                    </section>
+                @endif
                 @if($categories->isNotEmpty())<section><h3>Asset categories</h3>@foreach($categories as $name => $count)<div><span>{{ $name }}</span><b>{{ $count }}</b></div>@endforeach</section>@endif
                 <section><h3>Assets</h3>@forelse($assets as $asset)<button type="button" wire:click="selectAsset({{ $asset->id }})" class="{{ $selectedAssetId === $asset->id ? 'is-selected' : '' }}"><span><b>{{ $asset->asset_name }}</b><small>{{ $asset->assetType?->name ?? $asset->asset_type }}</small></span><strong>RM {{ number_format($asset->estimated_value, 2) }}</strong></button>@empty<p>No assets assigned.</p>@endforelse</section>
                 @if($selectedAsset)<section><h3>Selected asset</h3><p><b>{{ $selectedAsset->asset_name }}</b><br>{{ $selectedAsset->sensorNode?->node_code ?? 'No linked sensor' }} &bull; {{ $selectedAsset->asset_status }}</p></section>@endif
@@ -79,7 +111,7 @@
     </div>
     @if($canManage)
         <section class="apple-data-card building-rooms-card" id="rooms">
-            <header class="apple-inventory-heading"><div><h2>Rooms in {{ $building->name }}</h2><p>Add each room with the number on its door. You can also create rooms while marking outlines on the floor plan.</p></div></header>
+            <header class="apple-inventory-heading"><div><h2>Rooms in {{ $building->name }}</h2><p>Add each room with the number on its door, or create rooms while marking outlines on the floor plan. A room shows in the staff app only once it is marked on a published floor plan.</p></div></header>
             <div class="building-rooms-layout">
                 <form wire:submit="saveArea" class="twin-management-form">
                     <h3>{{ $areaId ? 'Edit room' : 'Add room' }}</h3>
@@ -92,14 +124,14 @@
                 </form>
                 <div class="apple-table-scroll">
                     <table class="apple-data-table">
-                        <thead><tr><th>Room</th><th>Type</th><th>Floor</th><th>On plan</th><th>Sensors</th><th>Status</th><th>Actions</th></tr></thead>
+                        <thead><tr><th>Room</th><th>Type</th><th>Floor</th><th>In staff app</th><th>Sensors</th><th>Status</th><th>Actions</th></tr></thead>
                         <tbody>
                             @forelse($rooms as $room)
                                 <tr wire:key="building-room-{{ $room->id }}">
                                     <td data-label="Room"><b>{{ $room->room_code ?: 'Not set' }}</b> {{ $room->name }}</td>
                                     <td data-label="Type">{{ $room->area_type }}</td>
                                     <td data-label="Floor">{{ $room->floor ?: 'Not set' }}</td>
-                                    <td data-label="On plan">@if($setupMappedRoomIds->contains($room->id))<span class="hierarchy-status hierarchy-status--active">Yes</span>@else<a class="building-rooms-mark" wire:navigate href="{{ route('admin.buildings.floor-plans.import', $building) }}">Mark on plan</a>@endif</td>
+                                    <td data-label="In staff app">@if($appRoomIds->contains($room->id))<span class="hierarchy-status hierarchy-status--active">Yes</span>@elseif($setupMappedRoomIds->contains($room->id))<span class="hierarchy-status hierarchy-status--restricted">Not yet</span><small class="building-rooms-why">Floor plan is a draft. Publish it above.</small>@else<span class="hierarchy-status hierarchy-status--inactive">No</span><small class="building-rooms-why">Not on the floor plan. <a class="building-rooms-mark" wire:navigate href="{{ route('admin.buildings.floor-plans.import', $building) }}">Mark it on the plan</a></small>@endif</td>
                                     <td data-label="Sensors">{{ $room->sensor_nodes_count }}</td>
                                     <td data-label="Status"><span class="hierarchy-status hierarchy-status--{{ strtolower($room->status) }}">{{ $room->status }}</span></td>
                                     <td data-label="Actions"><div class="hierarchy-actions"><button type="button" wire:click="editArea({{ $room->id }})" title="Edit room" aria-label="Edit {{ $room->name }}"><i data-lucide="pencil"></i></button><button type="button" wire:click="deleteArea({{ $room->id }})" wire:confirm="Delete this empty room, or deactivate it if linked records exist?" title="Delete room" aria-label="Delete {{ $room->name }}"><i data-lucide="trash-2"></i></button></div></td>

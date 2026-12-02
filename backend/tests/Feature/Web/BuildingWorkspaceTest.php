@@ -10,8 +10,11 @@ use App\Models\Building;
 use App\Models\FloorPlan;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\SensorNode;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -167,6 +170,82 @@ class BuildingWorkspaceTest extends TestCase
 
         $this->actingAs($manager)->get('/admin/operations')->assertRedirect(route('admin.places'));
         $this->actingAs($manager)->get('/admin/operations?tab=floor-plans')->assertRedirect(route('admin.places'));
+    }
+
+    public function test_building_page_warns_that_a_draft_plan_is_not_in_the_app_and_publishes_it(): void
+    {
+        [$building, $room, $plan] = $this->buildingWithMarkedRoom('Draft');
+        Area::query()->create(['building_id' => $building->id, 'code' => 'BLD-ENG-S103', 'room_code' => 'S103', 'name' => 'Chemical Store', 'area_type' => 'Storage', 'floor' => 'Ground']);
+        $manager = $this->userWithPermissions(['admin.access', 'settings.manage']);
+
+        $this->actingAs($manager)->get(route('admin.buildings.twin', $building))->assertOk()
+            ->assertSee('The staff app cannot see Ground yet')
+            ->assertSee('Floor plan is a draft')
+            ->assertSee('Not on the floor plan');
+
+        Livewire::actingAs($manager)->test(BuildingDigitalTwin::class, ['building' => $building])
+            ->call('publishFloorPlan', $plan->id)
+            ->assertHasNoErrors();
+        $this->assertSame('Published', $plan->refresh()->status);
+        $this->actingAs($manager)->get(route('admin.buildings.twin', $building))->assertDontSee('The staff app cannot see Ground yet');
+    }
+
+    public function test_a_sensor_is_added_and_placed_inside_its_room_on_the_building_page(): void
+    {
+        [$building, $room] = $this->buildingWithMarkedRoom('Published');
+        $manager = $this->userWithPermissions(['admin.access', 'settings.manage']);
+
+        $component = Livewire::actingAs($manager)
+            ->test(BuildingDigitalTwin::class, ['building' => $building])
+            ->call('selectRoom', $room->id)
+            ->set('newSensorCode', 'node-009')
+            ->call('addSensor')
+            ->assertHasNoErrors();
+        $node = SensorNode::query()->where('node_code', 'NODE-009')->sole();
+        $this->assertSame($room->id, $node->area_id);
+        $component->assertSet('placingSensorId', $node->id)->assertSet('newDeviceKeyFor', 'NODE-009');
+        $this->assertTrue(Hash::check($component->get('newDeviceKey'), $node->device_key_hash));
+
+        $component->call('placeSensorAt', 0.9, 0.9)->assertHasErrors(['placement']);
+        $this->assertNull($node->refresh()->map_x);
+
+        $component->call('placeSensorAt', 0.3, 0.3)->assertHasNoErrors()->assertSet('placingSensorId', null);
+        $node->refresh();
+        $this->assertSame(0.3, (float) $node->map_x);
+        $this->assertNotNull($node->floor_plan_zone_id);
+    }
+
+    public function test_a_viewer_cannot_add_or_place_sensors(): void
+    {
+        [$building, $room] = $this->buildingWithMarkedRoom('Published');
+        $viewer = $this->userWithPermissions(['admin.access', 'dashboard.view']);
+
+        Livewire::actingAs($viewer)->test(BuildingDigitalTwin::class, ['building' => $building])
+            ->call('selectRoom', $room->id)
+            ->set('newSensorCode', 'NODE-010')
+            ->call('addSensor')->assertForbidden();
+        $this->assertDatabaseCount('sensor_nodes', 0);
+    }
+
+    public function test_the_app_api_sends_the_part_of_the_floor_plan_that_is_the_room(): void
+    {
+        [, $room] = $this->buildingWithMarkedRoom('Published');
+        Sanctum::actingAs($this->userWithPermissions(['admin.access', 'dashboard.view']));
+
+        $this->getJson("/api/areas/{$room->id}/digital-twin")->assertOk()
+            ->assertJsonPath('data.plan.viewport.x', 0.04)
+            ->assertJsonPath('data.plan.viewport.w', 0.52);
+    }
+
+    /** @return array{0: Building, 1: Area, 2: FloorPlan} */
+    private function buildingWithMarkedRoom(string $status): array
+    {
+        $building = Building::query()->create(['code' => 'BLD-ENG', 'name' => 'Engineering Block']);
+        $room = Area::query()->create(['building_id' => $building->id, 'code' => 'BLD-ENG-L101', 'room_code' => 'L101', 'name' => 'Chemistry Lab', 'area_type' => 'Laboratory', 'floor' => 'Ground']);
+        $plan = FloorPlan::query()->create(['building_id' => $building->id, 'name' => 'Ground floor', 'floor_label' => 'Ground', 'location' => $building->name, 'image_path' => 'floor-plans/eng.png', 'scan_source' => 'contour-import', 'status' => $status]);
+        $plan->zones()->create(['area_id' => $room->id, 'name' => $room->name, 'zone_type' => 'Operational', 'geometry_role' => 'RoomBoundary', 'polygon' => [[0.1, 0.1], [0.5, 0.1], [0.5, 0.5], [0.1, 0.5]]]);
+
+        return [$building, $room, $plan];
     }
 
     /** @param list<string> $permissions */

@@ -252,3 +252,31 @@
 .floor-importer__new-room label small { color:var(--ios-danger-text); }
 .floor-importer__new-room button { align-self:end; }
 .building-rooms-mark { color:var(--ios-accent-text); font-weight:650; }
+.building-draft-plan { margin-bottom:0; }
+.apple-form-error { margin:0; color:var(--ios-danger-text); font-size:13px; font-weight:600; }
+.building-rooms-why { display:block; margin-top:4px; color:var(--ios-label-3); font-size:12px; }
+.building-twin-placing { position:relative; z-index:3; display:flex; align-items:center; gap:10px; margin:10px; padding:10px 14px; border-radius:10px; color:#fff; background:rgb(0 113 227 / 92%); font-size:14px; }
+.building-twin-placing svg { width:18px; }
+.building-twin-placing span { flex:1; }
+.building-twin-placing button { border:0; border-radius:8px; padding:6px 12px; color:#0b3a6e; background:#fff; font-weight:650; cursor:pointer; }
+.building-twin-placing-error { position:relative; z-index:3; margin:0 10px 8px; padding:8px 12px; border-radius:8px; background:var(--ios-danger-soft); }
+.twin-plan-frame.is-placing { cursor:crosshair; outline:3px dashed rgb(0 113 227 / 85%); outline-offset:4px; }
+.twin-plan-frame.is-placing polygon, .twin-plan-frame.is-placing .building-twin-marker { pointer-events:none; }
+.building-twin-sensors { display:grid; gap:8px; }
+.building-twin-sensor-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; border:1px solid var(--ios-separator-soft); border-radius:10px; }
+.building-twin-sensor-row span { display:grid; }
+.building-twin-sensor-row small, .building-twin-sensors__empty { color:var(--ios-label-3); font-size:12px; }
+.building-twin-sensor-row button { border:0; border-radius:8px; padding:6px 10px; color:var(--ios-accent-text); background:var(--ios-fill); font-weight:650; cursor:pointer; }
+.building-twin-sensor-row button.is-active { color:#fff; background:var(--ios-accent-text); }
+.building-twin-sensor-form { display:grid; gap:8px; }
+.building-twin-sensor-form label { display:grid; gap:4px; color:var(--ios-label-2); font-size:12px; font-weight:650; }
+.building-twin-sensor-form input { height:36px; padding:0 9px; border:1px solid var(--ios-separator); border-radius:7px; background:var(--ios-surface-2); }
+.building-twin-sensor-form label small { color:var(--ios-danger-text); }
+.building-twin-device-key { display:grid; gap:4px; padding:10px; border:1px solid var(--ios-warning-text); border-radius:10px; background:var(--ios-warning-soft); }
+.building-twin-device-key code { word-break:break-all; font-size:12px; user-select:all; }
+.building-twin-device-key small { color:var(--ios-label-2); font-size:12px; }
+.building-twin-device-key button { justify-self:start; border:0; border-radius:8px; padding:5px 10px; background:var(--ios-surface); cursor:pointer; font-weight:650; }
+.floor-importer__file small{color:var(--fi-muted);font-weight:500;font-size:13px}
+.building-twin-details section.building-twin-sensors > div.building-twin-device-key { display:grid; justify-content:stretch; padding:10px; }
+.building-twin-details section.building-twin-sensors > div.building-twin-sensor-row { display:flex; align-items:center; padding:8px 10px; }
+.building-twin-placing svg, .building-twin-placing i { flex:0 0 18px; width:18px; height:18px; }

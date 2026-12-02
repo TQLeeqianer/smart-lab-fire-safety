@@ -163,15 +163,13 @@ class _DigitalTwinScreenState extends State<DigitalTwinScreen> {
             borderRadius: BorderRadius.circular(14),
             icon: const Icon(Icons.keyboard_arrow_down_rounded),
             decoration: const InputDecoration(
-              labelText: 'Area',
+              labelText: 'Room',
               prefixIcon: Icon(Icons.location_on_outlined),
             ),
             items: _areas
                 .map(
-                  (area) => DropdownMenuItem(
-                    value: area.id,
-                    child: Text('${area.name} · ${area.code}'),
-                  ),
+                  (area) =>
+                      DropdownMenuItem(value: area.id, child: Text(area.label)),
                 )
                 .toList(),
             onChanged: (value) {
@@ -318,6 +316,22 @@ class _TwinStage extends StatefulWidget {
 class _TwinStageState extends State<_TwinStage> {
   static const _fallbackAspect = 1.2;
   double _aspect = _fallbackAspect;
+  bool _wholeFloor = false;
+  int _imageRetries = 0;
+  Timer? _retryTimer;
+
+  // A first load over a slow tunnel or a busy local server can fail once; try again a few
+  // times before leaving the broken-image icon, so the map is not left without its drawing.
+  void _retryPlanImage(String url) {
+    if (_retryTimer != null || _imageRetries >= 3) return;
+    _retryTimer = Timer(Duration(milliseconds: 800 * (_imageRetries + 1)), () {
+      _retryTimer = null;
+      if (!mounted || widget.data.plan.imageUrl != url) return;
+      PaintingBinding.instance.imageCache.evict(NetworkImage(url));
+      setState(() => _imageRetries++);
+    });
+  }
+
   ImageStream? _stream;
   ImageStreamListener? _listener;
 
@@ -330,6 +344,11 @@ class _TwinStageState extends State<_TwinStage> {
   @override
   void didUpdateWidget(covariant _TwinStage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.data.plan.imageUrl != widget.data.plan.imageUrl) {
+      _imageRetries = 0;
+      _retryTimer?.cancel();
+      _retryTimer = null;
+    }
     if (oldWidget.data.plan.imageUrl != widget.data.plan.imageUrl ||
         oldWidget.data.plan.imageAspect != widget.data.plan.imageAspect) {
       _resolvePlanSize();
@@ -374,6 +393,7 @@ class _TwinStageState extends State<_TwinStage> {
 
   @override
   void dispose() {
+    _retryTimer?.cancel();
     _stopListening();
     super.dispose();
   }
@@ -388,145 +408,221 @@ class _TwinStageState extends State<_TwinStage> {
     final guidance = mode == TwinMode.assets
         ? null
         : data.presentation.exitGuidance;
+    final viewport = data.plan.viewport;
+    final canZoom = viewport != null && viewport.isUsable;
+    // Open on the room itself; the whole floor is one tap away.
+    final crop = canZoom && !_wholeFloor ? viewport : null;
+    final aspect = crop == null
+        ? _aspect
+        : (_aspect * crop.w / crop.h).clamp(0.6, 2.4).toDouble();
+    final plan = LayoutBuilder(
+      builder: (context, constraints) => Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(
+            color: const Color(0xFF0F1A2B),
+            child: data.plan.imageUrl == null
+                ? data.plan.zones.isNotEmpty
+                      ? const SizedBox.expand()
+                      : const Center(
+                          child: Icon(
+                            Icons.map_outlined,
+                            size: 56,
+                            color: Colors.white38,
+                          ),
+                        )
+                : Opacity(
+                    opacity: .85,
+                    child: Image.network(
+                      data.plan.imageUrl!,
+                      key: ValueKey('${data.plan.imageUrl}#$_imageRetries'),
+                      fit: BoxFit.fill,
+                      // The plan comes from the web server on another port; in the browser show it
+                      // as a plain image when that server does not let the app read it directly.
+                      webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+                      errorBuilder: (_, _, _) {
+                        _retryPlanImage(data.plan.imageUrl!);
+                        return const Center(
+                          child: Icon(
+                            Icons.broken_image_outlined,
+                            size: 48,
+                            color: Colors.white38,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+          ),
+          Semantics(
+            container: true,
+            label: _activeZoneSemantics(data),
+            child: CustomPaint(
+              painter: _ZonePainter(
+                data.plan.zones,
+                mode,
+                device ? null : data.presentation.incidentZoneId,
+                state,
+                guidance,
+                DefaultTextStyle.of(context).style.fontFamily,
+                data.area.id,
+                [
+                  if (mode != TwinMode.assets)
+                    for (final sensor in data.sensors)
+                      if (sensor.x != null && sensor.y != null)
+                        Offset(sensor.x!, sensor.y!),
+                  if (mode != TwinMode.live)
+                    for (final asset in data.assets)
+                      if (asset.x != null && asset.y != null)
+                        Offset(asset.x!, asset.y!),
+                ],
+                guidance != null ||
+                    (alarm &&
+                        data.presentation.exitGuidanceStatus ==
+                            'not_configured'),
+                canZoom ? Offset(crop?.x ?? 0, crop?.y ?? 0) : null,
+              ),
+            ),
+          ),
+          if (mode != TwinMode.assets)
+            for (final sensor in data.sensors.where(
+              (item) => item.x != null && item.y != null,
+            ))
+              _Marker(
+                x: sensor.x!,
+                y: sensor.y!,
+                constraints: constraints,
+                color:
+                    alarm &&
+                        sensor.zoneId != null &&
+                        sensor.zoneId == data.presentation.incidentZoneId
+                    ? AppColors.danger
+                    : _healthColor(sensor.health),
+                alarm:
+                    alarm &&
+                    sensor.zoneId != null &&
+                    sensor.zoneId == data.presentation.incidentZoneId,
+                icon: Icons.sensors,
+                label: sensor.code,
+                caption: _sensorLabel(sensor),
+                onTap: () => widget.onSensor(sensor),
+              ),
+          if (mode != TwinMode.live)
+            for (final asset in data.assets.where(
+              (item) => item.x != null && item.y != null,
+            ))
+              _Marker(
+                x: asset.x!,
+                y: asset.y!,
+                constraints: constraints,
+                color: mode == TwinMode.risk
+                    ? _riskColor(asset.risk)
+                    : const Color(0xFF8A6A1C),
+                icon: Icons.inventory_2,
+                label: asset.name,
+                onTap: () => widget.onAsset(asset),
+              ),
+        ],
+      ),
+    );
     return AspectRatio(
-      aspectRatio: _aspect,
+      aspectRatio: aspect,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(14),
         child: LayoutBuilder(
-          builder: (context, constraints) => Stack(
-            fit: StackFit.expand,
-            children: [
-              ColoredBox(
-                color: const Color(0xFF0F1A2B),
-                child: data.plan.imageUrl == null
-                    ? data.plan.zones.isNotEmpty
-                          ? const SizedBox.expand()
-                          : const Center(
-                              child: Icon(
-                                Icons.map_outlined,
-                                size: 56,
-                                color: Colors.white38,
+          builder: (context, box) {
+            final fullWidth = crop == null
+                ? box.maxWidth
+                : box.maxWidth / crop.w;
+            final fullHeight = crop == null
+                ? box.maxHeight
+                : box.maxHeight / crop.h;
+            return Stack(
+              children: [
+                const Positioned.fill(
+                  child: ColoredBox(color: Color(0xFF0F1A2B)),
+                ),
+                Positioned(
+                  left: crop == null ? 0 : -crop.x * fullWidth,
+                  top: crop == null ? 0 : -crop.y * fullHeight,
+                  width: fullWidth,
+                  height: fullHeight,
+                  child: plan,
+                ),
+                if (guidance != null)
+                  const Positioned(
+                    left: 8,
+                    bottom: 8,
+                    child: _MapChip(
+                      icon: Icons.directions_run,
+                      label: 'Exit route',
+                      color: Color(0xFF2FBF71),
+                    ),
+                  )
+                else if (alarm &&
+                    data.presentation.exitGuidanceStatus == 'not_configured')
+                  const Positioned(
+                    left: 8,
+                    bottom: 8,
+                    child: _MapChip(
+                      icon: Icons.warning_amber_rounded,
+                      label: 'No exit set for this room',
+                      color: Color(0xFFE0A030),
+                    ),
+                  ),
+                if (widget.onExpand != null)
+                  Positioned(
+                    right: 6,
+                    top: 6,
+                    child: IconButton.filledTonal(
+                      tooltip: 'Open full map',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: widget.onExpand,
+                      icon: const Icon(Icons.open_in_full, size: 18),
+                    ),
+                  ),
+                if (canZoom)
+                  Positioned(
+                    left: 6,
+                    top: 6,
+                    child: Material(
+                      color: const Color(0xE6071220),
+                      borderRadius: BorderRadius.circular(8),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => setState(() => _wholeFloor = !_wholeFloor),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                _wholeFloor
+                                    ? Icons.center_focus_strong
+                                    : Icons.layers_outlined,
+                                size: 15,
+                                color: Colors.white,
                               ),
-                            )
-                    : Opacity(
-                        opacity: .55,
-                        child: Image.network(
-                          data.plan.imageUrl!,
-                          fit: BoxFit.fill,
-                          // The plan comes from the web server on another port; in the browser show it
-                          // as a plain image when that server does not let the app read it directly.
-                          webHtmlElementStrategy:
-                              WebHtmlElementStrategy.fallback,
-                          errorBuilder: (_, _, _) => const Center(
-                            child: Icon(
-                              Icons.broken_image_outlined,
-                              size: 48,
-                              color: Colors.white38,
-                            ),
+                              const SizedBox(width: 6),
+                              Text(
+                                _wholeFloor ? 'Show this room' : 'Whole floor',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-              ),
-              Semantics(
-                container: true,
-                label: _activeZoneSemantics(data),
-                child: CustomPaint(
-                  painter: _ZonePainter(
-                    data.plan.zones,
-                    mode,
-                    device ? null : data.presentation.incidentZoneId,
-                    state,
-                    guidance,
-                    DefaultTextStyle.of(context).style.fontFamily,
-                    data.area.id,
-                    [
-                      if (mode != TwinMode.assets)
-                        for (final sensor in data.sensors)
-                          if (sensor.x != null && sensor.y != null)
-                            Offset(sensor.x!, sensor.y!),
-                      if (mode != TwinMode.live)
-                        for (final asset in data.assets)
-                          if (asset.x != null && asset.y != null)
-                            Offset(asset.x!, asset.y!),
-                    ],
-                    guidance != null ||
-                        (alarm &&
-                            data.presentation.exitGuidanceStatus ==
-                                'not_configured'),
+                    ),
                   ),
-                ),
-              ),
-              if (mode != TwinMode.assets)
-                for (final sensor in data.sensors.where(
-                  (item) => item.x != null && item.y != null,
-                ))
-                  _Marker(
-                    x: sensor.x!,
-                    y: sensor.y!,
-                    constraints: constraints,
-                    color:
-                        alarm &&
-                            sensor.zoneId != null &&
-                            sensor.zoneId == data.presentation.incidentZoneId
-                        ? AppColors.danger
-                        : _healthColor(sensor.health),
-                    alarm:
-                        alarm &&
-                        sensor.zoneId != null &&
-                        sensor.zoneId == data.presentation.incidentZoneId,
-                    icon: Icons.sensors,
-                    label: sensor.code,
-                    onTap: () => widget.onSensor(sensor),
-                  ),
-              if (mode != TwinMode.live)
-                for (final asset in data.assets.where(
-                  (item) => item.x != null && item.y != null,
-                ))
-                  _Marker(
-                    x: asset.x!,
-                    y: asset.y!,
-                    constraints: constraints,
-                    color: mode == TwinMode.risk
-                        ? _riskColor(asset.risk)
-                        : const Color(0xFF8A6A1C),
-                    icon: Icons.inventory_2,
-                    label: asset.name,
-                    onTap: () => widget.onAsset(asset),
-                  ),
-              if (guidance != null)
-                const Positioned(
-                  left: 8,
-                  bottom: 8,
-                  child: _MapChip(
-                    icon: Icons.directions_run,
-                    label: 'Exit route',
-                    color: Color(0xFF2FBF71),
-                  ),
-                )
-              else if (alarm &&
-                  data.presentation.exitGuidanceStatus == 'not_configured')
-                const Positioned(
-                  left: 8,
-                  bottom: 8,
-                  child: _MapChip(
-                    icon: Icons.warning_amber_rounded,
-                    label: 'No exit set for this room',
-                    color: Color(0xFFE0A030),
-                  ),
-                ),
-              if (widget.onExpand != null)
-                Positioned(
-                  right: 6,
-                  top: 6,
-                  child: IconButton.filledTonal(
-                    tooltip: 'Open full map',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: widget.onExpand,
-                    icon: const Icon(Icons.open_in_full, size: 18),
-                  ),
-                ),
-            ],
-          ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -543,6 +639,7 @@ class _Marker extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.alarm = false,
+    this.caption,
   });
 
   final double x;
@@ -554,11 +651,14 @@ class _Marker extends StatelessWidget {
   final VoidCallback onTap;
   final bool alarm;
 
+  /// Text under the marker when it should say more than the name, e.g. the latest temperature.
+  final String? caption;
+
   @override
   Widget build(BuildContext context) {
     const size = 30.0;
-    const labelWidth = 84.0;
-    const boxWidth = labelWidth;
+    final labelWidth = caption == null ? 84.0 : 120.0;
+    final boxWidth = labelWidth;
     const boxHeight = size + 18;
     final left = (x * constraints.maxWidth - boxWidth / 2)
         .clamp(0.0, math.max(0.0, constraints.maxWidth - boxWidth))
@@ -601,14 +701,14 @@ class _Marker extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Container(
-            constraints: const BoxConstraints(maxWidth: labelWidth),
+            constraints: BoxConstraints(maxWidth: labelWidth),
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
             decoration: BoxDecoration(
               color: const Color(0xE6071220),
               borderRadius: BorderRadius.circular(4),
             ),
             child: Text(
-              label,
+              caption ?? label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
@@ -719,7 +819,11 @@ class _ZonePainter extends CustomPainter {
     this.areaId,
     this.markers,
     this.reserveBottomLeft,
+    this.reserveTopLeftAt,
   );
+
+  /// Where the "Whole floor" button sits, as a fraction of the plan; zone names keep clear of it.
+  final Offset? reserveTopLeftAt;
 
   final String? fontFamily;
   final int areaId;
@@ -745,6 +849,7 @@ class _ZonePainter extends CustomPainter {
       final active =
           !otherRoom && zone.id == incidentZoneId && state != 'normal';
       // A building floor plan also shows the other rooms on that floor: draw them quietly.
+      final thisRoom = zone.isRoomBoundary && zone.areaId == areaId;
       final color = otherRoom
           ? const Color(0xFF7B8794)
           : active
@@ -767,7 +872,7 @@ class _ZonePainter extends CustomPainter {
                 ? .04
                 : active
                 ? .32
-                : (mode == TwinMode.risk ? .24 : .10),
+                : (mode == TwinMode.risk ? .24 : (thisRoom ? .16 : .10)),
           ),
       );
       canvas.drawPath(
@@ -775,7 +880,7 @@ class _ZonePainter extends CustomPainter {
         Paint()
           ..color = color
           ..style = PaintingStyle.stroke
-          ..strokeWidth = active ? 3 : 1.5,
+          ..strokeWidth = active ? 3 : (thisRoom ? 2.5 : 1.5),
       );
     }
     final route = guidance;
@@ -797,6 +902,13 @@ class _ZonePainter extends CustomPainter {
         ),
       Rect.fromLTWH(size.width - 52, 0, 52, 52),
       if (reserveBottomLeft) Rect.fromLTWH(0, size.height - 42, 220, 42),
+      if (reserveTopLeftAt != null)
+        Rect.fromLTWH(
+          reserveTopLeftAt!.dx * size.width,
+          reserveTopLeftAt!.dy * size.height,
+          170,
+          46,
+        ),
     ];
     final ordered = [
       ...zones.where((zone) => zone.isRoomBoundary),
@@ -856,6 +968,11 @@ class _ZonePainter extends CustomPainter {
         bestOverlap = value;
       }
     }
+    // A dark tag behind the name keeps it readable on a light floor plan drawing.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(best.inflate(3), const Radius.circular(4)),
+      Paint()..color = const Color(0xCC071220),
+    );
     painter.paint(canvas, best.topLeft);
     return best;
   }
@@ -901,6 +1018,7 @@ class _ZonePainter extends CustomPainter {
       oldDelegate.fontFamily != fontFamily ||
       oldDelegate.areaId != areaId ||
       oldDelegate.reserveBottomLeft != reserveBottomLeft ||
+      oldDelegate.reserveTopLeftAt != reserveTopLeftAt ||
       oldDelegate.markers.length != markers.length;
 }
 
@@ -1280,4 +1398,12 @@ String _elapsedLabel(DateTime? triggeredAt) {
   }
   if (seconds < 60) return 'Just now';
   return 'Open for ${seconds ~/ 60} min';
+}
+
+/// A sensor's name with its latest temperature, so the map itself shows how the room is.
+String _sensorLabel(TwinSensor sensor) {
+  final reading = sensor.reading;
+  if (reading == null) return sensor.code;
+  if (reading.flame) return '${sensor.code} · FLAME';
+  return '${sensor.code} · ${reading.temperature.toStringAsFixed(1)}°C';
 }

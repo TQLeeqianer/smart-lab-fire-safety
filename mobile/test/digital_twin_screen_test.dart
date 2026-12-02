@@ -192,6 +192,44 @@ void main() {
     },
   );
 
+  testWidgets(
+    'opens on the room part of a shared floor plan and can show the whole floor',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final fixture = Map<String, dynamic>.from(twinJson);
+      fixture['plan'] = {
+        ...Map<String, dynamic>.from(twinJson['plan'] as Map),
+        'viewport': {'x': 0.1, 'y': 0.1, 'w': 0.5, 'h': 0.5},
+      };
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DigitalTwinScreen(service: _FakeTwinService(fixture)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Whole floor'), findsOneWidget);
+      expect(find.byTooltip('NODE-001'), findsOneWidget);
+      await tester.tap(find.text('Whole floor'));
+      await tester.pumpAndSettle();
+      expect(find.text('Show this room'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('a plan without a room viewport shows the whole image', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: DigitalTwinScreen(service: _FakeTwinService())),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Whole floor'), findsNothing);
+  });
+
   testWidgets('an offline sensor reads as a device problem, not a fire', (
     tester,
   ) async {

@@ -33,6 +33,8 @@ class DigitalTwinService
                 'image_url' => $plan->image_path ? url(Storage::url($plan->image_path)) : null,
                 // The app sizes the map to the image so markers placed as fractions of the plan land in the right spot.
                 ...$this->imageSize($plan),
+                // The part of a shared floor plan that is this room, so the app opens on the room and not the whole floor.
+                'viewport' => $plan->viewportForArea($area),
                 'zones' => $plan->zones->map(fn ($zone) => [
                     'id' => $zone->id,
                     'name' => $zone->name,

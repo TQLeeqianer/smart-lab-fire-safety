@@ -52,8 +52,8 @@ class BuildingSetupTest extends TestCase
         $this->actingAs($admin)->get(route('admin.buildings.setup', [$building, 'step' => 'sensors']))
             ->assertOk()
             ->assertSee('Step 3 of 5')
-            ->assertSee(route('admin.areas.twin.builder', $mapped), false)
-            ->assertSee(route('admin.sensor-nodes'), false);
+            // Sensors are added and placed on the building page, in the room's panel.
+            ->assertSee(route('admin.buildings.twin', ['building' => $building, 'room' => $mapped->id]), false);
 
         $this->actingAs($admin)->get(route('admin.buildings.setup', [$building, 'step' => 'equipment']))
             ->assertOk()
