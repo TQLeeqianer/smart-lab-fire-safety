@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Http\Controllers\Web\MobileRoomThreeDController;
 use App\Models\AlertEvent;
 use App\Models\Area;
 use App\Models\Asset;
@@ -26,6 +27,8 @@ class DigitalTwinService
 
         return [
             'area' => $area->only(['id', 'code', 'name', 'area_type', 'building', 'floor', 'room_code', 'status']),
+            // A short-lived link to the read-only 3D room, when the room is outlined on a published floor plan.
+            'three_d_url' => MobileRoomThreeDController::link($area),
             'plan' => [
                 'id' => $plan->id,
                 'name' => $plan->name,

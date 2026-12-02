@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Web;
 
+use App\Http\Controllers\Web\MobileRoomThreeDController;
 use App\Livewire\Admin\BuildingDigitalTwin;
 use App\Livewire\Admin\BuildingFloorPlanImporter;
 use App\Livewire\Admin\Places;
@@ -235,6 +236,26 @@ class BuildingWorkspaceTest extends TestCase
         $this->getJson("/api/areas/{$room->id}/digital-twin")->assertOk()
             ->assertJsonPath('data.plan.viewport.x', 0.04)
             ->assertJsonPath('data.plan.viewport.w', 0.52);
+    }
+
+    public function test_the_app_gets_a_signed_link_to_a_read_only_3d_room(): void
+    {
+        [, $room] = $this->buildingWithMarkedRoom('Published');
+        Sanctum::actingAs($this->userWithPermissions(['admin.access', 'dashboard.view']));
+
+        $link = $this->getJson("/api/areas/{$room->id}/digital-twin")->assertOk()->json('data.three_d_url');
+        $this->assertNotNull($link);
+        $path = parse_url($link, PHP_URL_PATH).'?'.parse_url($link, PHP_URL_QUERY);
+
+        $this->get($path)->assertOk()->assertSee('Chemistry Lab')->assertSee('data-room-three-d-scene', false)->assertDontSee('Add item');
+        $this->get("/m/rooms/{$room->id}/3d")->assertForbidden();
+    }
+
+    public function test_a_draft_floor_plan_gives_no_3d_link(): void
+    {
+        [, $room] = $this->buildingWithMarkedRoom('Draft');
+
+        $this->assertNull(MobileRoomThreeDController::link($room));
     }
 
     /** @return array{0: Building, 1: Area, 2: FloorPlan} */

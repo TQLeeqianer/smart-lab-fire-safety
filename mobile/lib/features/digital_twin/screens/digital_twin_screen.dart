@@ -1,13 +1,16 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/ios_components.dart';
 import '../models/digital_twin.dart';
 import '../services/digital_twin_service.dart';
+import 'room_three_d_screen.dart';
 
 enum TwinMode { live, assets, risk }
 
@@ -205,9 +208,31 @@ class _DigitalTwinScreenState extends State<DigitalTwinScreen> {
           ),
           const SizedBox(height: 8),
           _MapLegend(mode: _mode),
+          if (data.threeDUrl != null) ...[
+            const SizedBox(height: 12),
+            FilledButton.tonalIcon(
+              onPressed: () => _openThreeD(data.threeDUrl!),
+              icon: const Icon(Icons.view_in_ar),
+              label: const Text('View this room in 3D'),
+            ),
+          ],
           const SizedBox(height: 16),
           _ModeSummary(data: data, mode: _mode),
         ],
+      ),
+    );
+  }
+
+  // The 3D room is the server's read-only 3D view, shown inside the app; a browser is the fallback on web builds.
+  Future<void> _openThreeD(String url) async {
+    if (kIsWeb) {
+      await launchUrl(Uri.parse(url));
+      return;
+    }
+    await Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            RoomThreeDScreen(title: _data?.area.name ?? 'Room', url: url),
       ),
     );
   }

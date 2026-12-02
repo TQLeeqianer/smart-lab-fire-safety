@@ -38,9 +38,13 @@ class DigitalTwinData {
     required this.assets,
     required this.presentation,
     this.incident,
+    this.threeDUrl,
   });
 
   final DigitalTwinArea area;
+
+  /// A short-lived link to the read-only 3D room; null when the room is not on a published floor plan.
+  final String? threeDUrl;
   final TwinPlan plan;
   final List<TwinSensor> sensors;
   final List<TwinAsset> assets;
@@ -57,6 +61,7 @@ class DigitalTwinData {
         plan: TwinPlan.fromJson(json['plan'] as Map<String, dynamic>),
         sensors: _maps(json['sensors']).map(TwinSensor.fromJson).toList(),
         assets: _maps(json['assets']).map(TwinAsset.fromJson).toList(),
+        threeDUrl: json['three_d_url'] as String?,
         presentation: json['presentation'] == null
             ? const TwinPresentation.fallback()
             : TwinPresentation.fromJson(

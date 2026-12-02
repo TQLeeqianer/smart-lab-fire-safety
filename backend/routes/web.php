@@ -12,6 +12,7 @@ use App\Http\Controllers\Web\HotWorkPermitController;
 use App\Http\Controllers\Web\IncidentReportController;
 use App\Http\Controllers\Web\InvitationController;
 use App\Http\Controllers\Web\LobbyController;
+use App\Http\Controllers\Web\MobileRoomThreeDController;
 use App\Http\Controllers\Web\MusterController;
 use App\Http\Controllers\Web\ShiftHandoverReportController;
 use App\Models\Area;
@@ -40,6 +41,7 @@ Route::get('/door/{token}', [DoorController::class, 'show'])->middleware('thrott
 Route::post('/door/{token}', [DoorController::class, 'signIn'])->middleware('throttle:20,1,door-answer')->name('door.sign-in');
 Route::post('/door/{token}/out', [DoorController::class, 'signOut'])->middleware('throttle:20,1,door-answer')->name('door.sign-out');
 Route::get('/lobby/{building}', [LobbyController::class, 'show'])->middleware(['signed:relative', 'throttle:120,1,lobby'])->name('lobby.show');
+Route::get('/m/rooms/{room}/3d', [MobileRoomThreeDController::class, 'show'])->middleware(['signed:relative', 'throttle:120,1,mobile-3d'])->name('mobile.room-3d');
 Route::get('/bomba/{building}', [FireBrigadeController::class, 'show'])->middleware(['signed:relative', 'throttle:120,1,fire-brigade'])->name('fire-brigade.show');
 
 Route::prefix('admin')->name('admin.')->group(function (): void {

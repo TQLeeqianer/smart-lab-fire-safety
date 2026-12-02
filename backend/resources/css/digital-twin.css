@@ -280,3 +280,25 @@
 .building-twin-details section.building-twin-sensors > div.building-twin-device-key { display:grid; justify-content:stretch; padding:10px; }
 .building-twin-details section.building-twin-sensors > div.building-twin-sensor-row { display:flex; align-items:center; padding:8px 10px; }
 .building-twin-placing svg, .building-twin-placing i { flex:0 0 18px; width:18px; height:18px; }
+
+/* The read-only 3D room opened from the staff app. */
+.room-3d--mobile { display:grid; gap:10px; min-height:100dvh; padding:12px; box-sizing:border-box; }
+.room-3d-mobile__header p { margin:0; color:var(--ios-label-3); font-size:13px; font-weight:650; }
+.room-3d-mobile__header h1 { margin:2px 0 0; font-size:24px; line-height:30px; }
+.room-3d--mobile .room-3d__workspace { display:block; }
+.room-3d--mobile .room-3d__stage { height:calc(100dvh - 150px); min-height:420px; }
+.room-3d--mobile .room-3d__modes { overflow-x:auto; }
+.safelab-presentation-body:has(.room-3d--mobile) { background:var(--ios-background, #f2f2f7); color:var(--ios-label); }
+.room-3d-mobile__header h1 { color:var(--ios-label); }
+.room-3d--mobile .room-3d__stage, .room-3d--mobile .room-3d__stage canvas { height:62dvh; min-height:360px; }
+.room-3d-mobile__inspector { margin-top:10px; padding:14px; border:1px solid var(--ios-separator-soft); border-radius:10px; background:var(--ios-surface); }
+.room-3d-mobile__inspector p { margin:6px 0 0; color:var(--ios-label-3); }
+.room-3d-mobile__inspector ul { display:grid; gap:4px; margin:8px 0 0; padding:0; list-style:none; }
+.room-3d-mobile__inspector li { position:relative; padding-left:14px; font-size:14px; line-height:19px; }
+.room-3d-mobile__inspector li::before { content:''; position:absolute; left:0; top:6px; width:7px; height:7px; border-radius:50%; background:var(--ios-label-3); }
+.room-3d-mobile__inspector li[data-tone=danger]::before { background:var(--ios-danger); }
+.room-3d-mobile__inspector li[data-tone=warning]::before { background:var(--ios-warning); }
+.room-3d-mobile__inspector li[data-tone=success]::before { background:var(--ios-success); }
+.room-3d-mobile__inspector[data-alert=true] { border-color:color-mix(in srgb, var(--ios-danger) 45%, transparent); background:var(--ios-danger-soft); }
+.room-3d-mobile__inspector[data-alert=true] strong { color:var(--ios-danger-text); }
+.room-3d-mobile__inspector img { display:block; width:100%; max-height:150px; margin-bottom:10px; border-radius:6px; object-fit:cover; }

@@ -219,6 +219,22 @@ void main() {
     },
   );
 
+  testWidgets('offers the 3D room only when the server sends a link', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final fixture = Map<String, dynamic>.from(twinJson)
+      ..['three_d_url'] = 'http://safelab.test/m/rooms/1/3d?signature=x';
+
+    await tester.pumpWidget(
+      MaterialApp(home: DigitalTwinScreen(service: _FakeTwinService(fixture))),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('View this room in 3D'), 200);
+    expect(find.text('View this room in 3D'), findsOneWidget);
+  });
+
   testWidgets('a plan without a room viewport shows the whole image', (
     tester,
   ) async {
