@@ -8,9 +8,11 @@ use App\Models\Area;
 use App\Models\Building;
 use App\Models\DutyRoster;
 use App\Models\MaintenanceTicket;
+use App\Models\NotificationRecipient;
 use App\Models\SensorNode;
 use App\Models\SensorReading;
 use App\Models\ShiftHandover;
+use App\Models\TelegramBotSetting;
 use App\Services\AssetStatusService;
 use App\Services\BuildingSetupProgress;
 use App\Services\ChemicalStorage;
@@ -39,7 +41,8 @@ class Dashboard extends Component
         $now = now(config('app.operational_timezone'));
         $nodes = SensorNode::query()->with('latestReading')->get();
         // Same rule as the Sensor Nodes page: online means any contact within the heartbeat window.
-        $nodeStatuses = $nodes->mapWithKeys(fn (SensorNode $node): array => [$node->id => $node->node_status === 'Warning' ? 'maintenance' : ($health->status($node) === 'Online' ? 'online' : 'offline')]);
+        // Deactivated sensors are not watching anything, so they count on neither side (as on All sensors).
+        $nodeStatuses = $nodes->where('node_status', '!=', 'Inactive')->mapWithKeys(fn (SensorNode $node): array => [$node->id => $node->node_status === 'Warning' ? 'maintenance' : ($health->status($node) === 'Online' ? 'online' : 'offline')]);
         $statuses = $nodeStatuses->values();
         $openAlerts = AlertEvent::query()->fromDevices()
             ->with('sensorNode.area')
@@ -64,6 +67,9 @@ class Dashboard extends Component
             'atRiskAssetCount' => $assetStatus->atRiskCount(),
             'personnelOnDutyCount' => $onDuty->count(),
             'onDuty' => $onDuty,
+            // Who still gets Telegram alerts while nobody is on duty: recipients not tied to a shift, else the default group.
+            'alwaysNotified' => NotificationRecipient::query()->where('is_active', true)->whereNull('user_id')->pluck('display_name'),
+            'hasDefaultGroup' => (bool) TelegramBotSetting::query()->active()->latest('id')->value('default_chat_id'),
             'openAlerts' => $openAlerts,
             'rooms' => $this->rooms($nodes, $nodeStatuses->all(), $openAlerts),
             'roomLinks' => RoomLinks::for($user),

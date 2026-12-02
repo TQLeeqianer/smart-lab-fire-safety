@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Models\Building;
 use App\Models\DutyRoster as Roster;
+use App\Models\NotificationRecipient;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use Illuminate\Support\Carbon;
@@ -272,6 +273,8 @@ class DutyRoster extends Component
             'periodEnd' => $periodEnd,
             'rosters' => $rosters,
             'personnel' => User::query()->dutyEligible()->orderBy('full_name')->get(),
+            // People on duty only get Telegram alerts through a recipient linked to them in Notifications.
+            'telegramUserIds' => NotificationRecipient::query()->where('is_active', true)->whereNotNull('user_id')->pluck('user_id')->unique(),
             'buildings' => Building::query()->orderBy('name')->get(['id', 'name']),
         ]);
     }

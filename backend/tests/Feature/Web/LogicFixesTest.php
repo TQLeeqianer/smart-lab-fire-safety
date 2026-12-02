@@ -1,0 +1,192 @@
+<?php
+
+namespace Tests\Feature\Web;
+
+use App\Livewire\Admin\SensorNodes;
+use App\Livewire\Admin\ThresholdTuning;
+use App\Models\AlertEvent;
+use App\Models\Area;
+use App\Models\Building;
+use App\Models\DutyRoster;
+use App\Models\NotificationLog;
+use App\Models\NotificationRecipient;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\SensorNode;
+use App\Models\SensorReading;
+use App\Models\SystemSetting;
+use App\Models\TelegramBotSetting;
+use App\Models\User;
+use App\Services\AlertBriefing;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/** The fixes from the December 2026 logic and usability review. */
+class LogicFixesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_all_sensors_shows_each_sensors_real_alarm_levels_and_who_ignores_the_system_wide_ones(): void
+    {
+        SystemSetting::putValue('sensor_thresholds', ['temperature_threshold' => 45, 'smoke_threshold' => 450, 'flame_threshold' => true]);
+        $room = $this->room();
+        $own = $this->node($room, 'NODE-001', ['use_global_thresholds' => false, 'smoke_threshold' => 800]);
+        $this->node($room, 'NODE-002');
+        $admin = $this->user(['admin.access', 'sensor.manage', 'settings.manage']);
+
+        Livewire::actingAs($admin)->test(SensorNodes::class)
+            ->assertSee('System-wide:')
+            ->assertSee('450')
+            ->assertSee('These sensors use their own levels')
+            ->assertSeeHtml('data-alarm-levels="'.$own->id.'"')
+            ->assertSee('smoke 800')
+            ->assertSee('its own levels')
+            ->assertSee('system-wide levels')
+            ->call('followGlobal', $own->id);
+
+        $this->assertTrue($own->refresh()->use_global_thresholds);
+    }
+
+    public function test_system_wide_levels_are_saved_from_all_sensors_and_say_which_sensors_did_not_change(): void
+    {
+        $room = $this->room();
+        $this->node($room, 'NODE-001', ['use_global_thresholds' => false, 'smoke_threshold' => 800]);
+        $admin = $this->user(['admin.access', 'sensor.manage', 'settings.manage']);
+
+        Livewire::actingAs($admin)->test(SensorNodes::class)
+            ->set('editingGlobal', true)
+            ->set('globalTemperature', 50)
+            ->set('globalSmoke', 500)
+            ->call('saveGlobalLevels')
+            ->assertHasNoErrors()
+            ->assertSet('levelsMessage', 'System-wide alarm levels saved. 1 sensor with its own levels did not change.');
+
+        $this->assertSame(500, SystemSetting::settingValue('sensor_thresholds')['smoke_threshold']);
+    }
+
+    public function test_only_settings_managers_change_the_system_wide_levels(): void
+    {
+        $technician = $this->user(['admin.access', 'sensor.manage']);
+
+        Livewire::actingAs($technician)->test(SensorNodes::class)
+            ->assertDontSee('Save system-wide levels')
+            ->set('globalSmoke', 10)
+            ->call('saveGlobalLevels')
+            ->assertForbidden();
+    }
+
+    public function test_a_sensor_can_go_back_to_the_system_wide_levels_from_the_trial_page(): void
+    {
+        $node = $this->node($this->room(), 'NODE-001', ['use_global_thresholds' => false, 'smoke_threshold' => 800]);
+
+        Livewire::actingAs($this->user(['admin.access', 'sensor.manage']))
+            ->test(ThresholdTuning::class, ['nodeId' => $node->id])
+            ->call('useSystemWide')
+            ->assertSet('applied', 'NODE-001 now uses the system-wide alarm levels.');
+
+        $this->assertTrue($node->refresh()->use_global_thresholds);
+    }
+
+    public function test_a_deactivated_sensor_shows_no_old_readings_and_one_plain_status(): void
+    {
+        $node = $this->node($this->room(), 'NODE-002', ['node_status' => 'Inactive']);
+        SensorReading::query()->create(['node_id' => $node->id, 'temperature' => 55, 'humidity' => 60, 'smoke_level' => 500, 'flame_detected' => false, 'recorded_at' => now()->subDay()]);
+
+        Livewire::actingAs($this->user(['admin.access', 'sensor.manage']))->test(SensorNodes::class)
+            ->assertSee('Deactivated')
+            ->assertDontSee('Inactive · Inactive')
+            ->assertDontSee('55.00 C');
+    }
+
+    public function test_an_alert_says_it_went_to_the_default_group_when_nobody_on_duty_gets_it(): void
+    {
+        TelegramBotSetting::query()->create(['name' => 'Ason', 'bot_token' => 'token', 'default_chat_id' => '880373015', 'is_active' => true]);
+        $node = $this->node($this->room(), 'NODE-001');
+        $alert = AlertEvent::query()->create(['node_id' => $node->id, 'alert_type' => 'Flame Detected', 'severity_level' => 'Critical', 'alert_status' => 'New', 'triggered_at' => now()]);
+        NotificationLog::query()->create(['alert_id' => $alert->id, 'telegram_chat_id' => '880373015', 'message_status' => 'sent', 'sent_at' => now()]);
+        $admin = $this->user(['admin.access', 'alert.view']);
+
+        $briefing = app(AlertBriefing::class)->for($alert->fresh(), $admin);
+
+        $this->assertSame('Default group notified', collect($briefing['steps'])->firstWhere('key', 'notified')['label']);
+        $this->assertContains('Telegram alert sent to the default Telegram group (nobody on duty gets alerts)', collect($briefing['timeline'])->pluck('text')->all());
+    }
+
+    public function test_home_says_where_alerts_go_while_nobody_is_on_duty(): void
+    {
+        $admin = $this->user(['admin.access', 'dashboard.view']);
+
+        Livewire::actingAs($admin)->test('admin.dashboard')->assertSee('Nobody will get Telegram alerts');
+
+        TelegramBotSetting::query()->create(['name' => 'Ason', 'bot_token' => 'token', 'default_chat_id' => '880373015', 'is_active' => true]);
+        Livewire::actingAs($admin)->test('admin.dashboard')->assertSee('Telegram alerts go to the default group in Settings until someone is on duty.');
+    }
+
+    public function test_home_and_all_sensors_count_only_sensors_in_use(): void
+    {
+        $room = $this->room();
+        $this->node($room, 'NODE-001', ['last_seen_at' => now(), 'last_heartbeat_at' => now()]);
+        $this->node($room, 'NODE-002');
+        $this->node($room, 'NODE-003', ['node_status' => 'Inactive']);
+        $admin = $this->user(['admin.access', 'dashboard.view', 'sensor.manage']);
+
+        Livewire::actingAs($admin)->test('admin.dashboard')->assertSee('50% online')->assertSee('1 of 2 sensors in use is online now.');
+        Livewire::actingAs($admin)->test(SensorNodes::class)->assertSeeInOrder(['Sensors in use', '2', 'Online now', '50%']);
+    }
+
+    public function test_the_roster_names_people_who_will_not_get_telegram_alerts(): void
+    {
+        $person = User::factory()->create(['full_name' => 'Aina Duty', 'user_status' => 'Active']);
+        DutyRoster::query()->create(['user_id' => $person->id, 'shift_date' => today(config('app.operational_timezone')), 'start_time' => '08:00', 'end_time' => '16:00', 'roster_status' => 'Scheduled']);
+
+        Livewire::actingAs($this->user(['admin.access', 'roster.manage', 'settings.manage']))->test('admin.duty-roster')
+            ->assertSee('1 person on this roster will not get Telegram alerts')
+            ->assertSee('Aina Duty');
+    }
+
+    public function test_a_recipient_gets_a_test_message_from_notifications(): void
+    {
+        Http::fake(['api.telegram.org/*' => Http::response(['ok' => true])]);
+        TelegramBotSetting::query()->create(['name' => 'Ason', 'bot_token' => 'token', 'default_chat_id' => '1', 'is_active' => true]);
+        $recipient = NotificationRecipient::query()->create(['display_name' => 'Lab group', 'telegram_chat_id' => '-100123', 'minimum_severity' => 'Warning', 'is_active' => true]);
+
+        Livewire::actingAs($this->user(['admin.access', 'settings.manage']))
+            ->test('admin.operations-management', ['page' => 'recipients'])
+            ->call('sendTestMessage', $recipient->id)
+            ->assertHasNoErrors()
+            ->assertSet('successMessage', 'Test message sent to Lab group. Ask them to check Telegram.');
+
+        Http::assertSent(fn ($request) => $request['chat_id'] === '-100123');
+    }
+
+    private function room(): Area
+    {
+        $building = Building::query()->create(['code' => 'BLD-SCI', 'name' => 'Science Block']);
+
+        return Area::query()->create(['building_id' => $building->id, 'code' => 'BLD-SCI-R01', 'room_code' => 'R01', 'name' => 'Chemical Preparation Room', 'area_type' => 'Laboratory', 'floor' => 'Ground']);
+    }
+
+    /** @param array<string, mixed> $attributes */
+    private function node(Area $room, string $code, array $attributes = []): SensorNode
+    {
+        return SensorNode::query()->create([
+            'node_code' => $code, 'area_id' => $room->id, 'location' => $room->name,
+            'temperature_threshold' => 45, 'smoke_threshold' => 450, 'flame_threshold' => true,
+            'use_global_thresholds' => true, 'node_status' => 'Active', 'device_key_hash' => bcrypt('key'),
+            ...$attributes,
+        ]);
+    }
+
+    /** @param list<string> $permissions */
+    private function user(array $permissions): User
+    {
+        $role = Role::query()->create(['role_name' => 'Review '.uniqid()]);
+        foreach ($permissions as $name) {
+            $role->permissions()->attach(Permission::query()->firstOrCreate(['name' => $name]));
+        }
+
+        return User::factory()->create(['role_id' => $role->id, 'user_status' => 'Active']);
+    }
+}

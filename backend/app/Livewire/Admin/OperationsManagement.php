@@ -12,11 +12,13 @@ use App\Models\MaintenanceTicket;
 use App\Models\NotificationRecipient;
 use App\Models\ScheduledReport;
 use App\Models\SensorNode;
+use App\Models\TelegramBotSetting;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\AssetAppearanceService;
 use App\Services\AssetPhotoRecognitionService;
 use App\Services\SensorHealthService;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -366,6 +368,34 @@ class OperationsManagement extends Component
         $report = ScheduledReport::findOrFail($id);
         $logger->record('scheduled_report.deleted', $report, ['name' => $report->name]);
         $report->delete();
+    }
+
+    /** Sends a short message to one recipient's chat, so the person can see alerts will reach them. */
+    public function sendTestMessage(int $id, ActivityLogger $logger): void
+    {
+        abort_unless(auth()->user()?->hasPermission('settings.manage'), 403);
+        $recipient = NotificationRecipient::query()->findOrFail($id);
+        $token = TelegramBotSetting::query()->active()->latest('id')->first()?->bot_token ?? config('services.telegram.bot_token');
+        if (! $token) {
+            $this->addError('recipientTest', 'Set up the Telegram bot in Settings first.');
+
+            return;
+        }
+        try {
+            Http::timeout(8)->post("https://api.telegram.org/bot{$token}/sendMessage", [
+                'chat_id' => $recipient->telegram_chat_id,
+                'text' => 'SafeLab test: fire alerts for '.$recipient->display_name.' will arrive in this chat.',
+            ])->throw();
+        } catch (\Throwable $exception) {
+            report($exception);
+            $logger->record('notification_recipient.test_failed', $recipient);
+            $this->addError('recipientTest', 'The test message to '.$recipient->display_name.' did not arrive. Check the chat ID and that the person has started a chat with the bot.');
+
+            return;
+        }
+        $logger->record('notification_recipient.tested', $recipient);
+        $this->resetErrorBag('recipientTest');
+        $this->successMessage = 'Test message sent to '.$recipient->display_name.'. Ask them to check Telegram.';
     }
 
     public function render(): View

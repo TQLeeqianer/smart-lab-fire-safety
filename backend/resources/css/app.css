@@ -2420,3 +2420,27 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .apple-admin-body .apple-admin-content .alert-respond textarea[rows="2"] { min-height: 64px; }
 .apple-admin-body .apple-admin-content .alert-respond textarea::placeholder { color: var(--ios-label-3); }
 .apple-admin-body .apple-admin-content .alert-respond textarea:not(:focus) { box-shadow: none; }
+
+/* Alarm levels on All sensors: the system-wide levels and the sensors that use their own. */
+.sensor-levels { display:grid; gap:12px; padding-bottom:18px; }
+.sensor-levels > :not(header) { margin-inline:24px; }
+.sensor-levels__global { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:12px 14px; border-radius:10px; background:var(--ios-surface-2); }
+.sensor-levels__form { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; align-items:end; }
+.sensor-levels__form label { display:grid; gap:6px; font-size:12px; font-weight:650; color:var(--ios-label-2); }
+.sensor-levels__form input[type=number] { height:40px; padding:0 10px; border:1px solid var(--ios-separator); border-radius:8px; background:var(--ios-surface-2); }
+.sensor-levels__form small { color:var(--ios-danger-text); }
+.sensor-levels__check { display:flex !important; align-items:center; gap:8px; }
+.sensor-levels__form > div { grid-column:1/-1; display:flex; justify-content:flex-end; gap:10px; }
+.sensor-levels__note { margin-block:0; color:var(--ios-warning-text); font-weight:600; }
+.sensor-levels__own { display:grid; gap:6px; margin-block:0; padding:0; list-style:none; }
+.sensor-levels__own li { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; padding:10px 12px; border:1px solid var(--ios-separator-soft); border-radius:10px; }
+.sensor-levels__own li > span:last-child { display:flex; gap:12px; align-items:center; }
+.sensor-levels__own a, .sensor-levels__own button, .sensor-alarm-levels a { color:var(--ios-accent-text); font-weight:650; background:none; border:0; cursor:pointer; padding:0; }
+.sensor-alarm-levels { margin:8px 0 0; color:var(--ios-label-2); font-size:13px; }
+@media (max-width: 760px) { .sensor-levels__form { grid-template-columns:1fr; } }
+
+.duty-fallback { margin:6px 0 0; color:var(--ios-label-2); font-size:13px; }
+.duty-fallback.is-danger { color:var(--ios-danger-text); font-weight:650; }
+
+/* The 3D room is one click from the alert: where the fire can spread, the nearest exit and what is at risk. */
+.alert-open-3d { display:inline-flex; width:fit-content; margin-top:10px; }

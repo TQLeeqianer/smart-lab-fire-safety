@@ -39,7 +39,7 @@
         <div class="apple-dashboard-primary">
             <section class="apple-kpi-grid" aria-label="Safety overview">
                 <article class="apple-kpi-card"><div><span class="apple-kpi-icon is-danger"><i data-lucide="triangle-alert"></i></span><b class="apple-kpi-trend is-danger">{{ $criticalAlertCount }} high priority</b></div><p>Open Alerts</p><strong>{{ $openAlertCount }}</strong></article>
-                <article class="apple-kpi-card"><div><span class="apple-kpi-icon is-primary"><i data-lucide="radio-tower"></i></span><b class="apple-kpi-trend is-success">{{ $sensorHealthTotal ? number_format(($sensorHealth['online'] / $sensorHealthTotal) * 100, 1) : 0 }}% Online</b></div><p>Active Sensors</p><strong>{{ $activeNodeCount }}</strong></article>
+                <article class="apple-kpi-card"><div><span class="apple-kpi-icon is-primary"><i data-lucide="radio-tower"></i></span><b class="apple-kpi-trend is-success">{{ $sensorHealthTotal ? number_format(($sensorHealth['online'] / $sensorHealthTotal) * 100) : 0 }}% online</b></div><p>Sensors in use</p><strong>{{ $activeNodeCount }}</strong></article>
                 <article class="apple-kpi-card"><div><span class="apple-kpi-icon is-secondary"><i data-lucide="badge"></i></span><b class="apple-kpi-trend">Now</b></div><p>Personnel on Duty</p><strong>{{ $personnelOnDutyCount }}</strong></article>
             </section>
 
@@ -88,6 +88,9 @@
                     </article>
                 @empty
                     <p class="apple-empty-state">Nobody is on duty right now.</p>
+                    @if($alwaysNotified->isNotEmpty())<p class="duty-fallback">Telegram alerts still go to {{ $alwaysNotified->join(', ', ' and ') }}.</p>
+                    @elseif($hasDefaultGroup)<p class="duty-fallback">Telegram alerts go to the default group in Settings until someone is on duty.</p>
+                    @else<p class="duty-fallback is-danger">Nobody will get Telegram alerts. Put someone on the Duty roster or add a recipient in Notifications.</p>@endif
                 @endforelse
                 @if(auth()->user()->hasPermission('roster.manage'))<a wire:navigate class="home-panel-link" href="{{ route('admin.duty-roster') }}">Duty roster</a>@endif
             </section>
@@ -116,7 +119,7 @@
             </section>
             <section class="apple-panel apple-network-panel">
                 <h2>Sensor Network Health</h2>
-                <p class="apple-empty-state">{{ $sensorHealth['online'] }} of {{ $sensorHealthTotal }} sensor node(s) are currently online.</p>
+                <p class="apple-empty-state">{{ $sensorHealth['online'] }} of {{ $sensorHealthTotal }} {{ str('sensor')->plural($sensorHealthTotal) }} in use {{ $sensorHealth['online'] === 1 ? 'is' : 'are' }} online now.</p>
                 <p class="home-panel-note">Last sensor reading: {{ $lastReadingAt?->local()->format('d M, H:i') ?? 'No readings yet' }}</p>
             </section>
             <section class="apple-panel apple-activity-panel">

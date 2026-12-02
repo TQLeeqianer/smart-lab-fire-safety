@@ -288,13 +288,14 @@
             </form>
 
             <div class="apple-table-scroll">
+                @error('recipientTest')<p class="apple-form-error" style="margin:0 24px 8px">{{ $message }}</p>@enderror
                 <table class="apple-data-table">
                     <thead><tr><th>Name</th><th>Minimum Severity</th><th>Mode</th><th>Status</th><th>Actions</th></tr></thead>
                     <tbody>
                         @forelse($recipients as $recipient)
                             <tr>
                                 <td data-label="Name"><b>{{ $recipient->display_name }}</b></td><td data-label="Minimum Severity">{{ $recipient->minimum_severity }}</td><td data-label="Mode">{{ $recipient->receive_escalations_only ? 'Escalations only' : ($recipient->user ? 'While '.$recipient->user->full_name.' is on duty' : 'All matching alerts') }}</td><td data-label="Status">{{ $recipient->is_active ? 'Active' : 'Inactive' }}</td>
-                                <td data-label="Actions"><div class="admin-actions"><button wire:click="editRecipient({{ $recipient->id }})"><i data-lucide="pencil"></i></button><button class="apple-delete-button" wire:click="deleteRecipient({{ $recipient->id }})" wire:confirm="Delete this recipient?"><i data-lucide="trash-2"></i></button></div></td>
+                                <td data-label="Actions"><div class="admin-actions"><button wire:click="sendTestMessage({{ $recipient->id }})" title="Send a test message" aria-label="Send a test message to {{ $recipient->display_name }}"><i data-lucide="send"></i></button><button wire:click="editRecipient({{ $recipient->id }})"><i data-lucide="pencil"></i></button><button class="apple-delete-button" wire:click="deleteRecipient({{ $recipient->id }})" wire:confirm="Delete this recipient?"><i data-lucide="trash-2"></i></button></div></td>
                             </tr>
                         @empty
                             <tr><td colspan="5" class="apple-empty-state">No notification recipients.</td></tr>

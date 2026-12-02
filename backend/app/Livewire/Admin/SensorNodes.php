@@ -9,6 +9,7 @@ use App\Models\SystemSetting;
 use App\Services\ActivityLogger;
 use App\Services\SensorFailureForecast;
 use App\Services\SensorHealthService;
+use App\Services\SensorPolicyService;
 use App\Services\SensorReadingCheck;
 use App\Support\RoomLinks;
 use Illuminate\Support\Facades\Hash;
@@ -54,6 +55,55 @@ class SensorNodes extends Component
     public ?string $generatedDeviceKey = null;
 
     public bool $showDeleted = false;
+
+    /** The system-wide alarm levels, edited here beside the sensors that use them. */
+    public int|float $globalTemperature = 45;
+
+    public int|string $globalSmoke = 450;
+
+    public bool $globalFlame = true;
+
+    public bool $editingGlobal = false;
+
+    public ?string $levelsMessage = null;
+
+    public function mount(): void
+    {
+        $global = $this->globalThresholds();
+        $this->globalTemperature = $global['temperature_threshold'];
+        $this->globalSmoke = $global['smoke_threshold'];
+        $this->globalFlame = $global['flame_threshold'];
+    }
+
+    public function saveGlobalLevels(ActivityLogger $activityLogger): void
+    {
+        abort_unless(auth()->user()?->hasPermission('settings.manage'), 403);
+        $data = $this->validate([
+            'globalTemperature' => ['required', 'numeric', 'gt:0', 'lte:125'],
+            'globalSmoke' => ['required', 'integer', 'min:0', 'max:4095'],
+            'globalFlame' => ['required', 'boolean'],
+        ], [], ['globalTemperature' => 'temperature', 'globalSmoke' => 'smoke level']);
+        $setting = SystemSetting::putValue('sensor_thresholds', [
+            'temperature_threshold' => (float) $data['globalTemperature'],
+            'smoke_threshold' => (int) $data['globalSmoke'],
+            'flame_threshold' => (bool) $data['globalFlame'],
+        ], updatedBy: auth()->id());
+        $activityLogger->record('settings.sensor_thresholds_updated', $setting);
+        $this->editingGlobal = false;
+        $own = SensorNode::query()->where('use_global_thresholds', false)->where('node_status', '!=', 'Inactive')->count();
+        $this->levelsMessage = 'System-wide alarm levels saved.'.($own ? " {$own} ".str('sensor')->plural($own).' with '.($own === 1 ? 'its' : 'their').' own levels did not change.' : '');
+    }
+
+    /** Puts a sensor back on the system-wide alarm levels. */
+    public function followGlobal(int $id, ActivityLogger $activityLogger): void
+    {
+        abort_unless(auth()->user()?->hasPermission('sensor.manage'), 403);
+        $node = SensorNode::query()->findOrFail($id);
+        $before = $node->only(['temperature_threshold', 'smoke_threshold', 'use_global_thresholds']);
+        $node->update(['use_global_thresholds' => true]);
+        $activityLogger->record('sensor_node.thresholds_changed', $node, ['node_code' => $node->node_code, 'before' => $before, 'after' => ['use_global_thresholds' => true]]);
+        $this->levelsMessage = $node->node_code.' now uses the system-wide alarm levels.';
+    }
 
     protected function rules(): array
     {
@@ -207,6 +257,7 @@ class SensorNodes extends Component
             ->get()
             ->each(function (SensorNode $node) use ($sensorHealth): void {
                 $node->setAttribute('connectivity_status', $sensorHealth->status($node));
+                $node->setAttribute('alarm_levels', app(SensorPolicyService::class)->thresholds($node));
             });
 
         return view('livewire.admin.sensor-nodes', [
@@ -215,6 +266,8 @@ class SensorNodes extends Component
             'forecast' => app(SensorFailureForecast::class)->atRisk(),
             'readingProblems' => app(SensorReadingCheck::class)->problems(),
             'globalThresholds' => $this->globalThresholds(),
+            'canEditGlobal' => auth()->user()?->hasPermission('settings.manage') ?? false,
+            'ownLevelNodes' => $nodes->filter(fn (SensorNode $node) => ! $node->trashed() && ! $node->use_global_thresholds && $node->node_status !== 'Inactive')->values(),
             'buildings' => Building::query()->where('status', '!=', 'Inactive')->orWhereNull('status')->orderBy('name')->get(),
             'areas' => Area::query()
                 ->when($this->buildingId, fn ($query, $id) => $query->where('building_id', $id))

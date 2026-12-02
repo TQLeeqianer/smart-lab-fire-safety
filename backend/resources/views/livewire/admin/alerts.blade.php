@@ -18,7 +18,7 @@
                 <h2>{{ $selectedAlert->alert_type }}</h2>
                 <p class="alert-brief__where">
                     @if($briefing['room']){{ $briefing['room']->name }}@if($briefing['building']) &middot; {{ $briefing['building']->name }}@endif &middot; @endif Sensor {{ $selectedAlert->sensorNode?->node_code ?? '--' }}
-                    @if($briefing['roomUrl'])<a wire:navigate class="apple-room-link" href="{{ $briefing['roomUrl'] }}">Open room</a>@endif
+                    @if($briefing['roomUrl'])<a wire:navigate class="apple-primary-button alert-open-3d" href="{{ $briefing['roomUrl'] }}" data-alert-open-3d><i data-lucide="box"></i>Open room in 3D</a>@endif
                 </p>
                 @php($hotWork = app(\App\Services\HotWorkService::class)->forAlert($selectedAlert))
                 @if($hotWork)

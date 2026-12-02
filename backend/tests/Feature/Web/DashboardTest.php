@@ -53,11 +53,11 @@ class DashboardTest extends TestCase
             ->assertSee('High Temperature')
             ->assertSee('Chemical Storage')
             ->assertSee('Personnel on Duty')
-            ->assertSee('Active Sensors')
+            ->assertSee('Sensors in use')
             ->assertSee('Recent Activity')
             ->assertSee('Open Reports')
-            ->assertSee('0.0% Online')
-            ->assertDontSee('1 of 1 sensor node(s) are currently online.')
+            ->assertSee('0% online')
+            ->assertDontSee('1 of 1 sensor in use is online now.')
             ->assertSee('1');
 
         $this->travelBack();

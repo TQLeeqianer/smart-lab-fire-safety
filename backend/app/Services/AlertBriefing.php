@@ -8,6 +8,9 @@ use App\Models\Asset;
 use App\Models\AssetType;
 use App\Models\Building;
 use App\Models\FloorPlanZone;
+use App\Models\NotificationLog;
+use App\Models\NotificationRecipient;
+use App\Models\TelegramBotSetting;
 use App\Models\User;
 use Carbon\CarbonInterval;
 use Illuminate\Support\Carbon;
@@ -77,7 +80,7 @@ class AlertBriefing
 
         return [
             ['key' => 'detected', 'label' => 'Detected', 'at' => $alert->triggered_at, 'done' => true],
-            ['key' => 'notified', 'label' => 'Team notified', 'at' => $notifiedAt ? Carbon::parse($notifiedAt) : null, 'done' => $notifiedAt !== null],
+            ['key' => 'notified', 'label' => $this->onlyDefaultGroup($alert) ? 'Default group notified' : 'Team notified', 'at' => $notifiedAt ? Carbon::parse($notifiedAt) : null, 'done' => $notifiedAt !== null],
             ['key' => 'responding', 'label' => 'Someone responding', 'at' => $respondedAt ? Carbon::parse($respondedAt) : null, 'done' => $respondedAt !== null || $alert->alert_status === 'Acknowledged' || $alert->resolved_by !== null],
             ['key' => 'resolved', 'label' => match ($alert->resolution_type) {
                 'False Alarm' => 'False alarm',
@@ -206,7 +209,9 @@ class AlertBriefing
     {
         $events = collect([['at' => $alert->triggered_at, 'text' => $alert->alert_type.' detected by '.($alert->sensorNode?->node_code ?? 'the sensor'), 'tone' => 'danger']]);
 
-        $alert->notifications->where('message_status', 'sent')->each(fn ($log) => $events->push(['at' => $log->sent_at ?? $log->created_at, 'text' => 'Telegram alert sent'.($log->user ? ' to '.$log->user->full_name : ''), 'tone' => 'muted']));
+        // Say who each Telegram message went to, so nobody assumes the duty staff got it when they did not.
+        $alert->notifications->where('message_status', 'sent')->each(fn ($log) => $events->push(['at' => $log->sent_at ?? $log->created_at, 'text' => 'Telegram alert sent to '.$this->recipientName($log), 'tone' => 'muted']));
+        $alert->notifications->where('message_status', 'failed')->each(fn ($log) => $events->push(['at' => $log->created_at, 'text' => 'Telegram alert not delivered'.($log->last_error ? ': '.$log->last_error : ''), 'tone' => 'warning']));
         $alert->receipts->whereNotNull('opened_at')->each(fn ($receipt) => $events->push(['at' => $receipt->opened_at, 'text' => ($receipt->user?->full_name ?? 'Someone').' opened the alert', 'tone' => 'muted']));
         $alert->acknowledgements->each(fn ($ack) => $events->push(['at' => $ack->acknowledged_at, 'text' => ($ack->user?->full_name ?? 'Someone').' is responding', 'tone' => 'accent']));
         if ($alert->escalated_at) {
@@ -217,5 +222,33 @@ class AlertBriefing
         }
 
         return $events->filter(fn (array $event) => $event['at'] !== null)->sortBy('at')->values()->all();
+    }
+
+    /** Who a Telegram message went to: the recipient's name, or the default group used when nobody on duty gets alerts. */
+    private function recipientName(NotificationLog $log): string
+    {
+        if ($log->user) {
+            return $log->user->full_name;
+        }
+        $recipient = NotificationRecipient::query()->where('telegram_chat_id', $log->telegram_chat_id)->value('display_name');
+        if ($recipient) {
+            return $recipient;
+        }
+
+        return $this->isDefaultChat($log->telegram_chat_id) ? 'the default Telegram group (nobody on duty gets alerts)' : 'chat '.$log->telegram_chat_id;
+    }
+
+    private function onlyDefaultGroup(AlertEvent $alert): bool
+    {
+        $sent = $alert->notifications->where('message_status', 'sent');
+
+        return $sent->isNotEmpty() && $sent->every(fn (NotificationLog $log) => ! $log->user_id
+            && ! NotificationRecipient::query()->where('telegram_chat_id', $log->telegram_chat_id)->exists()
+            && $this->isDefaultChat($log->telegram_chat_id));
+    }
+
+    private function isDefaultChat(?string $chatId): bool
+    {
+        return $chatId !== null && $chatId === TelegramBotSetting::query()->active()->latest('id')->value('default_chat_id');
     }
 }
