@@ -7,6 +7,7 @@ use App\Models\Area;
 use App\Models\Building;
 use App\Models\FloorPlan;
 use App\Models\FloorPlanZone;
+use App\Models\MusterPoint;
 use App\Models\User;
 
 /**
@@ -16,7 +17,7 @@ use App\Models\User;
  */
 class BuildingSetupProgress
 {
-    public const STEPS = ['plan', 'rooms', 'sensors', 'equipment', 'publish'];
+    public const STEPS = ['plan', 'rooms', 'sensors', 'equipment', 'assembly', 'publish'];
 
     /**
      * @return array{steps: array<string, array{label: string, done: bool, detail: string}>, done: int, total: int, complete: bool, next: ?array{step: string, title: string, detail: string, url: ?string, label: ?string}, rooms: int, sensors: int, equipment: int, floors: int, alertRoomIds: list<int>}
@@ -40,6 +41,8 @@ class BuildingSetupProgress
         $withoutSensor = $rooms->where('placed_sensors_count', 0)->values();
         $equipment = (int) $rooms->sum('assets_count');
         $published = $plans->contains(fn (FloorPlan $plan) => $plan->isPublished());
+        // A fire alert starts a roll call at the building's assembly point, so the building is not ready without one.
+        $assemblyPoint = MusterPoint::query()->where('building_id', $building->id)->value('name');
         $canManage = $user?->hasPermission('settings.manage') ?? false;
 
         $steps = [
@@ -47,6 +50,7 @@ class BuildingSetupProgress
             'rooms' => ['label' => 'Mark rooms', 'done' => $rooms->isNotEmpty() && $unmapped->isEmpty(), 'detail' => $rooms->isEmpty() ? 'No rooms yet' : ($rooms->count() - $unmapped->count()).' of '.$rooms->count().' rooms on the plan'],
             'sensors' => ['label' => 'Sensors', 'done' => $rooms->isNotEmpty() && $withoutSensor->isEmpty(), 'detail' => $rooms->isEmpty() ? 'Add rooms first' : ($rooms->count() - $withoutSensor->count()).' of '.$rooms->count().' rooms have a placed sensor'],
             'equipment' => ['label' => 'Equipment', 'done' => $equipment > 0, 'detail' => $equipment.' '.str('item')->plural($equipment).' (optional)'],
+            'assembly' => ['label' => 'Assembly point', 'done' => $assemblyPoint !== null, 'detail' => $assemblyPoint ?? 'Not set: roll call has nowhere to gather'],
             'publish' => ['label' => 'Visible to staff', 'done' => $published, 'detail' => $published ? 'Published' : 'Still a draft'],
         ];
         $done = collect($steps)->where('done', true)->count();
@@ -69,6 +73,7 @@ class BuildingSetupProgress
                 'placedSensors' => (int) $room->placed_sensors_count,
                 'equipment' => (int) $room->assets_count,
             ])->all(),
+            'assemblyPoint' => $assemblyPoint,
             'alertRoomIds' => AlertEvent::query()
                 ->fromDevices()
                 ->whereIn('alert_status', ['New', 'Acknowledged'])
@@ -92,6 +97,7 @@ class BuildingSetupProgress
                 'rooms' => ['step' => $step, 'title' => $unmappedRoom ? 'Mark '.$unmappedRoom->name.' on the plan' : 'Add rooms to this building', 'detail' => 'Rooms must be drawn on the floor plan before they appear in 3D.', 'url' => $import, 'label' => 'Mark rooms'],
                 'sensors' => ['step' => $step, 'title' => 'Place a sensor in '.$roomWithoutSensor?->name, 'detail' => 'A room without a placed sensor is not being watched. Add the sensor in the room panel, then click where it is installed.', 'url' => $canManage && $roomWithoutSensor ? route('admin.buildings.twin', ['building' => $building, 'room' => $roomWithoutSensor->id]) : null, 'label' => 'Place sensor'],
                 'equipment' => ['step' => $step, 'title' => 'Add equipment (optional)', 'detail' => 'Alerts can then say which items are at risk.', 'url' => $canAddEquipment && $mappedRoom ? route('admin.buildings.rooms.twin-3d', [$building, $mappedRoom]) : null, 'label' => 'Add equipment'],
+                'assembly' => ['step' => $step, 'title' => 'Name the assembly point', 'detail' => 'Where people gather after leaving the building. A fire alert starts a roll call there.', 'url' => $canManage ? route('admin.buildings.twin', $building).'#assembly' : null, 'label' => 'Set assembly point'],
                 'publish' => ['step' => $step, 'title' => 'Publish the floor plan', 'detail' => 'Until it is published, the staff app cannot show these rooms, sensors or alerts.', 'url' => $import, 'label' => 'Review and publish'],
             };
         }

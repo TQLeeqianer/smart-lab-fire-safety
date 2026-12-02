@@ -230,7 +230,7 @@
 .building-edit-card .twin-management-form h3 { grid-column:1/-1; }
 .building-twin-manage { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
 .building-twin-manage .building-twin-import { margin:0; border:0; cursor:pointer; font:inherit; }
-.building-setup-steps { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; margin:0; padding:0; list-style:none; }
+.building-setup-steps { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; margin:0; padding:0; list-style:none; }
 .building-setup-steps li { display:flex; gap:10px; align-items:flex-start; padding:12px 14px; border:1px solid var(--ios-separator-soft); border-radius:12px; background:var(--ios-surface); }
 .building-setup-steps li > span { display:grid; place-items:center; flex:0 0 24px; height:24px; border-radius:50%; background:var(--ios-fill); color:var(--ios-label-2); font-size:12px; font-weight:700; }
 .building-setup-steps li b { display:block; font-size:14px; }
@@ -270,7 +270,7 @@
 .building-twin-sensor-row button.is-active { color:#fff; background:var(--ios-accent-text); }
 .building-twin-sensor-form { display:grid; gap:8px; }
 .building-twin-sensor-form label { display:grid; gap:4px; color:var(--ios-label-2); font-size:12px; font-weight:650; }
-.building-twin-sensor-form input { height:36px; padding:0 9px; border:1px solid var(--ios-separator); border-radius:7px; background:var(--ios-surface-2); }
+.building-twin-sensor-form input, .building-twin-sensor-form select { height:36px; padding:0 9px; border:1px solid var(--ios-separator); border-radius:7px; background:var(--ios-surface-2); }
 .building-twin-sensor-form label small { color:var(--ios-danger-text); }
 .building-twin-device-key { display:grid; gap:4px; padding:10px; border:1px solid var(--ios-warning-text); border-radius:10px; background:var(--ios-warning-soft); }
 .building-twin-device-key code { word-break:break-all; font-size:12px; user-select:all; }
@@ -302,3 +302,12 @@
 .room-3d-mobile__inspector[data-alert=true] { border-color:color-mix(in srgb, var(--ios-danger) 45%, transparent); background:var(--ios-danger-soft); }
 .room-3d-mobile__inspector[data-alert=true] strong { color:var(--ios-danger-text); }
 .room-3d-mobile__inspector img { display:block; width:100%; max-height:150px; margin-bottom:10px; border-radius:6px; object-fit:cover; }
+
+.building-assembly-card { scroll-margin-top:80px; }
+.building-assembly { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto; gap:16px; align-items:end; padding:20px 24px; }
+.building-assembly h2 { margin:0 0 4px; font-size:17px; }
+.building-assembly p { margin:0; color:var(--ios-label-3); font-size:13px; }
+.building-assembly label { display:grid; gap:6px; font-size:12px; font-weight:650; color:var(--ios-label-2); }
+.building-assembly input { height:42px; padding:0 11px; border:1px solid var(--ios-separator); border-radius:8px; background:var(--ios-surface-2); }
+.building-assembly label small { color:var(--ios-danger-text); }
+@media (max-width: 960px) { .building-assembly { grid-template-columns:1fr; } }

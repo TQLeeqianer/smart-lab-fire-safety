@@ -86,7 +86,7 @@ class DashboardTest extends TestCase
             ->assertSee('Hafiz Rahman')
             ->assertDontSee('aria-label="Call Hafiz Rahman"', false)
             ->assertSee('Needs your attention')
-            ->assertSee('Science Block: setup 0 of 5')
+            ->assertSee('Science Block: setup 0 of 6')
             ->assertSee(route('admin.buildings.setup', $building), false);
 
         $alert = AlertEvent::query()->create(['node_id' => $node->id, 'alert_type' => 'Flame Detected', 'severity_level' => 'Critical', 'alert_status' => 'New', 'triggered_at' => now()]);

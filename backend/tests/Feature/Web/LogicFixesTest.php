@@ -2,12 +2,17 @@
 
 namespace Tests\Feature\Web;
 
+use App\Livewire\Admin\BuildingDigitalTwin;
 use App\Livewire\Admin\SensorNodes;
 use App\Livewire\Admin\ThresholdTuning;
 use App\Models\AlertEvent;
 use App\Models\Area;
+use App\Models\Asset;
+use App\Models\AssetType;
 use App\Models\Building;
 use App\Models\DutyRoster;
+use App\Models\FloorPlan;
+use App\Models\MusterPoint;
 use App\Models\NotificationLog;
 use App\Models\NotificationRecipient;
 use App\Models\Permission;
@@ -18,6 +23,7 @@ use App\Models\SystemSetting;
 use App\Models\TelegramBotSetting;
 use App\Models\User;
 use App\Services\AlertBriefing;
+use App\Services\BuildingSetupProgress;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
@@ -159,6 +165,68 @@ class LogicFixesTest extends TestCase
             ->assertSet('successMessage', 'Test message sent to Lab group. Ask them to check Telegram.');
 
         Http::assertSent(fn ($request) => $request['chat_id'] === '-100123');
+    }
+
+    public function test_the_assembly_point_is_a_building_setup_step_set_on_the_building_page(): void
+    {
+        $room = $this->room();
+        $building = Building::query()->findOrFail($room->building_id);
+        $manager = $this->user(['admin.access', 'settings.manage']);
+        $this->assertFalse(app(BuildingSetupProgress::class)->for($building, $manager)['steps']['assembly']['done']);
+
+        Livewire::actingAs($manager)->test(BuildingDigitalTwin::class, ['building' => $building])
+            ->set('assemblyPointName', 'Car park A')
+            ->call('saveAssemblyPoint')
+            ->assertHasNoErrors();
+
+        $this->assertSame('Car park A', MusterPoint::query()->where('building_id', $building->id)->value('name'));
+        $this->assertTrue(app(BuildingSetupProgress::class)->for($building, $manager)['steps']['assembly']['done']);
+    }
+
+    public function test_equipment_keeps_its_own_state_apart_from_an_alert_on_its_sensor(): void
+    {
+        $room = $this->room();
+        $node = $this->node($room, 'NODE-001');
+        Asset::query()->create(['node_id' => $node->id, 'area_id' => $room->id, 'asset_name' => 'Fire Extinguisher', 'asset_type' => 'Extinguisher', 'location' => $room->name, 'estimated_value' => 350, 'asset_status' => 'Active']);
+        AlertEvent::query()->create(['node_id' => $node->id, 'alert_type' => 'Flame Detected', 'severity_level' => 'Critical', 'alert_status' => 'New', 'triggered_at' => now()]);
+
+        Livewire::actingAs($this->user(['admin.access', 'asset.manage']))->test('admin.assets')
+            ->assertSee('In use')
+            ->assertSee('Fire alert on its sensor');
+    }
+
+    public function test_equipment_is_added_and_placed_from_the_room_panel_and_watched_by_the_rooms_sensor(): void
+    {
+        $room = $this->room();
+        $building = Building::query()->findOrFail($room->building_id);
+        $plan = FloorPlan::query()->create(['building_id' => $building->id, 'name' => 'Ground', 'floor_label' => 'Ground', 'location' => $building->name, 'image_path' => 'floor-plans/x.png', 'scan_source' => 'contour-import', 'status' => 'Published']);
+        $plan->zones()->create(['area_id' => $room->id, 'name' => $room->name, 'zone_type' => 'Operational', 'geometry_role' => 'RoomBoundary', 'polygon' => [[0.1, 0.1], [0.5, 0.1], [0.5, 0.5], [0.1, 0.5]]]);
+        $node = $this->node($room, 'NODE-001');
+        $type = AssetType::query()->create(['name' => 'Solvent cabinet', 'category' => 'Chemical', 'risk_level' => 'High']);
+
+        $component = Livewire::actingAs($this->user(['admin.access', 'settings.manage', 'asset.manage']))
+            ->test(BuildingDigitalTwin::class, ['building' => $building])
+            ->call('selectRoom', $room->id)
+            ->set('newAssetName', 'Acetone cabinet')
+            ->set('newAssetTypeId', $type->id)
+            ->set('newAssetValue', 800)
+            ->call('addEquipment')
+            ->assertHasNoErrors();
+
+        $asset = Asset::query()->where('asset_name', 'Acetone cabinet')->sole();
+        $this->assertSame($node->id, $asset->node_id);
+        $component->assertSet('placingAssetId', $asset->id)->call('placeSensorAt', 0.3, 0.3)->assertHasNoErrors();
+        $this->assertSame(0.3, (float) $asset->refresh()->map_x);
+    }
+
+    public function test_choosing_a_room_on_all_equipment_fills_in_its_sensor(): void
+    {
+        $room = $this->room();
+        $node = $this->node($room, 'NODE-001');
+
+        Livewire::actingAs($this->user(['admin.access', 'asset.manage']))->test('admin.assets')
+            ->set('areaId', $room->id)
+            ->assertSet('nodeId', $node->id);
     }
 
     private function room(): Area

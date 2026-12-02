@@ -71,6 +71,12 @@
                         @endforelse
                     </ul>
                     @break
+                @case('assembly')
+                    <h2>Name the assembly point</h2>
+                    <p>Where people gather after leaving the building. A fire alert starts a roll call there and people check in with the QR poster.</p>
+                    <ul class="setup-wizard__list"><li><span><strong>Assembly point</strong></span><span class="places-status {{ $setup['assemblyPoint'] ? 'is-success' : 'is-warning' }}">{{ $setup['assemblyPoint'] ?? 'Not set' }}</span></li></ul>
+                    <div class="setup-wizard__actions"><a wire:navigate class="apple-primary-button" href="{{ route('admin.buildings.twin', $building) }}#assembly"><i data-lucide="map-pin"></i>Set it on the building page</a></div>
+                    @break
                 @case('publish')
                     <h2>Publish for staff</h2>
                     <p>Staff only see published floor plans. Check the rooms and sensors, then publish from the floor plan page.</p>

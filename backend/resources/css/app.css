@@ -2444,3 +2444,5 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 
 /* The 3D room is one click from the alert: where the fire can spread, the nearest exit and what is at risk. */
 .alert-open-3d { display:inline-flex; width:fit-content; margin-top:10px; }
+
+.asset-alert-chip { display:inline-flex; margin-top:4px; }

@@ -51,9 +51,9 @@
         <main class="building-twin-stage {{ $mode === 'risk' ? 'is-risk-mode' : '' }}">
             @if(!$plan)<div class="building-twin-empty"><i data-lucide="map"></i><h2>No building floor plan</h2><p>@if($canManage)<a wire:navigate href="{{ route('admin.buildings.floor-plans.import', $building) }}">Upload a floor plan</a> to see the rooms on a map.@else A manager has not published a floor plan yet.@endif</p></div>@else
                 <div class="building-twin-grid"></div>
-                @if($placingSensor)<div class="building-twin-placing" role="status"><i data-lucide="crosshair"></i><span>Click where <b>{{ $placingSensor->node_code }}</b> is installed in {{ $selectedRoom?->name }}.</span><button type="button" wire:click="cancelPlacingSensor">Cancel</button></div>@endif
+                @if($placingSensor || $placingAsset)<div class="building-twin-placing" role="status"><i data-lucide="crosshair"></i><span>Click where <b>{{ $placingSensor?->node_code ?? $placingAsset->asset_name }}</b> {{ $placingSensor ? 'is installed' : 'stands' }} in {{ $selectedRoom?->name }}.</span><button type="button" wire:click="cancelPlacingSensor">Cancel</button></div>@endif
                 @error('placement')<p class="apple-form-error building-twin-placing-error">{{ $message }}</p>@enderror
-                <div class="twin-plan-frame {{ $placingSensor ? 'is-placing' : '' }}" style="--plan-aspect: {{ $plan->imageAspectRatio() ?? 1.6 }}" @if($placingSensor) data-placing-sensor x-on:click="const r = $el.getBoundingClientRect(); $wire.placeSensorAt((event.clientX - r.left) / r.width, (event.clientY - r.top) / r.height)" @endif>
+                <div class="twin-plan-frame {{ $placingSensor || $placingAsset ? 'is-placing' : '' }}" style="--plan-aspect: {{ $plan->imageAspectRatio() ?? 1.6 }}" @if($placingSensor || $placingAsset) data-placing-sensor x-on:click="const r = $el.getBoundingClientRect(); $wire.placeSensorAt((event.clientX - r.left) / r.width, (event.clientY - r.top) / r.height)" @endif>
                 @if($plan->image_path)<img src="{{ Storage::url($plan->image_path) }}" alt="{{ $plan->name }} floor plan">@endif
                 <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="{{ $plan->name }} room map">
                     @foreach($displayZones as $zone)
@@ -103,6 +103,23 @@
                         </form>
                     </section>
                 @endif
+                @if($assetTypes->isNotEmpty())
+                    <section class="building-twin-sensors" data-room-equipment>
+                        <h3>Equipment in this room</h3>
+                        @foreach($assets as $asset)
+                            <div class="building-twin-sensor-row" wire:key="room-asset-{{ $asset->id }}">
+                                <span><b>{{ $asset->asset_name }}</b><small>{{ $asset->map_x !== null ? 'On the plan' : 'Not placed yet' }}</small></span>
+                                <button type="button" wire:click="startPlacingAsset({{ $asset->id }})" @class(['is-active' => $placingAssetId === $asset->id])>{{ $asset->map_x !== null ? 'Move' : 'Place on plan' }}</button>
+                            </div>
+                        @endforeach
+                        <form wire:submit="addEquipment" class="building-twin-sensor-form">
+                            <label>Name<input wire:model="newAssetName" placeholder="Acetone cabinet">@error('newAssetName')<small>{{ $message }}</small>@enderror</label>
+                            <label>Kind<select wire:model="newAssetTypeId"><option value="">Choose a kind</option>@foreach($assetTypes as $type)<option value="{{ $type->id }}">{{ $type->name }}</option>@endforeach</select>@error('newAssetTypeId')<small>{{ $message }}</small>@enderror</label>
+                            <label>Value (RM)<input wire:model="newAssetValue" type="number" min="0" step="0.01">@error('newAssetValue')<small>{{ $message }}</small>@enderror</label>
+                            <button type="submit" class="apple-secondary-button"><i data-lucide="package"></i>Add equipment</button>
+                        </form>
+                    </section>
+                @endif
                 @if($categories->isNotEmpty())<section><h3>Asset categories</h3>@foreach($categories as $name => $count)<div><span>{{ $name }}</span><b>{{ $count }}</b></div>@endforeach</section>@endif
                 <section><h3>Assets</h3>@forelse($assets as $asset)<button type="button" wire:click="selectAsset({{ $asset->id }})" class="{{ $selectedAssetId === $asset->id ? 'is-selected' : '' }}"><span><b>{{ $asset->asset_name }}</b><small>{{ $asset->assetType?->name ?? $asset->asset_type }}</small></span><strong>RM {{ number_format($asset->estimated_value, 2) }}</strong></button>@empty<p>No assets assigned.</p>@endforelse</section>
                 @if($selectedAsset)<section><h3>Selected asset</h3><p><b>{{ $selectedAsset->asset_name }}</b><br>{{ $selectedAsset->sensorNode?->node_code ?? 'No linked sensor' }} &bull; {{ $selectedAsset->asset_status }}</p></section>@endif
@@ -110,6 +127,13 @@
         </aside>
     </div>
     @if($canManage)
+        <section class="apple-data-card building-assembly-card" id="assembly">
+            <form wire:submit="saveAssemblyPoint" class="building-assembly">
+                <div><h2>Assembly point</h2><p>Where people gather after leaving {{ $building->name }}. A fire alert starts a roll call there, and the QR poster is printed from Roll call.</p></div>
+                <label>Name<input wire:model="assemblyPointName" placeholder="Car park A, next to the guardhouse">@error('assemblyPointName')<small>{{ $message }}</small>@enderror</label>
+                <button type="submit" class="apple-primary-button">{{ $setup['assemblyPoint'] ? 'Save' : 'Set assembly point' }}</button>
+            </form>
+        </section>
         <section class="apple-data-card building-rooms-card" id="rooms">
             <header class="apple-inventory-heading"><div><h2>Rooms in {{ $building->name }}</h2><p>Add each room with the number on its door, or create rooms while marking outlines on the floor plan. A room shows in the staff app only once it is marked on a published floor plan.</p></div></header>
             <div class="building-rooms-layout">
