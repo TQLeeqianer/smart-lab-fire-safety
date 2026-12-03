@@ -43,4 +43,39 @@ void main() {
       'dashboard.view',
     ]);
   });
+
+  test(
+    'too many sign-in attempts is not shown as a connection problem',
+    () async {
+      final dio = Dio(BaseOptions(baseUrl: 'http://safelab.test/api'));
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) => handler.reject(
+            DioException.badResponse(
+              statusCode: 429,
+              requestOptions: options,
+              response: Response<String>(
+                requestOptions: options,
+                statusCode: 429,
+                data: '<html>Too Many Attempts.</html>',
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await expectLater(
+        LaravelAuthService(
+          dio: dio,
+        ).login(email: 'duty@safelab.test', password: 'wrong'),
+        throwsA(
+          isA<AuthException>().having(
+            (error) => error.message,
+            'message',
+            contains('Too many sign-in attempts'),
+          ),
+        ),
+      );
+    },
+  );
 }

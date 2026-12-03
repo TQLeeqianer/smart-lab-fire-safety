@@ -80,6 +80,14 @@ class LaravelAuthService implements AuthService {
 
       return session;
     } on DioException catch (error) {
+      // Too many tries is not a connection problem: say so, and point to the
+      // way out instead of making people think the server is down.
+      if (error.response?.statusCode == 429) {
+        throw const AuthException(
+          'Too many sign-in attempts. Wait a minute and try again, or tap '
+          'Forgot password?.',
+        );
+      }
       final data = error.response?.data;
       final message = data is Map<String, dynamic>
           ? data['message'] as String?

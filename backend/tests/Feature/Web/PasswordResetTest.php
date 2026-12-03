@@ -70,6 +70,27 @@ class PasswordResetTest extends TestCase
         Mail::assertSent(PasswordResetMail::class, 1);
     }
 
+    public function test_wrong_passwords_do_not_block_asking_for_a_link_and_the_other_way_round(): void
+    {
+        // The limits used to share one counter per network address, so five wrong passwords also blocked the
+        // forgot-password form, and asking for links blocked signing in on the app.
+        $this->user([], 'Active', 'lim@example.test');
+        foreach (range(1, 5) as $attempt) {
+            $this->post(route('admin.login.store'), ['email' => 'lim@example.test', 'password' => 'wrong-'.$attempt]);
+        }
+        $this->post(route('admin.login.store'), ['email' => 'lim@example.test', 'password' => 'wrong'])->assertTooManyRequests();
+
+        $this->post(route('password.email'), ['email' => 'lim@example.test'])->assertSessionHas('status');
+        Mail::assertSent(PasswordResetMail::class, 1);
+
+        $this->travel(2)->minutes();
+        foreach (range(1, 4) as $attempt) { // the form's own limit is 5 in 10 minutes
+            $this->post(route('password.email'), ['email' => 'someone'.$attempt.'@example.test'])->assertSessionHas('status');
+        }
+        $this->post(route('password.email'), ['email' => 'one-more@example.test'])->assertTooManyRequests();
+        $this->postJson('/api/login', ['email' => 'lim@example.test', 'password' => 'password', 'device_name' => 'phone'])->assertOk();
+    }
+
     public function test_the_link_sets_a_new_password_signs_the_app_out_and_works_only_once(): void
     {
         $staff = $this->user([], 'Active', 'lim@example.test');

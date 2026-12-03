@@ -28,19 +28,20 @@ use Illuminate\Support\Facades\Route;
 Route::redirect('/', '/admin/login');
 
 Route::get('/request-access', [AccessRequestController::class, 'create'])->name('access-request.create');
-Route::post('/request-access', [AccessRequestController::class, 'store'])->middleware('throttle:3,60')->name('access-request.store');
+Route::post('/request-access', [AccessRequestController::class, 'store'])->middleware('throttle:3,60,access-request')->name('access-request.store');
 Route::view('/request-access/submitted', 'auth.request-access-submitted')->name('access-request.submitted');
 
 Route::view('/activate-account/complete', 'auth.activation-complete')->name('invitation.complete');
 Route::get('/activate-account/{token}', [InvitationController::class, 'create'])->name('invitation.create');
 Route::post('/activate-account/{token}', [InvitationController::class, 'store'])->name('invitation.store');
 
-// Forgot password: the sign-in page (and the app) link here; the email links to the reset page.
+// Forgot password: the sign-in page (and the app) link here; the email links to the reset page. Each limit has its
+// own name so it does not share a counter with sign-in: someone locked out after wrong passwords can still ask for a link.
 Route::get('/forgot-password', [PasswordResetController::class, 'create'])->name('password.request');
-Route::post('/forgot-password', [PasswordResetController::class, 'store'])->middleware('throttle:5,10')->name('password.email');
+Route::post('/forgot-password', [PasswordResetController::class, 'store'])->middleware('throttle:5,10,password-email')->name('password.email');
 Route::view('/reset-password/done', 'auth.password-reset-done')->name('password.done');
 Route::get('/reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
-Route::post('/reset-password', [PasswordResetController::class, 'update'])->middleware('throttle:10,10')->name('password.update');
+Route::post('/reset-password', [PasswordResetController::class, 'update'])->middleware('throttle:10,10,password-update')->name('password.update');
 
 // The assembly point's QR code opens this page; people answer without signing in.
 Route::get('/muster/{token}', [MusterController::class, 'show'])->middleware('throttle:60,1,muster-view')->name('muster.show');
