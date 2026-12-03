@@ -141,6 +141,7 @@ class HelpGuide
                     ['text' => 'To jump straight to something, press Ctrl+K (Cmd+K on a Mac) or click Search at the top, and type part of a room, sensor code, piece of equipment, alert number such as #12, person or page. Use the arrow keys and Enter to open a result. You only see results you are allowed to open.', 'route' => 'admin.dashboard', 'link' => 'Open Home', 'routePermission' => 'dashboard.view', 'spot' => 'global-search'],
                     ['text' => 'The moon and sun button at the top switches between dark and light mode. Your name at the bottom of the menu opens your profile, where you can change your password.', 'route' => 'admin.profile', 'link' => 'Open your profile', 'spot' => 'change-password'],
                     ['text' => 'Your profile also lists your recent sign-ins and wrong passwords, with the browser and network address. If someone typed a wrong password on your account since you last signed in, a yellow warning shows at the top; if it was not you, change your password. Administrators also see a warning on Home and in System check when one account gets 5 or more wrong passwords in a day.', 'route' => 'admin.profile', 'link' => 'Open your profile', 'spot' => 'sign-in-history'],
+                    ['text' => 'Forgot your password? Click Forgot your password? on the sign-in page (or Forgot password? in the app), enter your email and open the link we email you. The link works once, for 60 minutes, and signs you out of the app on every phone. No email? Ask an administrator to send you a link from People.'],
                 ],
             ],
             [
@@ -218,6 +219,7 @@ class HelpGuide
                 'pages' => ['admin.users', 'admin.access-requests'],
                 'steps' => [
                     ['text' => 'In People, click Invite user and enter their name, email and role. They get an email with a link to set their password.', 'route' => 'admin.users', 'link' => 'Open People', 'spot' => 'invite-user'],
+                    ['text' => 'If someone forgot their password, open People, click the pencil next to their name and click Send password reset link. They get an email to choose a new password; you never see it. Only a Super Admin can do this for a Super Admin.', 'route' => 'admin.users', 'link' => 'Open People'],
                     ['text' => 'People can also ask for access from the sign-in page. Their requests appear in Access requests, with a count in the menu, for you to approve or reject.', 'route' => 'admin.access-requests', 'link' => 'Open Access requests', 'spot' => 'access-list'],
                     ['text' => 'Role Profiles on the People page shows what each role is allowed to do.', 'route' => 'admin.users', 'link' => 'Open People', 'spot' => 'role-profiles'],
                 ],

@@ -2452,3 +2452,22 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .room-views a { display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border-radius:8px; color:var(--ios-label-2) !important; font-size:13px !important; font-weight:650; text-decoration:none; }
 .room-views a svg { width:16px; height:16px; }
 .room-views a.is-active { color:var(--ios-label) !important; background:var(--ios-surface); box-shadow:0 1px 2px rgb(0 0 0 / 8%); }
+
+/* Sign-in pages: the green note after asking for a reset link or changing a password. */
+.apple-login-status { position: relative; z-index: 1; display: flex; align-items: flex-start; gap: 10px; margin: -12px 0 24px; padding: 12px 14px; border-radius: 12px; color: var(--ios-teal-text); background: color-mix(in srgb, var(--ios-teal) 10%, transparent); font-size: 13px; font-weight: 500; line-height: 19px; }
+.apple-login-status svg { width: 18px; height: 18px; flex: 0 0 auto; margin-top: 1px; }
+.apple-login-brand .apple-login-mark svg { width: 22px; height: 22px; }
+.apple-login-expired { position: relative; z-index: 1; margin: -12px 0 24px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--ios-danger) 10%, transparent); font-size: 13px; line-height: 19px; text-align: center; }
+
+/* People: "Forgot password?" box in the Edit User drawer. */
+.apple-admin-content .people-password-reset { display: grid; gap: 10px; padding: 14px; border-radius: 12px; background: var(--ios-surface); }
+.apple-admin-content .people-password-reset > div:first-child { display: grid; gap: 4px; }
+.apple-admin-content .people-password-reset b { color: var(--ios-label); font-size: 14px; }
+.apple-admin-content .people-password-reset small { color: var(--ios-label-3); font-size: 12px; line-height: 17px; }
+.apple-admin-content .people-password-reset small.is-error { color: var(--ios-danger-text); }
+.apple-admin-content .people-password-reset > button { display: inline-flex; align-items: center; justify-self: start; gap: 6px; }
+.apple-admin-content .people-password-reset > button svg { width: 16px; height: 16px; }
+.apple-admin-content .people-password-reset p { margin: 0; color: var(--ios-teal-text); font-size: 12px; line-height: 17px; }
+.apple-admin-content .people-password-reset-link { display: flex; gap: 8px; }
+.apple-admin-content .people-password-reset-link input { min-width: 0; flex: 1; font-size: 12px; }
+.apple-admin-content .people-password-reset-link button { flex: 0 0 auto; padding: 0 14px; }

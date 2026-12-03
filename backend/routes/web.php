@@ -14,6 +14,7 @@ use App\Http\Controllers\Web\InvitationController;
 use App\Http\Controllers\Web\LobbyController;
 use App\Http\Controllers\Web\MobileRoomThreeDController;
 use App\Http\Controllers\Web\MusterController;
+use App\Http\Controllers\Web\PasswordResetController;
 use App\Http\Controllers\Web\ShiftHandoverReportController;
 use App\Models\Area;
 use App\Models\Building;
@@ -33,6 +34,13 @@ Route::view('/request-access/submitted', 'auth.request-access-submitted')->name(
 Route::view('/activate-account/complete', 'auth.activation-complete')->name('invitation.complete');
 Route::get('/activate-account/{token}', [InvitationController::class, 'create'])->name('invitation.create');
 Route::post('/activate-account/{token}', [InvitationController::class, 'store'])->name('invitation.store');
+
+// Forgot password: the sign-in page (and the app) link here; the email links to the reset page.
+Route::get('/forgot-password', [PasswordResetController::class, 'create'])->name('password.request');
+Route::post('/forgot-password', [PasswordResetController::class, 'store'])->middleware('throttle:5,10')->name('password.email');
+Route::view('/reset-password/done', 'auth.password-reset-done')->name('password.done');
+Route::get('/reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
+Route::post('/reset-password', [PasswordResetController::class, 'update'])->middleware('throttle:10,10')->name('password.update');
 
 // The assembly point's QR code opens this page; people answer without signing in.
 Route::get('/muster/{token}', [MusterController::class, 'show'])->middleware('throttle:60,1,muster-view')->name('muster.show');

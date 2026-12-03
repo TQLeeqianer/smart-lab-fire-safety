@@ -1,15 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/auth/session_controller.dart';
+import '../../../core/network/api_config.dart';
 import '../../../core/notifications/safety_notification_service.dart';
 import '../services/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, this.authService});
+  const LoginScreen({super.key, this.authService, this.openWebPage});
 
   final AuthService? authService;
+
+  /// Opens a SafeLab web page (forgot password, request access) in the
+  /// phone's browser. Tests pass their own to check which page opens.
+  final Future<bool> Function(Uri uri)? openWebPage;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -56,6 +62,27 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) setState(() => _errorMessage = error.message);
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  /// "Forgot password?" and "Request access" are pages on the SafeLab website,
+  /// on the same server the app talks to.
+  Future<void> _openWebPage(String path) async {
+    final webBase = ApiConfig.baseUrl.replaceFirst(RegExp(r'/api/?$'), '');
+    final uri = Uri.parse('$webBase$path');
+    var opened = false;
+    try {
+      opened =
+          await (widget.openWebPage ??
+              (uri) =>
+                  launchUrl(uri, mode: LaunchMode.externalApplication))(uri);
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open $uri. Open it in a browser.')),
+      );
     }
   }
 
@@ -185,11 +212,23 @@ class _LoginScreenState extends State<LoginScreen> {
                               _isSubmitting ? 'Signing in...' : 'Log In',
                             ),
                           ),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            key: const Key('forgot-password'),
+                            onPressed: () => _openWebPage('/forgot-password'),
+                            child: const Text('Forgot password?'),
+                          ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 12),
+                  TextButton(
+                    key: const Key('request-access'),
+                    onPressed: () => _openWebPage('/request-access'),
+                    child: const Text('No account yet? Request access'),
+                  ),
+                  const SizedBox(height: 8),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [

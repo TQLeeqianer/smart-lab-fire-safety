@@ -23,4 +23,49 @@ void main() {
 
     expect(find.text('Invalid credentials.'), findsOneWidget);
   });
+
+  testWidgets('forgot password and request access open the SafeLab website', (
+    tester,
+  ) async {
+    final opened = <Uri>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginScreen(
+          authService: _FailingAuthService(),
+          openWebPage: (uri) async {
+            opened.add(uri);
+            return true;
+          },
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Forgot password?'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('No account yet? Request access'));
+    await tester.tap(find.text('No account yet? Request access'));
+    await tester.pump();
+
+    expect(opened.map((uri) => uri.path), [
+      '/forgot-password',
+      '/request-access',
+    ]);
+    expect(opened.every((uri) => !uri.path.startsWith('/api')), isTrue);
+  });
+
+  testWidgets('says so when the browser cannot be opened', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginScreen(
+          authService: _FailingAuthService(),
+          openWebPage: (uri) async => false,
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Forgot password?'));
+    await tester.pump();
+
+    expect(find.textContaining('Could not open'), findsOneWidget);
+  });
 }
