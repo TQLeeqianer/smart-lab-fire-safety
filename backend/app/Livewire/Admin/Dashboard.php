@@ -17,14 +17,18 @@ use App\Services\AssetStatusService;
 use App\Services\BuildingSetupProgress;
 use App\Services\ChemicalStorage;
 use App\Services\EarlyWarningImpact;
+use App\Services\HazardEvaluationService;
 use App\Services\HotWorkService;
 use App\Services\RoomRisk;
 use App\Services\SensorFailureForecast;
 use App\Services\SensorHealthService;
+use App\Services\SensorPolicyService;
 use App\Services\SensorReadingCheck;
 use App\Services\SignInSecurity;
 use App\Support\RoomLinks;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -83,14 +87,47 @@ class Dashboard extends Component
                 ->latest('triggered_at')
                 ->limit(3)
                 ->get(),
+            'activity' => $this->activity($now),
         ]);
+    }
+
+    /**
+     * The last 14 days, one entry a day: how many readings the sensors sent (a gap means they were not reporting)
+     * and the alerts raised that day by kind.
+     *
+     * @return Collection<int, array{day: Carbon, readings: int, fire: int, warning: int, offline: int}>
+     */
+    private function activity(Carbon $now): Collection
+    {
+        $days = collect(range(13, 0))->map(fn (int $back): Carbon => $now->copy()->subDays($back)->startOfDay());
+        $start = $days->first()->copy()->utc();
+        // Counted in the database, by the operational day, so a busy sensor network does not load every reading.
+        $minutes = $now->utcOffset();
+        $localDay = DB::connection()->getDriverName() === 'sqlite'
+            ? "date(recorded_at, '".sprintf('%+d', $minutes)." minutes')"
+            : "DATE(DATE_ADD(recorded_at, INTERVAL {$minutes} MINUTE))";
+        $readings = SensorReading::query()->fromDevices()->where('recorded_at', '>=', $start)
+            ->selectRaw("{$localDay} as reading_day, count(*) as total")->groupBy('reading_day')
+            ->pluck('total', 'reading_day');
+        $alerts = AlertEvent::query()->fromDevices()->where('triggered_at', '>=', $start)->get(['alert_type', 'triggered_at'])
+            ->groupBy(fn (AlertEvent $alert): string => $alert->triggered_at->local()->toDateString());
+
+        return $days->map(function (Carbon $day) use ($readings, $alerts): array {
+            $kinds = ($alerts[$day->toDateString()] ?? collect())->map(fn (AlertEvent $alert): string => match (true) {
+                in_array($alert->alert_type, HazardEvaluationService::PRE_ALARM_TYPES, true) => 'warning',
+                $alert->alert_type === 'Sensor Offline' => 'offline',
+                default => 'fire',
+            })->countBy();
+
+            return ['day' => $day, 'readings' => (int) ($readings[$day->toDateString()] ?? 0), 'fire' => $kinds['fire'] ?? 0, 'warning' => $kinds['warning'] ?? 0, 'offline' => $kinds['offline'] ?? 0];
+        });
     }
 
     /**
      * Each room with the state its tile shows: alert, not watched, sensor offline or all clear.
      *
      * @param  array<int, string>  $nodeStatuses
-     * @return Collection<int, array{room: Area, state: string, label: string, alert: ?AlertEvent, temperature: ?float}>
+     * @return Collection<int, array{room: Area, state: string, label: string, alert: ?AlertEvent, temperature: ?float, threshold: ?float, watched: bool, offline: bool}>
      */
     private function rooms($nodes, array $nodeStatuses, $openAlerts)
     {
@@ -106,8 +143,10 @@ class Dashboard extends Component
                     default => ['success', 'All clear'],
                 };
                 $temperature = $roomNodes->map(fn (SensorNode $node) => $node->latestReading?->temperature)->filter(fn ($value) => $value !== null)->max();
+                // The lowest alarm level among the room's sensors: the one that would go off first.
+                $threshold = $roomNodes->map(fn (SensorNode $node) => (float) app(SensorPolicyService::class)->thresholds($node)['temperature_threshold'])->filter()->min();
 
-                return ['room' => $room, 'state' => $state, 'label' => $label, 'alert' => $alert, 'temperature' => $temperature === null ? null : (float) $temperature];
+                return ['room' => $room, 'state' => $state, 'label' => $label, 'alert' => $alert, 'temperature' => $temperature === null ? null : (float) $temperature, 'threshold' => $threshold, 'watched' => $roomNodes->isNotEmpty(), 'offline' => $offline];
             });
     }
 

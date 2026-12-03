@@ -70,7 +70,8 @@ const initializeSidebarToggle = () => {
 const themeStorageKey = 'smartlab.theme';
 const systemDarkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
-const currentTheme = () => document.documentElement.dataset.theme || (systemDarkQuery.matches ? 'dark' : 'light');
+// Dark is the default look; light is there for people who choose it.
+const currentTheme = () => document.documentElement.dataset.theme || 'dark';
 
 const syncThemeToggles = () => {
     const theme = currentTheme();
@@ -87,8 +88,7 @@ const applyStoredTheme = () => {
     let stored = null;
     try { stored = window.localStorage.getItem(themeStorageKey); } catch { stored = null; }
 
-    if (stored === 'light' || stored === 'dark') document.documentElement.dataset.theme = stored;
-    else delete document.documentElement.dataset.theme;
+    document.documentElement.dataset.theme = stored === 'light' ? 'light' : 'dark';
 
     syncThemeToggles();
 };

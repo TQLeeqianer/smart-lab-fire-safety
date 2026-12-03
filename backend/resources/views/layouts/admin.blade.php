@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
-    <script>try { const theme = localStorage.getItem('smartlab.theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme; } catch (error) {}</script>
+    <script>document.documentElement.dataset.theme = 'dark'; try { if (localStorage.getItem('smartlab.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (error) {}</script>
     <title>{{ $title ?? 'SafeLab Sentinel' }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
@@ -17,7 +17,8 @@
         </a>
 
         <nav class="apple-sidebar-nav" aria-label="Admin navigation">
-            @foreach(\App\Support\AdminNavigation::for(auth()->user(), request()) as $navGroup)
+            @php($navGroups = \App\Support\AdminNavigation::for(auth()->user(), request()))
+            @foreach($navGroups as $navGroup)
                 @if($navGroup['more'] ?? false)
                     {{-- Pages outside the main line: kept, but folded away until asked for. --}}
                     <details @if($navGroup['open']) open @endif>
@@ -52,7 +53,10 @@
     <div class="apple-admin-main">
         <header class="apple-topbar">
             <button id="appleMenuToggle" class="apple-mobile-menu" type="button" aria-label="Open navigation" aria-expanded="false"><i data-lucide="menu"></i></button>
-            <span class="apple-topbar-status"><i data-lucide="shield-check"></i><span>Safety Operations Portal</span></span>
+            {{-- Where you are: the menu group and the page, like the menu on the left. --}}
+            @php($crumbGroup = collect($navGroups)->first(fn (array $group) => collect($group['items'])->contains('active', true)))
+            @php($crumbItem = $crumbGroup ? collect($crumbGroup['items'])->firstWhere('active', true) : null)
+            <span class="apple-topbar-status"><i data-lucide="shield-check"></i>@if($crumbItem)<span class="apple-topbar-crumb">{{ $crumbGroup['label'] }}</span><i data-lucide="chevron-right" class="apple-topbar-crumb-sep" aria-hidden="true"></i><span>{{ $crumbItem['label'] }}</span>@else<span>Safety Operations Portal</span>@endif</span>
             <button type="button" class="apple-search-trigger" data-search-open aria-label="Search (Ctrl+K)" title="Search (Ctrl+K)" data-help="global-search"><i data-lucide="search"></i><span>Search</span><kbd>Ctrl K</kbd></button>
             <div class="apple-topbar-actions">
                 @php($helpTopic = \App\Support\HelpGuide::topicFor(auth()->user(), request()))
