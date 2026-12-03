@@ -38,6 +38,16 @@ class AdminAuthenticationTest extends TestCase
             ->assertSee('Contact system support for account assistance');
     }
 
+    public function test_the_admin_login_links_to_the_access_request_form(): void
+    {
+        // Staff without an account had no way to find the request form: nothing linked to it.
+        $this->get('/admin/login')
+            ->assertOk()
+            ->assertSee('Request access')
+            ->assertSee(route('access-request.create'), false);
+        $this->get(route('access-request.create'))->assertOk()->assertSee('Return to sign in');
+    }
+
     public function test_an_active_administrator_can_open_the_dashboard(): void
     {
         $administrator = $this->makeUser('System Administrator', 'Active');

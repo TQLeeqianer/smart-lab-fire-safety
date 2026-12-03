@@ -29,6 +29,7 @@
                 <a class="apple-forgot-password" href="mailto:support@safelab.test">Forgot your password?</a>
                 <button type="submit" class="apple-login-submit">Log In <i data-lucide="arrow-right"></i></button>
             </form>
+            <a class="apple-login-link" href="{{ route('access-request.create') }}" data-request-access>No account yet? Request access</a>
         </section>
         <footer class="apple-login-footer">Authorized personnel only. Contact system support for account assistance.</footer>
     </main>
