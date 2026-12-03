@@ -2772,7 +2772,7 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 }
 
 /* ===== Glass (2026-12-03, round 2). Soft light behind the page and frosted cards over it, like Lee's reference.
-   Three strengths to choose from: data-glass="frost" (default), "aurora", "liquid". ===== */
+   Three strengths: "frost" (the base rules), "aurora" and "liquid", which Lee chose as the default. ===== */
 :root { --gl-blur: 22px; --gl-sat: 150%; }
 :root[data-theme="dark"], :root:not([data-theme]) {
     --gl-page: radial-gradient(760px 520px at 22% 8%, rgba(111, 227, 165, .26), transparent 65%), radial-gradient(700px 560px at 98% 30%, rgba(64, 196, 210, .20), transparent 65%), radial-gradient(800px 600px at 55% 105%, rgba(111, 227, 165, .16), transparent 65%);
