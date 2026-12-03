@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
-    <script>document.documentElement.dataset.theme = 'dark'; try { if (localStorage.getItem('smartlab.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (error) {}</script>
+    <script>document.documentElement.dataset.theme = 'dark'; try { if (localStorage.getItem('smartlab.theme') === 'light') document.documentElement.dataset.theme = 'light'; if (localStorage.getItem('smartlab.glass')) document.documentElement.dataset.glass = localStorage.getItem('smartlab.glass'); } catch (error) {}</script>
     <title>Set a new SafeLab password</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
