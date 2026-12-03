@@ -267,13 +267,16 @@ class _SystemStatusBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Red only when there is a fire to deal with; otherwise a plain card.
-    final ink = hasWarning ? Colors.white : AppColors.text;
-    final muted = hasWarning ? const Color(0xFFF2D4D6) : AppColors.textMuted;
+    // Mint "Safe." like the web's all-rooms tile; deep red when there is a fire.
+    final ink = hasWarning ? Colors.white : AppColors.onAccent;
+    final muted = hasWarning
+        ? const Color(0xFFF2D4D6)
+        : AppColors.onAccent.withValues(alpha: 0.7);
     return AnimatedContainer(
       duration: const Duration(milliseconds: 350),
       curve: Curves.easeOutCubic,
       decoration: BoxDecoration(
-        color: hasWarning ? DeckColors.alarm : AppColors.surface,
+        color: hasWarning ? DeckColors.alarm : AppColors.accentFill,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: hasWarning
@@ -309,9 +312,7 @@ class _SystemStatusBanner extends StatelessWidget {
                       ),
                     ),
                     _LiveDot(
-                      color: hasWarning
-                          ? Colors.white
-                          : const Color(0xFF34C759),
+                      color: hasWarning ? Colors.white : AppColors.onAccent,
                     ),
                     const SizedBox(width: 6),
                     Text(

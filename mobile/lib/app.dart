@@ -13,7 +13,8 @@ class SmartLabApp extends StatelessWidget {
       title: 'SafeLab Monitor',
       theme: AppTheme.lightTheme(),
       darkTheme: AppTheme.darkTheme(),
-      themeMode: ThemeMode.system,
+      // Dark console by default, like the web admin.
+      themeMode: ThemeMode.dark,
       routerConfig: appRouter,
       debugShowCheckedModeBanner: false,
       builder: (context, child) => AppPaletteScope(child: child!),
@@ -55,5 +56,51 @@ class _AppPaletteScopeState extends State<AppPaletteScope> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) {
+    // Soft mint and teal light behind every page; cards are frosted glass over it.
+    return DecoratedBox(
+      decoration: BoxDecoration(color: AppColors.background),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(-0.9, -1.0),
+                  radius: 1.1,
+                  colors: [AppColors.glowA, AppColors.glowA.withValues(alpha: 0)],
+                ),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(1.1, 0.15),
+                  radius: 1.0,
+                  colors: [AppColors.glowB, AppColors.glowB.withValues(alpha: 0)],
+                ),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(-0.2, 1.2),
+                  radius: 1.0,
+                  colors: [
+                    AppColors.glowA.withValues(alpha: AppColors.glowA.a * 0.6),
+                    AppColors.glowA.withValues(alpha: 0),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          widget.child,
+        ],
+      ),
+    );
+  }
 }

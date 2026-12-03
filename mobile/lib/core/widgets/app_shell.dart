@@ -113,11 +113,11 @@ class _AppShellState extends State<AppShell> {
             padding: const EdgeInsets.symmetric(horizontal: 8),
             decoration: BoxDecoration(
               // No blur behind the dock: a near-solid glass colour is cheaper on phones.
-              color: dark ? const Color(0xF2242428) : const Color(0xF2FAFAFC),
+              color: AppColors.surfaceSolid.withValues(alpha: 0.9),
               borderRadius: BorderRadius.circular(36),
               border: Border.all(
-                color: dark ? const Color(0x1AFFFFFF) : const Color(0x14000000),
-                width: 0.5,
+                color: AppColors.glassEdge,
+                width: 1,
               ),
               boxShadow: [
                 BoxShadow(
@@ -143,9 +143,8 @@ class _AppShellState extends State<AppShell> {
                 leftCount: left.length,
                 position: selectedIndex < 0 ? null : position,
                 selectedIndex: selectedIndex,
-                pillColor: dark
-                    ? const Color(0x1FFFFFFF)
-                    : const Color(0x0F000000),
+                // The open item sits on a light pill, like the web sidebar.
+                pillColor: AppColors.primary,
                 onTap: (tab) => context.go(tab.path),
               ),
             ),
@@ -354,7 +353,7 @@ class AppDockItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shown = reveal ?? (selected ? 1.0 : 0.0);
-    final colour = Color.lerp(AppColors.textMuted, AppColors.text, shown)!;
+    final colour = Color.lerp(AppColors.textMuted, AppColors.onPrimary, shown)!;
     return Semantics(
       button: true,
       selected: selected,
