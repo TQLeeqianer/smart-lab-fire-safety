@@ -600,3 +600,266 @@ export const applyRoomLighting = (renderer, scene, intensity = 0.35) => {
     scene.environmentIntensity = intensity;
     generator.dispose();
 };
+
+// ---- Wall dressing -----------------------------------------------------------------------------------------------
+// Everyday things on a lab's walls, so a room reads as a furnished space and not an empty box. They are scenery only:
+// nothing here is a safety item, so a whiteboard is never mistaken for an extinguisher sign or a call point.
+// Each builder hangs on a wall whose inside face is z = 0, facing +z, centred on x = 0, with heights from the floor.
+
+const whiteboardTexture = () => canvasTexture('whiteboard', [512, 288], (g, w, h) => {
+    g.fillStyle = '#fbfcfc';
+    g.fillRect(0, 0, w, h);
+    g.lineCap = 'round';
+    g.lineWidth = 5;
+    g.strokeStyle = 'rgba(32, 92, 168, 0.55)';
+    [[0.08, 0.18, 0.42], [0.08, 0.3, 0.3], [0.08, 0.42, 0.36]].forEach(([x, y, len]) => {
+        g.beginPath();
+        g.moveTo(w * x, h * y);
+        for (let step = 1; step <= 12; step++) g.lineTo(w * (x + (len * step) / 12), h * y + Math.sin(step * 1.7) * 3);
+        g.stroke();
+    });
+    g.strokeStyle = 'rgba(196, 40, 40, 0.5)';
+    g.strokeRect(w * 0.58, h * 0.16, w * 0.3, h * 0.34);
+    g.beginPath();
+    g.moveTo(w * 0.58, h * 0.33);
+    g.lineTo(w * 0.88, h * 0.33);
+    g.stroke();
+    g.strokeStyle = 'rgba(40, 140, 80, 0.5)';
+    g.beginPath();
+    g.moveTo(w * 0.1, h * 0.75);
+    g.bezierCurveTo(w * 0.25, h * 0.55, w * 0.35, h * 0.9, w * 0.5, h * 0.68);
+    g.stroke();
+});
+
+const corkTexture = () => canvasTexture('cork', [384, 256], (g, w, h) => {
+    g.fillStyle = '#c99c6b';
+    g.fillRect(0, 0, w, h);
+    for (let index = 0; index < 1400; index++) {
+        const value = Math.sin(index * 12.9898) * 43758.5453;
+        const r = value - Math.floor(value);
+        g.fillStyle = `rgba(${r > 0.5 ? '120, 80, 40' : '235, 205, 160'}, 0.35)`;
+        g.fillRect(((index * 37) % w), ((index * 61) % h), 2, 2);
+    }
+    // Pinned notices, a timetable and two sticky notes.
+    [[0.06, 0.1, 0.26, 0.5, '#ffffff'], [0.38, 0.08, 0.24, 0.38, '#f4f8ff'], [0.68, 0.14, 0.26, 0.34, '#ffffff'], [0.4, 0.56, 0.18, 0.3, '#ffe16b'], [0.66, 0.58, 0.16, 0.26, '#9fe0c0'], [0.08, 0.66, 0.24, 0.26, '#ffffff']].forEach(([x, y, pw, ph, colour], index) => {
+        g.fillStyle = 'rgba(0, 0, 0, 0.18)';
+        g.fillRect(w * x + 3, h * y + 4, w * pw, h * ph);
+        g.fillStyle = colour;
+        g.fillRect(w * x, h * y, w * pw, h * ph);
+        g.fillStyle = 'rgba(60, 66, 72, 0.45)';
+        for (let line = 0; line < 4; line++) g.fillRect(w * (x + 0.02), h * (y + 0.07 + line * ph / 5), w * (pw - 0.05) * (line === 3 ? 0.6 : 1), 2);
+        g.fillStyle = ['#d93a3a', '#2f6fd6', '#18a058'][index % 3];
+        g.beginPath();
+        g.arc(w * (x + pw / 2), h * y + 5, 5, 0, Math.PI * 2);
+        g.fill();
+    });
+});
+
+const clockFaceTexture = () => canvasTexture('clock-face', 256, (g, s) => {
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, s, s);
+    g.translate(s / 2, s / 2);
+    for (let tick = 0; tick < 12; tick++) {
+        g.save();
+        g.rotate((tick / 12) * Math.PI * 2);
+        g.fillStyle = '#23272b';
+        g.fillRect(-3, -s * 0.44, 6, tick % 3 ? 14 : 26);
+        g.restore();
+    }
+    g.lineCap = 'round';
+    [[-0.9, 0.24, 9], [1.2, 0.36, 6]].forEach(([angle, length, width]) => {
+        g.strokeStyle = '#23272b';
+        g.lineWidth = width;
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.lineTo(Math.sin(angle) * s * length, -Math.cos(angle) * s * length);
+        g.stroke();
+    });
+    g.strokeStyle = '#d93a3a';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(Math.sin(2.6) * s * 0.4, -Math.cos(2.6) * s * 0.4);
+    g.stroke();
+});
+
+const SPINE_COLOURS = [0x2f6fd6, 0xe0a526, 0x18a058, 0xd93a3a, 0x6c5ce7, 0xf2f2ef, 0x23272b, 0x14a6a0];
+
+/** A whiteboard with an aluminium frame and a marker tray. 1.8 m wide. */
+const buildWhiteboard = (group) => {
+    const frame = mat(0xc4c9ce, { roughness: 0.3, metalness: 0.8 });
+    box(group, -0.92, 1.12, 0, 0.92, 2.06, 0.03, frame);
+    decal(group, 1.8, 0.92, whiteboardTexture(), 0, 1.59, 0.032);
+    box(group, -0.7, 1.1, 0, 0.7, 1.12, 0.08, frame);
+    [[-0.5, 0x2f6fd6], [-0.4, 0xd93a3a], [-0.32, 0x23272b]].forEach(([x, colour]) => {
+        const pen = cylinder(group, 0.009, 0.009, 0.12, mat(colour, { roughness: 0.5 }), x, 1.132, 0.05, 10);
+        pen.rotation.z = Math.PI / 2;
+    });
+};
+
+/** A cork notice board with pinned sheets. 1.2 m wide. */
+const buildNoticeBoard = (group) => {
+    const timber = mat(0x8a6a48, { roughness: 0.6 });
+    box(group, -0.62, 1.16, 0, 0.62, 1.96, 0.035, timber);
+    decal(group, 1.16, 0.72, corkTexture(), 0, 1.56, 0.037);
+};
+
+/** A wall shelf of ring binders and box files in mixed colours. 1.4 m wide. */
+const buildBinderShelf = (group) => {
+    const board = whiteLaminate();
+    [1.38, 1.84].forEach((y, row) => {
+        box(group, -0.7, y - 0.025, 0, 0.7, y, 0.3, board);
+        [-0.62, 0.62].forEach((x) => box(group, x - 0.01, y - 0.12, 0, x + 0.01, y - 0.025, 0.2, steel()));
+        let x = -0.64;
+        let index = row * 3;
+        while (x < (row ? 0.2 : 0.6)) {
+            const width = 0.05 + ((index * 7) % 3) * 0.015;
+            const height = 0.26 + ((index * 5) % 4) * 0.02;
+            const binder = box(group, x, y, 0.04, x + width - 0.005, y + height, 0.27, mat(SPINE_COLOURS[index % SPINE_COLOURS.length], { roughness: 0.55 }));
+            if (index % 9 === 8) binder.rotation.z = -0.18;
+            x += width;
+            index++;
+        }
+        if (row) {
+            // A plant at the end of the top shelf.
+            cylinder(group, 0.07, 0.055, 0.12, mat(0xf2f2ef, { roughness: 0.5 }), 0.48, y + 0.06, 0.15, 18);
+            [0, 1, 2, 3, 4].forEach((leaf) => {
+                const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), mat(leaf % 2 ? 0x2f8f4e : 0x3fae5f, { roughness: 0.7 }));
+                sphere.position.set(0.48 + Math.cos(leaf * 1.3) * 0.06, y + 0.17 + (leaf % 3) * 0.04, 0.15 + Math.sin(leaf * 1.3) * 0.05);
+                group.add(shade(sphere));
+            });
+        }
+    });
+};
+
+/** A run of white wall cupboards with slim black pulls. 1.8 m wide. */
+const buildWallCupboards = (group) => {
+    const carcass = whiteLaminate();
+    const door = mat(0xeef0f0, { roughness: 0.35 });
+    box(group, -0.9, 1.5, 0, 0.9, 2.2, 0.34, carcass);
+    [-0.6, 0, 0.6].forEach((x) => {
+        box(group, x - 0.29, 1.52, 0.34, x + 0.29, 2.18, 0.355, door);
+        box(group, x + 0.2, 1.56, 0.355, x + 0.22, 1.74, 0.375, blackPlastic());
+    });
+    box(group, -0.9, 1.48, 0.02, 0.9, 1.5, 0.3, glow(0xfff4dc, 1.2), false);
+};
+
+/** A split air conditioner high on the wall. 0.95 m wide. */
+const buildAirCon = (group, wallHeight) => {
+    const y = Math.min(2.05, wallHeight - 0.4);
+    softBox(group, 0.95, 0.3, 0.22, 0.05, mat(0xf6f7f6, { roughness: 0.35 }), 0, y, 0.11);
+    box(group, -0.42, y - 0.13, 0.12, 0.42, y - 0.1, 0.225, mat(0xd5d9dc, { roughness: 0.4 }));
+    box(group, 0.3, y + 0.04, 0.222, 0.38, y + 0.06, 0.224, glow(0x30d158, 2), false);
+};
+
+/** A round wall clock. 0.4 m wide. */
+const buildClock = (group, wallHeight) => {
+    const y = Math.min(2.05, wallHeight - 0.4);
+    const rim = cylinder(group, 0.17, 0.17, 0.05, blackPlastic(), 0, y, 0.025, 40);
+    rim.rotation.x = Math.PI / 2;
+    const face = new THREE.Mesh(new THREE.CircleGeometry(0.15, 40), new THREE.MeshStandardMaterial({ map: clockFaceTexture(), roughness: 0.4 }));
+    face.position.set(0, y, 0.052);
+    group.add(face);
+};
+
+const posterTexture = (variant) => canvasTexture(`poster-${variant}`, [256, 352], (g, w, h) => {
+    const [band, title] = [['#2f6fd6', 'LAB RULES'], ['#18a058', 'GOOD PRACTICE']][variant];
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = band;
+    g.fillRect(0, 0, w, h * 0.2);
+    textCentered(g, title, w / 2, h * 0.1, `800 ${h * 0.065}px Arial, sans-serif`, '#ffffff');
+    for (let row = 0; row < 6; row++) {
+        g.fillStyle = band;
+        g.beginPath();
+        g.arc(w * 0.12, h * (0.3 + row * 0.11), 9, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = 'rgba(40, 46, 52, 0.55)';
+        g.fillRect(w * 0.2, h * (0.29 + row * 0.11), w * (0.7 - (row % 3) * 0.12), 7);
+    }
+});
+
+/** Two framed posters side by side. 1.1 m wide. */
+const buildPosters = (group) => {
+    const frame = blackPlastic();
+    [[-0.28, 0], [0.28, 1]].forEach(([x, variant]) => {
+        box(group, x - 0.25, 1.2, 0, x + 0.25, 1.9, 0.025, frame);
+        decal(group, 0.46, 0.66, posterTexture(variant), x, 1.55, 0.027);
+    });
+};
+
+/** A wall drying rack with glassware on pegs over a drip tray, as beside a lab sink. 1.0 m wide. */
+const buildDryingRack = (group) => {
+    const board = mat(0xf2f3f1, { roughness: 0.4 });
+    box(group, -0.5, 1.15, 0, 0.5, 1.95, 0.03, board);
+    box(group, -0.5, 1.12, 0, 0.5, 1.15, 0.12, steel());
+    const glass = new THREE.MeshPhysicalMaterial({ color: 0xdcf0f6, roughness: 0.05, transparent: true, opacity: 0.6 });
+    [1.32, 1.56, 1.8].forEach((y, row) => {
+        for (let column = 0; column < 6; column++) {
+            const x = -0.4 + column * 0.16 + (row % 2) * 0.05;
+            const peg = cylinder(group, 0.006, 0.006, 0.1, steel(), x, y, 0.08, 8);
+            peg.rotation.x = Math.PI / 2 - 0.35;
+            if ((row + column) % 4 === 3) continue;
+            const flask = lathe(group, [[0, 0], [0.045, 0], [0.045, 0.012], [0.016, 0.1], [0.014, 0.14]], glass, x, y - 0.12, 0.1, 16);
+            flask.rotation.x = Math.PI;
+            flask.position.y = y + 0.02;
+        }
+    });
+};
+
+/** The wall dressing, widest first, as [kind, width in metres, builder]. */
+export const WALL_DECOR = [
+    ['whiteboard', 1.84, buildWhiteboard],
+    ['shelf', 1.4, buildBinderShelf],
+    ['cupboards', 1.8, buildWallCupboards],
+    ['notice', 1.24, buildNoticeBoard],
+    ['posters', 1.1, buildPosters],
+    ['rack', 1.0, buildDryingRack],
+    ['aircon', 0.95, buildAirCon],
+    ['clock', 0.34, buildClock],
+];
+
+/**
+ * A run of fitted lab counter against a wall: white cupboards on a black plinth, a black epoxy top with an upstand, and
+ * a sink with a gooseneck tap when asked. Runs along +x from x = 0 for `length` metres, 0.6 m deep.
+ */
+export const buildCounterRun = (length, withSink = false) => {
+    const group = new THREE.Group();
+    const [d, top] = [0.6, 0.9];
+    const front = mat(0xeef0ef, { roughness: 0.38 });
+    box(group, 0, 0, 0.04, length, 0.1, d - 0.06, blackPlastic());
+    box(group, 0, 0.1, 0, length, top - 0.035, d - 0.03, whiteLaminate());
+    const doors = Math.max(1, Math.round(length / 0.6));
+    const doorWidth = length / doors;
+    for (let index = 0; index < doors; index++) {
+        const x0 = index * doorWidth;
+        box(group, x0 + 0.008, 0.12, d - 0.03, x0 + doorWidth - 0.008, top - 0.05, d - 0.015, front);
+        const pull = index % 2 ? x0 + 0.06 : x0 + doorWidth - 0.06;
+        box(group, pull - 0.008, 0.62, d - 0.015, pull + 0.008, 0.8, d + 0.005, blackPlastic());
+    }
+    const epoxy = epoxyTop();
+    box(group, -0.01, top - 0.035, 0, length + 0.01, top + 0.005, d + 0.02, epoxy);
+    box(group, -0.01, top + 0.005, 0, length + 0.01, top + 0.1, 0.02, epoxy);
+    if (withSink && length >= 1.4) {
+        const x = Math.min(length - 0.5, 0.75);
+        box(group, x - 0.25, top + 0.004, 0.14, x + 0.25, top + 0.007, 0.48, steel(), false);
+        const tap = tube(group, [[x, top, 0.08], [x, top + 0.32, 0.08], [x, top + 0.36, 0.16], [x, top + 0.3, 0.24]], 0.012, chrome());
+        tap.castShadow = true;
+    }
+    // A few everyday things on the top, spaced along the run.
+    for (let x = 0.35; x < length - 0.3; x += 1.1) {
+        const pick = Math.round(x * 7) % 3;
+        if (pick === 0) bottle(group, x, 0.35, top + 0.005, 0xe8f6fb, 0.14, 0.05);
+        else if (pick === 1) box(group, x - 0.12, top + 0.005, 0.15, x + 0.12, top + 0.06, 0.45, mat([0x2f6fd6, 0xe0a526, 0x3a4046][Math.round(x * 3) % 3], { roughness: 0.6 }));
+        else cylinder(group, 0.05, 0.05, 0.12, whiteLaminate(), x, top + 0.065, 0.3, 18);
+    }
+    group.userData.decor = 'counter';
+    return group;
+};
+
+export const buildWallDecor = (kind, wallHeight = 2.6) => {
+    const group = new THREE.Group();
+    WALL_DECOR.find(([name]) => name === kind)?.[2](group, wallHeight);
+    group.userData.decor = kind;
+    return group;
+};
