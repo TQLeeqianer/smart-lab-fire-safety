@@ -288,7 +288,7 @@
 .room-3d--mobile .room-3d__workspace { display:block; }
 .room-3d--mobile .room-3d__stage { height:calc(100dvh - 150px); min-height:420px; }
 .room-3d--mobile .room-3d__modes { overflow-x:auto; }
-.safelab-presentation-body:has(.room-3d--mobile) { background:var(--ios-background, #f2f2f7); color:var(--ios-label); }
+.safelab-presentation-body:has(.room-3d--mobile) { background:var(--ios-bg, #0b0f0e); color:var(--ios-label); }
 .room-3d-mobile__header h1 { color:var(--ios-label); }
 .room-3d--mobile .room-3d__stage, .room-3d--mobile .room-3d__stage canvas { height:62dvh; min-height:360px; }
 .room-3d-mobile__inspector { margin-top:10px; padding:14px; border:1px solid var(--ios-separator-soft); border-radius:10px; background:var(--ios-surface); }
@@ -316,3 +316,45 @@
 .drills-plan__form h3 { grid-column:1/-1; }
 @media (max-width: 760px) { .drills-plan__form { grid-template-columns:1fr; } }
 .drills-error { margin:0; }
+
+/* Studio stage (2026-12-04): the room is a white model on a soft backdrop, and everything floating over it is one
+   family of dark glass chips, so the controls read the same on the light canvas in both the dark and light themes. */
+.room-3d{--r3-chip:rgba(16,22,20,.78);--r3-chip-edge:rgba(255,255,255,.12);--r3-chip-ink:#f1f6f3;--r3-chip-muted:#a9b6b0;--r3-mint:#6fe3a5;--r3-mint-ink:#05130b}
+.room-3d .room-3d__stage{border:1px solid var(--gl-edge,var(--r3-line));border-radius:16px;background:radial-gradient(120% 90% at 50% 38%,#ffffff 0%,#f1f4f3 48%,#dfe5e3 100%);box-shadow:0 24px 60px rgba(0,0,0,.28)}
+.room-3d .room-3d__stage :is(.room-3d__views,aside[data-room-three-d-inspector],.room-3d__timeline,.room-3d__controls-hint){border:1px solid var(--r3-chip-edge);background:var(--r3-chip);color:var(--r3-chip-ink);backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);box-shadow:0 10px 30px rgba(10,16,14,.22)}
+.room-3d .room-3d__views{gap:2px;padding:4px;border-radius:999px}
+.room-3d .room-3d__views button{height:32px;padding:0 13px;border-radius:999px;color:var(--r3-chip-muted)}
+.room-3d .room-3d__views button:hover{background:rgba(255,255,255,.08);color:var(--r3-chip-ink)}
+.room-3d .room-3d__views button[aria-pressed=true]{background:var(--r3-mint);color:var(--r3-mint-ink)}
+.room-3d .room-3d__views button[data-kind]::before{border-radius:50%;background:#c3cbc8}
+.room-3d .room-3d__views button[data-kind=emergency_exit]::before{background:#34d17a}
+.room-3d .room-3d__views button[aria-pressed=true][data-kind]::before{background:var(--r3-mint-ink)}
+.room-3d .room-3d__stage aside[data-room-three-d-inspector]{padding:16px;border-radius:14px}
+.room-3d .room-3d__stage aside[data-room-three-d-inspector] strong{color:var(--r3-chip-ink);font-size:15px;line-height:20px}
+.room-3d .room-3d__stage aside[data-room-three-d-inspector] p{color:var(--r3-chip-muted);font-size:13px;line-height:18px}
+.room-3d .room-3d__stage aside[data-room-three-d-inspector] li{color:#dfe7e3}
+.room-3d .room-3d__stage aside[data-room-three-d-inspector] li[data-tone=muted]{color:var(--r3-chip-muted)}
+.room-3d .room-3d__stage aside[data-room-three-d-inspector] li::before{background:var(--r3-chip-muted)}
+.room-3d .room-3d__stage aside[data-room-three-d-inspector] li[data-tone=danger]::before{background:#ff5a5f}
+.room-3d .room-3d__stage aside[data-room-three-d-inspector] li[data-tone=warning]::before{background:#ffb340}
+.room-3d .room-3d__stage aside[data-room-three-d-inspector] li[data-tone=success]::before{background:var(--r3-mint)}
+.room-3d .room-3d__stage aside[data-room-three-d-inspector] :is(li a,li button){color:var(--r3-mint)}
+.room-3d .room-3d__stage aside[data-room-three-d-inspector][data-alert=true]{border-color:rgba(255,90,95,.45);background:rgba(36,10,12,.84);box-shadow:inset 3px 0 0 #ff5a5f,0 10px 30px rgba(10,16,14,.24)}
+.room-3d .room-3d__stage aside[data-room-three-d-inspector][data-alert=true] strong{color:#ff8a8a}
+.room-3d .room-3d__timeline{border-radius:999px}
+.room-3d .room-3d__timeline>span{color:var(--r3-chip-muted)}
+.room-3d .room-3d__timeline nav{border-radius:999px;background:rgba(255,255,255,.08)}
+.room-3d .room-3d__timeline nav button{border-radius:999px;color:var(--r3-chip-muted)}
+.room-3d .room-3d__timeline nav button[aria-selected=true]{background:var(--r3-mint);color:var(--r3-mint-ink);box-shadow:none}
+.room-3d .room-3d__timeline output{color:var(--r3-chip-ink)}
+.room-3d .room-3d__controls-hint{color:var(--r3-chip-muted)}
+.room-3d .room-3d__loading{background:radial-gradient(120% 90% at 50% 38%,#ffffff 0%,#eef2f0 60%,#dfe5e3 100%);color:#1c2321}
+.room-3d .room-3d__loading small{color:#5f6b66}
+.room-3d--mobile .room-3d__modes{display:inline-flex;width:fit-content;gap:2px;padding:3px;border:1px solid var(--gl-edge,var(--ios-separator-soft));border-radius:999px;background:var(--gl-fill-2,var(--ios-fill))}
+.room-3d--mobile .room-3d__modes button{height:34px;padding:0 16px;border:0;border-radius:999px;background:transparent;color:var(--ios-label-2);font:inherit;font-size:14px;font-weight:650}
+.room-3d--mobile .room-3d__modes button[aria-selected=true]{background:var(--r3-mint);color:var(--r3-mint-ink)}
+.room-3d--mobile .room-3d-mobile__inspector{border-color:var(--gl-edge,var(--ios-separator-soft));border-radius:14px}
+/* On a phone the empty sky above the room holds the camera pills, so the room itself is not covered. */
+@media(max-width:800px){.room-3d .room-3d__views,.room-3d .room-3d__stage:has(.room-3d__timeline:not([hidden])) .room-3d__views{top:10px;bottom:auto;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}}
+/* "Show roof" and "Reset view" keep their label in a span, which a header rule had greyed out as if disabled. */
+.room-3d .room-3d__actions > button > span{color:inherit;font:inherit}

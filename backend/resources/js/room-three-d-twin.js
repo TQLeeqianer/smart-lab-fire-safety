@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { applyRoomLighting, ASSET_SHAPE_BUILDERS, box as cornerBox, buildSensorNode, exitSignTexture, floorTileTexture, mat } from './room-three-d-props.js';
+import { applyRoomLighting, ASSET_SHAPE_BUILDERS, box as cornerBox, buildCounterRun, buildSensorNode, buildWallDecor, exitSignTexture, floorTileTexture, mat, WALL_DECOR } from './room-three-d-props.js';
 import {
     analyseCoverage,
     DANGER_BANDS,
@@ -645,8 +645,9 @@ export const initializeRoomThreeDTwins = (scope = document) => {
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0xe9ecef);
-        applyRoomLighting(renderer, scene);
+        // No painted background: the stage behind the canvas is a soft studio backdrop, like a model on a table.
+        scene.background = null;
+        applyRoomLighting(renderer, scene, 0.55);
         const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
         const cameraDirection = new THREE.Vector3(1, 0.82, 1).normalize();
         camera.position.set(10, 9, 10);
@@ -657,8 +658,8 @@ export const initializeRoomThreeDTwins = (scope = document) => {
         controls.maxPolarAngle = Math.PI * 0.44;
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        scene.add(new THREE.HemisphereLight(0xffffff, 0xb4bcc4, 0.4));
-        const sun = new THREE.DirectionalLight(0xfff4e6, 3);
+        scene.add(new THREE.HemisphereLight(0xffffff, 0xc9cfd4, 0.65));
+        const sun = new THREE.DirectionalLight(0xfff6ea, 2.5);
         sun.position.set(-7, 15, 10);
         sun.castShadow = true;
         sun.shadow.mapSize.set(2048, 2048);
@@ -678,15 +679,15 @@ export const initializeRoomThreeDTwins = (scope = document) => {
         const xs = polygon.map((point) => point[0] * ROOM_SCALE);
         const zs = polygon.map((point) => point[1] * ROOM_SCALE);
         const slabCentre = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2];
-        const slabSize = [Math.max(...xs) - Math.min(...xs) + 3.2, Math.max(...zs) - Math.min(...zs) + 3.2];
-        const slab = new THREE.Mesh(new THREE.BoxGeometry(slabSize[0], 0.3, slabSize[1]), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }));
-        slab.position.set(slabCentre[0], -0.08, slabCentre[1]);
+        const slabSize = [Math.max(...xs) - Math.min(...xs) + 1, Math.max(...zs) - Math.min(...zs) + 1];
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(slabSize[0], 0.4, slabSize[1]), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }));
+        slab.position.set(slabCentre[0], -0.13, slabCentre[1]);
         slab.receiveShadow = true;
         const shadowCanvas = document.createElement('canvas');
         shadowCanvas.width = shadowCanvas.height = 128;
         const shade = shadowCanvas.getContext('2d');
         const gradient = shade.createRadialGradient(64, 64, 20, 64, 64, 64);
-        gradient.addColorStop(0, 'rgba(40, 52, 64, 0.22)');
+        gradient.addColorStop(0, 'rgba(40, 52, 64, 0.3)');
         gradient.addColorStop(1, 'rgba(40, 52, 64, 0)');
         shade.fillStyle = gradient;
         shade.fillRect(0, 0, 128, 128);
@@ -708,24 +709,27 @@ export const initializeRoomThreeDTwins = (scope = document) => {
         model.add(roof);
 
         // Walls facing the camera drop to a low cut so the room can be seen into, and all of them do in the plan view, so
-        // doorways read as gaps. The cut top is grey, like a drawing.
+        // doorways read as gaps. The cut top is near black, like the section line on an architect's model.
         const WALL_THICKNESS = 0.2;
         const LOW_WALL = 0.45 / wallHeight;
         const roomMiddle = [xs.reduce((sum, x) => sum + x, 0) / xs.length, zs.reduce((sum, z) => sum + z, 0) / zs.length];
         const wallFace = new THREE.MeshStandardMaterial({ color: 0xfbfbfa, roughness: 0.85 });
-        const wallCap = new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: 0.9 });
+        const wallCap = new THREE.MeshStandardMaterial({ color: 0x2a2f33, roughness: 0.7 });
         const wallMaterials = [wallFace, wallFace, wallCap, wallFace, wallFace, wallFace];
         const skirtingMaterial = mat(0x5d646b, { roughness: 0.5 });
-        const lowerWallMaterial = mat(0xc9d8d3, { roughness: 0.8 });
-        const stripeMaterial = mat(0x14a6a0, { roughness: 0.5 });
-        const glassMaterial = new THREE.MeshPhysicalMaterial({ color: 0xcfe6ee, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.3 });
-        const windowFrame = mat(0xc4c9ce, { roughness: 0.3, metalness: 0.8 });
+        const lowerWallMaterial = mat(0xe3ebe7, { roughness: 0.8 });
+        const stripeMaterial = mat(0xc3cdc8, { roughness: 0.5 });
+        const glassMaterial = new THREE.MeshPhysicalMaterial({ color: 0x9fc7da, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.45 });
+        const windowFrame = mat(0x30363b, { roughness: 0.4, metalness: 0.5 });
         const windowLedge = mat(0xe9eaea, { roughness: 0.4 });
         const WINDOW_SILL = 0.9;
         const windowHead = Math.min(2.1, wallHeight - 0.25);
         const openings = placeOpenings(geometry.wallSegments, payload.features, 0.8, payload.boundary.polygon);
         const openingFor = new Map();
         const signs = [];
+        const ONCE_PER_ROOM = new Set(['clock', 'aircon']);
+        const roomDecor = new Set();
+        let sinkPlaced = false;
         const walls = geometry.wallSegments.map((segment, index) => {
             const direction = [(segment.end[0] - segment.start[0]) / segment.length, (segment.end[1] - segment.start[1]) / segment.length];
             let normal = [direction[1], -direction[0]];
@@ -748,7 +752,7 @@ export const initializeRoomThreeDTwins = (scope = document) => {
             };
             const tops = [];
             const sills = [];
-            // Inside finish: dark skirting, a soft sage lower wall and a thin SafeLab teal line at 1 m.
+            // Inside finish: dark skirting, a pale mint lower wall and a grey chair rail at 1 m.
             const skirting = (start, end) => {
                 box(end - start, 0.1, 0.016, skirtingMaterial, (start + end) / 2, 0.05, faceZ + inside * 0.008);
                 box(end - start, 0.9, 0.006, lowerWallMaterial, (start + end) / 2, 0.55, faceZ + inside * 0.003).castShadow = false;
@@ -758,9 +762,12 @@ export const initializeRoomThreeDTwins = (scope = document) => {
             const pieces = solidWallPieces(segment.length, own).map(([from, to]) => [from === 0 ? -WALL_THICKNESS / 2 : from, to === roundTo(segment.length) ? segment.length + WALL_THICKNESS / 2 : to]);
             const longest = pieces.reduce((best, piece) => (!best || piece[1] - piece[0] > best[1] - best[0] ? piece : best), null);
             const windowWidth = longest ? Math.min(2.4, longest[1] - longest[0] - 1.4) : 0;
+            const freeStretches = [];
             pieces.forEach((piece) => {
                 const [start, end] = piece;
                 skirting(start, end);
+                if (piece !== longest || windowWidth < 1.2) freeStretches.push([start, end]);
+                else freeStretches.push([start, (start + end) / 2 - windowWidth / 2], [(start + end) / 2 + windowWidth / 2, end]);
                 if (piece !== longest || windowWidth < 1.2) {
                     box(end - start, wallHeight, WALL_THICKNESS, wallMaterials, (start + end) / 2, wallHeight / 2);
                     return;
@@ -819,6 +826,65 @@ export const initializeRoomThreeDTwins = (scope = document) => {
                 model.add(sign);
                 signs.push({ sign, wall: index });
                 openingFor.set(opening.feature, { point, normal });
+            });
+            // Wall dressing: a fitted counter run along each solid stretch, with up to three things on the wall above it,
+            // a different mix on each wall. All of it keeps clear of corners, doors, the window and any item standing
+            // near the wall, and it only shows while the wall stands at full height.
+            const inward = (along, depth) => [segment.start[0] + direction[0] * along - normal[0] * depth, segment.start[1] + direction[1] * along - normal[1] * depth];
+            const clearOfItems = (along, halfWidth, depth) => {
+                const spot = inward(along, depth);
+                return !payload.assets.some((asset) => Math.hypot(asset.position[0] * ROOM_SCALE - spot[0], asset.position[1] * ROOM_SCALE - spot[1]) < halfWidth + 0.55);
+            };
+            const hang = (object, along) => {
+                object.position.set(along, 0, faceZ);
+                object.rotation.y = inside > 0 ? 0 : Math.PI;
+                group.add(object);
+                tops.push(object);
+            };
+            // The counter also runs under the window, whose sill sits at counter height.
+            pieces.forEach(([start, end]) => {
+                // Counter runs: 0.3 m steps that are clear of items, joined into runs of at least 1.2 m.
+                let runStart = null;
+                for (let along = start + 0.35; along <= end - 0.35 + 0.001; along += 0.3) {
+                    const clear = along + 0.3 <= end - 0.35 + 0.001 && clearOfItems(along + 0.15, 0.15, 0.3);
+                    if (clear && runStart === null) runStart = along;
+                    if ((!clear || along + 0.6 > end - 0.35 + 0.001) && runStart !== null) {
+                        const runEnd = clear ? along + 0.3 : along;
+                        if (runEnd - runStart >= 1.2) {
+                            const counter = buildCounterRun(runEnd - runStart, !sinkPlaced && runEnd - runStart >= 1.8);
+                            if (runEnd - runStart >= 1.8) sinkPlaced = true;
+                            // The run is built along +x from its own start; hung like the rest, then shifted to its start.
+                            hang(counter, inside > 0 ? runStart : runEnd);
+                        }
+                        runStart = null;
+                    }
+                }
+            });
+            let placed = 0;
+            let turn = index * 2;
+            const used = new Set();
+            freeStretches.forEach(([start, end]) => {
+                let cursor = start + 0.45;
+                while (placed < 3 && cursor < end - 0.7) {
+                    const room = end - 0.35 - cursor;
+                    const order = [...WALL_DECOR.slice(turn % WALL_DECOR.length), ...WALL_DECOR.slice(0, turn % WALL_DECOR.length)];
+                    // Big pieces first; a clock or air conditioner once per room, and nothing twice on one wall.
+                    const choice = order.find(([kind, width]) => width <= room && width >= 1 && !used.has(kind))
+                        ?? order.find(([kind, width]) => width <= room && !used.has(kind) && !(ONCE_PER_ROOM.has(kind) && roomDecor.has(kind)));
+                    if (!choice) break;
+                    const [kind, width] = choice;
+                    const along = cursor + width / 2;
+                    if (!clearOfItems(along, width / 2, 0.5)) {
+                        cursor += 0.5;
+                        continue;
+                    }
+                    hang(buildWallDecor(kind, wallHeight), along);
+                    used.add(kind);
+                    roomDecor.add(kind);
+                    placed++;
+                    turn++;
+                    cursor += width + 0.45;
+                }
             });
             model.add(group);
             return { group, normal, tops, sills, height: 1 };
