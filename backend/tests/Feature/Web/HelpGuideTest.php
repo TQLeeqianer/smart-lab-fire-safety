@@ -27,7 +27,7 @@ class HelpGuideTest extends TestCase
             ->assertSeeInOrder(['Find your way around', 'Handle an alert', 'Add and look after sensors', 'Plan who is on duty', 'Send alerts to Telegram', 'Reports and records', 'Give people access', 'Try a 5-minute fire demo', 'Set up a new building', 'Record equipment', 'Run and review fire drills'])
             ->assertSee('Click I\'m responding so the team knows someone is on it')
             ->assertSee('href="'.route('admin.alerts', ['show' => 'alert-respond']).'"', false)
-            ->assertSee('href="'.route('admin.setup', ['show' => 'setup-buildings']).'"', false)
+            ->assertSee('href="'.route('admin.places', ['show' => 'add-building']).'"', false)
             ->assertSeeInOrder(['Words and common questions', 'Warning', 'still below the alarm level', 'Can duty staff close an alert?']);
     }
 

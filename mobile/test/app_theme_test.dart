@@ -10,35 +10,35 @@ void main() {
 
   tearDown(() => AppColors.use(Brightness.light));
 
-  test('publishes the Glass light palette', () {
+  test('publishes the light console palette', () {
     const colors = AppColors.light;
-    expect(colors.background, const Color(0xFFF2F2F5));
-    expect(colors.surface, const Color(0xFFFFFFFF));
-    expect(colors.primary, const Color(0xFF1D1D1F));
-    expect(colors.onPrimary, const Color(0xFFFFFFFF));
-    expect(colors.accent, const Color(0xFF0071E3));
-    expect(colors.accentFill, const Color(0xFF0071E3));
+    expect(colors.background, const Color(0xFFEEF2F0));
+    expect(colors.surfaceSolid, const Color(0xFFFFFFFF));
+    expect(colors.primary, const Color(0xFF0E1513));
+    expect(colors.accent, const Color(0xFF0B7A44));
+    expect(colors.accentFill, const Color(0xFF57D695));
+    expect(colors.onAccent, const Color(0xFF05130B));
 
     expect(colors.danger, const Color(0xFFD70015));
-    expect(colors.warning, const Color(0xFF9A4A00));
-    expect(colors.success, const Color(0xFF18763A));
+    expect(colors.warning, const Color(0xFF8A5200));
+    expect(colors.success, const Color(0xFF0B7A44));
   });
 
-  test('publishes the Glass dark palette', () {
+  test('publishes the dark console palette: near-black, mint, glass cards', () {
     const colors = AppColors.dark;
-    expect(colors.background, const Color(0xFF141416));
-    expect(colors.surface, const Color(0xFF1D1D20));
-    expect(colors.primary, const Color(0xFFF5F5F7));
-    expect(colors.onPrimary, const Color(0xFF1D1D1F));
-    expect(colors.accent, const Color(0xFF2997FF));
-    expect(colors.accentFill, const Color(0xFF0A74E0));
+    expect(colors.background, const Color(0xFF0B0F0E));
+    expect(colors.surface.a, lessThan(0.2)); // see-through glass
+    expect(colors.surfaceSolid, const Color(0xFF151C1A));
+    expect(colors.primary, const Color(0xFFEDF3F0));
+    expect(colors.accentFill, const Color(0xFF6FE3A5));
+    expect(colors.onAccent, const Color(0xFF05130B));
 
-    expect(colors.danger, const Color(0xFFFF453A));
-    expect(colors.warning, const Color(0xFFFFB340));
-    expect(colors.success, const Color(0xFF30D158));
+    expect(colors.danger, const Color(0xFFFF5A5F));
+    expect(colors.warning, const Color(0xFFF5C76B));
+    expect(colors.success, const Color(0xFF7CEAB0));
   });
 
-  test('uses Glass corners, blue buttons and a blue focus ring', () {
+  test('uses Glass corners, mint buttons and a mint focus ring', () {
     final theme = AppTheme.lightTheme();
     final cardShape = theme.cardTheme.shape! as RoundedRectangleBorder;
     final cardRadius = cardShape.borderRadius.resolve(TextDirection.ltr);
@@ -60,7 +60,11 @@ void main() {
 
     final menuShape = theme.popupMenuTheme.shape! as RoundedRectangleBorder;
     expect(menuShape.borderRadius.resolve(TextDirection.ltr).topLeft.x, 12);
-    expect(theme.canvasColor, AppColors.light.surface);
+    expect(theme.canvasColor, AppColors.light.surfaceSolid);
+    expect(
+      style.foregroundColor!.resolve(<WidgetState>{}),
+      AppColors.light.onAccent,
+    );
 
     final focusedBorder =
         theme.inputDecorationTheme.focusedBorder! as OutlineInputBorder;
@@ -93,8 +97,9 @@ void main() {
     final dark = AppTheme.darkTheme();
     expect(light.brightness, Brightness.light);
     expect(dark.brightness, Brightness.dark);
-    expect(light.scaffoldBackgroundColor, AppColors.light.background);
-    expect(dark.scaffoldBackgroundColor, AppColors.dark.background);
+    // Transparent: the page colour and its soft light are drawn behind every screen.
+    expect(light.scaffoldBackgroundColor, Colors.transparent);
+    expect(dark.scaffoldBackgroundColor, Colors.transparent);
     expect(dark.colorScheme.primary, AppColors.dark.accent);
   });
 

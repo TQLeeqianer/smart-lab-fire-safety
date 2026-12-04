@@ -12,7 +12,9 @@ use App\Http\Controllers\Web\HotWorkPermitController;
 use App\Http\Controllers\Web\IncidentReportController;
 use App\Http\Controllers\Web\InvitationController;
 use App\Http\Controllers\Web\LobbyController;
+use App\Http\Controllers\Web\MobileRoomThreeDController;
 use App\Http\Controllers\Web\MusterController;
+use App\Http\Controllers\Web\PasswordResetController;
 use App\Http\Controllers\Web\ShiftHandoverReportController;
 use App\Models\Area;
 use App\Models\Building;
@@ -26,12 +28,20 @@ use Illuminate\Support\Facades\Route;
 Route::redirect('/', '/admin/login');
 
 Route::get('/request-access', [AccessRequestController::class, 'create'])->name('access-request.create');
-Route::post('/request-access', [AccessRequestController::class, 'store'])->middleware('throttle:3,60')->name('access-request.store');
+Route::post('/request-access', [AccessRequestController::class, 'store'])->middleware('throttle:3,60,access-request')->name('access-request.store');
 Route::view('/request-access/submitted', 'auth.request-access-submitted')->name('access-request.submitted');
 
 Route::view('/activate-account/complete', 'auth.activation-complete')->name('invitation.complete');
 Route::get('/activate-account/{token}', [InvitationController::class, 'create'])->name('invitation.create');
 Route::post('/activate-account/{token}', [InvitationController::class, 'store'])->name('invitation.store');
+
+// Forgot password: the sign-in page (and the app) link here; the email links to the reset page. Each limit has its
+// own name so it does not share a counter with sign-in: someone locked out after wrong passwords can still ask for a link.
+Route::get('/forgot-password', [PasswordResetController::class, 'create'])->name('password.request');
+Route::post('/forgot-password', [PasswordResetController::class, 'store'])->middleware('throttle:5,10,password-email')->name('password.email');
+Route::view('/reset-password/done', 'auth.password-reset-done')->name('password.done');
+Route::get('/reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
+Route::post('/reset-password', [PasswordResetController::class, 'update'])->middleware('throttle:10,10,password-update')->name('password.update');
 
 // The assembly point's QR code opens this page; people answer without signing in.
 Route::get('/muster/{token}', [MusterController::class, 'show'])->middleware('throttle:60,1,muster-view')->name('muster.show');
@@ -40,6 +50,7 @@ Route::get('/door/{token}', [DoorController::class, 'show'])->middleware('thrott
 Route::post('/door/{token}', [DoorController::class, 'signIn'])->middleware('throttle:20,1,door-answer')->name('door.sign-in');
 Route::post('/door/{token}/out', [DoorController::class, 'signOut'])->middleware('throttle:20,1,door-answer')->name('door.sign-out');
 Route::get('/lobby/{building}', [LobbyController::class, 'show'])->middleware(['signed:relative', 'throttle:120,1,lobby'])->name('lobby.show');
+Route::get('/m/rooms/{room}/3d', [MobileRoomThreeDController::class, 'show'])->middleware(['signed:relative', 'throttle:120,1,mobile-3d'])->name('mobile.room-3d');
 Route::get('/bomba/{building}', [FireBrigadeController::class, 'show'])->middleware(['signed:relative', 'throttle:120,1,fire-brigade'])->name('fire-brigade.show');
 
 Route::prefix('admin')->name('admin.')->group(function (): void {
@@ -79,10 +90,11 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::get('/settings', fn () => view('admin.settings'))->middleware('permission:settings.manage')->name('settings');
         Route::get('/system-check', fn () => view('admin.system-check'))->middleware('permission:settings.manage')->name('system-check');
         Route::get('/operations', function (Request $request) {
-            // Tabs that moved to their own pages; buildings and rooms stay here.
+            // Every tab has moved to its own page; old links still land on the right one.
             $moved = ['asset-types' => 'admin.equipment-kinds', 'maintenance' => 'admin.repairs', 'recipients' => 'admin.notifications', 'scheduled-reports' => 'admin.reports.scheduled'];
 
-            return isset($moved[$request->query('tab')]) ? redirect()->route($moved[$request->query('tab')]) : view('admin.operations');
+            // Buildings and rooms are now set up on Places and each building's own page.
+            return redirect()->route($moved[$request->query('tab')] ?? 'admin.places');
         })->middleware('permission:settings.manage')->name('operations');
         Route::get('/places', fn () => view('admin.places'))->name('places');
         Route::get('/equipment-kinds', fn () => view('admin.equipment-kinds'))->middleware('permission:settings.manage')->name('equipment-kinds');

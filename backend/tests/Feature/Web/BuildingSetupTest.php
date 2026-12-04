@@ -27,7 +27,7 @@ class BuildingSetupTest extends TestCase
             ->assertSee('New building setup')
             ->assertSee('Which building?')
             ->assertSee('Science Block')
-            ->assertSee('0 of 5 done')
+            ->assertSee('0 of 6 done')
             ->assertSee(route('admin.buildings.setup', $building), false);
     }
 
@@ -43,7 +43,7 @@ class BuildingSetupTest extends TestCase
         $this->actingAs($admin)->get(route('admin.buildings.setup', $building))
             ->assertOk()
             ->assertSee('Set up Science Block')
-            ->assertSee('Step 2 of 5')
+            ->assertSee('Step 2 of 6')
             ->assertSee('Mark the rooms on the plan')
             ->assertSee('Not on the plan')
             ->assertSee(route('admin.buildings.floor-plans.import', $building), false)
@@ -51,9 +51,9 @@ class BuildingSetupTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.buildings.setup', [$building, 'step' => 'sensors']))
             ->assertOk()
-            ->assertSee('Step 3 of 5')
-            ->assertSee(route('admin.areas.twin.builder', $mapped), false)
-            ->assertSee(route('admin.sensor-nodes'), false);
+            ->assertSee('Step 3 of 6')
+            // Sensors are added and placed on the building page, in the room's panel.
+            ->assertSee(route('admin.buildings.twin', ['building' => $building, 'room' => $mapped->id]), false);
 
         $this->actingAs($admin)->get(route('admin.buildings.setup', [$building, 'step' => 'equipment']))
             ->assertOk()

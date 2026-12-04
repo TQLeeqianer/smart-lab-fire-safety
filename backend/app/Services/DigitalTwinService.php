@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Http\Controllers\Web\MobileRoomThreeDController;
 use App\Models\AlertEvent;
 use App\Models\Area;
 use App\Models\Asset;
@@ -26,6 +27,8 @@ class DigitalTwinService
 
         return [
             'area' => $area->only(['id', 'code', 'name', 'area_type', 'building', 'floor', 'room_code', 'status']),
+            // A short-lived link to the read-only 3D room, when the room is outlined on a published floor plan.
+            'three_d_url' => MobileRoomThreeDController::link($area),
             'plan' => [
                 'id' => $plan->id,
                 'name' => $plan->name,
@@ -33,6 +36,8 @@ class DigitalTwinService
                 'image_url' => $plan->image_path ? url(Storage::url($plan->image_path)) : null,
                 // The app sizes the map to the image so markers placed as fractions of the plan land in the right spot.
                 ...$this->imageSize($plan),
+                // The part of a shared floor plan that is this room, so the app opens on the room and not the whole floor.
+                'viewport' => $plan->viewportForArea($area),
                 'zones' => $plan->zones->map(fn ($zone) => [
                     'id' => $zone->id,
                     'name' => $zone->name,

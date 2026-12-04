@@ -2,24 +2,73 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Concerns\ManagesBuildingsAndRooms;
 use App\Models\AlertEvent;
 use App\Models\Asset;
+use App\Models\AssetType;
 use App\Models\Building;
+use App\Models\FloorPlan;
+use App\Models\FloorPlanZone;
+use App\Models\MusterPoint;
+use App\Models\SensorNode;
+use App\Models\SystemSetting;
+use App\Services\ActivityLogger;
 use App\Services\BuildingSetupProgress;
+use App\Services\RollCallService;
+use App\Support\PlanGeometry;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 class BuildingDigitalTwin extends Component
 {
+    use ManagesBuildingsAndRooms;
+
     public Building $building;
 
     public ?int $selectedFloorPlanId = null;
 
+    /** In the address so the setup steps can open a room straight away (e.g. to place its sensor). */
+    #[Url(as: 'room', except: null)]
     public ?int $selectedRoomId = null;
 
     public ?int $selectedAssetId = null;
 
     public string $mode = 'live';
+
+    /** Set when the user arrives straight after creating the building. */
+    #[Url(as: 'new', except: false)]
+    public bool $justCreated = false;
+
+    public bool $editingBuilding = false;
+
+    public ?string $successMessage = null;
+
+    /** The sensor waiting for a click on the plan to say where it is installed. */
+    public ?int $placingSensorId = null;
+
+    public string $newSensorCode = '';
+
+    public string $assemblyPointName = '';
+
+    /** The equipment item waiting for a click on the plan to say where it stands. */
+    public ?int $placingAssetId = null;
+
+    public string $newAssetName = '';
+
+    public ?int $newAssetTypeId = null;
+
+    public int|float|string $newAssetValue = 0;
+
+    public string $newSensorLocation = '';
+
+    /** Shown once after a sensor is added: it goes into the ESP32 firmware and is stored only as a hash. */
+    public ?string $newDeviceKey = null;
+
+    public ?string $newDeviceKeyFor = null;
 
     public function mount(Building $building): void
     {
@@ -28,6 +77,39 @@ class BuildingDigitalTwin extends Component
 
         $this->building = $building;
         $this->selectedFloorPlanId = $building->floorPlans()->visibleTo($user)->latest()->value('id');
+        $this->assemblyPointName = MusterPoint::query()->where('building_id', $building->id)->value('name') ?? '';
+        $this->areaFloor = $building->floorPlans()->whereNull('area_id')->orderBy('floor_label')->value('floor_label') ?? 'Ground';
+    }
+
+    protected function scopedBuildingId(): ?int
+    {
+        return $this->building->id;
+    }
+
+    public function startEditingBuilding(): void
+    {
+        $this->editBuilding($this->building->id);
+        $this->editingBuilding = true;
+    }
+
+    public function stopEditingBuilding(): void
+    {
+        $this->cancelBuildingEdit();
+        $this->editingBuilding = false;
+    }
+
+    public function saveBuilding(ActivityLogger $logger): void
+    {
+        $this->buildingEditId = $this->building->id;
+        $this->building = $this->storeBuilding($logger);
+        $this->editingBuilding = false;
+    }
+
+    public function saveArea(ActivityLogger $logger): void
+    {
+        $room = $this->storeArea($logger);
+        $this->justCreated = false;
+        $this->selectedRoomId = $room->id;
     }
 
     public function selectFloorPlan(int $id): void
@@ -41,6 +123,197 @@ class BuildingDigitalTwin extends Component
     {
         $this->selectedRoomId = $this->building->rooms()->findOrFail($id)->id;
         $this->selectedAssetId = null;
+        $this->placingSensorId = null;
+    }
+
+    /** Publishing a floor plan is what lets the staff app show its rooms. */
+    public function publishFloorPlan(int $id, ActivityLogger $logger): void
+    {
+        $this->authorizePlaceManagement();
+        $plan = $this->buildingPlans()->findOrFail($id);
+        if (! $plan->zones()->where('geometry_role', FloorPlanZone::ROLE_ROOM_BOUNDARY)->exists()) {
+            $this->addError('publish', 'Mark at least one room on this floor plan before publishing it.');
+
+            return;
+        }
+        $before = $plan->status;
+        $plan->update(['status' => FloorPlan::STATUS_PUBLISHED]);
+        $logger->record('floor_plan.status_changed', $plan, ['building_id' => $this->building->id, 'before' => ['status' => $before], 'after' => ['status' => FloorPlan::STATUS_PUBLISHED]]);
+        $this->resetErrorBag('publish');
+        $this->successMessage = ($plan->floor_label ?: $plan->name).' published. Its rooms now show in the staff app.';
+    }
+
+    /** Adds an item to the selected room, watched by the room's sensor, and goes straight on to placing it. */
+    public function addEquipment(ActivityLogger $logger): void
+    {
+        abort_unless(auth()->user()?->hasPermission('asset.manage') || auth()->user()?->hasPermission('settings.manage'), 403);
+        $room = $this->building->rooms()->findOrFail((int) $this->selectedRoomId);
+        $data = $this->validate([
+            'newAssetName' => ['required', 'string', 'max:255'],
+            'newAssetTypeId' => ['required', 'exists:asset_types,id'],
+            'newAssetValue' => ['required', 'numeric', 'min:0', 'max:999999999'],
+        ], [], ['newAssetName' => 'name', 'newAssetTypeId' => 'kind', 'newAssetValue' => 'value']);
+        $type = AssetType::query()->findOrFail($data['newAssetTypeId']);
+        $asset = Asset::query()->create([
+            'node_id' => $room->sensorNodes()->where('node_status', '!=', 'Inactive')->orderBy('node_code')->value('id'),
+            'area_id' => $room->id,
+            'asset_type_id' => $type->id,
+            'asset_code' => Asset::nextCodeFor($type),
+            'asset_name' => trim($data['newAssetName']),
+            'asset_type' => $type->name,
+            'location' => $room->name,
+            'estimated_value' => $data['newAssetValue'],
+            'asset_status' => 'Active',
+        ]);
+        $logger->record('asset.created', $asset, ['area_id' => $room->id, 'after' => $asset->only(['area_id', 'asset_type_id', 'node_id', 'asset_name', 'estimated_value'])]);
+        $this->reset('newAssetName', 'newAssetTypeId');
+        $this->newAssetValue = 0;
+        $this->placingSensorId = null;
+        $this->placingAssetId = $asset->id;
+    }
+
+    public function startPlacingAsset(int $id): void
+    {
+        abort_unless(auth()->user()?->hasPermission('asset.manage') || auth()->user()?->hasPermission('settings.manage'), 403);
+        $this->placingAssetId = Asset::query()->where('area_id', $this->selectedRoomId)->whereHas('area', fn ($query) => $query->where('building_id', $this->building->id))->findOrFail($id)->id;
+        $this->placingSensorId = null;
+        $this->resetErrorBag('placement');
+    }
+
+    /** The assembly point is part of setting up a building: a fire alert starts its roll call there. */
+    public function saveAssemblyPoint(RollCallService $rollCalls): void
+    {
+        $this->authorizePlaceManagement();
+        $this->validate(['assemblyPointName' => ['required', 'string', 'max:120']], ['assemblyPointName.required' => 'Name the assembly point, for example Car park A.']);
+        $point = $rollCalls->setUp($this->building, trim($this->assemblyPointName));
+        $this->successMessage = 'Assembly point saved: '.$point->name.'. Print its QR poster in Roll call and put it up there.';
+    }
+
+    /** Adds a sensor to the selected room and goes straight on to placing it. */
+    public function addSensor(ActivityLogger $logger): void
+    {
+        $this->authorizePlaceManagement();
+        $room = $this->building->rooms()->findOrFail((int) $this->selectedRoomId);
+        $data = $this->validate([
+            'newSensorCode' => ['required', 'string', 'max:100', Rule::unique('sensor_nodes', 'node_code')],
+            'newSensorLocation' => ['nullable', 'string', 'max:255'],
+        ], [], ['newSensorCode' => 'sensor code']);
+        $thresholds = SystemSetting::settingValue('sensor_thresholds', []);
+        $deviceKey = Str::random(40);
+        $node = SensorNode::query()->create([
+            'node_code' => strtoupper(trim($data['newSensorCode'])),
+            'area_id' => $room->id,
+            'location' => trim($data['newSensorLocation'] ?? '') ?: $room->name,
+            'temperature_threshold' => (float) ($thresholds['temperature_threshold'] ?? 45),
+            'smoke_threshold' => (int) ($thresholds['smoke_threshold'] ?? 450),
+            'flame_threshold' => (bool) ($thresholds['flame_threshold'] ?? true),
+            'use_global_thresholds' => true,
+            'node_status' => 'Active',
+            'device_key_hash' => Hash::make($deviceKey),
+        ]);
+        $logger->record('sensor_node.created', $node, ['area_id' => $room->id, 'after' => $node->only(['area_id', 'node_code', 'node_status'])]);
+        $this->reset('newSensorCode', 'newSensorLocation');
+        $this->newDeviceKey = $deviceKey;
+        $this->newDeviceKeyFor = $node->node_code;
+        $this->placingSensorId = $node->id;
+    }
+
+    public function startPlacingSensor(int $id): void
+    {
+        $this->authorizePlaceManagement();
+        $this->placingSensorId = $this->selectedRoomSensors()->findOrFail($id)->id;
+        $this->placingAssetId = null;
+        $this->resetErrorBag('placement');
+    }
+
+    public function cancelPlacingSensor(): void
+    {
+        $this->placingSensorId = null;
+        $this->placingAssetId = null;
+        $this->resetErrorBag('placement');
+    }
+
+    public function dismissDeviceKey(): void
+    {
+        $this->newDeviceKey = null;
+        $this->newDeviceKeyFor = null;
+    }
+
+    /** Saves where the sensor is installed: a click inside its room's outline on the floor plan shown. */
+    public function placeSensorAt(float $x, float $y, ActivityLogger $logger): void
+    {
+        if ($this->placingAssetId) {
+            $this->placeAssetAt($x, $y, $logger);
+
+            return;
+        }
+        $this->authorizePlaceManagement();
+        $node = $this->selectedRoomSensors()->findOrFail((int) $this->placingSensorId);
+        $room = $node->area;
+        $plan = $this->shownPlan();
+        $roomZones = $plan?->zones()->where('area_id', $room->id)->get() ?? collect();
+        $boundary = $roomZones->firstWhere('geometry_role', FloorPlanZone::ROLE_ROOM_BOUNDARY);
+        if (! $boundary) {
+            $this->addError('placement', 'Mark '.$room->name.' on this floor plan first, then place its sensor.');
+
+            return;
+        }
+        if ($x < 0 || $x > 1 || $y < 0 || $y > 1 || ! PlanGeometry::contains($boundary->polygon, $x, $y)) {
+            $this->addError('placement', 'Click inside the outline of '.$room->name.'.');
+
+            return;
+        }
+        // The smallest marked area the sensor sits in, so an alarm lights up the right part of the room.
+        $zone = $roomZones->where('geometry_role', '!=', FloorPlanZone::ROLE_ROOM_BOUNDARY)
+            ->first(fn (FloorPlanZone $zone) => PlanGeometry::contains($zone->polygon ?? [], $x, $y)) ?? $boundary;
+        $before = $node->only(['floor_plan_zone_id', 'map_x', 'map_y']);
+        $node->update(['floor_plan_zone_id' => $zone->id, 'map_x' => round($x, 4), 'map_y' => round($y, 4)]);
+        $logger->record('digital_twin.sensor_positioned', $node, ['area_id' => $room->id, 'before' => $before, 'after' => $node->only(['floor_plan_zone_id', 'map_x', 'map_y'])]);
+        $this->placingSensorId = null;
+        $this->resetErrorBag('placement');
+        $this->successMessage = $node->node_code.' placed in '.$room->name.'.';
+    }
+
+    private function placeAssetAt(float $x, float $y, ActivityLogger $logger): void
+    {
+        abort_unless(auth()->user()?->hasPermission('asset.manage') || auth()->user()?->hasPermission('settings.manage'), 403);
+        $asset = Asset::query()->where('area_id', $this->selectedRoomId)->findOrFail((int) $this->placingAssetId);
+        $room = $asset->area;
+        $boundary = $this->shownPlan()?->zones()->where('area_id', $room->id)->where('geometry_role', FloorPlanZone::ROLE_ROOM_BOUNDARY)->first();
+        if (! $boundary) {
+            $this->addError('placement', 'Mark '.$room->name.' on this floor plan first, then place its equipment.');
+
+            return;
+        }
+        if ($x < 0 || $x > 1 || $y < 0 || $y > 1 || ! PlanGeometry::contains($boundary->polygon, $x, $y)) {
+            $this->addError('placement', 'Click inside the outline of '.$room->name.'.');
+
+            return;
+        }
+        $before = $asset->only(['floor_plan_zone_id', 'map_x', 'map_y']);
+        $asset->update(['floor_plan_zone_id' => $boundary->id, 'map_x' => round($x, 4), 'map_y' => round($y, 4)]);
+        $logger->record('digital_twin.asset_positioned', $asset, ['area_id' => $room->id, 'before' => $before, 'after' => $asset->only(['floor_plan_zone_id', 'map_x', 'map_y'])]);
+        $this->placingAssetId = null;
+        $this->resetErrorBag('placement');
+        $this->successMessage = $asset->asset_name.' placed in '.$room->name.'. Alerts now say how far it is from the sensor.';
+    }
+
+    private function selectedRoomSensors()
+    {
+        return SensorNode::query()->whereHas('area', fn ($query) => $query->where('building_id', $this->building->id))
+            ->where('area_id', $this->selectedRoomId);
+    }
+
+    private function buildingPlans()
+    {
+        return $this->building->floorPlans()->whereNull('area_id');
+    }
+
+    private function shownPlan(): ?FloorPlan
+    {
+        $plans = $this->building->floorPlans()->visibleTo(auth()->user());
+
+        return (clone $plans)->find($this->selectedFloorPlanId) ?? $plans->orderBy('floor_label')->orderBy('name')->first();
     }
 
     public function selectAsset(int $id): void
@@ -78,10 +351,19 @@ class BuildingDigitalTwin extends Component
             ->get()->pluck('sensorNode.area_id')->filter()->unique();
         $canManage = auth()->user()?->hasPermission('settings.manage') ?? false;
         $setup = $setupProgress->for($this->building, auth()->user());
+        $setupMappedRoomIds = collect($setup['roomList'])->where('mapped', true)->map(fn (array $row) => $row['room']->id)->values();
+        // What the staff app can show: rooms drawn on a published building floor plan.
+        $draftPlans = $canManage ? $this->buildingPlans()->where('status', '!=', FloorPlan::STATUS_PUBLISHED)->orderBy('floor_label')->get() : collect();
+        $appRoomIds = FloorPlanZone::query()->where('geometry_role', FloorPlanZone::ROLE_ROOM_BOUNDARY)
+            ->whereHas('floorPlan', fn ($query) => $query->where('building_id', $this->building->id)->whereNull('area_id')->where('status', FloorPlan::STATUS_PUBLISHED))
+            ->pluck('area_id')->filter()->unique()->values();
+        $placingSensor = $this->placingSensorId ? $nodes->firstWhere('id', $this->placingSensorId) : null;
+        $placingAsset = $this->placingAssetId ? $assets->firstWhere('id', $this->placingAssetId) : null;
+        $assetTypes = $canManage || (auth()->user()?->hasPermission('asset.manage') ?? false) ? AssetType::query()->orderBy('name')->get(['id', 'name']) : collect();
 
         return view('livewire.admin.building-digital-twin', compact(
             'floorPlans', 'plan', 'rooms', 'mappedRoomIds', 'unmappedRooms', 'selectedRoom', 'assets', 'nodes',
-            'alerts', 'selectedAsset', 'categories', 'criticalRoomIds', 'threeDReadyRoomIds', 'canManage', 'displayZones', 'setup'
+            'alerts', 'selectedAsset', 'categories', 'criticalRoomIds', 'threeDReadyRoomIds', 'canManage', 'displayZones', 'setup', 'setupMappedRoomIds', 'draftPlans', 'appRoomIds', 'placingSensor', 'placingAsset', 'assetTypes'
         ));
     }
 }

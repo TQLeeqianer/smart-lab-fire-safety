@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class Area extends Model
 {
@@ -13,6 +14,18 @@ class Area extends Model
     protected function casts(): array
     {
         return ['ceiling_height_m' => 'float'];
+    }
+
+    /** The system code made from the building and room codes (e.g. BLD-SCI-R01), numbered if already taken. */
+    public static function systemCodeFor(Building $building, string $roomCode, int $ignoreAreaId = 0): string
+    {
+        $base = trim(Str::limit((string) preg_replace('/[^A-Z0-9]+/', '-', strtoupper($building->code.'-'.$roomCode)), 46, ''), '-');
+        $code = $base;
+        for ($n = 2; static::query()->where('code', $code)->whereKeyNot($ignoreAreaId)->exists(); $n++) {
+            $code = "{$base}-{$n}";
+        }
+
+        return $code;
     }
 
     public function building(): BelongsTo

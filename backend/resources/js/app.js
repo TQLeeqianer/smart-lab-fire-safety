@@ -2,6 +2,7 @@ import './bootstrap';
 import { initializeIncidentCommandCentre, startIncidentCommandClock } from './incident-command-centre';
 import { initializeIncidentReplayTheatre } from './incident-replay-theatre';
 import { initializeFloorPlanImporter } from './floor-plan-importer';
+import { planFileToImage } from './pdf-plan';
 import { initializeAssetShapePreviews, initializeRoomThreeDTwins } from './room-three-d-twin';
 import { initializeDeviceSimulators } from './device-simulator';
 import { announceAlerts, initializeVoiceAlerts, syncVoiceToggles } from './voice-alerts';
@@ -17,7 +18,7 @@ import {
     Network, PanelsTopLeft, Pause, Pencil, Play, PlugZap, Plus, Power, Radio, RadioTower, RefreshCw, RotateCcw, RotateCw, Save, Search,
     Send, Settings, Settings2, Sheet, ShieldCheck, Signal, Siren, SlidersHorizontal, Smartphone, Sun,
     ScanLine, SkipBack, SkipForward, Table2, Tags, Thermometer, Timer, Trash2, TriangleAlert, Upload, UserCheck, UsersRound, Webhook,
-    Users, Waypoints, WifiOff, X, House, Wrench, Shapes, SquarePlus, Phone, CircleAlert, ClipboardList, Ruler, Hourglass, Check, CircleHelp, FireExtinguisher, DropletOff, Droplet, Volume2, VolumeX, FileText, Gauge, ClipboardCheck, QrCode, UserRoundCheck, BatteryLow, Wifi, Printer, LogIn, Sparkles, Mic, createIcons,
+    Users, Waypoints, WifiOff, X, House, Wrench, Shapes, SquarePlus, Phone, CircleAlert, ClipboardList, Ruler, Hourglass, Check, CircleHelp, FireExtinguisher, DropletOff, Droplet, Volume2, VolumeX, FileText, Gauge, ClipboardCheck, QrCode, UserRoundCheck, BatteryLow, Wifi, Printer, LogIn, Sparkles, Mic, Crosshair, createIcons,
 } from 'lucide';
 
 const icons = {
@@ -30,8 +31,10 @@ const icons = {
     Radio, RotateCcw, RotateCw, Save, Search,
     Send, Settings, Settings2, Sheet, ShieldCheck, Signal, Siren, SlidersHorizontal, Smartphone, Sun,
     ScanLine, SkipBack, SkipForward, Table2, Tags, Thermometer, Timer, Trash2, TriangleAlert, Upload, UserCheck, UsersRound, Webhook,
-    Users, Waypoints, WifiOff, X, House, Wrench, Shapes, SquarePlus, Phone, CircleAlert, ClipboardList, Ruler, Hourglass, Check, CircleHelp, FireExtinguisher, DropletOff, Droplet, Volume2, VolumeX, FileText, Gauge, ClipboardCheck, QrCode, UserRoundCheck, BatteryLow, Wifi, Printer, LogIn, Sparkles, Mic,
+    Users, Waypoints, WifiOff, X, House, Wrench, Shapes, SquarePlus, Phone, CircleAlert, ClipboardList, Ruler, Hourglass, Check, CircleHelp, FireExtinguisher, DropletOff, Droplet, Volume2, VolumeX, FileText, Gauge, ClipboardCheck, QrCode, UserRoundCheck, BatteryLow, Wifi, Printer, LogIn, Sparkles, Mic, Crosshair,
 };
+
+window.SafeLabPlanFile = { toImage: planFileToImage };
 
 const refreshIcons = () => {
     document.querySelectorAll('svg[data-lucide]').forEach((icon) => icon.removeAttribute('data-lucide'));
@@ -67,7 +70,8 @@ const initializeSidebarToggle = () => {
 const themeStorageKey = 'smartlab.theme';
 const systemDarkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
-const currentTheme = () => document.documentElement.dataset.theme || (systemDarkQuery.matches ? 'dark' : 'light');
+// Dark is the default look; light is there for people who choose it.
+const currentTheme = () => document.documentElement.dataset.theme || 'dark';
 
 const syncThemeToggles = () => {
     const theme = currentTheme();
@@ -84,8 +88,7 @@ const applyStoredTheme = () => {
     let stored = null;
     try { stored = window.localStorage.getItem(themeStorageKey); } catch { stored = null; }
 
-    if (stored === 'light' || stored === 'dark') document.documentElement.dataset.theme = stored;
-    else delete document.documentElement.dataset.theme;
+    document.documentElement.dataset.theme = stored === 'light' ? 'light' : 'dark';
 
     syncThemeToggles();
 };

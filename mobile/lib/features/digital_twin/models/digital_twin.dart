@@ -3,17 +3,30 @@ class DigitalTwinArea {
     required this.id,
     required this.name,
     required this.code,
+    this.building = '',
+    this.roomCode = '',
   });
 
   final int id;
   final String name;
   final String code;
+  final String building;
+  final String roomCode;
+
+  /// How the room is picked in the app: its name, door number and building.
+  String get label => [
+    name,
+    roomCode.isNotEmpty ? roomCode : code,
+    if (building.isNotEmpty) building,
+  ].join(' · ');
 
   factory DigitalTwinArea.fromJson(Map<String, dynamic> json) =>
       DigitalTwinArea(
         id: json['id'] as int,
         name: json['name'] as String? ?? '',
         code: json['code'] as String? ?? '',
+        building: json['building'] as String? ?? '',
+        roomCode: json['room_code'] as String? ?? '',
       );
 }
 
@@ -25,9 +38,13 @@ class DigitalTwinData {
     required this.assets,
     required this.presentation,
     this.incident,
+    this.threeDUrl,
   });
 
   final DigitalTwinArea area;
+
+  /// A short-lived link to the read-only 3D room; null when the room is not on a published floor plan.
+  final String? threeDUrl;
   final TwinPlan plan;
   final List<TwinSensor> sensors;
   final List<TwinAsset> assets;
@@ -44,6 +61,7 @@ class DigitalTwinData {
         plan: TwinPlan.fromJson(json['plan'] as Map<String, dynamic>),
         sensors: _maps(json['sensors']).map(TwinSensor.fromJson).toList(),
         assets: _maps(json['assets']).map(TwinAsset.fromJson).toList(),
+        threeDUrl: json['three_d_url'] as String?,
         presentation: json['presentation'] == null
             ? const TwinPresentation.fallback()
             : TwinPresentation.fromJson(
@@ -160,12 +178,16 @@ class TwinPlan {
     required this.zones,
     this.imageUrl,
     this.imageAspect,
+    this.viewport,
   });
 
   final String name;
   final String status;
   final String? imageUrl;
   final List<TwinZone> zones;
+
+  /// The part of a shared floor plan that is this room; null shows the whole image.
+  final TwinViewport? viewport;
 
   /// Width / height of the plan image; markers are fractions of the image, so the map must keep this shape.
   final double? imageAspect;
@@ -181,8 +203,30 @@ class TwinPlan {
           ? width / height
           : null,
       zones: _maps(json['zones']).map(TwinZone.fromJson).toList(),
+      viewport: json['viewport'] is Map<String, dynamic>
+          ? TwinViewport.fromJson(json['viewport'] as Map<String, dynamic>)
+          : null,
     );
   }
+}
+
+/// A box on the floor plan as fractions of the image: left, top, width, height.
+class TwinViewport {
+  const TwinViewport(this.x, this.y, this.w, this.h);
+
+  final double x;
+  final double y;
+  final double w;
+  final double h;
+
+  factory TwinViewport.fromJson(Map<String, dynamic> json) => TwinViewport(
+    _double(json['x']),
+    _double(json['y']),
+    _double(json['w']),
+    _double(json['h']),
+  );
+
+  bool get isUsable => w > 0.02 && h > 0.02 && w <= 1 && h <= 1;
 }
 
 class TwinZone {

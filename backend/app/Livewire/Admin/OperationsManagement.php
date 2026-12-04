@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Concerns\ManagesBuildingsAndRooms;
 use App\Models\Area;
 use App\Models\AssetType;
 use App\Models\Building;
@@ -11,13 +12,14 @@ use App\Models\MaintenanceTicket;
 use App\Models\NotificationRecipient;
 use App\Models\ScheduledReport;
 use App\Models\SensorNode;
+use App\Models\TelegramBotSetting;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\AssetAppearanceService;
 use App\Services\AssetPhotoRecognitionService;
 use App\Services\SensorHealthService;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -27,6 +29,7 @@ use Livewire\WithFileUploads;
 
 class OperationsManagement extends Component
 {
+    use ManagesBuildingsAndRooms;
     use WithFileUploads;
 
     #[Url(except: 'floor-plans')]
@@ -38,7 +41,7 @@ class OperationsManagement extends Component
     /** Sections that have their own page, with the menu group they belong to. */
     public const STANDALONE_PAGES = [
         'asset-types' => ['title' => 'Equipment kinds', 'subtitle' => 'The kinds of equipment you keep and how each looks in 3D. Adding an item from a photo creates its kind for you.', 'group' => 'Places'],
-        'maintenance' => ['title' => 'Repairs', 'subtitle' => 'Sensor inspections and repair work, from reported to done.', 'group' => 'Response'],
+        'maintenance' => ['title' => 'Repairs', 'subtitle' => 'Sensor inspections and repair work, from reported to done.', 'group' => 'Places'],
         'recipients' => ['title' => 'Notifications', 'subtitle' => 'Who gets Telegram alerts, and the messages that were sent.', 'item' => 'Notifications'],
         'scheduled-reports' => ['title' => 'Scheduled reports', 'subtitle' => 'Reports that are created and sent automatically.', 'item' => 'Reports'],
     ];
@@ -61,30 +64,6 @@ class OperationsManagement extends Component
     public string $floorPlanName = '';
 
     public string $floorPlanLocation = '';
-
-    public ?int $buildingId = null;
-
-    public ?int $buildingEditId = null;
-
-    public string $buildingCode = '';
-
-    public string $buildingName = '';
-
-    public string $buildingAddress = '';
-
-    public string $buildingStatus = 'Active';
-
-    public ?int $areaId = null;
-
-    public string $areaName = '';
-
-    public string $areaType = 'Laboratory';
-
-    public string $areaFloor = '';
-
-    public string $areaRoomCode = '';
-
-    public string $areaStatus = 'Active';
 
     public string $assetTypeName = '';
 
@@ -157,123 +136,6 @@ class OperationsManagement extends Component
     public bool $reportActive = true;
 
     public ?string $successMessage = null;
-
-    public function saveBuilding(ActivityLogger $logger): void
-    {
-        $data = $this->validate([
-            'buildingCode' => ['required', 'string', 'max:50', Rule::unique('buildings', 'code')->ignore($this->buildingEditId)],
-            'buildingName' => ['required', 'string', 'max:255', Rule::unique('buildings', 'name')->ignore($this->buildingEditId)],
-            'buildingAddress' => ['nullable', 'string', 'max:255'],
-            'buildingStatus' => ['required', 'in:Active,Inactive'],
-        ]);
-        $attributes = [
-            'code' => strtoupper($data['buildingCode']),
-            'name' => $data['buildingName'],
-            'address_or_block' => $data['buildingAddress'] ?: null,
-            'status' => $data['buildingStatus'],
-        ];
-        $editing = $this->buildingEditId !== null;
-        $before = $editing ? Building::query()->findOrFail($this->buildingEditId)->only(array_keys($attributes)) : null;
-        $building = $editing
-            ? tap(Building::query()->findOrFail($this->buildingEditId))->update($attributes)
-            : Building::query()->create($attributes);
-
-        $logger->record($editing ? 'building.updated' : 'building.created', $building, [
-            'before' => $before,
-            'after' => $building->only(array_keys($attributes)),
-        ]);
-        $this->reset('buildingEditId', 'buildingCode', 'buildingName', 'buildingAddress');
-        $this->buildingStatus = 'Active';
-        $this->successMessage = $editing ? 'Building updated.' : 'Building created.';
-    }
-
-    public function editBuilding(int $id): void
-    {
-        $building = Building::query()->findOrFail($id);
-        $this->buildingEditId = $building->id;
-        $this->buildingCode = $building->code;
-        $this->buildingName = $building->name;
-        $this->buildingAddress = $building->address_or_block ?? '';
-        $this->buildingStatus = $building->status;
-    }
-
-    public function deactivateBuilding(int $id, ActivityLogger $logger): void
-    {
-        $building = Building::query()->findOrFail($id);
-        $building->update(['status' => 'Inactive']);
-        $logger->record('building.deactivated', $building, ['code' => $building->code]);
-        $this->successMessage = 'Building deactivated. Its rooms and history were retained.';
-    }
-
-    public function saveArea(ActivityLogger $logger): void
-    {
-        $data = $this->validate([
-            'buildingId' => ['required', 'exists:buildings,id'],
-            'areaName' => ['required', 'string', 'max:255'],
-            'areaType' => ['required', 'in:Laboratory,Storage,Server Room,Workshop,Other'],
-            'areaFloor' => ['required', 'string', 'max:100'],
-            'areaRoomCode' => [
-                'required',
-                'string',
-                'max:100',
-                Rule::unique('areas', 'room_code')->where('building_id', $this->buildingId)->ignore($this->areaId),
-            ],
-            'areaStatus' => ['required', 'in:Active,Restricted,Inactive'],
-        ]);
-        $building = Building::query()->findOrFail($data['buildingId']);
-        $roomCode = strtoupper(trim($data['areaRoomCode']));
-        $current = $this->areaId ? Area::query()->findOrFail($this->areaId) : null;
-        // The system code is made from the building and room codes, so nobody has to invent a second code. It only changes when one of those changes.
-        $code = $current && $current->building_id === $building->id && $current->room_code === $roomCode ? $current->code : $this->systemCodeFor($building, $roomCode);
-        $attributes = ['building_id' => $building->id, 'code' => $code, 'name' => $data['areaName'], 'area_type' => $data['areaType'], 'building' => $building->name, 'floor' => trim($data['areaFloor']), 'room_code' => $roomCode, 'status' => $data['areaStatus']];
-        $editing = $this->areaId !== null;
-        $before = $editing ? Area::query()->findOrFail($this->areaId)->only(array_keys($attributes)) : null;
-        $area = $editing ? tap(Area::query()->findOrFail($this->areaId))->update($attributes) : Area::query()->create($attributes);
-        $logger->record($editing ? 'room.updated' : 'room.created', $area, ['room_id' => $area->id, 'before' => $before, 'after' => $area->only(array_keys($attributes))]);
-        $this->reset('areaId', 'buildingId', 'areaName', 'areaFloor', 'areaRoomCode');
-        $this->areaType = 'Laboratory';
-        $this->areaStatus = 'Active';
-        $this->successMessage = $editing ? 'Room updated.' : 'Room created.';
-    }
-
-    private function systemCodeFor(Building $building, string $roomCode): string
-    {
-        $base = trim(Str::limit((string) preg_replace('/[^A-Z0-9]+/', '-', strtoupper($building->code.'-'.$roomCode)), 46, ''), '-');
-        $code = $base;
-        for ($n = 2; Area::query()->where('code', $code)->whereKeyNot($this->areaId ?? 0)->exists(); $n++) {
-            $code = "{$base}-{$n}";
-        }
-
-        return $code;
-    }
-
-    public function editArea(int $id): void
-    {
-        $area = Area::query()->findOrFail($id);
-        $this->areaId = $area->id;
-        $this->buildingId = $area->building_id;
-        $this->areaName = $area->name;
-        $this->areaType = $area->area_type;
-        $this->areaFloor = $area->floor ?? '';
-        $this->areaRoomCode = $area->room_code ?? '';
-        $this->areaStatus = $area->status;
-    }
-
-    public function deleteArea(int $id, ActivityLogger $logger): void
-    {
-        $area = Area::query()->withCount(['floorPlans', 'assets', 'sensorNodes'])->findOrFail($id);
-        if ($area->floor_plans_count + $area->assets_count + $area->sensor_nodes_count > 0) {
-            $area->update(['status' => 'Inactive']);
-            $logger->record('room.deactivated', $area, ['code' => $area->code]);
-            $this->successMessage = 'Room deactivated. Linked records were retained.';
-
-            return;
-        }
-
-        $logger->record('room.deleted', $area, ['code' => $area->code]);
-        $area->delete();
-        $this->successMessage = 'Empty room deleted.';
-    }
 
     public function saveAssetType(ActivityLogger $logger, AssetAppearanceService $appearances): void
     {
@@ -506,6 +368,34 @@ class OperationsManagement extends Component
         $report = ScheduledReport::findOrFail($id);
         $logger->record('scheduled_report.deleted', $report, ['name' => $report->name]);
         $report->delete();
+    }
+
+    /** Sends a short message to one recipient's chat, so the person can see alerts will reach them. */
+    public function sendTestMessage(int $id, ActivityLogger $logger): void
+    {
+        abort_unless(auth()->user()?->hasPermission('settings.manage'), 403);
+        $recipient = NotificationRecipient::query()->findOrFail($id);
+        $token = TelegramBotSetting::query()->active()->latest('id')->first()?->bot_token ?? config('services.telegram.bot_token');
+        if (! $token) {
+            $this->addError('recipientTest', 'Set up the Telegram bot in Settings first.');
+
+            return;
+        }
+        try {
+            Http::timeout(8)->post("https://api.telegram.org/bot{$token}/sendMessage", [
+                'chat_id' => $recipient->telegram_chat_id,
+                'text' => 'SafeLab test: fire alerts for '.$recipient->display_name.' will arrive in this chat.',
+            ])->throw();
+        } catch (\Throwable $exception) {
+            report($exception);
+            $logger->record('notification_recipient.test_failed', $recipient);
+            $this->addError('recipientTest', 'The test message to '.$recipient->display_name.' did not arrive. Check the chat ID and that the person has started a chat with the bot.');
+
+            return;
+        }
+        $logger->record('notification_recipient.tested', $recipient);
+        $this->resetErrorBag('recipientTest');
+        $this->successMessage = 'Test message sent to '.$recipient->display_name.'. Ask them to check Telegram.';
     }
 
     public function render(): View

@@ -63,7 +63,7 @@ class AppTheme {
         seedColor: colors.accent,
         brightness: colors.brightness,
         primary: colors.accent,
-        onPrimary: Colors.white,
+        onPrimary: colors.onAccent,
         secondary: colors.accent,
         error: colors.danger,
         surface: colors.surface,
@@ -72,7 +72,8 @@ class AppTheme {
         outline: colors.outline,
         outlineVariant: colors.outlineVariant,
       ),
-      scaffoldBackgroundColor: colors.background,
+      // Transparent so the soft light drawn behind every page shows through.
+      scaffoldBackgroundColor: Colors.transparent,
       textTheme: textTheme,
       pageTransitionsTheme: _pageTransitions,
       dividerTheme: DividerThemeData(
@@ -81,7 +82,7 @@ class AppTheme {
         space: 1,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: colors.background,
+        backgroundColor: Colors.transparent,
         foregroundColor: colors.text,
         surfaceTintColor: Colors.transparent,
         titleTextStyle: textTheme.titleMedium?.copyWith(
@@ -100,10 +101,7 @@ class AppTheme {
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(_radiusLarge),
-          side: BorderSide(
-            color: colors.outlineVariant.withValues(alpha: 0.6),
-            width: 0.5,
-          ),
+          side: BorderSide(color: colors.glassEdge, width: 1),
         ),
       ),
       listTileTheme: ListTileThemeData(
@@ -124,7 +122,7 @@ class AppTheme {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: colors.accentFill,
-          foregroundColor: Colors.white,
+          foregroundColor: colors.onAccent,
           minimumSize: const Size(0, _buttonHeight),
           padding: const EdgeInsets.symmetric(horizontal: 18),
           shape: _buttonShape,
@@ -157,7 +155,7 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: colors.accentFill,
-          foregroundColor: Colors.white,
+          foregroundColor: colors.onAccent,
           elevation: 0,
           minimumSize: const Size(0, _buttonHeight),
           shape: _buttonShape,
@@ -167,10 +165,10 @@ class AppTheme {
         style: IconButton.styleFrom(foregroundColor: colors.text),
       ),
       // Drop-down lists, menus, sheets and dialogs share one rounded surface.
-      canvasColor: colors.surface,
+      canvasColor: colors.surfaceSolid,
       dropdownMenuTheme: DropdownMenuThemeData(
         menuStyle: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(colors.surface),
+          backgroundColor: WidgetStatePropertyAll(colors.surfaceSolid),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
           elevation: const WidgetStatePropertyAll(8),
           shape: WidgetStatePropertyAll(
@@ -183,7 +181,7 @@ class AppTheme {
       ),
       menuTheme: MenuThemeData(
         style: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(colors.surface),
+          backgroundColor: WidgetStatePropertyAll(colors.surfaceSolid),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(
@@ -193,7 +191,7 @@ class AppTheme {
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: colors.surface,
+        color: colors.surfaceSolid,
         surfaceTintColor: Colors.transparent,
         elevation: 8,
         shape: RoundedRectangleBorder(
@@ -202,7 +200,7 @@ class AppTheme {
         textStyle: textTheme.bodyLarge?.copyWith(color: colors.text),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: colors.surface,
+        backgroundColor: colors.surfaceSolid,
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
         dragHandleColor: colors.surfaceContainerHigh,
@@ -213,7 +211,7 @@ class AppTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: colors.surface,
+        backgroundColor: colors.surfaceSolid,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(_radiusSheet),
@@ -246,7 +244,7 @@ class AppTheme {
           (states) =>
               states.contains(WidgetState.selected) ? colors.accentFill : null,
         ),
-        checkColor: const WidgetStatePropertyAll(Colors.white),
+        checkColor: WidgetStatePropertyAll(colors.onAccent),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
       ),
       radioTheme: RadioThemeData(
@@ -265,19 +263,17 @@ class AppTheme {
         style: ButtonStyle(
           backgroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.selected)
-                ? (colors.brightness == Brightness.dark
-                      ? colors.surfaceContainerHigh
-                      : colors.surface)
+                ? colors.primary
                 : colors.surfaceContainer,
           ),
           foregroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.selected)
-                ? colors.text
+                ? colors.onPrimary
                 : colors.textMuted,
           ),
           iconColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.selected)
-                ? colors.text
+                ? colors.onPrimary
                 : colors.textMuted,
           ),
           textStyle: WidgetStatePropertyAll(
@@ -294,9 +290,9 @@ class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         height: 72,
         elevation: 0,
-        backgroundColor: colors.surface,
+        backgroundColor: colors.surfaceSolid.withValues(alpha: 0.86),
         surfaceTintColor: Colors.transparent,
-        indicatorColor: colors.surfaceContainer,
+        indicatorColor: colors.primary,
         indicatorShape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(_radiusSmall),
         ),
@@ -315,7 +311,7 @@ class AppTheme {
           (states) => IconThemeData(
             size: 24,
             color: states.contains(WidgetState.selected)
-                ? colors.text
+                ? colors.onPrimary
                 : colors.textMuted,
           ),
         ),

@@ -4,13 +4,29 @@
             <h1>Places</h1>
             <p>Every building and its rooms. Open a building to see its floor plan and what is in each room.</p>
         </div>
-        @if($canManage)<a wire:navigate class="apple-primary-button" href="{{ route('admin.operations') }}" data-help="add-building"><i data-lucide="plus"></i>Add building</a>@endif
+        @if($canManage && ! $addingBuilding)<button type="button" class="apple-primary-button" wire:click="openAddBuilding" data-help="add-building"><i data-lucide="plus"></i>Add building</button>@endif
     </header>
+
+    @if($canManage && $addingBuilding)
+        <section class="apple-data-card places-add-building" data-places-add-building>
+            <form wire:submit="saveBuilding" class="twin-management-form">
+                <h3>New building</h3>
+                <small style="grid-column:1/-1">Give it a name and a short code. Next you will add its rooms and floor plan on the building's own page.</small>
+                <label>Building Name<input wire:model="buildingName" placeholder="Science Block" autofocus>@error('buildingName')<small>{{ $message }}</small>@enderror</label>
+                <label>Building Code<input wire:model="buildingCode" placeholder="BLD-SCI">@error('buildingCode')<small>{{ $message }}</small>@enderror</label>
+                <label>Address / Block<input wire:model="buildingAddress" placeholder="Block A"></label>
+                <div class="places-add-building__actions">
+                    <button type="button" class="apple-secondary-button" wire:click="closeAddBuilding">Cancel</button>
+                    <button class="apple-primary-button" type="submit"><i data-lucide="building-2"></i>Create and add rooms</button>
+                </div>
+            </form>
+        </section>
+    @endif
 
     <x-admin.section-tabs label="Places sections" :tabs="\App\Support\AdminNavigation::tabs('Places', auth()->user(), request())" />
 
     @if($buildings->isEmpty())
-        <x-admin.next-step icon="building-2" title="Add your first building" :action-url="$canManage ? route('admin.operations') : null" action-label="Add building">Then upload its floor plan and mark the rooms.</x-admin.next-step>
+        <x-admin.next-step icon="building-2" title="Add your first building" :action-url="$canManage ? route('admin.places', ['add' => 1]) : null" action-label="Add building">Then add its rooms and upload its floor plan, all on the building's page.</x-admin.next-step>
     @endif
 
     <div class="places-grid">
@@ -54,7 +70,7 @@
 
                 <footer>
                     <a wire:navigate class="apple-primary-button" href="{{ route('admin.buildings.twin', $building) }}">Open building<i data-lucide="arrow-right"></i></a>
-                    @if($canManage)<a wire:navigate class="apple-secondary-button" href="{{ route('admin.operations') }}">Edit rooms</a>@endif
+                    @if($canManage)<a wire:navigate class="apple-secondary-button" href="{{ route('admin.buildings.twin', $building) }}#rooms">Edit rooms</a>@endif
                 </footer>
             </article>
         @endforeach

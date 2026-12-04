@@ -8,6 +8,7 @@ use App\Models\Asset;
 use App\Models\Building;
 use App\Models\FloorPlan;
 use App\Models\FloorPlanZone;
+use App\Models\MusterPoint;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\SensorNode;
@@ -34,7 +35,7 @@ class PlacesTest extends TestCase
             ->assertOk()
             ->assertSee('Science Block')
             ->assertSee('Setting up')
-            ->assertSee('1 of 5 steps done')
+            ->assertSee('1 of 6 steps done')
             ->assertSee('Mark Store Room on the plan')
             ->assertSee(route('admin.buildings.floor-plans.import', $building), false)
             ->assertSee('Add building');
@@ -48,6 +49,8 @@ class PlacesTest extends TestCase
         $node = $this->node('NODE-1', $room, $zone);
         Asset::query()->create(['node_id' => $node->id, 'area_id' => $room->id, 'asset_name' => 'Acetone', 'asset_type' => 'Chemical', 'location' => $room->name, 'asset_status' => 'Active']);
         $viewer = $this->user(['dashboard.view']);
+        $this->assertSame('assembly', app(BuildingSetupProgress::class)->for($building, $viewer)['next']['step']);
+        MusterPoint::query()->create(['building_id' => $building->id, 'name' => 'Car park A', 'token' => 'abc']);
 
         $progress = app(BuildingSetupProgress::class)->for($building, $viewer);
         $this->assertTrue($progress['complete']);
@@ -73,7 +76,7 @@ class PlacesTest extends TestCase
             ->get(route('admin.buildings.twin', $building))
             ->assertOk()
             ->assertSee('href="'.route('admin.places').'">Places</a>', false)
-            ->assertSee('Setup 0 of 5: Upload a floor plan');
+            ->assertSee('Setup 0 of 6: Upload a floor plan');
     }
 
     private function room(Building $building, string $name, string $code): Area

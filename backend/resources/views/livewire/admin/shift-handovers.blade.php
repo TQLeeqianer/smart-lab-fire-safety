@@ -12,7 +12,7 @@
     @error('makeNow')<p class="apple-form-error" role="alert">{{ $message }}</p>@enderror
 
     @if($handovers->isEmpty())
-        <section class="apple-data-card"><p class="apple-empty-state">No handovers yet. One is made a few minutes after each shift in the Duty roster ends (background checks must be running: <code>php artisan schedule:work</code>). To try it now, click Make handover now while someone is on duty.</p></section>
+        <section class="apple-data-card"><p class="apple-empty-state">No handovers yet. One is made a few minutes after each shift in the Duty roster ends. To try it now, click Make handover now while someone is on duty.</p></section>
     @else
         <div class="handover">
             <nav class="apple-data-card handover__list" aria-label="Handovers" data-help="handover-list">

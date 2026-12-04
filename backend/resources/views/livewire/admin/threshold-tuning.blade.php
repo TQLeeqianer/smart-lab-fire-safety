@@ -16,13 +16,14 @@
             <div class="threshold__control-actions">
                 <label class="threshold__check"><input type="checkbox" wire:model.live="simulated"> Include Device simulator readings</label>
                 @if($changed)<button type="button" class="apple-filter-button" wire:click="backToCurrent">Back to current</button>@endif
+                @if($result && ! $result['usesGlobal'])<button type="button" class="apple-filter-button" wire:click="useSystemWide" wire:confirm="Use the system-wide alarm levels for this sensor again?">Use system-wide levels</button>@endif
             </div>
         </section>
 
         @if($result)
             @php($s = $result['summary'])
             @if(! $result['enough'])
-                <p class="threshold__note"><i data-lucide="circle-alert"></i>Only {{ number_format($result['readings']) }} {{ str('reading')->plural($result['readings']) }} from {{ $result['node']->node_code }} in the last {{ $result['days'] }} days, so the results below say little yet. They become useful once the board has been sending readings for a few days.@unless($result['simulated']) Until the ESP32 boards arrive, tick Include Device simulator readings to try it on simulated data.@endunless</p>
+                <p class="threshold__note"><i data-lucide="circle-alert"></i>Only {{ number_format($result['readings']) }} {{ str('reading')->plural($result['readings']) }} from {{ $result['node']->node_code }} in the last {{ $result['days'] }} days, so the results below say little yet. They become useful once the board has been sending readings for a few days.@unless($result['simulated']) To try it on more data now, tick Include Device simulator readings.@endunless</p>
             @endif
 
             <section class="threshold__summary" aria-label="What these thresholds would have done" wire:loading.class="is-loading">
@@ -85,7 +86,7 @@
                 <section class="apple-data-card threshold__apply">
                     <div>
                         <b>Use {{ $fmt($result['trial']['temperature']) }} °C and smoke {{ $result['trial']['smoke'] }} for {{ $result['node']->node_code }}?</b>
-                        <small>@if($result['usesGlobal'])This sensor uses the thresholds in Settings now; it will get its own. @endif The change is recorded in the Activity log and can be changed back in All sensors.</small>
+                        <small>@if($result['usesGlobal'])This sensor uses the system-wide levels now; it will get its own. @endif The change is recorded in the Activity log and can be changed back in All sensors.</small>
                     </div>
                     <button type="button" class="{{ $s['realMissed'] ? 'apple-filter-button' : 'apple-primary-button' }}" wire:click="apply" wire:confirm="{{ $s['realMissed'] ? 'These thresholds would have missed a real fire. Use them anyway?' : 'Change the thresholds for '.$result['node']->node_code.'?' }}"><i data-lucide="check"></i>Use these thresholds</button>
                 </section>

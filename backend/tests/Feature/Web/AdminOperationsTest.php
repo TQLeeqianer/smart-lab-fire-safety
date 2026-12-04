@@ -23,14 +23,14 @@ class AdminOperationsTest extends TestCase
 
     public function test_operations_page_exposes_all_four_management_areas(): void
     {
-        $this->actingAs($this->administrator())
-            ->get('/admin/operations')
-            ->assertOk()
+        // The page itself now redirects to Places; the shared component still renders every section.
+        $this->actingAs($this->administrator());
+        Livewire::test('admin.operations-management')
             ->assertSee('Buildings & Rooms')
             ->assertSee('Maintenance')
             ->assertSee('Recipients')
             ->assertSee('Scheduled Reports')
-            ->assertSee('Camera-generated layouts are planned for a future phase.');
+            ->assertDontSee('planned for a future phase');
     }
 
     public function test_operations_forms_use_dedicated_responsive_layouts(): void

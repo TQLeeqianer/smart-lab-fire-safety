@@ -100,7 +100,7 @@ class DemoMode extends Component
                 if (! $this->rollCallId) {
                     $this->notes['gather'] = MusterPoint::query()->where('building_id', $node->area?->building_id)->exists()
                         ? 'Another roll call was already running at this assembly point, so this step was skipped.'
-                        : 'This building has no assembly point yet, so this step was skipped. Set one up on the Roll call page.';
+                        : 'This building has no assembly point yet, so this step was skipped. Set one on the building page.';
                 }
                 break;
             case 'respond':

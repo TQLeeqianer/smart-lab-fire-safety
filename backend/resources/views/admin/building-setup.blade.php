@@ -53,12 +53,12 @@
                     <p>A room is only watched when it has a sensor placed on its plan. Add the sensor first, then click where it is installed.</p>
                     <ul class="setup-wizard__list">
                         @forelse($setup['roomList'] as $row)
-                            <li><span><strong>{{ $row['room']->name }}</strong><small>{{ $row['placedSensors'] }} of {{ $row['sensors'] }} {{ str('sensor')->plural($row['sensors']) }} placed</small></span>@if($row['placedSensors'] > 0)<span class="places-status is-success">Watched</span>@else<a wire:navigate class="setup-wizard__inline" href="{{ route('admin.areas.twin.builder', $row['room']) }}">Place sensor</a>@endif</li>
+                            <li><span><strong>{{ $row['room']->name }}</strong><small>{{ $row['placedSensors'] }} of {{ $row['sensors'] }} {{ str('sensor')->plural($row['sensors']) }} placed</small></span>@if($row['placedSensors'] > 0)<span class="places-status is-success">Watched</span>@else<a wire:navigate class="setup-wizard__inline" href="{{ route('admin.buildings.twin', ['building' => $building, 'room' => $row['room']->id]) }}">Place sensor</a>@endif</li>
                         @empty
                             <li class="is-empty">Add rooms first.</li>
                         @endforelse
                     </ul>
-                    @if($canAddSensors)<div class="setup-wizard__actions"><a wire:navigate class="apple-secondary-button" href="{{ route('admin.sensor-nodes') }}"><i data-lucide="radio-tower"></i>Add a sensor</a></div>@endif
+                    @if($canAddSensors)<div class="setup-wizard__actions"><a wire:navigate class="apple-secondary-button" href="{{ route('admin.buildings.twin', $building) }}"><i data-lucide="radio-tower"></i>Add sensors on the building page</a></div>@endif
                     @break
                 @case('equipment')
                     <h2>Add equipment <small>optional</small></h2>
@@ -70,6 +70,12 @@
                             <li class="is-empty">Add rooms first.</li>
                         @endforelse
                     </ul>
+                    @break
+                @case('assembly')
+                    <h2>Name the assembly point</h2>
+                    <p>Where people gather after leaving the building. A fire alert starts a roll call there and people check in with the QR poster.</p>
+                    <ul class="setup-wizard__list"><li><span><strong>Assembly point</strong></span><span class="places-status {{ $setup['assemblyPoint'] ? 'is-success' : 'is-warning' }}">{{ $setup['assemblyPoint'] ?? 'Not set' }}</span></li></ul>
+                    <div class="setup-wizard__actions"><a wire:navigate class="apple-primary-button" href="{{ route('admin.buildings.twin', $building) }}#assembly"><i data-lucide="map-pin"></i>Set it on the building page</a></div>
                     @break
                 @case('publish')
                     <h2>Publish for staff</h2>

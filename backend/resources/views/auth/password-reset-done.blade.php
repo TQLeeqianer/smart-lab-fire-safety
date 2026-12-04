@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <script>document.documentElement.dataset.theme = 'dark'; document.documentElement.dataset.glass = 'liquid'; try { if (localStorage.getItem('smartlab.theme') === 'light') document.documentElement.dataset.theme = 'light'; if (localStorage.getItem('smartlab.glass')) document.documentElement.dataset.glass = localStorage.getItem('smartlab.glass'); } catch (error) {}</script>
+    <title>SafeLab password changed</title>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
+<body class="apple-login-page">
+<main class="apple-login-shell">
+    <section class="apple-login-card">
+        <header class="apple-login-brand"><span class="apple-login-mark"><i data-lucide="check"></i></span><h1>Password changed</h1><p>Open the SafeLab Monitor app and sign in with your email address and your new password.</p></header>
+    </section>
+</main>
+</body>
+</html>

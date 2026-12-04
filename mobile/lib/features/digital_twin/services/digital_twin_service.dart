@@ -53,6 +53,7 @@ class LaravelDigitalTwinService implements DigitalTwinService {
       );
       plan['image_url'] = _resolveLoopbackUrl(plan['image_url'] as String?);
       data['plan'] = plan;
+      data['three_d_url'] = _resolveLoopbackUrl(data['three_d_url'] as String?);
       return DigitalTwinData.fromJson(data);
     } on DioException {
       throw const DigitalTwinException('Could not load the room map.');

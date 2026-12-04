@@ -53,11 +53,11 @@ class DashboardTest extends TestCase
             ->assertSee('High Temperature')
             ->assertSee('Chemical Storage')
             ->assertSee('Personnel on Duty')
-            ->assertSee('Active Sensors')
+            ->assertSee('Sensors in use')
             ->assertSee('Recent Activity')
             ->assertSee('Open Reports')
-            ->assertSee('0.0% Online')
-            ->assertDontSee('1 of 1 sensor node(s) are currently online.')
+            ->assertSee('0% online')
+            ->assertDontSee('1 of 1 sensor in use is online now.')
             ->assertSee('1');
 
         $this->travelBack();
@@ -86,7 +86,7 @@ class DashboardTest extends TestCase
             ->assertSee('Hafiz Rahman')
             ->assertDontSee('aria-label="Call Hafiz Rahman"', false)
             ->assertSee('Needs your attention')
-            ->assertSee('Science Block: setup 0 of 5')
+            ->assertSee('Science Block: setup 0 of 6')
             ->assertSee(route('admin.buildings.setup', $building), false);
 
         $alert = AlertEvent::query()->create(['node_id' => $node->id, 'alert_type' => 'Flame Detected', 'severity_level' => 'Critical', 'alert_status' => 'New', 'triggered_at' => now()]);

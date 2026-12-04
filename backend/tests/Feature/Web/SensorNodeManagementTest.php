@@ -65,7 +65,7 @@ class SensorNodeManagementTest extends TestCase
 
         Livewire::test('admin.sensor-nodes')
             ->call('create')
-            ->assertSee('This sensor follows the Settings page')
+            ->assertSee('This sensor uses the system-wide alarm levels')
             ->set('nodeCode', 'NODE-GLOBAL')
             ->set('areaId', $area->id)
             ->call('save')
@@ -83,7 +83,7 @@ class SensorNodeManagementTest extends TestCase
             'flame_threshold' => true, 'node_status' => 'Active',
         ]);
 
-        Livewire::test('admin.sensor-nodes')->assertSee('No Data · Active');
+        Livewire::test('admin.sensor-nodes')->assertSee('No data yet')->assertDontSee('No Data · Active');
     }
 
     public function test_sensor_registration_scales_to_one_hundred_rooms_with_building_first_search(): void

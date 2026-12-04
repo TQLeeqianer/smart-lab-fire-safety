@@ -3,9 +3,9 @@
     <header class="apple-page-header"><div><h1>All sensors</h1><p>Every sensor, the room it watches and its latest reading.</p></div><button class="apple-primary-button" wire:click="create" data-help="add-sensor"><i data-lucide="plus"></i>Add Sensor</button></header>
     <x-admin.section-tabs label="Places sections" :tabs="\App\Support\AdminNavigation::tabs('Places', auth()->user(), request())" />
     <section class="apple-summary-grid apple-sensor-summary">
-        <article><span><i data-lucide="radio-tower"></i></span><p>Total Active Nodes</p><strong>{{ $activeNodeCount }}</strong></article>
-        <article><span class="is-danger"><i data-lucide="triangle-alert"></i></span><p>Nodes in Maintenance</p><strong>{{ $maintenanceNodeCount }}</strong></article>
-        <article><span><i data-lucide="signal"></i></span><p>Network Availability</p><strong>{{ $monitoringNodeCount ? number_format(($onlineNodeCount / $monitoringNodeCount) * 100) : 0 }}%</strong></article>
+        <article><span><i data-lucide="radio-tower"></i></span><p>Sensors in use</p><strong>{{ $activeNodeCount }}</strong></article>
+        <article><span class="is-danger"><i data-lucide="triangle-alert"></i></span><p>In maintenance</p><strong>{{ $maintenanceNodeCount }}</strong></article>
+        <article><span><i data-lucide="signal"></i></span><p>Online now</p><strong>{{ $monitoringNodeCount ? number_format(($onlineNodeCount / $monitoringNodeCount) * 100) : 0 }}%</strong></article>
     </section>
     <section class="apple-data-card sensor-forecast" data-help="sensor-forecast">
         <header class="apple-inventory-heading"><div><h2>May go offline soon</h2><p>Worked out from each sensor's battery, Wi-Fi signal and check-ins, so you can fix it before it drops out.</p></div></header>
@@ -31,6 +31,28 @@
             <p class="sensor-forecast__ok"><i data-lucide="circle-check"></i>All readings look like a working sensor: nothing stuck, out of range or jumping.</p>
         @endforelse
     </section>
+    <section class="apple-data-card sensor-levels" id="alarm-levels" data-help="sensor-policy">
+        <header class="apple-inventory-heading"><div><h2>Alarm levels</h2><p>When a sensor raises a fire alert. Every sensor uses the system-wide levels unless it has its own.</p></div></header>
+        @if($levelsMessage)<p class="apple-action-success"><i data-lucide="circle-check"></i>{{ $levelsMessage }}</p>@endif
+        @if($editingGlobal && $canEditGlobal)
+            <form wire:submit="saveGlobalLevels" class="sensor-levels__form">
+                <label>Temperature (°C)<input wire:model="globalTemperature" type="number" min="0.01" max="125" step="0.01">@error('globalTemperature')<small>{{ $message }}</small>@enderror</label>
+                <label>Smoke<input wire:model="globalSmoke" type="number" min="0" max="4095">@error('globalSmoke')<small>{{ $message }}</small>@enderror</label>
+                <label class="sensor-levels__check"><input wire:model="globalFlame" type="checkbox">Alert when a flame is seen</label>
+                <div><button type="button" class="apple-secondary-button" wire:click="$set('editingGlobal', false)">Cancel</button><button type="submit" class="apple-primary-button">Save system-wide levels</button></div>
+            </form>
+        @else
+            <div class="sensor-levels__global"><span><b>System-wide:</b> {{ rtrim(rtrim(number_format((float) $globalThresholds['temperature_threshold'], 1), '0'), '.') }} °C or smoke {{ $globalThresholds['smoke_threshold'] }}{{ $globalThresholds['flame_threshold'] ? ', or any flame' : '' }}</span>@if($canEditGlobal)<button type="button" class="apple-secondary-button" wire:click="$set('editingGlobal', true)">Edit</button>@endif</div>
+        @endif
+        @if($ownLevelNodes->isNotEmpty())
+            <p class="sensor-levels__note">These sensors use their own levels, so the system-wide levels do not apply to them:</p>
+            <ul class="sensor-levels__own">
+                @foreach($ownLevelNodes as $node)
+                    <li wire:key="own-levels-{{ $node->id }}"><span><b>{{ $node->node_code }}</b> {{ $node->area?->name }} · {{ rtrim(rtrim(number_format((float) $node->alarm_levels['temperature_threshold'], 1), '0'), '.') }} °C or smoke {{ $node->alarm_levels['smoke_threshold'] }}</span><span><a wire:navigate href="{{ route('admin.threshold-trial', ['sensor' => $node->id]) }}">Try other levels</a><button type="button" wire:click="followGlobal({{ $node->id }})" wire:confirm="Use the system-wide levels for {{ $node->node_code }}?">Use system-wide</button></span></li>
+                @endforeach
+            </ul>
+        @endif
+    </section>
     <div class="apple-table-controls admin-toolbar">
         <label><i data-lucide="search"></i><input wire:model.live.debounce.250ms="search" type="search" placeholder="Search node code or location..."></label>
         @if($removedNodeCount || $showDeleted)<button type="button" class="apple-filter-button" wire:click="$toggle('showDeleted')"><i data-lucide="{{ $showDeleted ? 'eye-off' : 'eye' }}"></i>{{ $showDeleted ? 'Hide removed' : 'Show removed ('.$removedNodeCount.')' }}</button>@endif
@@ -39,9 +61,13 @@
         @forelse($nodes as $node)
             @php($reading = $node->readings->first())
             <article wire:key="sensor-node-{{ $node->id }}" class="{{ $node->node_status === 'Warning' ? 'is-maintenance' : '' }}">
-                <header>@if($node->trashed())<span class="apple-status-pill is-maintenance">Removed</span>@else<span class="apple-status-pill {{ $node->connectivity_status === 'Online' ? 'is-online' : ($node->connectivity_status === 'Offline' ? 'is-offline' : 'is-maintenance') }}">{{ $node->connectivity_status }} · {{ $node->node_status }}</span><button wire:click="edit({{ $node->id }})" aria-label="Edit {{ $node->node_code }}"><i data-lucide="ellipsis-vertical"></i></button>@endif</header>
+                @php($inactive = $node->trashed() || $node->node_status === 'Inactive')
+                @php($state = $node->trashed() ? ['Removed', 'is-maintenance'] : ($node->node_status === 'Inactive' ? ['Deactivated', 'is-maintenance'] : ($node->node_status === 'Warning' ? ['In maintenance', 'is-maintenance'] : match ($node->connectivity_status) { 'Online' => ['Online', 'is-online'], 'Offline' => ['Offline', 'is-offline'], default => ['No data yet', 'is-maintenance'] })))
+                <header>@if($node->trashed())<span class="apple-status-pill is-maintenance">Removed</span>@else<span class="apple-status-pill {{ $state[1] }}">{{ $state[0] }}</span><button wire:click="edit({{ $node->id }})" aria-label="Edit {{ $node->node_code }}"><i data-lucide="ellipsis-vertical"></i></button>@endif</header>
                 <h2>{{ $node->node_code }}</h2><small>@if(isset($roomLinks[$node->area_id]))<a wire:navigate class="apple-room-link" href="{{ $roomLinks[$node->area_id] }}">{{ $node->area?->name }}</a> &middot; @elseif($node->area)<b>{{ $node->area->name }}</b> &middot; @endif{{ $node->location }}</small>
-                <div class="apple-node-reading"><span><i data-lucide="thermometer"></i>Temp <b>{{ $reading ? $reading->temperature.' C' : '--' }}</b></span><span><i data-lucide="cloud"></i>Smoke <b>{{ $reading ? $reading->smoke_level : '--' }}</b></span></div>
+                {{-- A deactivated sensor shows no numbers: its last reading could look like a fire that is not happening. --}}
+                <div class="apple-node-reading"><span><i data-lucide="thermometer"></i>Temp <b>{{ $reading && ! $inactive ? $reading->temperature.' C' : '--' }}</b></span><span><i data-lucide="cloud"></i>Smoke <b>{{ $reading && ! $inactive ? $reading->smoke_level : '--' }}</b></span></div>
+                @unless($inactive)<p class="sensor-alarm-levels" data-alarm-levels="{{ $node->id }}">Alarms at <b>{{ rtrim(rtrim(number_format((float) $node->alarm_levels['temperature_threshold'], 1), '0'), '.') }} °C</b> or smoke <b>{{ $node->alarm_levels['smoke_threshold'] }}</b> · {{ $node->use_global_thresholds ? 'system-wide levels' : 'its own levels' }} <a wire:navigate href="{{ route('admin.threshold-trial', ['sensor' => $node->id]) }}">Change</a></p>@endunless
                 <footer><span><i data-lucide="signal"></i>{{ $node->last_seen_at ? 'Last seen '.$node->last_seen_at->diffForHumans() : 'No reading' }}</span><div>@if($node->trashed())<button wire:click="restore({{ $node->id }})">Restore</button>@else<a wire:navigate href="{{ route('admin.sensor-nodes.history', $node) }}" data-help="sensor-history">History</a><button wire:click="edit({{ $node->id }})">Details</button><button wire:click="rotateDeviceKey({{ $node->id }})" wire:confirm="Rotate this device key? The old key will stop working." data-help="rotate-key">Rotate key</button>@if($node->node_status !== 'Inactive')<button class="apple-delete-button" wire:click="deactivate({{ $node->id }})" wire:confirm="Deactivate this sensor node?">Deactivate</button>@else<button class="apple-delete-button" wire:click="delete({{ $node->id }})" wire:confirm="Remove {{ $node->node_code }} from this list? Its readings and alerts are kept, and you can bring it back with Show removed.">Remove</button>@endif @endif</div></footer>
             </article>
         @empty <p class="apple-empty-state">No sensors found.</p>@endforelse
@@ -62,7 +88,7 @@
                 <section class="sensor-policy-control">
                     <label class="sensor-policy-toggle"><span>Use global sensor policy</span><input wire:model.live="useGlobalThresholds" type="checkbox"></label>
                     @if($useGlobalThresholds)
-                        <p>This sensor follows the Settings page: {{ rtrim(rtrim(number_format($globalThresholds['temperature_threshold'], 1), '0'), '.') }} &deg;C, smoke {{ $globalThresholds['smoke_threshold'] }}, flame alarm {{ $globalThresholds['flame_threshold'] ? 'on' : 'off' }}.</p>
+                        <p>This sensor uses the system-wide alarm levels: {{ rtrim(rtrim(number_format($globalThresholds['temperature_threshold'], 1), '0'), '.') }} &deg;C, smoke {{ $globalThresholds['smoke_threshold'] }}, flame alarm {{ $globalThresholds['flame_threshold'] ? 'on' : 'off' }}.</p>
                     @else
                         <p>Override for this node only. Alerts and the simulator use these values.</p>
                         <div class="apple-form-grid"><label>Temperature (&deg;C)<input wire:model="temperatureThreshold" type="number" step="0.1" min="0" max="125">@error('temperatureThreshold')<small>{{ $message }}</small>@enderror</label><label>Smoke level<input wire:model="smokeThreshold" type="number" min="0" max="4095">@error('smokeThreshold')<small>{{ $message }}</small>@enderror</label></div>

@@ -14,8 +14,9 @@
 
     <header class="builder-header">
         <div>
-            <a wire:navigate class="builder-back" href="{{ route('admin.areas.twin', $area) }}">&larr; Back to Digital Twin</a>
-            <h1>{{ $area->name }} Twin Builder</h1>
+            <x-admin.breadcrumb :items="array_values(array_filter([['Places', route('admin.places')], $area->building_id ? [$area->buildingName(), route('admin.buildings.twin', $area->building_id)] : null, [$area->name, null]]))" />
+            <h1>{{ $area->name }}: edit layout</h1>
+            <x-admin.room-views :room="$area" active="layout" />
             <p>Build a verified 2.5D safety map from this room's saved data.</p>
         </div>
         <span class="builder-status {{ $plan?->status === 'Published' ? 'is-published' : '' }}">{{ $plan?->status ?? 'Not started' }}</span>

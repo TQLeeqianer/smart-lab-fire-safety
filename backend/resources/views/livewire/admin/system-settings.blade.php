@@ -25,33 +25,14 @@
         <div class="apple-settings-reasons"><article><i data-lucide="smartphone"></i><div><h3>Independent backup</h3><p>Alerts can still arrive when SafeLab Monitor is not open.</p></div></article><article><i data-lucide="siren"></i><div><h3>Fast escalation</h3><p>High-severity incidents reach the configured emergency group immediately.</p></div></article><article><i data-lucide="history"></i><div><h3>Traceable delivery</h3><p>Every send attempt and delivery history is retained in Notification Logs.</p></div></article></div>
         <div class="apple-settings-card-action"><a wire:navigate class="apple-secondary-link" href="{{ route('admin.notifications.sent') }}"><i data-lucide="list-checks"></i>Review delivery logs</a></div>
     </section>
-    <header><h1>Device Ingestion</h1><p>Security status for readings sent by ESP32 sensor nodes.</p></header>
-    <section class="apple-settings-card apple-settings-list"><article><span><i data-lucide="key-round"></i></span><div><h2>Device Ingestion Key</h2><p>Authenticates sensor readings before they enter the safety database.</p></div><b>{{ $deviceKeyConfigured ? 'Configured securely' : 'Not configured' }}</b></article></section>
-    <header data-help="sensor-policy"><h1>Sensor Policy</h1><p>Global alert thresholds and the fixed device reporting cadence.</p></header>
-    <section class="apple-settings-card">
-        <form wire:submit="saveSensorThresholds" wire:confirm="Apply these thresholds to every sensor that follows the global policy? New alerts use them immediately." class="apple-settings-form">
-            <div class="apple-settings-form-grid">
-                <label><span>Temperature threshold (C)</span><input wire:model="temperatureThreshold" type="number" min="0.01" max="125" step="0.01">@error('temperatureThreshold')<small>{{ $message }}</small>@enderror</label>
-                <label><span>Smoke threshold</span><input wire:model="smokeThreshold" type="number" min="0" max="4095">@error('smokeThreshold')<small>{{ $message }}</small>@enderror</label>
-                <label class="apple-setting-toggle"><input wire:model="flameThreshold" type="checkbox"><span>Trigger an alert when flame is detected</span></label>
-            </div>
-            <div class="apple-settings-reasons"><article><i data-lucide="activity"></i><div><h3>Normal monitoring</h3><p>Reading every 30 seconds and heartbeat every 10 seconds.</p></div></article><article><i data-lucide="siren"></i><div><h3>Incident mode</h3><p>Reading every 2 seconds while a hazard remains active.</p></div></article><article><i data-lucide="wifi-off"></i><div><h3>Offline detection</h3><p>A node is considered offline after 60 seconds without heartbeat.</p></div></article></div>
-            <div class="apple-settings-card-action"><button class="apple-primary-button" type="submit"><i data-lucide="save"></i>Save sensor policy</button></div>
-        </form>
-    </section>
-    <header data-help="drill-targets"><h1>Safety Drill Training Targets</h1><p>Timing targets are snapshotted when a drill starts. Rubric weights remain fixed.</p></header>
-    <section class="apple-settings-card">
-        <form wire:submit="saveTrainingTargets" class="apple-settings-form">
-            <div class="apple-settings-form-grid">
-                <label><span>Acknowledgement target (seconds)</span><input wire:model="acknowledgementTargetSeconds" type="number" min="1" max="3600">@error('acknowledgementTargetSeconds')<small>{{ $message }}</small>@enderror</label>
-                <label><span>Response-start target (seconds)</span><input wire:model="responseStartTargetSeconds" type="number" min="1" max="7200">@error('responseStartTargetSeconds')<small>{{ $message }}</small>@enderror</label>
-            </div>
-            <div class="apple-settings-card-action"><button class="apple-primary-button" type="submit"><i data-lucide="save"></i>Save training targets</button></div>
-        </form>
-    </section>
+    <header><h1>Sensor keys</h1><p>How readings from the ESP32 boards are checked.</p></header>
+    <section class="apple-settings-card apple-settings-list"><article><span><i data-lucide="key-round"></i></span><div><h2>One key per sensor</h2><p>Each board signs its readings with its own device key, shown once when the sensor is added. A lost key is replaced with Rotate key on All sensors.</p></div><a wire:navigate class="apple-secondary-button" href="{{ route('admin.sensor-nodes') }}">Open All sensors</a></article></section>
+    <header><h1>Alarm levels</h1><p>When a sensor raises a fire alert.</p></header>
+    <section class="apple-settings-card apple-settings-list"><article><span><i data-lucide="sliders-horizontal"></i></span><div><h2>Set on All sensors</h2><p>The system-wide levels and the sensors that use their own are edited together on All sensors, beside each sensor's readings.</p></div><a wire:navigate class="apple-secondary-button" href="{{ route('admin.sensor-nodes') }}#alarm-levels">Open alarm levels</a></article></section>
+    <header><h1>Drill time targets</h1><p>Set on the Drills page, next to the drills they score.</p></header>
+    <section class="apple-settings-card apple-settings-list"><article><span><i data-lucide="list-checks"></i></span><div><h2>Set on Drills</h2><p>Plan drills and set their time targets on the Drills page.</p></div><a wire:navigate class="apple-secondary-button" href="{{ route('admin.drills') }}">Open Drills</a></article></section>
     @if(auth()->user()?->hasPermission('sensor.manage'))
-        <header><h1>Device Simulator</h1><p>Test the whole alert flow before the ESP32 boards arrive.</p></header>
+        <header><h1>Device Simulator</h1><p>Test the whole alert flow with a virtual board, without touching the real sensors.</p></header>
         <section class="apple-settings-card"><article><span><i data-lucide="cpu"></i></span><div><h2>Virtual ESP32</h2><p>A virtual board sends readings with its device key through the same API as the real one, so alerts, notifications and the 3D room react exactly as they will for real.</p></div><a wire:navigate class="apple-primary-button" href="{{ route('admin.device-simulator') }}">Open simulator</a></article></section>
     @endif
-    <header><h1>Building Layouts <small>PLANNED</small></h1><p>Camera-assisted layout mapping remains a planned future enhancement.</p></header>
 </div>

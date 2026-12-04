@@ -89,7 +89,8 @@ class Assets extends Component
 
     public function updatedAreaId(): void
     {
-        $this->nodeId = null;
+        // The item is watched by its room's sensor, so pick it instead of asking; it can still be changed.
+        $this->nodeId = $this->areaId ? SensorNode::query()->where('area_id', $this->areaId)->where('node_status', '!=', 'Inactive')->orderBy('node_code')->value('id') : null;
     }
 
     public function updatedAssetCategory(): void

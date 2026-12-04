@@ -19,7 +19,7 @@
                     <p class="demo__tip"><i data-lucide="monitor"></i><span>For the full effect, open the <a href="{{ $lobbyUrl }}" target="_blank" rel="noopener">lobby screen</a> on a second screen or tab first. It turns red during the fire and shows which exits to use.</span></p>
                 @endif
                 @if($node && ! $hasPoint)
-                    <p class="demo__tip is-warn"><i data-lucide="triangle-alert"></i><span>This building has no assembly point, so the roll call step will be skipped. Set one up on the <a wire:navigate href="{{ route('admin.roll-call') }}">Roll call</a> page.</span></p>
+                    <p class="demo__tip is-warn"><i data-lucide="triangle-alert"></i><span>This building has no assembly point, so the roll call step will be skipped. Set one on the @if($node->area?->building_id)<a wire:navigate href="{{ route('admin.buildings.twin', $node->area->building_id) }}#assembly">building page</a>@else building page @endif.</span></p>
                 @endif
                 @if($blocker)<p class="apple-form-error" role="alert">{{ $blocker }}</p>@endif
                 @error('start')<p class="apple-form-error" role="alert">{{ $message }}</p>@enderror

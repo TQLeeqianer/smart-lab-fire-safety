@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\UserInvitation;
 use App\Services\ActivityLogger;
 use App\Services\InvitationEmailService;
+use App\Services\PasswordResetService;
 use App\Services\WhatsAppAccountNotificationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -52,6 +53,11 @@ class UsersRoles extends Component
     public ?string $invitationUrl = null;
 
     public ?string $successMessage = null;
+
+    /** Shown in the Edit User drawer after sending a password link; the link itself only when no real email went out. */
+    public ?string $resetMessage = null;
+
+    public ?string $resetUrl = null;
 
     public ?int $editingRoleId = null;
 
@@ -131,6 +137,35 @@ class UsersRoles extends Component
         $this->department = $user->department ?? '';
         $this->jobTitle = $user->job_title ?? '';
         $this->phoneNumber = $user->phone_number ?? '';
+        $this->reset('resetMessage', 'resetUrl');
+    }
+
+    /**
+     * For someone who forgot their password: emails them a one-time link to choose a new one. The administrator never
+     * sees or sets the password. The link is shown here only when the email could not really be sent.
+     */
+    public function sendPasswordReset(ActivityLogger $activityLogger, PasswordResetService $passwordReset): void
+    {
+        $user = User::query()->with('role')->findOrFail($this->editingUserId);
+        if ($user->user_status !== 'Active') {
+            throw ValidationException::withMessages(['passwordReset' => 'This account is inactive. Set it to Active and save first.']);
+        }
+        if ($user->isSuperAdmin() && ! auth()->user()?->isSuperAdmin()) {
+            throw ValidationException::withMessages(['passwordReset' => 'Only a Super Admin can send a password link to a Super Admin.']);
+        }
+
+        $url = $passwordReset->link($user);
+        $delivery = $passwordReset->send($user, $url);
+        $activityLogger->record('user.password_reset_link', $user, ['delivery' => $delivery]);
+
+        $minutes = PasswordResetService::minutes();
+        $name = $user->full_name ?: $user->name;
+        $this->resetUrl = $delivery === PasswordResetService::SENT ? null : $url;
+        $this->resetMessage = match ($delivery) {
+            PasswordResetService::SENT => "Email sent to {$user->email}. The link works once, for {$minutes} minutes.",
+            PasswordResetService::PREVIEW => "No real email is sent on this server (it goes to the mail log). Copy this link and give it only to {$name}. It works once, for {$minutes} minutes.",
+            default => "The email could not be sent. Copy this link and give it only to {$name}. It works once, for {$minutes} minutes.",
+        };
     }
 
     public function editRoleProfile(int $id): void

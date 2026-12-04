@@ -17,7 +17,7 @@ class SignInSecurity
     /** Failed attempts on one account within a day that are worth telling an administrator about. */
     public const FAILURE_LIMIT = 5;
 
-    public const ACTIONS = ['auth.admin_login', 'auth.login_failed', 'auth.login_denied'];
+    public const ACTIONS = ['auth.admin_login', 'auth.login_failed', 'auth.login_denied', 'auth.password_reset'];
 
     /**
      * The latest sign-ins and failed attempts on one account, newest first.
@@ -40,9 +40,10 @@ class SignInSecurity
         }
 
         return $entries->take($limit)->map(fn (ActivityLog $entry) => [
-            'ok' => $entry->action === 'auth.admin_login',
+            'ok' => in_array($entry->action, ['auth.admin_login', 'auth.password_reset'], true),
             'label' => match ($entry->action) {
                 'auth.admin_login' => 'Signed in',
+                'auth.password_reset' => 'Password changed with an emailed link',
                 'auth.login_denied' => 'Right password, but no access to the portal',
                 default => 'Wrong password',
             },

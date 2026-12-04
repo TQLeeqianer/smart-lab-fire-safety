@@ -84,6 +84,23 @@ class ThresholdTuning extends Component
         $this->applied = $node->node_code.' now alerts at '.rtrim(rtrim(number_format((float) $data['temperature'], 1), '0'), '.').' °C or smoke '.$data['smoke'].'.';
     }
 
+    /** Puts the sensor back on the system-wide levels. */
+    public function useSystemWide(ActivityLogger $activityLogger, SensorPolicyService $policy): void
+    {
+        abort_unless(auth()->user()?->hasPermission('sensor.manage'), 403);
+        $node = $this->node();
+        abort_unless($node, 404);
+        $before = $policy->thresholds($node);
+        $node->update(['use_global_thresholds' => true]);
+        $activityLogger->record('sensor_node.thresholds_changed', $node, [
+            'node_code' => $node->node_code,
+            'before' => ['temperature' => (float) $before['temperature_threshold'], 'smoke' => (int) $before['smoke_threshold']],
+            'after' => ['use_global_thresholds' => true],
+        ]);
+        $this->backToCurrent($policy);
+        $this->applied = $node->node_code.' now uses the system-wide alarm levels.';
+    }
+
     public function render(ThresholdTrial $trial): View
     {
         if (! in_array($this->days, ThresholdTrial::DAYS, true)) {
