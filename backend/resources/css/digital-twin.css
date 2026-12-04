@@ -356,3 +356,5 @@
 .room-3d--mobile .room-3d-mobile__inspector{border-color:var(--gl-edge,var(--ios-separator-soft));border-radius:14px}
 /* On a phone the empty sky above the room holds the camera pills, so the room itself is not covered. */
 @media(max-width:800px){.room-3d .room-3d__views,.room-3d .room-3d__stage:has(.room-3d__timeline:not([hidden])) .room-3d__views{top:10px;bottom:auto;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}}
+/* "Show roof" and "Reset view" keep their label in a span, which a header rule had greyed out as if disabled. */
+.room-3d .room-3d__actions > button > span{color:inherit;font:inherit}
