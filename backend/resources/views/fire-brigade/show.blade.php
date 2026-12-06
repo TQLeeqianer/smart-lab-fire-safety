@@ -24,7 +24,7 @@
     @media (prefers-color-scheme: dark) { .fb__alarm { background: #c1121f; } }
     .fb__alarm h2 { margin: 0; font-size: 26px; line-height: 1.15; }
     .fb__alarm p { margin: 6px 0 0; color: #fff; }
-    .fb__practice { display: inline-block; margin: 0 0 8px; padding: 2px 10px; border-radius: 6px; color: #c1121f; background: #fff; font-size: 13px; font-weight: 800; letter-spacing: .05em; }
+    .fb__alarm .fb__practice { display: inline-block; margin: 0 0 8px; padding: 2px 10px; border-radius: 6px; color: #c1121f; background: #fff; font-size: 13px; font-weight: 800; letter-spacing: .05em; }
     .fb__calm { display: flex; gap: 12px; align-items: flex-start; background: var(--ok-soft); border-color: transparent; }
     .fb__calm b { color: var(--ok); }
     .fb__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
