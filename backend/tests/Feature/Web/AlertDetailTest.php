@@ -33,7 +33,7 @@ class AlertDetailTest extends TestCase
         $admin = $this->administrator();
         [$building, $room, $node] = $this->mappedRoom();
         $asset = Asset::query()->create(['node_id' => $node->id, 'area_id' => $room->id, 'asset_name' => 'Acetone Cabinet', 'asset_type' => 'Chemical', 'location' => $room->name, 'estimated_value' => 1200, 'asset_status' => 'Active', 'map_x' => .2, 'map_y' => .4]);
-        $alert = $this->alert($node, ['triggered_at' => now()->subMinutes(2)]);
+        $alert = $this->alert($node, ['triggered_at' => now()->subMinute()]);
         $alert->assetSnapshots()->create(['asset_id' => $asset->id, 'asset_name' => 'Acetone Cabinet', 'asset_type' => 'Chemical', 'location' => $room->name, 'estimated_value' => 1200, 'asset_status' => 'Active']);
         NotificationLog::query()->create(['alert_id' => $alert->id, 'user_id' => $admin->id, 'telegram_chat_id' => '1', 'message_status' => 'sent', 'sent_at' => now()->subMinute()]);
 
@@ -42,8 +42,8 @@ class AlertDetailTest extends TestCase
             ->assertSeeInOrder(['Detected', 'Team notified', 'Someone responding', 'Resolved'])
             ->assertSee('Nobody has responded yet.')
             ->assertSee('the team is alerted again at')
-            ->assertSee(now()->subMinutes(2)->addMinutes(5)->local()->format('H:i'))
-            ->assertSee('(5 minutes after the alert)')
+            ->assertSee(now()->subMinute()->addMinutes(2)->local()->format('H:i'))
+            ->assertSee('(2 minutes after the alert)')
             ->assertSee('Alert sent to '.$admin->full_name.'.')
             ->assertSeeInOrder(['Temperature', '62.0', 'Over', '45.0'])
             ->assertSeeInOrder(['Acetone Cabinet', 'about 5.0 m', 'RM 1,200.00'])
@@ -64,7 +64,7 @@ class AlertDetailTest extends TestCase
         Livewire::actingAs($admin)->test('admin.alerts')
             ->call('selectAlert', $alert->id)
             ->assertSee('Escalated at')
-            ->assertSee('because nobody responded within 5 minutes')
+            ->assertSee('because nobody responded within 2 minutes')
             ->assertSee($admin->full_name)
             ->assertSee('Checking the fume hood')
             ->assertSee($admin->full_name.' is responding')

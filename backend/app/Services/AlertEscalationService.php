@@ -7,7 +7,7 @@ use App\Models\AlertEvent;
 class AlertEscalationService
 {
     /** An alert nobody has acknowledged by then pages the team again. */
-    public const ESCALATE_AFTER_MINUTES = 5;
+    public const ESCALATE_AFTER_MINUTES = 2;
 
     public function __construct(
         private readonly ActivityLogger $activityLogger,
@@ -26,7 +26,7 @@ class AlertEscalationService
             ->get();
         $alerts->each(function (AlertEvent $alert): void {
             $alert->update(['escalated_at' => now()]);
-            $this->activityLogger->record('alert.escalated', $alert, ['reason' => 'No acknowledgement after five minutes']);
+            $this->activityLogger->record('alert.escalated', $alert, ['reason' => 'No acknowledgement after '.self::ESCALATE_AFTER_MINUTES.' minutes']);
             $this->telegram->send($alert, true);
         });
 
