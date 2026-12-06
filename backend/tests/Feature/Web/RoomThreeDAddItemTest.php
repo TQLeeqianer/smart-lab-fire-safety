@@ -67,7 +67,7 @@ class RoomThreeDAddItemTest extends TestCase
             ->assertSet('newTypeName', 'Rubbish Bin')
             ->assertSet('itemName', 'Rubbish Bin')
             ->assertSet('newTypeShape', 'bin')
-            ->assertSee('A new type will be created as Round bin / container.')
+            ->assertSee('A new kind will be created: General, Low risk, shown as round bin / container.')
             ->set('itemValue', '80')
             ->call('choosePosition')->assertHasNoErrors()
             ->call('placeAt', 0.5, 0.5);
@@ -92,7 +92,7 @@ class RoomThreeDAddItemTest extends TestCase
             ->call('openAddItem')
             ->set('itemPhoto', UploadedFile::fake()->image('ext.jpg'))
             ->assertSet('itemTypeChoice', (string) $type->id)
-            ->assertSee('Using the existing Fire Extinguisher type.');
+            ->assertSee('It belongs to your Fire Extinguisher kind.');
 
         $this->assertSame(1, AssetType::query()->count());
     }

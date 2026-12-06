@@ -25,6 +25,7 @@
                             <div class="room-3d__new-type">
                                 <label>New type name<input wire:model="newTypeName" placeholder="Waste Bin">@error('newTypeName')<small class="room-3d__error">{{ $message }}</small>@enderror</label>
                                 <div><label>Shape<select wire:model.live="newTypeShape">@foreach($assetShapes as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select></label><label>Colour<input type="color" wire:model.live.debounce.250ms="newTypeColor"></label></div>
+                                <div><label>Category<select wire:model="newTypeCategory"><option value="">From the shape</option>@foreach(\App\Services\AssetPhotoRecognitionService::CATEGORIES as $option)<option>{{ $option }}</option>@endforeach</select></label><label>Fire risk<select wire:model="newTypeRisk"><option value="">From the shape</option>@foreach(\App\Services\AssetPhotoRecognitionService::RISKS as $option)<option>{{ $option }}</option>@endforeach</select></label></div>
                             </div>
                         @endif
                         @error('placement')<small class="room-3d__error">{{ $message }}</small>@enderror

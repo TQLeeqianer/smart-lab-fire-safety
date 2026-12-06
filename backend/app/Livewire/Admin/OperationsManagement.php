@@ -20,6 +20,7 @@ use App\Services\AssetPhotoRecognitionService;
 use App\Services\SensorHealthService;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -194,7 +195,14 @@ class OperationsManagement extends Component
         }
         $this->assetTypeShape = $result['shape'];
         $this->assetTypeColor = $result['color'];
-        $this->assetTypeRecognition = "Recognised as {$result['object']}: ".AssetAppearanceService::SHAPES[$result['shape']].'.';
+        // Name, category and risk are only suggestions: a name already typed is kept, and every field stays editable.
+        if (trim($this->assetTypeName) === '') {
+            $this->assetTypeName = Str::title($result['object']);
+        }
+        $this->assetTypeCategory = $result['category'];
+        $this->assetTypeRisk = $result['risk'];
+        $same = $result['existing'] && $this->assetTypeId === null ? " This looks like your existing {$result['existing']} kind; edit that one instead if it is the same thing." : '';
+        $this->assetTypeRecognition = "Recognised as {$result['object']}: {$result['category']}, {$result['risk']} risk, shown as ".Str::lower(AssetAppearanceService::SHAPES[$result['shape']]).'.'.($result['reason'] !== '' ? ' '.$result['reason'] : '').$same;
     }
 
     public function updatedAssetTypeShape(): void

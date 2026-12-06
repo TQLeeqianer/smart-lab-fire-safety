@@ -60,6 +60,11 @@ class RoomThreeDTwin extends Component
 
     public string $newTypeColor = '#8F9AA0';
 
+    /** Category and fire risk for a new type; filled in from a recognised photo, otherwise taken from the shape. */
+    public string $newTypeCategory = '';
+
+    public string $newTypeRisk = '';
+
     /** What was said or typed to the room assistant. */
     public string $command = '';
 
@@ -99,7 +104,7 @@ class RoomThreeDTwin extends Component
 
     public function closeAddItem(): void
     {
-        $this->reset('adding', 'placing', 'placingAssetId', 'itemName', 'itemValue', 'itemTypeChoice', 'itemPhoto', 'itemRecognition', 'newTypeName');
+        $this->reset('adding', 'placing', 'placingAssetId', 'itemName', 'itemValue', 'itemTypeChoice', 'itemPhoto', 'itemRecognition', 'newTypeName', 'newTypeCategory', 'newTypeRisk');
         $this->newTypeShape = 'box';
         $this->newTypeColor = AssetAppearanceService::SHAPE_COLORS['box'];
         $this->resetValidation();
@@ -122,17 +127,21 @@ class RoomThreeDTwin extends Component
             return;
         }
         $name = Str::title($result['object']);
-        $existing = AssetType::query()->where('is_active', true)->whereRaw('lower(name) = ?', [Str::lower($name)])->first();
+        $existing = $result['existing']
+            ? AssetType::query()->where('is_active', true)->where('name', $result['existing'])->first()
+            : AssetType::query()->where('is_active', true)->whereRaw('lower(name) = ?', [Str::lower($name)])->first();
         $this->itemTypeChoice = $existing ? (string) $existing->id : 'new';
         $this->newTypeName = $existing ? '' : $name;
         $this->newTypeShape = $result['shape'];
         $this->newTypeColor = $result['color'];
+        $this->newTypeCategory = $result['category'];
+        $this->newTypeRisk = $result['risk'];
         if ($this->itemName === '') {
             $this->itemName = $name;
         }
         $this->itemRecognition = $existing
-            ? "Recognised as {$name}. Using the existing {$existing->name} type."
-            : "Recognised as {$name}. A new type will be created as ".AssetAppearanceService::SHAPES[$result['shape']].'.';
+            ? "Recognised as {$name}. It belongs to your {$existing->name} kind."
+            : "Recognised as {$name}. A new kind will be created: {$result['category']}, {$result['risk']} risk, shown as ".Str::lower(AssetAppearanceService::SHAPES[$result['shape']]).'.'.($result['reason'] !== '' ? ' '.$result['reason'] : '');
     }
 
     public function updatedNewTypeShape(): void
@@ -395,8 +404,8 @@ class RoomThreeDTwin extends Component
         $classification = $appearances->categoryForShape($this->newTypeShape);
         $type = AssetType::query()->create([
             'name' => trim($this->newTypeName),
-            'category' => $classification['category'],
-            'default_risk_level' => $classification['risk'],
+            'category' => in_array($this->newTypeCategory, AssetPhotoRecognitionService::CATEGORIES, true) ? $this->newTypeCategory : $classification['category'],
+            'default_risk_level' => in_array($this->newTypeRisk, AssetPhotoRecognitionService::RISKS, true) ? $this->newTypeRisk : $classification['risk'],
             'is_active' => true,
         ]);
         $photoPath = $this->itemPhoto?->store('asset-type-photos', 'public');
