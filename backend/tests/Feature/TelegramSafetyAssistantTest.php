@@ -321,6 +321,8 @@ class TelegramSafetyAssistantTest extends TestCase
 
     public function test_eval_fixture_holds_the_numbers_the_cases_expect(): void
     {
+        // The fixture's shifts depend on the time of day, so run at a fixed daytime moment.
+        $this->travelTo(now(config('app.operational_timezone'))->setTime(10, 0));
         $fixture = app(AssistantEval::class)->fixture();
         $tools = app(AssistantTools::class);
         $asker = $fixture['asker'];
@@ -342,6 +344,8 @@ class TelegramSafetyAssistantTest extends TestCase
 
     public function test_alert_briefing_gives_the_trend_people_equipment_and_fixed_guidance(): void
     {
+        // The fixture's shifts depend on the time of day, so run at a fixed daytime moment.
+        $this->travelTo(now(config('app.operational_timezone'))->setTime(10, 0));
         $fixture = app(AssistantEval::class)->fixture();
         $brief = app(AssistantTools::class)->run('get_alert_briefing', ['alert_id' => $fixture['ids']['A1']], $fixture['asker']);
 
