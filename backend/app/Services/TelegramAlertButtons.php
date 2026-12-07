@@ -8,6 +8,8 @@ use App\Models\NotificationRecipient;
 use App\Models\TelegramBotSetting;
 use App\Models\User;
 use App\Services\Assistant\ClosingNoteWriter;
+use App\Services\VoiceCall\BrigadeCaller;
+use App\Services\VoiceCall\CallToken;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -31,11 +33,17 @@ class TelegramAlertButtons
     /** @return array{inline_keyboard: list<list<array<string, string>>>}|null */
     public static function keyboardFor(AlertEvent $alert): ?array
     {
-        return match ($alert->alert_status) {
-            'New' => ['inline_keyboard' => [[self::button("\u{1F64B} I'm responding", "ack:{$alert->id}"), self::button("\u{2705} Close", "close:{$alert->id}")]]],
-            'Acknowledged' => ['inline_keyboard' => [[self::button("\u{2705} Close", "close:{$alert->id}")]]],
+        $rows = match ($alert->alert_status) {
+            'New' => [[self::button("\u{1F64B} I'm responding", "ack:{$alert->id}"), self::button("\u{2705} Close", "close:{$alert->id}")]],
+            'Acknowledged' => [[self::button("\u{2705} Close", "close:{$alert->id}")]],
             default => null,
         };
+        // Like BossBuddy's call button: ask SafeLab AI about this alert by voice. Telegram only opens public https links.
+        if ($rows && BrigadeCaller::canLink()) {
+            $rows[] = [['text' => "\u{1F4DE} Call SafeLab AI", 'url' => CallToken::staff($alert->id, null)->url()]];
+        }
+
+        return $rows ? ['inline_keyboard' => $rows] : null;
     }
 
     /** @param array<string, mixed> $callback Telegram callback_query */

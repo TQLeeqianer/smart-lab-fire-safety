@@ -2836,3 +2836,23 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
     .apple-admin-body .mc-home > :nth-child(4) { animation-delay: 150ms; }
     .apple-admin-body .mc-home > :nth-child(n+5) { animation-delay: 200ms; }
 }
+
+/* AI call card on the alert page (talk to SafeLab AI, Call Bomba). */
+.apple-alert-detail > .alert-call { display: grid; gap: 14px; margin: 18px 30px 0; padding: 16px 18px; border-radius: 14px; background: var(--ios-fill); }
+.alert-call h3 { display: flex; gap: 8px; align-items: center; margin: 0; color: var(--ios-label); font-size: 15px; }
+.alert-call h3 svg { width: 18px; }
+.alert-call__text p { margin: 6px 0 0; color: var(--ios-label-2); font-size: 13px; line-height: 19px; }
+.alert-call__text .alert-call__done { display: flex; gap: 6px; align-items: center; color: var(--ios-danger-text); font-weight: 600; }
+.alert-call__done svg { width: 15px; }
+.alert-call__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.alert-call__brigade { display: inline-flex; min-height: 40px; align-items: center; gap: 8px; padding: 0 18px; border: 0; border-radius: 999px; color: #fff; background: #d92d20; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+.alert-call__brigade:hover { background: #b42318; }
+.alert-call__brigade:focus-visible { outline: 3px solid color-mix(in srgb, #d92d20 45%, transparent); outline-offset: 2px; }
+.alert-call__brigade svg { width: 17px; }
+.alert-call__result { display: grid; gap: 10px; padding: 12px 14px; border-radius: 12px; font-size: 13px; line-height: 19px; }
+.alert-call__result p { margin: 0; font-weight: 600; }
+.alert-call__result.is-ok { color: var(--ios-success-text, var(--ios-label)); background: var(--ios-success-soft, var(--ios-surface)); }
+.alert-call__result.is-warning { color: var(--ios-warning-text); background: var(--ios-warning-soft); }
+.alert-call__qr { display: flex; gap: 12px; align-items: center; color: var(--ios-label-2); }
+.alert-call__qr svg { width: 96px; height: 96px; flex: 0 0 auto; padding: 6px; border-radius: 8px; background: #fff; }
+.alert-call__qr a { color: var(--ios-accent-text, var(--ios-accent)); }

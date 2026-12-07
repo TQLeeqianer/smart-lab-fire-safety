@@ -26,6 +26,7 @@ use App\Http\Controllers\Api\SensorHistoryController;
 use App\Http\Controllers\Api\SensorNodeController;
 use App\Http\Controllers\Api\ShiftHandoverController;
 use App\Http\Controllers\TelegramWebhookController;
+use App\Http\Controllers\Web\VoiceCallController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthenticationController::class, 'login'])->middleware('throttle:5,1');
@@ -36,6 +37,8 @@ Route::middleware('throttle:240,1,device')->group(function (): void {
     Route::get('/device/configuration', [DeviceIngestionController::class, 'configuration']);
 });
 Route::post('/telegram/webhook/{setting}', TelegramWebhookController::class);
+// One turn of the AI call. The signed call token in the form is the login; each turn may run the AI.
+Route::post('/call/turn', [VoiceCallController::class, 'turn'])->middleware('throttle:30,1,call-turn')->name('call.turn');
 
 Route::middleware(['auth:sanctum', 'active.api'])->group(function (): void {
     Route::get('/user', [AuthenticationController::class, 'user']);
@@ -95,6 +98,9 @@ Route::middleware(['auth:sanctum', 'active.api'])->group(function (): void {
     Route::get('/alerts/{alertEvent}', [AlertController::class, 'show'])->middleware('permission:alert.view');
     Route::get('/alerts/{alertEvent}/replay', [IncidentReplayController::class, 'show'])->middleware('permission:alert.view');
     Route::post('/alerts/{alertEvent}/acknowledgements', [AlertController::class, 'acknowledge'])->middleware('permission:alert.acknowledge');
+    // The AI call: a voice call link about this alert, and "Call Bomba" (SafeLab AI reports the fire to the brigade contact).
+    Route::get('/alerts/{alertEvent}/call-link', [AlertController::class, 'callLink'])->middleware('permission:alert.view');
+    Route::post('/alerts/{alertEvent}/brigade-call', [AlertController::class, 'callBrigade'])->middleware(['permission:alert.acknowledge', 'throttle:6,1,brigade-call']);
     Route::patch('/alerts/{alertEvent}/remarks', [AlertController::class, 'updateRemarks'])->middleware('permission:alert.acknowledge');
     // Duty staff close alerts from the phone too, so this sits outside the admin-only group.
     Route::post('/alerts/{alertEvent}/resolve', [AlertController::class, 'resolve'])->middleware('permission:alert.resolve');

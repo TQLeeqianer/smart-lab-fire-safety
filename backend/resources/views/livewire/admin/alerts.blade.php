@@ -59,6 +59,31 @@
                     <x-admin.fire-advice :advice="$briefing['advice']" :add-url="auth()->user()?->hasPermission('asset.manage') ? route('admin.assets') : null" data-help="fire-advice" />
                 @endif
 
+                @if($alertOpen && $selectedAlert->alert_type !== 'Sensor Offline')
+                    <section class="alert-call" data-help="alert-call" aria-label="AI call">
+                        <div class="alert-call__text">
+                            <h3><i data-lucide="phone-call" aria-hidden="true"></i>AI call</h3>
+                            <p>Ask SafeLab AI about this alert by voice, or have it call the fire brigade and report where the fire is, who may be inside and what is in the room.</p>
+                            @if($brigadeCalledAt)<p class="alert-call__done"><i data-lucide="phone-outgoing" aria-hidden="true"></i>Fire brigade called at {{ $brigadeCalledAt->local()->format('H:i') }}.</p>@endif
+                        </div>
+                        <div class="alert-call__actions">
+                            <a class="apple-secondary-link" href="{{ $staffCallUrl }}" target="_blank" rel="noopener"><i data-lucide="phone"></i>Talk to SafeLab AI</a>
+                            @if(auth()->user()?->hasPermission('alert.acknowledge'))
+                                <button class="alert-call__brigade" type="button" wire:click="callBrigade({{ $selectedAlert->id }})" wire:loading.attr="disabled" wire:target="callBrigade"
+                                    @if($brigadeContact) wire:confirm="Call {{ $brigadeContact }}? SafeLab AI will report this fire to them." @endif>
+                                    <i data-lucide="siren"></i><span wire:loading.remove wire:target="callBrigade">Call Bomba (AI)</span><span wire:loading wire:target="callBrigade">Calling...</span>
+                                </button>
+                            @endif
+                        </div>
+                        @if($brigadeCall)
+                            <div class="alert-call__result {{ $brigadeCall['ok'] ? 'is-ok' : 'is-warning' }}" role="status">
+                                <p>{{ $brigadeCall['message'] }}</p>
+                                <div class="alert-call__qr">{!! \App\Support\QrCode::svg($brigadeCall['url']) !!}<span>Or scan to answer the fire brigade call on another phone. <a href="{{ $brigadeCall['url'] }}" target="_blank" rel="noopener">Open it here</a>.</span></div>
+                            </div>
+                        @endif
+                    </section>
+                @endif
+
                 <div class="apple-alert-actions alert-respond" data-help="alert-respond">
                     @if($actionError)<p class="alert-respond__error" role="alert"><i data-lucide="circle-alert"></i><span>{{ $actionError }}</span></p>@endif
                     @if($successMessage)<p class="apple-action-success"><i data-lucide="circle-check"></i>{{ $successMessage }}</p>@endif

@@ -12,6 +12,8 @@ use App\Services\AlertDelivery;
 use App\Services\AlertLifecycleService;
 use App\Services\HotWorkService;
 use App\Services\RoomSignInService;
+use App\Services\VoiceCall\BrigadeCaller;
+use App\Services\VoiceCall\CallToken;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -135,6 +137,27 @@ class AlertController extends Controller
             // The phone shows the close buttons only to people allowed to use them.
             'can_close' => $user->hasPermission('alert.resolve'),
         ];
+    }
+
+    /** The AI call link for this alert (talk to SafeLab AI by voice), on the address the phone uses to reach SafeLab. */
+    public function callLink(Request $request, AlertEvent $alertEvent): JsonResponse
+    {
+        return response()->json([
+            'url' => $request->getSchemeAndHttpHost().'/call?t='.CallToken::staff($alertEvent->id, $request->user()->id)->sign(),
+            'brigade_contact' => BrigadeCaller::contact()?->brigade_name ?: (BrigadeCaller::contact() ? 'the fire brigade contact' : null),
+            'brigade_called_at' => BrigadeCaller::lastCall($alertEvent)?->toIso8601String(),
+        ]);
+    }
+
+    /** "Call Bomba" from the app: SafeLab AI rings the fire brigade contact and reports this fire when they answer. */
+    public function callBrigade(Request $request, AlertEvent $alertEvent, BrigadeCaller $caller): JsonResponse
+    {
+        $result = $caller->call($alertEvent, $request->user());
+
+        return response()->json([
+            ...$result,
+            'url' => $request->getSchemeAndHttpHost().'/call?t='.CallToken::brigade($alertEvent->id)->sign(),
+        ], $result['ok'] ? 200 : 422);
     }
 
     public function acknowledge(Request $request, AlertEvent $alertEvent, AlertLifecycleService $lifecycle): JsonResponse

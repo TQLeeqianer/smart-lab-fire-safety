@@ -16,6 +16,7 @@ use App\Http\Controllers\Web\MobileRoomThreeDController;
 use App\Http\Controllers\Web\MusterController;
 use App\Http\Controllers\Web\PasswordResetController;
 use App\Http\Controllers\Web\ShiftHandoverReportController;
+use App\Http\Controllers\Web\VoiceCallController;
 use App\Models\Area;
 use App\Models\Building;
 use App\Models\SafetyDrill;
@@ -46,6 +47,8 @@ Route::post('/reset-password', [PasswordResetController::class, 'update'])->midd
 // The assembly point's QR code opens this page; people answer without signing in.
 Route::get('/muster/{token}', [MusterController::class, 'show'])->middleware('throttle:60,1,muster-view')->name('muster.show');
 Route::post('/muster/{token}', [MusterController::class, 'store'])->middleware('throttle:20,1,muster-answer')->name('muster.store');
+// The AI call (like BossBuddy's /call): a signed link from Telegram, the alert page or the app; no login.
+Route::get('/call', [VoiceCallController::class, 'show'])->middleware('throttle:60,1,call-view')->name('call.show');
 Route::get('/door/{token}', [DoorController::class, 'show'])->middleware('throttle:60,1,door-view')->name('door.show');
 Route::post('/door/{token}', [DoorController::class, 'signIn'])->middleware('throttle:20,1,door-answer')->name('door.sign-in');
 Route::post('/door/{token}/out', [DoorController::class, 'signOut'])->middleware('throttle:20,1,door-answer')->name('door.sign-out');

@@ -35,6 +35,13 @@ class SystemSettings extends Component
 
     public string $anthropicApiKey = '';
 
+    /** The AI call: who "Call Bomba" rings (a Telegram chat ID), their name, and a Groq key for speech. */
+    public string $brigadeChatId = '';
+
+    public string $brigadeName = '';
+
+    public string $groqApiKey = '';
+
     public string $telegramConnectionMessage = '';
 
     /** The chat ID this page loaded, so a save from an old page cannot quietly undo a change made elsewhere. */
@@ -54,6 +61,8 @@ class SystemSettings extends Component
         $this->telegramDefaultChatId = $telegram?->default_chat_id ?? '';
         $this->telegramLoadedChatId = $this->telegramDefaultChatId;
         $this->aiProvider = $telegram?->ai_provider ?? 'claude';
+        $this->brigadeChatId = (string) ($telegram?->brigade_chat_id ?? '');
+        $this->brigadeName = (string) ($telegram?->brigade_name ?? '');
     }
 
     public function saveTelegramSettings(ActivityLogger $activityLogger): void
@@ -65,7 +74,10 @@ class SystemSettings extends Component
             'geminiApiKey' => ['nullable', 'string', 'min:10'],
             'aiProvider' => ['required', 'in:claude,gemini'],
             'anthropicApiKey' => ['nullable', 'string', 'min:10'],
-        ]);
+            'brigadeChatId' => ['nullable', 'regex:/^-?\d{3,20}$/'],
+            'brigadeName' => ['nullable', 'string', 'max:120'],
+            'groqApiKey' => ['nullable', 'string', 'min:10'],
+        ], ['brigadeChatId.regex' => 'A Telegram chat ID is a number, such as 123456789 or -1001234567890.']);
         $existing = TelegramBotSetting::query()->active()->latest('id')->first();
         // The AI keys only power optional replies to questions; alerts need just the bot token.
         if (! $existing && $data['telegramBotToken'] === '') {
@@ -91,6 +103,8 @@ class SystemSettings extends Component
                 'gemini_model' => 'gemini-3.1-pro-preview',
                 'ai_provider' => $data['aiProvider'],
                 'claude_model' => 'claude-opus-5-5',
+                'brigade_chat_id' => $data['brigadeChatId'] ?: null,
+                'brigade_name' => trim((string) $data['brigadeName']) ?: null,
                 'is_active' => true,
                 'updated_by' => auth()->id(),
             ]);
@@ -102,6 +116,9 @@ class SystemSettings extends Component
             }
             if ($data['anthropicApiKey'] !== '') {
                 $setting->anthropic_api_key = $data['anthropicApiKey'];
+            }
+            if ($data['groqApiKey'] !== '') {
+                $setting->groq_api_key = $data['groqApiKey'];
             }
             if (! $setting->webhook_secret) {
                 $setting->webhook_secret = Str::random(64);
@@ -117,10 +134,13 @@ class SystemSettings extends Component
             'bot_token_rotated' => $data['telegramBotToken'] !== '',
             'gemini_key_rotated' => $data['geminiApiKey'] !== '',
             'anthropic_key_rotated' => $data['anthropicApiKey'] !== '',
+            'groq_key_rotated' => $data['groqApiKey'] !== '',
+            'brigade_contact' => $setting->brigade_chat_id ? ($setting->brigade_name ?: 'set') : null,
         ]);
         $this->telegramBotToken = '';
         $this->geminiApiKey = '';
         $this->anthropicApiKey = '';
+        $this->groqApiKey = '';
         $this->telegramLoadedChatId = (string) $setting->default_chat_id;
         // Test the bot straight away, so the page never asks for a test that has already been done.
         $username = $this->checkTelegramConnection($setting, $activityLogger);
@@ -259,6 +279,7 @@ class SystemSettings extends Component
                 : (bool) config('services.telegram.bot_token') && (bool) config('services.telegram.chat_id'),
             'geminiConfigured' => (bool) $telegram?->gemini_api_key,
             'claudeConfigured' => (bool) $telegram?->anthropic_api_key,
+            'groqConfigured' => (bool) $telegram?->groq_api_key,
             'telegramTestedAt' => $telegram?->tested_at,
             'deviceKeyConfigured' => (bool) config('services.device.api_key'),
         ]);

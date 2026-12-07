@@ -11,6 +11,8 @@ use App\Services\Assistant\KeywordAssistant;
 use App\Services\TelegramActionConfirmationService;
 use App\Services\TelegramAlertButtons;
 use App\Services\TelegramBotApi;
+use App\Services\VoiceCall\BrigadeCaller;
+use App\Services\VoiceCall\CallToken;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -68,6 +70,16 @@ class TelegramWebhookController extends Controller
                 'Online sensors: '.SensorNode::query()->where('health_status', 'Online')->count(),
                 'Offline sensors: '.SensorNode::query()->where('health_status', 'Offline')->count(),
             ]);
+        } elseif ($command === '/call') {
+            // BossBuddy's /call: a button that opens the voice call with SafeLab AI (inside Telegram in a private chat).
+            if (! BrigadeCaller::canLink()) {
+                $reply = 'The voice call needs SafeLab on a public https address. Ask an administrator to start it.';
+            } else {
+                $url = CallToken::staff(null, TelegramAlertButtons::userFor($fromId)?->id)->url();
+                $button = (int) $chatId > 0 ? ['text' => "\u{1F4DE} Call SafeLab AI", 'web_app' => ['url' => $url]] : ['text' => "\u{1F4DE} Call SafeLab AI", 'url' => $url];
+                $telegram->send($setting, $chatId, 'Busy? Call SafeLab AI and ask by voice: open alerts, readings, who is inside, who is on duty. The link works for '.CallToken::STAFF_HOURS.' hours.', ['inline_keyboard' => [[$button]]]);
+                $reply = '';
+            }
         } elseif (in_array($command, ['/start', '/help'], true)) {
             $reply = KeywordAssistant::say(KeywordAssistant::language($text), 'help');
         } elseif (RateLimiter::tooManyAttempts($this->limitKey($setting, $chatId), self::QUESTIONS_PER_HOUR)) {

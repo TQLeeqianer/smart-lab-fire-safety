@@ -31,6 +31,7 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
   bool _isAcknowledging = false;
   bool _isSavingRemarks = false;
   bool _isClosing = false;
+  bool _isCallingBrigade = false;
   IncidentReplay? _replay;
   bool _isLoadingReplay = true;
 
@@ -212,6 +213,16 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
             const SizedBox(height: 16),
             FireAdviceCard(advice: briefing!.advice!),
           ],
+          if (_alert.isOpen &&
+              _alert.alertType != 'Sensor Offline' &&
+              _alertService is AlertCallService) ...[
+            const SizedBox(height: 16),
+            _AiCallCard(
+              calling: _isCallingBrigade,
+              onTalk: _talkToAi,
+              onCallBrigade: _callBrigade,
+            ),
+          ],
           const SizedBox(height: 24),
           if (_alert.triggerReading != null) ...[
             Text(
@@ -286,6 +297,63 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
     }
   }
 
+  /// Opens the voice call with SafeLab AI about this alert in the browser.
+  Future<void> _talkToAi() async {
+    try {
+      final url = await (_alertService as AlertCallService).callLink(_alert.id);
+      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    } on AlertException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    }
+  }
+
+  /// "Call Bomba": SafeLab AI rings the fire brigade contact and reports the fire.
+  Future<void> _callBrigade() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Call the fire brigade?'),
+        content: const Text(
+          'SafeLab AI will call the fire brigade contact and report where the fire is, who may be inside and what is in the room.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Call'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _isCallingBrigade = true);
+    try {
+      final message = await (_alertService as AlertCallService).callBrigade(
+        _alert.id,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
+      }
+    } on AlertException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _isCallingBrigade = false);
+    }
+  }
+
   Future<void> _acknowledge() async {
     final remarks = _remarksController.text.trim().isEmpty
         ? 'Responding from the phone.'
@@ -339,6 +407,59 @@ class _AlertDetailScreenState extends State<AlertDetailScreen> {
     } finally {
       if (mounted) setState(() => _isSavingRemarks = false);
     }
+  }
+}
+
+/// Talk to SafeLab AI by voice, or have it call the fire brigade.
+class _AiCallCard extends StatelessWidget {
+  const _AiCallCard({
+    required this.calling,
+    required this.onTalk,
+    required this.onCallBrigade,
+  });
+
+  final bool calling;
+  final VoidCallback onTalk;
+  final VoidCallback onCallBrigade;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.phone_in_talk_outlined, color: AppColors.primary),
+                const SizedBox(width: 8),
+                Text('AI call', style: Theme.of(context).textTheme.titleMedium),
+              ],
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Ask SafeLab AI about this alert by voice, or have it call the fire brigade and report the fire.',
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              key: const Key('talk-to-ai'),
+              onPressed: onTalk,
+              icon: const Icon(Icons.call_outlined),
+              label: const Text('Talk to SafeLab AI'),
+            ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              key: const Key('call-brigade'),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+              onPressed: calling ? null : onCallBrigade,
+              icon: const Icon(Icons.local_fire_department_outlined),
+              label: Text(calling ? 'Calling...' : 'Call Bomba (AI)'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

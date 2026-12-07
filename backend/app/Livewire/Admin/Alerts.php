@@ -7,6 +7,8 @@ use App\Models\SensorNode;
 use App\Services\AlertBriefing;
 use App\Services\AlertConfidence;
 use App\Services\AlertLifecycleService;
+use App\Services\VoiceCall\BrigadeCaller;
+use App\Services\VoiceCall\CallToken;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Attributes\On;
@@ -31,6 +33,9 @@ class Alerts extends Component
 
     /** Why the last response step was refused; kept while the page refreshes itself. */
     public ?string $actionError = null;
+
+    /** The result of the last "Call Bomba" press: ok, message and the call link (for a QR code if Telegram is not set up). */
+    public ?array $brigadeCall = null;
 
     public function mount(): void
     {
@@ -59,6 +64,7 @@ class Alerts extends Component
             ->acknowledgements()->latest('acknowledged_at')->value('remarks') ?? '');
         $this->successMessage = null;
         $this->actionError = null;
+        $this->brigadeCall = null;
         $this->dispatch('alert-selected');
     }
 
@@ -99,6 +105,16 @@ class Alerts extends Component
         $this->resolutionRemarks = '';
         $this->successMessage = 'Alert marked as '.$resolutionType.'.';
         $this->announceOpenCount();
+    }
+
+    /** "Call Bomba": SafeLab AI rings the fire brigade contact through Telegram and reports this fire when they answer. */
+    public function callBrigade(int $id, BrigadeCaller $caller): void
+    {
+        abort_unless(auth()->user()?->hasPermission('alert.acknowledge'), 403);
+        $alert = AlertEvent::query()->findOrFail($id);
+        $result = $caller->call($alert, auth()->user());
+        // On this page the link uses the address the browser is on, so it also works without the public tunnel.
+        $this->brigadeCall = [...$result, 'url' => route('call.show', ['t' => CallToken::brigade($alert->id)->sign()])];
     }
 
     /**
@@ -168,6 +184,9 @@ class Alerts extends Component
             'selectedAlert' => $selectedAlert,
             'confidence' => $selectedAlert ? ($badges[$selectedAlert->id] ?? $confidence->for($selectedAlert)) : null,
             'briefing' => $selectedAlert ? app(AlertBriefing::class)->for($selectedAlert, auth()->user()) : null,
+            'staffCallUrl' => $selectedAlert ? route('call.show', ['t' => CallToken::staff($selectedAlert->id, auth()->id())->sign()]) : null,
+            'brigadeContact' => BrigadeCaller::contact()?->brigade_name ?: (BrigadeCaller::contact() ? 'the fire brigade contact' : null),
+            'brigadeCalledAt' => $selectedAlert ? BrigadeCaller::lastCall($selectedAlert) : null,
             'nodes' => SensorNode::query()->orderBy('node_code')->get(),
         ]);
     }

@@ -43,11 +43,16 @@ final class SafetyAssistant
     /**
      * @return array{text: string, brain: string, model: ?string, tools: list<string>, rewrites: int, ungrounded: list<string>, declared_safe: bool, error: ?string}
      */
-    public function answer(string $question, ?User $user, ?ChatModel $model, ?TelegramBotSetting $logTo = null, ?string $chatId = null, ?int $aboutAlert = null): array
+    /**
+     * @param  array{mode: string, history: list<array{role: string, text: string}>}|null  $call  set for the AI call:
+     *                                                                                            "staff" or "brigade", and the turns said so far
+     */
+    public function answer(string $question, ?User $user, ?ChatModel $model, ?TelegramBotSetting $logTo = null, ?string $chatId = null, ?int $aboutAlert = null, ?array $call = null): array
     {
-        $result = $model ? $this->withModel($question, $user, $model, $aboutAlert) : $this->fallback($this->keywordQuestion($question, $aboutAlert), $user, 'keyword', null);
+        $result = $model ? $this->withModel($question, $user, $model, $aboutAlert, $call) : $this->fallback($this->keywordQuestion($question, $aboutAlert), $user, 'keyword', null);
         if ($logTo) {
-            $this->activity->record('telegram.assistant_reply', $logTo, [
+            $this->activity->record($call ? 'call.assistant_reply' : 'telegram.assistant_reply', $logTo, [
+                'call_mode' => $call['mode'] ?? null,
                 'chat_hash' => $chatId ? hash('sha256', $chatId) : null,
                 'question' => mb_substr($question, 0, 500),
                 'about_alert' => $aboutAlert,
@@ -59,18 +64,18 @@ final class SafetyAssistant
         return $result;
     }
 
-    private function withModel(string $question, ?User $user, ChatModel $model, ?int $aboutAlert): array
+    private function withModel(string $question, ?User $user, ChatModel $model, ?int $aboutAlert, ?array $voice = null): array
     {
         $now = now(config('app.operational_timezone'))->format('Y-m-d H:i');
         $evidence = [self::FIXED_FACTS, "Current time: {$now}"];
-        $conversation = [['role' => 'user', 'text' => $question]];
+        $conversation = [...self::history($voice['history'] ?? []), ['role' => 'user', 'text' => $question]];
         $used = [];
         $rewrites = 0;
         $last = ['ungrounded' => [], 'declared_safe' => false];
 
         try {
             for ($round = 0; $round < self::MAX_ROUNDS; $round++) {
-                $turn = $model->turn($this->system($user, $now, $aboutAlert), $conversation, $this->tools->definitions());
+                $turn = $model->turn($this->system($user, $now, $aboutAlert, $voice['mode'] ?? null), $conversation, $this->tools->definitions());
                 $conversation[] = ['role' => 'model', ...$turn];
                 if ($turn['calls'] !== []) {
                     $results = [];
@@ -151,7 +156,32 @@ final class SafetyAssistant
         ];
     }
 
-    private function system(?User $user, string $now, ?int $aboutAlert = null): string
+    /**
+     * Earlier turns of a call, oldest first, as plain text. The model must see turns that alternate and start with
+     * the person, so anything else is dropped. Numbers in them are not evidence: the AI still looks facts up.
+     *
+     * @param  list<array{role: string, text: string}>  $history
+     * @return list<array<string, mixed>>
+     */
+    private static function history(array $history): array
+    {
+        $turns = [];
+        foreach (array_slice($history, -6) as $turn) {
+            $role = ($turn['role'] ?? '') === 'user' ? 'user' : (($turn['role'] ?? '') === 'assistant' ? 'model' : null);
+            $text = trim(mb_substr((string) ($turn['text'] ?? ''), 0, 1200));
+            if ($role === null || $text === '' || ($turns !== [] && end($turns)['role'] === $role) || ($turns === [] && $role !== 'user')) {
+                continue;
+            }
+            $turns[] = $role === 'user' ? ['role' => 'user', 'text' => $text] : ['role' => 'model', 'text' => $text, 'calls' => [], 'raw' => null];
+        }
+        if ($turns !== [] && end($turns)['role'] === 'user') {
+            array_pop($turns);
+        }
+
+        return $turns;
+    }
+
+    private function system(?User $user, string $now, ?int $aboutAlert = null, ?string $callMode = null): string
     {
         $who = $user ? "The person asking is {$user->full_name} (role: ".($user->role?->role_name ?? 'unknown').').' : 'The person asking is in a registered SafeLab safety chat.';
         $context = $aboutAlert
@@ -173,7 +203,22 @@ final class SafetyAssistant
             '7. If someone reports fire, smoke they can see or someone hurt: first tell them to follow the evacuation procedure and call 999, then give the data.',
             '8. Reply in the language the person used (English, Chinese or Malay; mixed is fine). Plain text, short: at most 6 lines, or 8 when giving the steps for an alert. Name alerts as #12. Write times as in the tool results (YYYY-MM-DD HH:MM or HH:MM).',
             '9. When asked what to do about an alert, give the steps from the firefighting part of get_alert_briefing (which extinguisher, whether water is safe, when to leave) and say they come from SafeLab firefighting guidance. Do not add firefighting advice of your own. Mention people still signed in to the room, and a fire equipment check that is overdue, when the briefing shows them.',
+            ...self::callRules($callMode, $aboutAlert),
         ], fn ($line) => $line !== null));
+    }
+
+    /** @return list<string> */
+    private static function callRules(?string $mode, ?int $aboutAlert): array
+    {
+        if ($mode === null) {
+            return [];
+        }
+        $rules = ['', 'Voice call (these override rules 8 and 9 where they differ):', 'A. This is a phone call: your reply is read out loud. Answer only what was asked, in one to three short spoken sentences, at most 60 words. Plain sentences only: no lists, bullets, bold, headings, emoji, symbols or links. Say "alert 12", not #12. Say times as HH:MM only, without the date, as in the tool results.'];
+        if ($mode === 'brigade') {
+            $rules[] = "B. The person on the call is the fire brigade (Bomba), who answered SafeLab's automatic call about alert #{$aboutAlert}. They have no SafeLab account. Use get_alert_briefing for alert #{$aboutAlert} and tell them where the fire is, who may still be inside or needs help, and the hazards in the room (gas cylinders, chemicals, powered equipment, whether water is safe). Do not tell the fire brigade how to fight the fire or ask them to call 999: they are the fire brigade. Answer only about this alert and its building.";
+        }
+
+        return $rules;
     }
 
     /** @param list<string> $ungrounded */
