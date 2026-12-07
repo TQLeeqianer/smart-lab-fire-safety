@@ -11,6 +11,7 @@ use App\Models\TelegramBotSetting;
 use App\Models\User;
 use App\Services\Assistant\ReplyVerifier;
 use App\Services\TelegramAlertButtons;
+use App\Services\TelegramBotApi;
 use App\Services\VoiceCall\CallToken;
 use App\Services\VoiceCall\GroqSpeech;
 use App\Services\VoiceCall\VoiceCallService;
@@ -254,6 +255,24 @@ class VoiceCallTest extends TestCase
             ->postJson("/api/telegram/webhook/{$setting->id}", ['update_id' => 1, 'message' => ['chat' => ['id' => '4242'], 'text' => '/call']])->assertOk();
 
         Http::assertSent(fn ($request) => str_contains((string) data_get($request->data(), 'reply_markup.inline_keyboard.0.0.web_app.url'), '/call?t='));
+    }
+
+    public function test_every_reply_to_a_safelab_chat_ends_with_the_call_button_like_bossbuddy(): void
+    {
+        config(['app.url' => 'https://safelab.example.com']);
+        Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true])]);
+        $setting = $this->bot(['default_chat_id' => '4242', 'gemini_api_key' => null]);
+
+        foreach (['4242' => 'web_app.url', '-100999' => null] as $chat => $path) {
+            $this->withHeader('X-Telegram-Bot-Api-Secret-Token', 'webhook-secret')
+                ->postJson("/api/telegram/webhook/{$setting->id}", ['update_id' => random_int(1, 99999), 'message' => ['chat' => ['id' => $chat], 'text' => 'Any alerts now?']])->assertOk();
+        }
+
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/sendMessage') && data_get($request->data(), 'chat_id') === '4242'
+            && str_contains((string) data_get($request->data(), 'reply_markup.inline_keyboard.0.0.web_app.url'), '/call?t='));
+        // A chat SafeLab does not know is told its ID, with no call link (the link reads SafeLab data).
+        Http::assertSent(fn ($request) => data_get($request->data(), 'chat_id') === '-100999' && data_get($request->data(), 'reply_markup') === null);
+        $this->assertSame(['inline_keyboard' => [[['text' => 'x', 'web_app' => ['url' => 'u']]]]], TelegramBotApi::withCallButton($setting, '4242', ['inline_keyboard' => [[['text' => 'x', 'web_app' => ['url' => 'u']]]]]));
     }
 
     private function turn(CallToken $token, array $fields)
