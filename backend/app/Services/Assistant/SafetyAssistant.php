@@ -203,6 +203,7 @@ final class SafetyAssistant
             '7. If someone reports fire, smoke they can see or someone hurt: first tell them to follow the evacuation procedure and call 999, then give the data.',
             '8. Reply in the language the person used (English, Chinese or Malay; mixed is fine). Plain text, short: at most 6 lines, or 8 when giving the steps for an alert. Name alerts as #12. Write times as in the tool results (YYYY-MM-DD HH:MM or HH:MM).',
             '9. When asked what to do about an alert, give the steps from the firefighting part of get_alert_briefing (which extinguisher, whether water is safe, when to leave) and say they come from SafeLab firefighting guidance. Do not add firefighting advice of your own. Mention people still signed in to the room, and a fire equipment check that is overdue, when the briefing shows them.',
+            $callMode === null ? '10. If the person asks to call you or talk by voice, tell them to send /call: it opens a voice call with SafeLab AI.' : null,
             ...self::callRules($callMode, $aboutAlert),
         ], fn ($line) => $line !== null));
     }
