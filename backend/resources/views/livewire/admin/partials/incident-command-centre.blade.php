@@ -53,39 +53,73 @@
                     <span>{{ $area->buildingName() ?: 'Building not set' }}{{ $area->floor ? ' / '.$area->floor : '' }} &bull; Last update {{ $presentation['updated_at'] ? \Illuminate\Support\Carbon::parse($presentation['updated_at'])->timezone(config('app.operational_timezone'))->format('H:i:s') : 'not available' }}</span>
                 </header>
 
-                <div class="cc-floor-shell">
-                    @if($plan->image_path)<img src="{{ Storage::url($plan->image_path) }}" alt="{{ $plan->name }} floor plan">@endif
-                    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="{{ $plan->name }} zone map">
-                        @foreach($plan->zones as $zone)
-                            @php($activeZone = $zone->id === $incidentZoneId)
-                            <polygon tabindex="0" class="cc-zone {{ $activeZone ? 'is-active' : '' }}" aria-label="{{ $zone->name }}{{ $activeZone ? ' - '.$stateLabel : '' }}" points="{{ collect($zone->polygon)->map(fn($point) => ($point[0] * 100).','.($point[1] * 100))->implode(' ') }}" />
-                            <text class="cc-zone-label" x="{{ collect($zone->polygon)->avg(fn($point) => $point[0]) * 100 }}" y="{{ collect($zone->polygon)->avg(fn($point) => $point[1]) * 100 }}">{{ $zone->name }}</text>
-                        @endforeach
-                        @if($guidance)
-                            <line class="cc-route" x1="{{ $guidance['from']['x'] * 100 }}" y1="{{ $guidance['from']['y'] * 100 }}" x2="{{ $guidance['to']['x'] * 100 }}" y2="{{ $guidance['to']['y'] * 100 }}" />
-                        @endif
-                    </svg>
+                @php
+                    $exitZone = $guidance ? $plan->zones->firstWhere('id', $guidance['exit_zone_id'] ?? null) : null;
+                    $showDanger = ! $isDeviceAlert && in_array($commandState, ['critical', 'response', 'resolved'], true);
+                    $zoneCentre = fn ($zone) => ['x' => collect($zone->polygon)->avg(fn ($point) => $point[0]) * 100, 'y' => collect($zone->polygon)->avg(fn ($point) => $point[1]) * 100];
+                    // The room crop can cut off the exit; widen it so the way out stays on screen.
+                    if ($viewport && $exitZone) {
+                        $exitPoints = collect($exitZone->polygon);
+                        $left = max(0, min($viewport['x'], $exitPoints->min(0) - 0.02));
+                        $top = max(0, min($viewport['y'], $exitPoints->min(1) - 0.02));
+                        $right = min(1, max($viewport['x'] + $viewport['w'], $exitPoints->max(0) + 0.02));
+                        $bottom = min(1, max($viewport['y'] + $viewport['h'], $exitPoints->max(1) + 0.02));
+                        $viewport = ['x' => $left, 'y' => $top, 'w' => $right - $left, 'h' => $bottom - $top];
+                    }
+                @endphp
+                <div class="cc-floor-shell cc-floor-flat">
+                    <div class="cc-plan-frame {{ $viewport ? 'is-cropped' : '' }}" style="--plan-aspect: {{ ($plan->imageAspectRatio() ?? 1.6) * ($viewport ? $viewport['w'] / $viewport['h'] : 1) }}">
+                        <div class="cc-plan-canvas" @if($viewport) style="left:{{ -$viewport['x'] / $viewport['w'] * 100 }}%;top:{{ -$viewport['y'] / $viewport['h'] * 100 }}%;width:{{ 100 / $viewport['w'] }}%;height:{{ 100 / $viewport['h'] }}%" @endif>
+                            @if($plan->image_path)<img src="{{ Storage::url($plan->image_path) }}" alt="{{ $plan->name }} floor plan">@endif
+                            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="{{ $plan->name }} zone map">
+                                @foreach($plan->zones as $zone)
+                                    @php($activeZone = $zone->id === $incidentZoneId)
+                                    <polygon tabindex="0" class="cc-zone {{ $activeZone ? 'is-active' : '' }} {{ $exitZone && $zone->id === $exitZone->id ? 'is-exit' : '' }}" aria-label="{{ $zone->name }}{{ $activeZone ? ' - '.$stateLabel : '' }}" points="{{ collect($zone->polygon)->map(fn($point) => ($point[0] * 100).','.($point[1] * 100))->implode(' ') }}" />
+                                @endforeach
+                                @if($guidance)
+                                    <line class="cc-route" x1="{{ $guidance['from']['x'] * 100 }}" y1="{{ $guidance['from']['y'] * 100 }}" x2="{{ $guidance['to']['x'] * 100 }}" y2="{{ $guidance['to']['y'] * 100 }}" />
+                                @endif
+                            </svg>
 
-                    @foreach($nodes->whereNotNull('map_x') as $node)
-                        <button type="button" wire:click="selectEntity('sensor', {{ $node->id }})" class="cc-marker cc-sensor-marker {{ $node->id === $presentationNode?->id ? 'is-primary' : '' }}" style="left:{{ $node->map_x * 100 }}%;top:{{ $node->map_y * 100 }}%" aria-label="Sensor {{ $node->node_code }}, {{ $node->health_status }}"><i data-lucide="radio-tower"></i><span>{{ $node->node_code }}</span></button>
-                    @endforeach
-                    @foreach($assets->whereNotNull('map_x') as $asset)
-                        <button type="button" wire:click="selectEntity('asset', {{ $asset->id }})" class="cc-marker cc-asset-marker {{ $presentationAffected->contains(fn($item) => (int) ($item->asset_id ?? $item->id) === $asset->id) ? 'is-affected' : '' }}" style="left:{{ $asset->map_x * 100 }}%;top:{{ $asset->map_y * 100 }}%" aria-label="Asset {{ $asset->asset_name }}"><i data-lucide="package"></i><span>{{ $asset->asset_name }}</span></button>
-                    @endforeach
+                            @if($incidentZone && $commandState !== 'normal')
+                                @php($c = ['x' => $zoneCentre($incidentZone)['x'], 'y' => collect($incidentZone->polygon)->min(1) * 100])
+                                <span class="cc-zone-tag is-danger" style="left:{{ $c['x'] }}%;top:{{ $c['y'] }}%">{{ $isDeviceAlert ? 'Sensor offline' : ($commandState === 'warning' ? 'Warning' : 'Danger') }}: {{ $incidentZone->name }}</span>
+                            @endif
+                            @if($exitZone)
+                                @php($c = $zoneCentre($exitZone))
+                                <span class="cc-zone-tag is-exit" style="left:{{ $c['x'] }}%;top:{{ $c['y'] }}%"><i data-lucide="door-open"></i>Way out: {{ $exitZone->name }}</span>
+                            @endif
 
-                    @if(! $isDeviceAlert && in_array($commandState, ['critical', 'response', 'resolved'], true) && $presentationNode?->map_x !== null)
-                        <div class="cc-risk-field" style="left:{{ $presentationNode->map_x * 100 }}%;top:{{ $presentationNode->map_y * 100 }}%" aria-hidden="true"></div>
-                        <span class="cc-risk-caption" style="left:{{ $presentationNode->map_x * 100 }}%;top:{{ min(94, ($presentationNode->map_y * 100) + 14) }}%">Danger area</span>
-                    @endif
-
-                    @if($guidance)
-                        <span class="cc-route-caption">Way out</span>
-                    @elseif($presentationAlert && ($presentation['exit_guidance_status'] ?? '') === 'not_configured')
-                        <span class="cc-route-caption is-missing">No way out marked on the map</span>
-                    @elseif($presentationAlert && ($presentation['exit_guidance_status'] ?? '') === 'no_incident_zone')
-                        <span class="cc-route-caption is-missing">Alert area not marked on the map</span>
-                    @endif
+                            @if($showDanger && $presentationNode?->map_x !== null)
+                                <div class="cc-risk-field" style="left:{{ $presentationNode->map_x * 100 }}%;top:{{ $presentationNode->map_y * 100 }}%" aria-hidden="true"></div>
+                            @endif
+                            @foreach($nodes->whereNotNull('map_x') as $node)
+                                <button type="button" wire:click="selectEntity('sensor', {{ $node->id }})" class="cc-marker cc-sensor-marker {{ $node->id === $presentationNode?->id ? 'is-primary' : '' }}" style="left:{{ $node->map_x * 100 }}%;top:{{ $node->map_y * 100 }}%" aria-label="Sensor {{ $node->node_code }}, {{ $node->health_status }}"><i data-lucide="radio-tower"></i><span>{{ $node->node_code }}</span></button>
+                            @endforeach
+                            @foreach($assets->whereNotNull('map_x') as $asset)
+                                @php($atRisk = $presentationAffected->contains(fn($item) => (int) ($item->asset_id ?? $item->id) === $asset->id))
+                                <button type="button" wire:click="selectEntity('asset', {{ $asset->id }})" class="cc-marker cc-asset-marker {{ $atRisk ? 'is-affected' : '' }}" style="left:{{ $asset->map_x * 100 }}%;top:{{ $asset->map_y * 100 }}%" aria-label="Asset {{ $asset->asset_name }}{{ $atRisk ? ', at risk' : '' }}"><i data-lucide="package"></i><span>{{ $asset->asset_name }}</span></button>
+                            @endforeach
+                        </div>
+                    </div>
                 </div>
+
+                <dl class="cc-map-key" aria-label="What the map shows">
+                    @if($commandState === 'normal')
+                        <div class="is-ok"><dt>Room</dt><dd>No open alert</dd></div>
+                    @elseif($isDeviceAlert)
+                        <div class="is-warn"><dt>Problem</dt><dd>{{ $presentationNode?->node_code ?? 'A sensor' }} stopped reporting</dd></div>
+                    @else
+                        <div class="is-danger"><dt>{{ $commandState === 'warning' ? 'Warning in' : 'Danger in' }}</dt><dd>{{ $incidentZone?->name ?? 'Area not marked on the map' }}</dd></div>
+                    @endif
+                    @if(! $isDeviceAlert && $commandState !== 'normal')
+                        <div class="{{ $presentationAffected->isNotEmpty() ? 'is-warn' : '' }}"><dt>Equipment at risk</dt><dd>{{ $presentationAffected->count() }} {{ str('item')->plural($presentationAffected->count()) }}@if($presentationAffected->isNotEmpty()), RM {{ number_format((float) $presentationAffected->sum('estimated_value')) }}@endif</dd></div>
+                    @endif
+                    @if($presentationAlert && ! $isDeviceAlert)
+                        <div class="{{ $exitZone ? 'is-ok' : 'is-warn' }}"><dt>Way out</dt><dd>{{ $exitZone?->name ?? (($presentation['exit_guidance_status'] ?? '') === 'no_incident_zone' ? 'Alert area not marked on the map' : 'No way out marked on the map') }}</dd></div>
+                    @endif
+                    <div><dt>On the map</dt><dd>{{ $nodes->whereNotNull('map_x')->count() }} {{ str('sensor')->plural($nodes->whereNotNull('map_x')->count()) }}, {{ $assets->whereNotNull('map_x')->count() }} equipment</dd></div>
+                </dl>
             </section>
 
             <aside class="cc-rail" aria-label="Alert details">

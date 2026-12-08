@@ -83,15 +83,40 @@
 @keyframes cc-evidence-reveal { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
 @keyframes cc-resolve-sweep { 50% { filter:drop-shadow(0 0 7px rgb(72 210 155 / 80%)); } }
 
+/* Live room map, flat: the plan image, zones and markers share one box with the image's own proportions, so everything lines up. */
+.cc-floor-shell.cc-floor-flat { inset:150px 28px 96px; filter:none; transform:none; }
+.cc-plan-frame { position:absolute; inset:0; max-width:100%; max-height:100%; margin:auto; aspect-ratio:var(--plan-aspect,1.6); border:1px solid var(--cc-line); border-radius:6px; background:#0b1a22; }
+.cc-plan-frame.is-cropped { overflow:hidden; }
+.cc-plan-canvas { position:absolute; inset:0; }
+.cc-plan-canvas>img { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; opacity:.55; filter:grayscale(1) invert(1) brightness(.85) contrast(1.1); }
+.cc-plan-canvas>svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.cc-floor-flat .cc-zone { fill:rgb(56 199 212 / 4%); stroke:rgb(56 199 212 / 45%); }
+.cc-floor-flat .cc-zone.is-exit { fill:rgb(72 210 155 / 12%); stroke:var(--cc-green); }
+.cc-zone-tag { position:absolute; z-index:8; display:inline-flex; align-items:center; gap:6px; padding:5px 10px; transform:translate(-50%,-50%); border-radius:4px; font-size:13px; font-weight:650; white-space:nowrap; pointer-events:none; }
+.cc-zone-tag svg { width:14px; }
+.cc-zone-tag.is-danger { color:#ffe3e4; border:1px solid var(--cc-red); background:rgb(60 12 16 / 92%); }
+.cc-root[data-command-state="warning"] .cc-zone-tag.is-danger { color:#fff2d6; border-color:var(--cc-amber); background:rgb(60 40 8 / 92%); }
+.cc-zone-tag.is-exit { color:#c8f7e5; border:1px solid var(--cc-green); background:rgb(8 49 38 / 92%); }
+.cc-floor-flat .cc-marker span { font-size:11px; }
+.cc-map-key { position:absolute; z-index:9; left:28px; right:28px; bottom:20px; display:flex; flex-wrap:wrap; gap:10px; margin:0; }
+.cc-map-key>div { display:flex; align-items:baseline; gap:8px; padding:9px 14px; border:1px solid var(--cc-line); border-left:4px solid var(--cc-line); border-radius:4px; background:rgb(7 17 23 / 92%); }
+.cc-map-key dt { color:var(--cc-muted); font-size:12px; }
+.cc-map-key dd { margin:0; color:var(--cc-text); font-size:15px; font-weight:650; }
+.cc-map-key .is-danger { border-left-color:var(--cc-red); }
+.cc-map-key .is-warn { border-left-color:var(--cc-amber); }
+.cc-map-key .is-ok { border-left-color:var(--cc-green); }
 @media (max-width:1100px) {
     .cc-root { padding:8px; }.cc-topbar { grid-template-columns:1fr auto; }.cc-live-clock,.cc-drill-identity { display:none; }.cc-workspace { grid-template-columns:minmax(0,1fr) 300px; }.cc-stage-heading h1 { font-size:27px; }.cc-sensor-strip>div { padding:8px; }
     .cc-replay-status { display:none; }.cc-replay-workspace { height:calc(100vh - 214px); }.cc-replay-rail .cc-replay-missing { display:none; }.cc-replay-timeline { grid-template-columns:auto minmax(180px,1fr) auto; gap:10px; min-height:96px; }
 }
 @media (max-width:760px) {
-    .cc-root { min-height:100vh; padding:6px; }.cc-topbar { grid-template-columns:minmax(0,1fr) auto; padding:0 9px; }.cc-brand small,.cc-area-select,.cc-topbar-actions a span { display:none; }.cc-workspace { display:block; height:auto; min-height:0; overflow:visible; }.cc-stage { min-height:520px; }.cc-rail { max-height:none; padding-bottom:0; border-top:1px solid var(--cc-line); border-left:0; }.cc-response-command { position:static; }.cc-sensor-strip { grid-template-columns:repeat(2,minmax(0,1fr)); }.cc-sensor-strip>div { border-bottom:1px solid var(--cc-line); }.cc-floor-shell { inset:20% 2% 7%; transform:none; }.cc-stage-heading { top:18px; left:18px; }.cc-stage-heading h1 { font-size:24px; }.cc-risk-field { width:120px; max-width:34%; }
+    .cc-root { min-height:100vh; padding:6px; }.cc-topbar { grid-template-columns:minmax(0,1fr) auto; padding:0 9px; }.cc-brand small,.cc-area-select,.cc-topbar-actions a span { display:none; }.cc-workspace { display:block; height:auto; min-height:0; overflow:visible; }.cc-stage { min-height:520px; }.cc-rail { max-height:none; padding-bottom:0; border-top:1px solid var(--cc-line); border-left:0; }.cc-response-command { position:static; }.cc-sensor-strip { grid-template-columns:repeat(2,minmax(0,1fr)); }.cc-sensor-strip>div { border-bottom:1px solid var(--cc-line); }.cc-floor-shell { inset:20% 2% 7%; transform:none; }.cc-floor-shell.cc-floor-flat { inset:120px 8px 150px; }.cc-map-key { left:8px; right:8px; bottom:8px; }.cc-stage-heading { top:18px; left:18px; }.cc-stage-heading h1 { font-size:24px; }.cc-risk-field { width:120px; max-width:34%; }
     .cc-replay-timeline { grid-template-columns:1fr auto; }.cc-replay-controls { grid-column:1 / -1; justify-content:center; }.cc-replay-workspace { height:auto; }.cc-replay-rail .cc-replay-missing { display:grid; }
 }
 @media (prefers-reduced-motion:reduce) {
     .cc-root * { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
     .cc-zone,.cc-route,.cc-scan-line,.cc-evidence>div { animation-name:none !important; }
 }
+/* The tag sits on the top edge of the alert zone so it never covers the sensor; the straight route line is hidden because it can cross walls. */
+.cc-zone-tag.is-danger { transform:translate(-50%,-115%); }
+.cc-floor-flat .cc-route { display:none; }

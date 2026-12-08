@@ -368,8 +368,8 @@ class AreaDigitalTwinViewerTest extends TestCase
             ->test('admin.area-digital-twin', ['area' => $area, 'presentationMode' => true])
             ->assertSee('Critical')
             ->assertSee('PRACTICE')
-            ->assertSee('Danger area')
-            ->assertSee('Way out')
+            ->assertSee('Danger in')
+            ->assertSee('Way out:')
             ->assertSee('Current placement fallback');
     }
 
@@ -410,7 +410,7 @@ class AreaDigitalTwinViewerTest extends TestCase
         Livewire::actingAs($admin)
             ->test('admin.area-digital-twin', ['area' => $area, 'presentationMode' => true])
             ->assertSee('No way out marked on the map')
-            ->assertDontSee('>Way out<', false);
+            ->assertDontSee('cc-zone-tag is-exit', false);
     }
 
     private function scenario(string $planStatus = 'Ready'): array
