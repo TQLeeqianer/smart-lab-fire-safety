@@ -362,3 +362,4 @@
 .building-twin-sensor-row button.is-danger { display:grid; place-items:center; padding:6px 8px; color:var(--ios-danger-text, var(--ios-danger)); }
 .building-twin-sensor-row button.is-danger svg { width:15px; height:15px; }
 .building-twin-sensors__error { margin:0; color:var(--ios-danger-text, var(--ios-danger)); font-size:12px; }
+.building-twin-stage text { pointer-events:none; }

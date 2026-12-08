@@ -343,6 +343,10 @@ export const initializeDeviceSimulators = (scope = document) => {
             }
             const key = keyInput?.value.trim() ?? '';
             if (!key) {
+                // Say why nothing happened instead of only moving the cursor.
+                keyInput?.setCustomValidity("Paste this sensor's device key first. Press Make a new key below if you do not have it.");
+                keyInput?.reportValidity();
+                keyInput?.addEventListener('input', () => keyInput.setCustomValidity(''), { once: true });
                 keyInput?.focus();
                 return;
             }
