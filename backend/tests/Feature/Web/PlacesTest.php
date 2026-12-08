@@ -77,7 +77,7 @@ class PlacesTest extends TestCase
             ->get(route('admin.buildings.twin', $building))
             ->assertOk()
             ->assertSee('href="'.route('admin.places').'">Places</a>', false)
-            ->assertSee('Setup 0 of 6: Upload a floor plan');
+            ->assertSee('Setup 0 of 6')->assertSee('Upload a floor plan');
     }
 
     public function test_a_building_can_be_removed_from_its_card_and_brought_back(): void

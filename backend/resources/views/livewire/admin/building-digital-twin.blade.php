@@ -1,6 +1,6 @@
 <div class="building-twin-page">
     <header class="building-twin-header">
-        <div><x-admin.breadcrumb :items="[['Places', route('admin.places')], [$building->name, null]]" /><h1>{{ $building->name }}</h1><p>{{ $building->code }} &bull; {{ $building->address_or_block ?: 'Address not set' }} &bull; Click a room on the plan to see what is in it.</p>@if($canManage)<div class="building-twin-manage"><a class="building-twin-import" wire:navigate href="{{ route('admin.buildings.floor-plans.import', $building) }}"><i data-lucide="upload"></i> {{ $floorPlans->isEmpty() ? 'Upload floor plan' : 'Floor plans' }}</a><a class="building-twin-import" href="#rooms"><i data-lucide="door-open"></i> Rooms ({{ $rooms->count() }})</a><button type="button" class="building-twin-import" wire:click="startEditingBuilding"><i data-lucide="pencil"></i> Edit building</button></div>@endif</div>
+        <div><x-admin.breadcrumb :items="[['Places', route('admin.places')], [$building->name, null]]" /><h1>{{ $building->name }}</h1><p>{{ $building->code }} &bull; {{ $building->address_or_block ?: 'Address not set' }}</p>@if($canManage)<div class="building-twin-manage"><a class="building-twin-import" wire:navigate href="{{ route('admin.buildings.floor-plans.import', $building) }}"><i data-lucide="upload"></i> {{ $floorPlans->isEmpty() ? 'Upload floor plan' : 'Floor plans' }}</a><a class="building-twin-import" href="#rooms"><i data-lucide="door-open"></i> Rooms ({{ $rooms->count() }})</a><button type="button" class="building-twin-import" wire:click="startEditingBuilding"><i data-lucide="pencil"></i> Edit building</button></div>@endif</div>
         <div class="building-twin-modes" role="tablist" aria-label="Building twin mode">@foreach(['live' => 'Live', 'assets' => 'Assets', 'risk' => 'Risk'] as $key => $label)<button type="button" wire:click="setMode('{{ $key }}')" class="{{ $mode === $key ? 'is-active' : '' }}" aria-selected="{{ $mode === $key ? 'true' : 'false' }}">{{ $label }}</button>@endforeach</div>
     </header>
 
@@ -19,13 +19,6 @@
         </section>
     @endif
 
-    @if($canManage && ! $setup['complete'])
-        <ol class="building-setup-steps" aria-label="Building setup progress">
-            @foreach($setup['steps'] as $key => $step)
-                <li class="{{ $step['done'] ? 'is-done' : '' }} {{ ($setup['next']['step'] ?? null) === $key ? 'is-current' : '' }}">@if($step['url'] ?? null)<a href="{{ $step['url'] }}" @if(! str_contains($step['url'], '#')) wire:navigate @endif aria-label="{{ $step['label'] }}: {{ $step['detail'] }}. Open to change it.">@endif<span>{{ $step['done'] ? '✓' : $loop->iteration }}</span><div><b>{{ $step['label'] }}</b><small>{{ $step['detail'] }}</small></div>@if($step['url'] ?? null)<i data-lucide="chevron-right" aria-hidden="true"></i></a>@endif</li>
-            @endforeach
-        </ol>
-    @endif
 
     @foreach($draftPlans as $draft)
         <section class="apple-next-step is-danger building-draft-plan" data-draft-plan="{{ $draft->id }}">
@@ -37,15 +30,29 @@
     @error('publish')<p class="apple-form-error">{{ $message }}</p>@enderror
 
     @if($setup['next'])
-        <x-admin.next-step tone="warning" :title="'Setup '.$setup['done'].' of '.$setup['total'].': '.$setup['next']['title']" :action-url="$setup['next']['url']" :action-label="$setup['next']['label']">{{ $justCreated ? 'Building created. Upload its floor plan and name each room straight from its outline, or add the rooms first in the Rooms list below.' : $setup['next']['detail'] }}</x-admin.next-step>
+        <section class="building-setup-strip" aria-label="Building setup">
+            <div class="building-setup-strip__progress">
+                <b>Setup {{ $setup['done'] }} of {{ $setup['total'] }}</b>
+                @if($canManage)
+                    <ol class="building-setup-steps">
+                        @foreach($setup['steps'] as $key => $step)
+                            <li @class(['is-done' => $step['done'], 'is-current' => ($setup['next']['step'] ?? null) === $key])>@if($step['url'] ?? null)<a href="{{ $step['url'] }}" @if(! str_contains($step['url'], '#')) wire:navigate @endif title="{{ $step['detail'] }}" aria-label="{{ $step['label'] }}: {{ $step['detail'] }}">@else<span title="{{ $step['detail'] }}">@endif<i data-lucide="{{ $step['done'] ? 'circle-check' : 'circle-dashed' }}" aria-hidden="true"></i>{{ $step['label'] }}@if($step['url'] ?? null)</a>@else</span>@endif</li>
+                        @endforeach
+                    </ol>
+                @endif
+            </div>
+            <div class="building-setup-strip__next">
+                <p><span>Next</span>{{ $justCreated ? 'Upload the floor plan' : $setup['next']['title'] }}</p>
+                @if($setup['next']['url'])<a wire:navigate class="apple-primary-button" href="{{ $setup['next']['url'] }}">{{ $setup['next']['label'] }}</a>@endif
+            </div>
+        </section>
     @endif
 
     <div class="building-twin-shell">
         <aside class="building-twin-nav">
             @if($floorPlans->isNotEmpty())<label class="building-twin-area-picker">Floor Plan<select wire:model.live="selectedFloorPlanId" wire:change="selectFloorPlan($event.target.value)">@foreach($floorPlans as $floorPlan)<option value="{{ $floorPlan->id }}">{{ $floorPlan->floor_label ?: $floorPlan->name }}</option>@endforeach</select></label>@endif
             <h2>Rooms</h2>
-            @forelse($rooms as $room)<button type="button" wire:click="selectRoom({{ $room->id }})" class="{{ $selectedRoomId === $room->id ? 'is-selected' : '' }} {{ $criticalRoomIds->contains($room->id) ? 'is-critical' : '' }}"><span><b>{{ $room->room_code ?: $room->code }}</b>{{ $room->name }}</span><small>{{ $room->assets_count }} assets &bull; {{ $room->sensor_nodes_count }} sensors</small></button>@empty<p>No rooms in this building.</p>@endforelse
-            @if($unmappedRooms->isNotEmpty())<section><h3>Not mapped</h3>@foreach($unmappedRooms as $room)<button type="button" wire:click="selectRoom({{ $room->id }})"><span><b>{{ $room->room_code ?: $room->code }}</b>{{ $room->name }}</span><small>Awaiting floor-plan zone</small></button>@endforeach</section>@endif
+            @forelse($rooms as $room)<button type="button" wire:click="selectRoom({{ $room->id }})" class="{{ $selectedRoomId === $room->id ? 'is-selected' : '' }} {{ $criticalRoomIds->contains($room->id) ? 'is-critical' : '' }}"><span><b>{{ $room->room_code ?: $room->code }}</b>{{ $room->name }}</span><small>@if($unmappedRooms->contains('id', $room->id))<em class="building-twin-unmapped">Not on the plan yet</em>@else{{ $room->assets_count }} {{ str('item')->plural($room->assets_count) }} &bull; {{ $room->sensor_nodes_count }} {{ str('sensor')->plural($room->sensor_nodes_count) }}@endif</small></button>@empty<p>No rooms in this building.</p>@endforelse
         </aside>
 
         <main id="building-map" class="building-twin-stage {{ $mode === 'risk' ? 'is-risk-mode' : '' }}">
@@ -71,15 +78,15 @@
                 </div>
             @endif
             <p class="building-twin-mode-hint" role="status">
-                @if($mode === 'live')<b>Live:</b> red rooms have an open alert. Click a room to see its sensors and equipment.
-                @elseif($mode === 'assets')<b>Assets:</b> how many items each room holds; rooms with none are dimmed. Click a room to see and place its equipment.
-                @else<b>Risk:</b> each room's score out of 100 from the Room risk ranking.<span class="building-twin-risk-key"><i class="is-high"></i>High <i class="is-medium"></i>Medium <i class="is-low"></i>Low</span>
+                @if($mode === 'live')<i class="building-twin-key is-red" aria-hidden="true"></i>Red room = open alert
+                @elseif($mode === 'assets')Number = items in the room. Dim room = no items
+                @else Risk score out of 100<span class="building-twin-risk-key"><i class="is-high"></i>High <i class="is-medium"></i>Medium <i class="is-low"></i>Low</span>
                 @endif
             </p>
         </main>
 
         <aside class="building-twin-details">
-            @if(!$selectedRoom)<span class="twin-eyebrow">BUILDING OVERVIEW</span><h2>Select a room</h2><p>Inspect its assets, sensor coverage and active incidents.</p><dl><dt>Rooms</dt><dd>{{ $rooms->count() }}</dd><dt>Mapped</dt><dd>{{ $mappedRoomIds->count() }}</dd><dt>Not mapped</dt><dd>{{ $unmappedRooms->count() }}</dd></dl>
+            @if(!$selectedRoom)<div class="building-twin-pick"><i data-lucide="mouse-pointer-click" aria-hidden="true"></i><h2>Click a room</h2><p>See its sensors and equipment here.</p>@if($unmappedRooms->isNotEmpty())<small>{{ $unmappedRooms->count() }} {{ str('room')->plural($unmappedRooms->count()) }} not on the plan yet</small>@endif</div>
             @else
                 <span class="twin-eyebrow">{{ $selectedRoom->room_code ?: $selectedRoom->code }}</span><h2>{{ $selectedRoom->name }}</h2><p>{{ $selectedRoom->area_type }} &bull; {{ $selectedRoom->floor ?: 'Floor not set' }}</p>
                 @if($threeDReadyRoomIds->contains($selectedRoom->id))
@@ -104,11 +111,13 @@
                         @empty
                             <p class="building-twin-sensors__empty">No sensor yet. A room is only watched once it has a sensor placed on the plan.</p>
                         @endforelse
+                        <details class="building-twin-add" @if($errors->has('newSensorCode')) open @endif><summary><i data-lucide="plus" aria-hidden="true"></i>Add sensor</summary>
                         <form wire:submit="addSensor" class="building-twin-sensor-form">
                             <label>Sensor code<input wire:model="newSensorCode" placeholder="NODE-002">@error('newSensorCode')<small>{{ $message }}</small>@enderror</label>
                             <label>Where in the room<input wire:model="newSensorLocation" placeholder="Above the fume hood"></label>
                             <button type="submit" class="apple-secondary-button"><i data-lucide="radio-tower"></i>Add sensor</button>
                         </form>
+                        </details>
                     </section>
                 @endif
                 @if($assetTypes->isNotEmpty())
@@ -121,16 +130,19 @@
                                 <button type="button" class="is-danger" wire:click="removeAsset({{ $asset->id }})" wire:confirm="Remove {{ $asset->asset_name }} from this room? You can bring it back from Equipment with Show removed." aria-label="Remove {{ $asset->asset_name }}"><i data-lucide="trash-2"></i></button>
                             </div>
                         @endforeach
+                        <details class="building-twin-add" @if($errors->hasAny(['newAssetName', 'newAssetTypeId', 'newAssetValue'])) open @endif><summary><i data-lucide="plus" aria-hidden="true"></i>Add equipment</summary>
                         <form wire:submit="addEquipment" class="building-twin-sensor-form">
                             <label>Name<input wire:model="newAssetName" placeholder="Acetone cabinet">@error('newAssetName')<small>{{ $message }}</small>@enderror</label>
                             <label>Kind<select wire:model="newAssetTypeId"><option value="">Choose a kind</option>@foreach($assetTypes as $type)<option value="{{ $type->id }}">{{ $type->name }}</option>@endforeach</select>@error('newAssetTypeId')<small>{{ $message }}</small>@enderror</label>
                             <label>Value (RM)<input wire:model="newAssetValue" type="number" min="0" step="0.01">@error('newAssetValue')<small>{{ $message }}</small>@enderror</label>
                             <button type="submit" class="apple-secondary-button"><i data-lucide="package"></i>Add equipment</button>
                         </form>
+                        </details>
                     </section>
                 @endif
-                @if($categories->isNotEmpty())<section><h3>Asset categories</h3>@foreach($categories as $name => $count)<div><span>{{ $name }}</span><b>{{ $count }}</b></div>@endforeach</section>@endif
-                <section><h3>Assets</h3>@forelse($assets as $asset)<button type="button" wire:click="selectAsset({{ $asset->id }})" class="{{ $selectedAssetId === $asset->id ? 'is-selected' : '' }}"><span><b>{{ $asset->asset_name }}</b><small>{{ $asset->assetType?->name ?? $asset->asset_type }}</small></span><strong>RM {{ number_format($asset->estimated_value, 2) }}</strong></button>@empty<p>No assets assigned.</p>@endforelse</section>
+                @if($assetTypes->isEmpty())
+                <section><h3>Equipment</h3>@forelse($assets as $asset)<button type="button" wire:click="selectAsset({{ $asset->id }})" class="{{ $selectedAssetId === $asset->id ? 'is-selected' : '' }}"><span><b>{{ $asset->asset_name }}</b><small>{{ $asset->assetType?->name ?? $asset->asset_type }}</small></span><strong>RM {{ number_format($asset->estimated_value, 2) }}</strong></button>@empty<p>No equipment yet.</p>@endforelse</section>
+                @endif
                 @if($selectedAsset)<section><h3>Selected asset</h3><p><b>{{ $selectedAsset->asset_name }}</b><br>{{ $selectedAsset->sensorNode?->node_code ?? 'No linked sensor' }} &bull; {{ $selectedAsset->asset_status }}</p></section>@endif
             @endif
         </aside>
@@ -138,13 +150,13 @@
     @if($canManage)
         <section class="apple-data-card building-assembly-card" id="assembly">
             <form wire:submit="saveAssemblyPoint" class="building-assembly">
-                <div><h2>Assembly point</h2><p>Where people gather after leaving {{ $building->name }}. A fire alert starts a roll call there, and the QR poster is printed from Roll call.</p></div>
+                <div><h2>Assembly point</h2><p>Where people gather in a fire. Roll call starts here.</p></div>
                 <label>Name<input wire:model="assemblyPointName" placeholder="Car park A, next to the guardhouse">@error('assemblyPointName')<small>{{ $message }}</small>@enderror</label>
                 <button type="submit" class="apple-primary-button">{{ $setup['assemblyPoint'] ? 'Save' : 'Set assembly point' }}</button>
             </form>
         </section>
         <section class="apple-data-card building-rooms-card" id="rooms">
-            <header class="apple-inventory-heading"><div><h2>Rooms in {{ $building->name }}</h2><p>Add each room with the number on its door, or create rooms while marking outlines on the floor plan. A room shows in the staff app only once it is marked on a published floor plan.</p></div></header>
+            <header class="apple-inventory-heading"><div><h2>Rooms in {{ $building->name }}</h2><p>Add a room here, or mark it on the floor plan.</p></div></header>
             <div class="building-rooms-layout">
                 <form wire:submit="saveArea" @class(["twin-management-form", "is-editing" => $areaId]) x-data x-on:room-edit-started.window="$el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); $nextTick(() => $el.querySelector('input')?.focus())">
                     <h3>{{ $areaId ? 'Edit room' : 'Add room' }}</h3>@if($areaId)<p class="twin-management-form__editing">Change the details, then press Save room.</p>@endif
