@@ -2856,3 +2856,8 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .alert-call__qr { display: flex; gap: 12px; align-items: center; color: var(--ios-label-2); }
 .alert-call__qr svg { width: 96px; height: 96px; flex: 0 0 auto; padding: 6px; border-radius: 8px; background: #fff; }
 .alert-call__qr a { color: var(--ios-accent-text, var(--ios-accent)); }
+
+/* Selected alert card: the card is filled with the mint accent, so its small text and badges must be dark to stay readable. */
+.apple-alert-card.is-selected .apple-alert-card-content :is(small, p, em) { color: color-mix(in srgb, var(--ios-on-accent) 72%, transparent); }
+.apple-alert-card.is-selected .apple-alert-card-content .alert-confidence-badge { color: var(--ios-on-accent); background: color-mix(in srgb, var(--ios-on-accent) 14%, transparent); }
+.apple-alert-card.is-selected .apple-alert-card-icon { color: var(--ios-danger); background: color-mix(in srgb, var(--ios-on-accent) 88%, transparent); }
