@@ -6,6 +6,7 @@ use App\Models\AlertEvent;
 use App\Models\SensorNode;
 use App\Services\AlertBriefing;
 use App\Services\AlertConfidence;
+use App\Services\AlertSettled;
 use App\Services\AlertLifecycleService;
 use App\Services\VoiceCall\BrigadeCaller;
 use App\Services\VoiceCall\CallToken;
@@ -182,6 +183,7 @@ class Alerts extends Component
             'alerts' => $alerts,
             'badges' => $badges,
             'selectedAlert' => $selectedAlert,
+            'settledSince' => $selectedAlert ? app(AlertSettled::class)->since($selectedAlert) : null,
             'confidence' => $selectedAlert ? ($badges[$selectedAlert->id] ?? $confidence->for($selectedAlert)) : null,
             'briefing' => $selectedAlert ? app(AlertBriefing::class)->for($selectedAlert, auth()->user()) : null,
             'staffCallUrl' => $selectedAlert ? route('call.show', ['t' => CallToken::staff($selectedAlert->id, auth()->id())->sign()]) : null,

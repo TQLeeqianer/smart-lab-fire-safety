@@ -120,3 +120,5 @@
 /* The tag sits on the top edge of the alert zone so it never covers the sensor; the straight route line is hidden because it can cross walls. */
 .cc-zone-tag.is-danger { transform:translate(-50%,-115%); }
 .cc-floor-flat .cc-route { display:none; }
+
+.cc-selected { border-left:3px solid var(--cc-green); }.cc-selected-head { display:flex; align-items:center; justify-content:space-between; color:var(--cc-muted); font-size:11px; }.cc-selected-head button { display:grid; width:28px; height:28px; place-items:center; padding:0; border:1px solid var(--cc-line); border-radius:6px; color:inherit; background:transparent; cursor:pointer; }.cc-selected-head svg { width:14px; }

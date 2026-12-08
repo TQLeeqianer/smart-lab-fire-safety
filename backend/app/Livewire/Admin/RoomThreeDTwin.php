@@ -172,6 +172,18 @@ class RoomThreeDTwin extends Component
         $this->placing = true;
     }
 
+    public function removeItem(int $assetId, ActivityLogger $logger): void
+    {
+        $this->authorizeItems();
+        $asset = $this->room->assets()->findOrFail($assetId);
+        $logger->record('asset.deleted', $asset, ['area_id' => $this->room->id, 'source' => '3d_room', 'before' => $asset->only(['area_id', 'asset_type_id', 'node_id', 'floor_plan_zone_id', 'map_x', 'map_y', 'asset_name', 'estimated_value', 'asset_status'])]);
+        $asset->delete();
+        session()->flash('room3dNotice', "{$asset->asset_name} removed from {$this->room->name}. Bring it back from Equipment with Show removed.");
+
+        // Reload so the 3D scene drops the item.
+        $this->redirectRoute('admin.buildings.rooms.twin-3d', [$this->building, $this->room], navigate: true);
+    }
+
     public function cancelPlacing(): void
     {
         $this->placing = false;

@@ -133,6 +133,31 @@ class RoomThreeDAddItemTest extends TestCase
         $this->assertSame([0.5, 0.5], [$asset->fresh()->map_x, $asset->fresh()->map_y]);
     }
 
+    public function test_items_in_the_room_list_can_be_moved_and_removed(): void
+    {
+        [$building, $room, , $near] = $this->roomScene();
+        $type = AssetType::query()->create(['name' => 'Waste Bin', 'category' => 'General', 'default_risk_level' => 'Low', 'is_active' => true]);
+        $asset = Asset::query()->create(['node_id' => $near->id, 'area_id' => $room->id, 'asset_type_id' => $type->id, 'asset_name' => 'Old Bin', 'asset_type' => 'Waste Bin', 'location' => $room->name, 'asset_status' => 'Active', 'map_x' => 0.3, 'map_y' => 0.3]);
+        $this->actingAs($this->manager());
+
+        Livewire::test('admin.room-three-d-twin', ['building' => $building, 'room' => $room])
+            ->assertSee('Move Old Bin')
+            ->assertSee('Remove Old Bin')
+            ->call('startPlacing', $asset->id)
+            ->assertSee('Click the floor where Old Bin goes')
+            ->call('cancelPlacing')
+            ->call('removeItem', $asset->id)
+            ->assertRedirect();
+
+        $this->assertSoftDeleted($asset);
+
+        $this->actingAs($this->userWithPermissions(['admin.access', 'dashboard.view']));
+        Livewire::test('admin.room-three-d-twin', ['building' => $building, 'room' => $room])
+            ->assertDontSee('Remove ')
+            ->call('removeItem', $asset->id)
+            ->assertForbidden();
+    }
+
     public function test_room_without_sensor_asks_for_one_first(): void
     {
         [$building, $room] = $this->roomScene(withSensors: false);

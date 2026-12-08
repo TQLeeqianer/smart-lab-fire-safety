@@ -104,12 +104,12 @@
 
             @if($detailTab === 'equipment')
                 <div class="room-hub__table"><table>
-                    <thead><tr><th>Item</th><th>Kind</th><th>Value</th><th>Watched by</th><th>Status</th></tr></thead>
+                    <thead><tr><th>Item</th><th>Kind</th><th>Value</th><th>Watched by</th><th>Status</th>@if($canManageItems)<th>Actions</th>@endif</tr></thead>
                     <tbody>
                         @forelse($assets as $asset)
-                            <tr><td><b>{{ $asset->asset_name }}</b>@if($asset->map_x === null)<small>Not placed yet</small>@endif</td><td>{{ $asset->assetType?->name ?? $asset->asset_type }}</td><td>RM {{ number_format((float) $asset->estimated_value, 0) }}</td><td>{{ $asset->sensorNode?->node_code ?? 'No sensor' }}</td><td>@if($atRiskNodeIds->contains($asset->node_id))<span class="room-hub__pill is-danger">At risk</span>@else<span class="room-hub__pill is-success">Safe</span>@endif</td></tr>
+                            <tr><td><b>{{ $asset->asset_name }}</b>@if($asset->map_x === null)<small>Not placed yet</small>@endif</td><td>{{ $asset->assetType?->name ?? $asset->asset_type }}</td><td>RM {{ number_format((float) $asset->estimated_value, 0) }}</td><td>{{ $asset->sensorNode?->node_code ?? 'No sensor' }}</td><td>@if($atRiskNodeIds->contains($asset->node_id))<span class="room-hub__pill is-danger">At risk</span>@else<span class="room-hub__pill is-success">Safe</span>@endif</td>@if($canManageItems)<td class="room-hub__actions"><button type="button" wire:click="startPlacing({{ $asset->id }})" aria-label="Move {{ $asset->asset_name }}" title="Move on the floor"><i data-lucide="crosshair"></i>{{ $asset->map_x === null ? 'Place' : 'Move' }}</button><button type="button" class="is-danger" wire:click="removeItem({{ $asset->id }})" wire:confirm="Remove {{ $asset->asset_name }} from {{ $room->name }}? You can bring it back from Equipment with Show removed." aria-label="Remove {{ $asset->asset_name }}" title="Remove from room"><i data-lucide="trash-2"></i>Remove</button></td>@endif</tr>
                         @empty
-                            <tr><td colspan="5" class="room-hub__empty">No equipment yet.@if($canManageItems) <button type="button" wire:click="openAddItem">Add the first item</button>@endif</td></tr>
+                            <tr><td colspan="{{ $canManageItems ? 6 : 5 }}" class="room-hub__empty">No equipment yet.@if($canManageItems) <button type="button" wire:click="openAddItem">Add the first item</button>@endif</td></tr>
                         @endforelse
                     </tbody>
                 </table></div>

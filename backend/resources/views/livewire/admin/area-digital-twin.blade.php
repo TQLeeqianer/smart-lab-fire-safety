@@ -56,10 +56,11 @@
                 @endif
                 @if($alerts->isNotEmpty())
                     <div class="twin-incident"><span>OPEN ALERT</span><h2>{{ $alert->alert_type }}</h2><p>{{ $alert->sensorNode?->node_code }} in {{ $alert->sensorNode?->floorPlanZone?->name ?? $area->name }}</p>@if($triggerDescription)<p class="twin-trigger-detail">{{ $triggerDescription }}</p>@endif<strong>Equipment at risk: {{ $affected->count() }}</strong><small>{{ $affectedSource }}</small>@foreach($affected as $item)<small>{{ $item->asset_name }} &bull; RM {{ number_format($item->estimated_value, 2) }}</small>@endforeach<a wire:navigate href="{{ route('admin.alerts') }}">View alert</a><a href="{{ route('admin.areas.twin', $area).'?presentation=1&replay='.$alert->id }}">Replay alert</a></div>
-                @elseif($selected)
-                    <span class="twin-eyebrow">{{ strtoupper($selectedKind) }}</span><h2>{{ $selectedKind === 'asset' ? $selected->asset_name : $selected->node_code }}</h2><p>{{ $selected->floorPlanZone?->name ?? 'Not assigned to a zone' }}</p>
-                    @if($selectedKind === 'sensor')<dl><dt>Status</dt><dd>{{ $selected->health_status ?? $selected->node_status }}</dd><dt>Temperature</dt><dd>{{ $selected->latestReading?->temperature ?? 'No recent data' }}</dd><dt>Smoke</dt><dd>{{ $selected->latestReading?->smoke_level ?? 'No recent data' }}</dd></dl>@else<dl><dt>Type</dt><dd>{{ $selected->assetType?->name ?? $selected->asset_type }}</dd><dt>Status</dt><dd>{{ $selected->asset_status }}</dd><dt>Value</dt><dd>RM {{ number_format($selected->estimated_value, 2) }}</dd></dl>@endif
-                @else
+                @endif
+                @if($selected)
+                    <div class="twin-selected" data-twin-selected><span class="twin-eyebrow">{{ strtoupper($selectedKind) }}</span><h2>{{ $selectedKind === 'asset' ? $selected->asset_name : $selected->node_code }}</h2><p>{{ $selected->floorPlanZone?->name ?? 'Not assigned to a zone' }}</p>
+                    @if($selectedKind === 'sensor')<dl><dt>Status</dt><dd>{{ $selected->health_status ?? $selected->node_status }}</dd><dt>Temperature</dt><dd>{{ $selected->latestReading?->temperature ?? 'No recent data' }}</dd><dt>Smoke</dt><dd>{{ $selected->latestReading?->smoke_level ?? 'No recent data' }}</dd></dl>@else<dl><dt>Type</dt><dd>{{ $selected->assetType?->name ?? $selected->asset_type }}</dd><dt>Status</dt><dd>{{ $selected->asset_status }}</dd><dt>Value</dt><dd>RM {{ number_format($selected->estimated_value, 2) }}</dd></dl>@endif</div>
+                @elseif($alerts->isEmpty())
                     <span class="twin-eyebrow">AREA STATUS</span><h2>{{ $alerts->isEmpty() ? 'Monitoring normal' : 'Attention required' }}</h2><p>Select a zone, sensor, or asset to inspect its details.</p><dl><dt>Zones</dt><dd>{{ $plan->zones->count() }}</dd><dt>Sensors</dt><dd>{{ $nodes->count() }}</dd><dt>Assets</dt><dd>{{ $assets->count() }}</dd></dl>
                 @endif
 

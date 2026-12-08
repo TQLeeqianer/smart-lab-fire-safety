@@ -206,6 +206,7 @@ class Assets extends Component
             'categories' => AssetType::query()->where('is_active', true)->select('category')->distinct()->orderBy('category')->pluck('category'),
             'labSummaries' => Asset::query()->selectRaw('location, COUNT(*) as total')->groupBy('location')->orderBy('location')->get(),
             'assetCount' => Asset::query()->count(),
+            'removedAssetCount' => Asset::onlyTrashed()->count(),
             'atRiskAssetCount' => $assetStatus->atRiskCount(),
         ]);
     }

@@ -129,6 +129,19 @@
                     @if(($presentation['source'] ?? null) === 'simulation')<strong>PRACTICE</strong>@endif
                 </div>
 
+                @if($selected ?? null)
+                    <section class="cc-normal-summary cc-selected" data-twin-selected>
+                        <div class="cc-selected-head"><small>{{ $selectedKind === 'asset' ? 'Equipment' : 'Sensor' }}</small><button type="button" wire:click="selectEntity('', 0)" aria-label="Close details"><i data-lucide="x"></i></button></div>
+                        <h3>{{ $selectedKind === 'asset' ? $selected->asset_name : $selected->node_code }}</h3>
+                        <p>{{ $selected->floorPlanZone?->name ?? 'Not placed in a room area' }}</p>
+                        @if($selectedKind === 'sensor')
+                            <dl><dt>Status</dt><dd>{{ $selected->health_status ?? $selected->node_status }}</dd><dt>Temperature</dt><dd>{{ $selected->latestReading ? $selected->latestReading->temperature.' °C' : 'No recent data' }}</dd><dt>Smoke</dt><dd>{{ $selected->latestReading?->smoke_level ?? 'No recent data' }}</dd></dl>
+                        @else
+                            <dl><dt>Type</dt><dd>{{ $selected->assetType?->name ?? $selected->asset_type }}</dd><dt>Status</dt><dd>{{ $selected->asset_status }}</dd><dt>Value</dt><dd>RM {{ number_format((float) $selected->estimated_value, 2) }}</dd></dl>
+                        @endif
+                    </section>
+                @endif
+
                 @if($drillPresentation)
                     @include('livewire.admin.partials.safety-drill-mission-rail')
                 @endif

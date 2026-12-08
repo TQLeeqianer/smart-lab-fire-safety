@@ -2897,3 +2897,14 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .building-twin-stage .building-room-zone.is-risk-medium { fill: rgb(246 184 71 / 50%); }
 .building-twin-stage .building-room-zone.is-risk-low { fill: rgb(72 210 155 / 45%); }
 .building-twin-stage .building-room-zone:is(.has-equipment, .no-equipment, .is-risk-high, .is-risk-medium, .is-risk-low) { stroke-width: 1.4; }
+
+/* An open alert whose readings settled: remind people to check the room and close it. */
+.alert-settled { display: flex; gap: 10px; margin: 14px 22px 0; padding: 12px 14px; border-radius: 12px; color: var(--ios-success-text); background: color-mix(in srgb, var(--ios-success-text) 12%, transparent); font-size: 13px; line-height: 19px; }
+.alert-settled svg { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.alert-settled b { display: block; }
+.alert-settled span { color: var(--ios-label-2); }
+.alert-settled span b { color: var(--ios-success-text); }
+
+.twin-selected { margin-top:22px; padding-top:18px; border-top:1px solid #304055; }.twin-incident + .twin-selected { margin-top:18px; }
+
+.room-hub__actions { white-space:nowrap; text-align:right; }.room-hub__actions button { display:inline-flex; align-items:center; gap:5px; min-height:32px; margin-left:6px; padding:0 10px; border:1px solid var(--ios-separator); border-radius:8px; color:var(--ios-label); background:var(--ios-surface); font-size:12px; cursor:pointer; }.room-hub__actions button svg { width:14px; }.room-hub__actions button.is-danger { color:var(--ios-danger-text, var(--ios-danger)); }

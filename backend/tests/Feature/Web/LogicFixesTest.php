@@ -220,6 +220,40 @@ class LogicFixesTest extends TestCase
         $this->assertSame(0.3, (float) $asset->refresh()->map_x);
     }
 
+    public function test_equipment_and_sensors_can_be_removed_from_the_room_panel_and_come_back(): void
+    {
+        $room = $this->room();
+        $building = Building::query()->findOrFail($room->building_id);
+        $node = $this->node($room, 'NODE-001');
+        $busy = $this->node($room, 'NODE-002');
+        $type = AssetType::query()->create(['name' => 'Solvent cabinet', 'category' => 'Chemical', 'risk_level' => 'High']);
+        $asset = Asset::query()->create(['node_id' => $node->id, 'area_id' => $room->id, 'asset_type_id' => $type->id, 'asset_name' => 'Old cabinet', 'asset_type' => $type->name, 'location' => $room->name, 'estimated_value' => 10, 'asset_status' => 'Active']);
+        AlertEvent::query()->create(['node_id' => $busy->id, 'alert_type' => 'High Smoke Level', 'severity_level' => 'High', 'alert_status' => 'New', 'triggered_at' => now()]);
+
+        Livewire::actingAs($this->user(['admin.access', 'settings.manage', 'asset.manage']))
+            ->test(BuildingDigitalTwin::class, ['building' => $building])
+            ->call('selectRoom', $room->id)
+            ->assertSee('Remove Old cabinet')
+            ->assertSee('Remove NODE-001')
+            ->call('removeAsset', $asset->id)
+            ->assertSee('Old cabinet removed')
+            ->call('removeSensor', $node->id)
+            ->assertSee('NODE-001 removed from this room')
+            ->call('removeSensor', $busy->id)
+            ->assertHasErrors('removeSensor')
+            ->assertSee('NODE-002 has an open alert');
+
+        $this->assertSoftDeleted($asset);
+        $this->assertSoftDeleted($node);
+        $this->assertNotSoftDeleted($busy);
+
+        Livewire::actingAs($this->user(['admin.access', 'sensor.manage']))
+            ->test(SensorNodes::class)
+            ->set('showDeleted', true)
+            ->call('restore', $node->id);
+        $this->assertNotSoftDeleted($node);
+    }
+
     public function test_choosing_a_room_on_all_equipment_fills_in_its_sensor(): void
     {
         $room = $this->room();

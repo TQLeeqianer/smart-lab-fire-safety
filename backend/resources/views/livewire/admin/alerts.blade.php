@@ -25,6 +25,10 @@
                     <p class="alert-hot-work" role="note"><i data-lucide="flame" aria-hidden="true"></i><span><b>Hot work {{ $selectedAlert->triggered_at->lt($hotWork->ends_at) ? 'was going on' : 'had just finished' }} in this room</b>{{ $hotWork->work }} by {{ $hotWork->done_by }}, {{ $hotWork->starts_at->local()->format('H:i') }} to {{ $hotWork->ends_at->local()->format('H:i') }} (permit issued by {{ $hotWork->issuer?->full_name ?? 'someone' }}). It may explain the heat or smoke, but check the room before closing this as a false alarm.</span></p>
                 @endif
 
+                @if($settledSince)
+                    <p class="alert-settled" role="status" data-alert-settled><i data-lucide="circle-check" aria-hidden="true"></i><span><b>Readings back to normal since {{ $settledSince->copy()->timezone(config('app.operational_timezone'))->format('H:i') }}</b>Every reading has been below its alarm level for {{ $settledSince->diffForHumans(now(), \Carbon\CarbonInterface::DIFF_ABSOLUTE) }}. Check the room, then close this alert as Resolved or False Alarm. It stays open until someone does.</span></p>
+                @endif
+
                 @if($confidence)
                     <section class="alert-confidence is-{{ $confidence['level'] }}" data-help="alert-confidence">
                         <h3><i data-lucide="gauge" aria-hidden="true"></i>How sure is this alert?<span class="alert-confidence-badge is-{{ $confidence['level'] }}">{{ $confidence['label'] }}</span></h3>

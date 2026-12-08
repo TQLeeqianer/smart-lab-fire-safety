@@ -59,8 +59,16 @@ class AssetManagementTest extends TestCase
         Livewire::test('admin.assets')
             ->call('delete', $asset->id)
             ->assertHasNoErrors()
-            ->assertDontSee('Expired Reagent');
+            ->assertDontSee('Expired Reagent')
+            ->assertSee('Show removed (1)')
+            ->set('showDeleted', true)
+            ->assertSee('Restore Expired Reagent')
+            ->call('restore', $asset->id)
+            ->set('showDeleted', false)
+            ->assertSee('Expired Reagent');
 
+        $this->assertNotSoftDeleted('assets', ['id' => $asset->id]);
+        $asset->delete();
         $this->assertSoftDeleted('assets', ['id' => $asset->id]);
     }
 

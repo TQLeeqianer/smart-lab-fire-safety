@@ -227,6 +227,38 @@ class BuildingDigitalTwin extends Component
         $this->resetErrorBag('placement');
     }
 
+    /** Takes an item out of the room. It is only hidden, so Equipment > Show removed can bring it back. */
+    public function removeAsset(int $id, ActivityLogger $logger): void
+    {
+        abort_unless(auth()->user()?->hasPermission('asset.manage') || auth()->user()?->hasPermission('settings.manage'), 403);
+        $asset = Asset::query()->where('area_id', $this->selectedRoomId)->whereHas('area', fn ($query) => $query->where('building_id', $this->building->id))->findOrFail($id);
+        $logger->record('asset.deleted', $asset, ['area_id' => $asset->area_id, 'before' => $asset->only(['area_id', 'asset_type_id', 'node_id', 'floor_plan_zone_id', 'map_x', 'map_y', 'asset_name', 'estimated_value', 'asset_status'])]);
+        $asset->delete();
+        if ($this->placingAssetId === $id) {
+            $this->placingAssetId = null;
+        }
+        $this->successMessage = $asset->asset_name.' removed. Bring it back from Equipment with Show removed.';
+    }
+
+    /** Takes a sensor out of the room. Its readings and alerts are kept, and Sensor nodes > Show removed can bring it back. */
+    public function removeSensor(int $id, ActivityLogger $logger): void
+    {
+        $this->authorizePlaceManagement();
+        $node = $this->selectedRoomSensors()->findOrFail($id);
+        if ($node->alerts()->whereIn('alert_status', ['New', 'Acknowledged'])->exists()) {
+            $this->addError('removeSensor', $node->node_code.' has an open alert. Close the alert first, then remove the sensor.');
+
+            return;
+        }
+        $node->update(['node_status' => 'Inactive']);
+        $logger->record('sensor_node.deleted', $node, ['area_id' => $node->area_id, 'node_code' => $node->node_code]);
+        $node->delete();
+        if ($this->placingSensorId === $id) {
+            $this->placingSensorId = null;
+        }
+        $this->successMessage = $node->node_code.' removed from this room. Bring it back from Sensor nodes with Show removed.';
+    }
+
     public function cancelPlacingSensor(): void
     {
         $this->placingSensorId = null;

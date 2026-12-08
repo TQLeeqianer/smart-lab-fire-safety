@@ -413,6 +413,33 @@ class AreaDigitalTwinViewerTest extends TestCase
             ->assertDontSee('cc-zone-tag is-exit', false);
     }
 
+    public function test_clicking_a_sensor_or_equipment_shows_its_details_even_while_an_alert_is_open(): void
+    {
+        [$admin, $area, $zone, $node, $asset] = $this->scenario('Published');
+        $reading = $node->readings()->create(['temperature' => 48, 'humidity' => 60, 'smoke_level' => 120, 'flame_detected' => false, 'recorded_at' => now()]);
+        AlertEvent::query()->create(['node_id' => $node->id, 'sensor_reading_id' => $reading->id, 'threshold_snapshot' => ['temperature_threshold' => 45], 'alert_type' => 'High Temperature', 'severity_level' => 'High', 'alert_status' => 'New', 'triggered_at' => now()]);
+
+        Livewire::actingAs($admin)
+            ->test('admin.area-digital-twin', ['area' => $area])
+            ->assertDontSee('data-twin-selected', false)
+            ->call('selectEntity', 'asset', $asset->id)
+            ->assertSee('OPEN ALERT')
+            ->assertSee('data-twin-selected', false)
+            ->assertSee('ASSET')
+            ->call('selectEntity', 'sensor', $node->id)
+            ->assertSee('SENSOR')
+            ->assertSee('data-twin-selected', false);
+
+        Livewire::actingAs($admin)
+            ->test('admin.area-digital-twin', ['area' => $area, 'presentationMode' => true])
+            ->assertDontSee('data-twin-selected', false)
+            ->call('selectEntity', 'asset', $asset->id)
+            ->assertSee('data-twin-selected', false)
+            ->assertSee('Close details')
+            ->call('selectEntity', '', 0)
+            ->assertDontSee('data-twin-selected', false);
+    }
+
     private function scenario(string $planStatus = 'Ready'): array
     {
         $role = Role::query()->create(['role_name' => 'System Administrator']);

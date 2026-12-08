@@ -94,10 +94,12 @@
                         @if($newDeviceKey)
                             <div class="building-twin-device-key"><b>Device key for {{ $newDeviceKeyFor }}</b><code>{{ $newDeviceKey }}</code><small>Put this key in the ESP32 firmware now. It is shown only once.</small><button type="button" wire:click="dismissDeviceKey">I have copied it</button></div>
                         @endif
+                        @error('removeSensor')<p class="building-twin-sensors__error" role="alert">{{ $message }}</p>@enderror
                         @forelse($nodes as $node)
                             <div class="building-twin-sensor-row" wire:key="room-sensor-{{ $node->id }}">
                                 <span><b>{{ $node->node_code }}</b><small>{{ $node->map_x !== null ? 'Placed on the plan' : 'Not placed yet' }}</small></span>
                                 <button type="button" wire:click="startPlacingSensor({{ $node->id }})" @class(['is-active' => $placingSensorId === $node->id])>{{ $node->map_x !== null ? 'Move' : 'Place on plan' }}</button>
+                                <button type="button" class="is-danger" wire:click="removeSensor({{ $node->id }})" wire:confirm="Remove {{ $node->node_code }} from this room? Its readings and alerts are kept, and you can bring it back from Sensor nodes with Show removed." aria-label="Remove {{ $node->node_code }}"><i data-lucide="trash-2"></i></button>
                             </div>
                         @empty
                             <p class="building-twin-sensors__empty">No sensor yet. A room is only watched once it has a sensor placed on the plan.</p>
@@ -116,6 +118,7 @@
                             <div class="building-twin-sensor-row" wire:key="room-asset-{{ $asset->id }}">
                                 <span><b>{{ $asset->asset_name }}</b><small>{{ $asset->map_x !== null ? 'On the plan' : 'Not placed yet' }}</small></span>
                                 <button type="button" wire:click="startPlacingAsset({{ $asset->id }})" @class(['is-active' => $placingAssetId === $asset->id])>{{ $asset->map_x !== null ? 'Move' : 'Place on plan' }}</button>
+                                <button type="button" class="is-danger" wire:click="removeAsset({{ $asset->id }})" wire:confirm="Remove {{ $asset->asset_name }} from this room? You can bring it back from Equipment with Show removed." aria-label="Remove {{ $asset->asset_name }}"><i data-lucide="trash-2"></i></button>
                             </div>
                         @endforeach
                         <form wire:submit="addEquipment" class="building-twin-sensor-form">
