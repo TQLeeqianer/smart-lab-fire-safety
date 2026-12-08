@@ -133,6 +133,22 @@ class BuildingDigitalTwinTest extends TestCase
     }
 
     /** @return array{Building, Area, Asset, FloorPlan, FloorPlanZone} */
+    public function test_each_map_view_changes_what_the_rooms_show_and_setup_steps_link_to_their_page(): void
+    {
+        $this->actingAs($this->manager());
+        [$science, $chemicalRoom] = $this->buildingWithMappedRoom();
+
+        Livewire::test('admin.building-digital-twin', ['building' => $science])
+            ->assertSee('red rooms have an open alert')
+            ->call('setMode', 'assets')
+            ->assertSee(' · 1 item')
+            ->assertSeeHtml('has-equipment')
+            ->call('setMode', 'risk')
+            ->assertSee('/100')
+            ->assertSeeHtml('is-risk-')
+            ->assertSeeHtml('href="'.route('admin.buildings.twin', $science).'#assembly"');
+    }
+
     private function buildingWithMappedRoom(): array
     {
         $building = Building::query()->create(['code' => 'BLD-SCI', 'name' => 'Science Block']);

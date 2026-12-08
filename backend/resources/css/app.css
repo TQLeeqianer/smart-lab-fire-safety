@@ -2866,3 +2866,34 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .apple-admin-body .apple-data-table tbody tr.is-editing { background: var(--ios-accent-soft); box-shadow: inset 3px 0 0 var(--ios-accent); }
 .twin-management-form.is-editing { border-radius: 12px; box-shadow: inset 0 0 0 2px var(--ios-accent); }
 .twin-management-form__editing { margin: -4px 0 4px; color: var(--ios-label-2); font-size: 13px; }
+
+/* Building setup steps are links: each opens the place where that step is changed. */
+.building-setup-steps li:has(> a) { padding: 0; }
+.building-setup-steps li > a { display: flex; flex: 1; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: inherit; color: inherit; text-decoration: none; }
+.building-setup-steps li > a > span { display: grid; place-items: center; flex: 0 0 24px; height: 24px; border-radius: 50%; background: var(--ios-fill); color: var(--ios-label-2); font-size: 12px; font-weight: 700; }
+.building-setup-steps li.is-done > a > span { background: var(--ios-success-text); color: #fff; }
+.building-setup-steps li > a > div { flex: 1; min-width: 0; }
+.building-setup-steps li > a > svg { width: 16px; flex: 0 0 auto; align-self: center; color: var(--ios-label-3); }
+.building-setup-steps li > a:hover { background: var(--ios-fill); }
+.building-setup-steps li > a:hover > svg { color: var(--ios-accent-text); }
+
+/* Building map views: Live shows alerts and sensors, Assets shows equipment, Risk colours rooms by their risk score. */
+.building-room-zone.no-equipment { fill: color-mix(in srgb, var(--ios-label-3) 8%, transparent); stroke: color-mix(in srgb, var(--ios-label-3) 50%, transparent); }
+.building-room-zone.has-equipment { fill: color-mix(in srgb, var(--ios-warning) 22%, transparent); stroke: var(--ios-warning); }
+.building-room-zone.is-risk-high { fill: color-mix(in srgb, var(--ios-danger) 32%, transparent); stroke: var(--ios-danger); }
+.building-room-zone.is-risk-medium { fill: color-mix(in srgb, var(--ios-warning) 28%, transparent); stroke: var(--ios-warning); }
+.building-room-zone.is-risk-low { fill: color-mix(in srgb, var(--ios-success-text) 22%, transparent); stroke: var(--ios-success-text); }
+.building-twin-mode-hint { position: absolute; z-index: 4; left: 16px; right: 16px; bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; padding: 9px 12px; border-radius: 10px; color: var(--ios-label-2); background: rgb(10 18 24 / 86%); font-size: 13px; }
+.building-twin-mode-hint b { color: var(--ios-label); }
+.building-twin-risk-key { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; }
+.building-twin-risk-key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-left: 6px; }
+.building-twin-risk-key i.is-high { background: var(--ios-danger); }
+.building-twin-risk-key i.is-medium { background: var(--ios-warning); }
+.building-twin-risk-key i.is-low { background: var(--ios-success-text); }
+/* Stronger fills so the Assets and Risk views read at a glance over the light plan image. */
+.building-twin-stage .building-room-zone.has-equipment { fill: rgb(246 184 71 / 45%); }
+.building-twin-stage .building-room-zone.no-equipment { fill: rgb(120 130 140 / 35%); }
+.building-twin-stage .building-room-zone.is-risk-high { fill: rgb(255 91 97 / 50%); }
+.building-twin-stage .building-room-zone.is-risk-medium { fill: rgb(246 184 71 / 50%); }
+.building-twin-stage .building-room-zone.is-risk-low { fill: rgb(72 210 155 / 45%); }
+.building-twin-stage .building-room-zone:is(.has-equipment, .no-equipment, .is-risk-high, .is-risk-medium, .is-risk-low) { stroke-width: 1.4; }

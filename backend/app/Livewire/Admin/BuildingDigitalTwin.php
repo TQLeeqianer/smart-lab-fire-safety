@@ -14,6 +14,7 @@ use App\Models\SensorNode;
 use App\Models\SystemSetting;
 use App\Services\ActivityLogger;
 use App\Services\BuildingSetupProgress;
+use App\Services\RoomRisk;
 use App\Services\RollCallService;
 use App\Support\PlanGeometry;
 use Illuminate\Support\Facades\Hash;
@@ -332,7 +333,7 @@ class BuildingDigitalTwin extends Component
     {
         $floorPlans = $this->building->floorPlans()->visibleTo(auth()->user())->with('zones')->orderBy('floor_label')->orderBy('name')->get();
         $plan = $floorPlans->firstWhere('id', $this->selectedFloorPlanId) ?? $floorPlans->first();
-        $rooms = $this->building->rooms()->withCount(['assets', 'sensorNodes'])->orderBy('floor')->orderBy('room_code')->get();
+        $rooms = $this->building->rooms()->withCount(['assets', 'sensorNodes'])->withSum('assets', 'estimated_value')->orderBy('floor')->orderBy('room_code')->get();
         $roomBoundaryZones = $plan?->zones->where('geometry_role', 'RoomBoundary') ?? collect();
         $displayZones = $roomBoundaryZones->isNotEmpty() ? $roomBoundaryZones : ($plan?->zones ?? collect());
         $mappedRoomIds = $displayZones->pluck('area_id')->filter()->unique();
@@ -359,11 +360,15 @@ class BuildingDigitalTwin extends Component
             ->pluck('area_id')->filter()->unique()->values();
         $placingSensor = $this->placingSensorId ? $nodes->firstWhere('id', $this->placingSensorId) : null;
         $placingAsset = $this->placingAssetId ? $assets->firstWhere('id', $this->placingAssetId) : null;
+        // Risk view: each room's score from the Room risk ranking, so the map shows which room needs attention first.
+        $roomRisk = $this->mode === 'risk'
+            ? app(RoomRisk::class)->rooms()->filter(fn (array $row) => $rooms->contains('id', $row['room']->id))->keyBy(fn (array $row) => $row['room']->id)
+            : collect();
         $assetTypes = $canManage || (auth()->user()?->hasPermission('asset.manage') ?? false) ? AssetType::query()->orderBy('name')->get(['id', 'name']) : collect();
 
         return view('livewire.admin.building-digital-twin', compact(
             'floorPlans', 'plan', 'rooms', 'mappedRoomIds', 'unmappedRooms', 'selectedRoom', 'assets', 'nodes',
-            'alerts', 'selectedAsset', 'categories', 'criticalRoomIds', 'threeDReadyRoomIds', 'canManage', 'displayZones', 'setup', 'setupMappedRoomIds', 'draftPlans', 'appRoomIds', 'placingSensor', 'placingAsset', 'assetTypes'
+            'alerts', 'selectedAsset', 'categories', 'criticalRoomIds', 'threeDReadyRoomIds', 'canManage', 'displayZones', 'setup', 'setupMappedRoomIds', 'draftPlans', 'appRoomIds', 'placingSensor', 'placingAsset', 'assetTypes', 'roomRisk'
         ));
     }
 }

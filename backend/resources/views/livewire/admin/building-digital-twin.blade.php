@@ -22,7 +22,7 @@
     @if($canManage && ! $setup['complete'])
         <ol class="building-setup-steps" aria-label="Building setup progress">
             @foreach($setup['steps'] as $key => $step)
-                <li class="{{ $step['done'] ? 'is-done' : '' }} {{ ($setup['next']['step'] ?? null) === $key ? 'is-current' : '' }}"><span>{{ $step['done'] ? '✓' : $loop->iteration }}</span><div><b>{{ $step['label'] }}</b><small>{{ $step['detail'] }}</small></div></li>
+                <li class="{{ $step['done'] ? 'is-done' : '' }} {{ ($setup['next']['step'] ?? null) === $key ? 'is-current' : '' }}">@if($step['url'] ?? null)<a href="{{ $step['url'] }}" @if(! str_contains($step['url'], '#')) wire:navigate @endif aria-label="{{ $step['label'] }}: {{ $step['detail'] }}. Open to change it.">@endif<span>{{ $step['done'] ? '✓' : $loop->iteration }}</span><div><b>{{ $step['label'] }}</b><small>{{ $step['detail'] }}</small></div>@if($step['url'] ?? null)<i data-lucide="chevron-right" aria-hidden="true"></i></a>@endif</li>
             @endforeach
         </ol>
     @endif
@@ -48,7 +48,7 @@
             @if($unmappedRooms->isNotEmpty())<section><h3>Not mapped</h3>@foreach($unmappedRooms as $room)<button type="button" wire:click="selectRoom({{ $room->id }})"><span><b>{{ $room->room_code ?: $room->code }}</b>{{ $room->name }}</span><small>Awaiting floor-plan zone</small></button>@endforeach</section>@endif
         </aside>
 
-        <main class="building-twin-stage {{ $mode === 'risk' ? 'is-risk-mode' : '' }}">
+        <main id="building-map" class="building-twin-stage {{ $mode === 'risk' ? 'is-risk-mode' : '' }}">
             @if(!$plan)<div class="building-twin-empty"><i data-lucide="map"></i><h2>No building floor plan</h2><p>@if($canManage)<a wire:navigate href="{{ route('admin.buildings.floor-plans.import', $building) }}">Upload a floor plan</a> to see the rooms on a map.@else A manager has not published a floor plan yet.@endif</p></div>@else
                 <div class="building-twin-grid"></div>
                 @if($placingSensor || $placingAsset)<div class="building-twin-placing" role="status"><i data-lucide="crosshair"></i><span>Click where <b>{{ $placingSensor?->node_code ?? $placingAsset->asset_name }}</b> {{ $placingSensor ? 'is installed' : 'stands' }} in {{ $selectedRoom?->name }}.</span><button type="button" wire:click="cancelPlacingSensor">Cancel</button></div>@endif
@@ -58,8 +58,8 @@
                 <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="{{ $plan->name }} room map">
                     @foreach($displayZones as $zone)
                         @php($room = $rooms->firstWhere('id', $zone->area_id))
-                        <polygon @if($room) wire:click="selectRoom({{ $room->id }})" @endif tabindex="0" class="building-room-zone {{ $selectedRoomId === $zone->area_id ? 'is-selected' : '' }} {{ $criticalRoomIds->contains($zone->area_id) ? 'is-critical' : '' }}" points="{{ collect($zone->polygon)->map(fn($p) => ($p[0] * 100).','.($p[1] * 100))->implode(' ') }}" aria-label="{{ $room?->name ?? $zone->name }}" />
-                        <text x="{{ collect($zone->polygon)->avg(fn($p) => $p[0]) * 100 }}" y="{{ collect($zone->polygon)->avg(fn($p) => $p[1]) * 100 }}">{{ $room?->room_code ?? $zone->name }}</text>
+                        <polygon @if($room) wire:click="selectRoom({{ $room->id }})" @endif tabindex="0" class="building-room-zone {{ $selectedRoomId === $zone->area_id ? 'is-selected' : '' }} {{ $mode === 'live' && $criticalRoomIds->contains($zone->area_id) ? 'is-critical' : '' }} {{ $mode === 'risk' && $roomRisk->has($zone->area_id) ? 'is-risk-'.$roomRisk[$zone->area_id]['level'] : '' }} {{ $mode === 'assets' ? (($room?->assets_count ?? 0) > 0 ? 'has-equipment' : 'no-equipment') : '' }}" points="{{ collect($zone->polygon)->map(fn($p) => ($p[0] * 100).','.($p[1] * 100))->implode(' ') }}" aria-label="{{ $room?->name ?? $zone->name }}" />
+                        <text x="{{ collect($zone->polygon)->avg(fn($p) => $p[0]) * 100 }}" y="{{ collect($zone->polygon)->avg(fn($p) => $p[1]) * 100 }}">{{ $room?->room_code ?? $zone->name }}@if($room && $mode === 'assets') · {{ $room->assets_count }} {{ str('item')->plural($room->assets_count) }}@elseif($room && $mode === 'risk' && $roomRisk->has($room->id)) · {{ $roomRisk[$room->id]['score'].'/100' }}@endif</text>
                     @endforeach
                 </svg>
                 @foreach($nodes->whereNotNull('map_x')->whereNotNull('map_y') as $node)
@@ -70,6 +70,12 @@
                 @endforeach
                 </div>
             @endif
+            <p class="building-twin-mode-hint" role="status">
+                @if($mode === 'live')<b>Live:</b> red rooms have an open alert. Click a room to see its sensors and equipment.
+                @elseif($mode === 'assets')<b>Assets:</b> how many items each room holds; rooms with none are dimmed. Click a room to see and place its equipment.
+                @else<b>Risk:</b> each room's score out of 100 from the Room risk ranking.<span class="building-twin-risk-key"><i class="is-high"></i>High <i class="is-medium"></i>Medium <i class="is-low"></i>Low</span>
+                @endif
+            </p>
         </main>
 
         <aside class="building-twin-details">
