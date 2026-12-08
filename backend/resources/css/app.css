@@ -2861,3 +2861,8 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .apple-alert-card.is-selected .apple-alert-card-content :is(small, p, em) { color: color-mix(in srgb, var(--ios-on-accent) 72%, transparent); }
 .apple-alert-card.is-selected .apple-alert-card-content .alert-confidence-badge { color: var(--ios-on-accent); background: color-mix(in srgb, var(--ios-on-accent) 14%, transparent); }
 .apple-alert-card.is-selected .apple-alert-card-icon { color: var(--ios-danger); background: color-mix(in srgb, var(--ios-on-accent) 88%, transparent); }
+
+/* Editing a room: mark the row being edited and the form that holds it, so a click on the pencil visibly does something. */
+.apple-admin-body .apple-data-table tbody tr.is-editing { background: var(--ios-accent-soft); box-shadow: inset 3px 0 0 var(--ios-accent); }
+.twin-management-form.is-editing { border-radius: 12px; box-shadow: inset 0 0 0 2px var(--ios-accent); }
+.twin-management-form__editing { margin: -4px 0 4px; color: var(--ios-label-2); font-size: 13px; }

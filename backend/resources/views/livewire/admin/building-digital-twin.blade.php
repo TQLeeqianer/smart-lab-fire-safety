@@ -137,8 +137,8 @@
         <section class="apple-data-card building-rooms-card" id="rooms">
             <header class="apple-inventory-heading"><div><h2>Rooms in {{ $building->name }}</h2><p>Add each room with the number on its door, or create rooms while marking outlines on the floor plan. A room shows in the staff app only once it is marked on a published floor plan.</p></div></header>
             <div class="building-rooms-layout">
-                <form wire:submit="saveArea" class="twin-management-form">
-                    <h3>{{ $areaId ? 'Edit room' : 'Add room' }}</h3>
+                <form wire:submit="saveArea" @class(["twin-management-form", "is-editing" => $areaId]) x-data x-on:room-edit-started.window="$el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); $nextTick(() => $el.querySelector('input')?.focus())">
+                    <h3>{{ $areaId ? 'Edit room' : 'Add room' }}</h3>@if($areaId)<p class="twin-management-form__editing">Change the details, then press Save room.</p>@endif
                     <label>Room Code<input wire:model="areaRoomCode" placeholder="R01">@error('areaRoomCode')<small>{{ $message }}</small>@enderror</label>
                     <label>Room Name<input wire:model="areaName" placeholder="Chemical Preparation Room">@error('areaName')<small>{{ $message }}</small>@enderror</label>
                     <label>Room Type<select wire:model="areaType">@foreach(['Laboratory','Storage','Server Room','Workshop','Other'] as $option)<option>{{ $option }}</option>@endforeach</select></label>
@@ -151,7 +151,7 @@
                         <thead><tr><th>Room</th><th>Type</th><th>Floor</th><th>In staff app</th><th>Sensors</th><th>Status</th><th>Actions</th></tr></thead>
                         <tbody>
                             @forelse($rooms as $room)
-                                <tr wire:key="building-room-{{ $room->id }}">
+                                <tr wire:key="building-room-{{ $room->id }}" @class(["is-editing" => $areaId === $room->id]) @if($areaId === $room->id) aria-current="true" @endif>
                                     <td data-label="Room"><b>{{ $room->room_code ?: 'Not set' }}</b> {{ $room->name }}</td>
                                     <td data-label="Type">{{ $room->area_type }}</td>
                                     <td data-label="Floor">{{ $room->floor ?: 'Not set' }}</td>
