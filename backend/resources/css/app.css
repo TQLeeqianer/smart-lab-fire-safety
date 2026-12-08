@@ -2908,3 +2908,11 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .twin-selected { margin-top:22px; padding-top:18px; border-top:1px solid #304055; }.twin-incident + .twin-selected { margin-top:18px; }
 
 .room-hub__actions { white-space:nowrap; text-align:right; }.room-hub__actions button { display:inline-flex; align-items:center; gap:5px; min-height:32px; margin-left:6px; padding:0 10px; border:1px solid var(--ios-separator); border-radius:8px; color:var(--ios-label); background:var(--ios-surface); font-size:12px; cursor:pointer; }.room-hub__actions button svg { width:14px; }.room-hub__actions button.is-danger { color:var(--ios-danger-text, var(--ios-danger)); }
+.apple-action-error { display:flex; width:100%; align-items:center; gap:9px; margin:0; padding:13px 16px; border:1px solid color-mix(in srgb, var(--ios-danger) 35%, transparent); border-radius:12px; color:var(--ios-danger-text, var(--ios-danger)); background:var(--ios-surface-2); font-size:13px; font-weight:700; }
+.apple-action-error svg { width:18px; flex:none; }
+.places-removed-toggle { display:flex; justify-content:flex-end; }
+.places-card > footer .places-card__remove { display:grid; width:42px; height:42px; margin-left:auto; place-items:center; padding:0; border:1px solid var(--ios-separator); border-radius:10px; color:var(--ios-danger-text, var(--ios-danger)); background:transparent; cursor:pointer; }
+.places-card > footer .places-card__remove:hover { background:color-mix(in srgb, var(--ios-danger) 12%, transparent); }
+.places-card > footer .places-card__remove svg { width:17px; }
+.places-card > footer .places-card__restore { display:inline-flex; align-items:center; gap:6px; min-height:42px; margin-left:auto; padding:0 14px; border-radius:10px; }
+.places-card.is-removed { opacity:.7; border-style:dashed; }

@@ -15,6 +15,7 @@ use App\Models\SensorNode;
 use App\Models\User;
 use App\Services\BuildingSetupProgress;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class PlacesTest extends TestCase
@@ -77,6 +78,43 @@ class PlacesTest extends TestCase
             ->assertOk()
             ->assertSee('href="'.route('admin.places').'">Places</a>', false)
             ->assertSee('Setup 0 of 6: Upload a floor plan');
+    }
+
+    public function test_a_building_can_be_removed_from_its_card_and_brought_back(): void
+    {
+        $empty = Building::query()->create(['code' => 'BLD-EMPTY', 'name' => 'Empty Block']);
+        $demo = Building::query()->create(['code' => 'BLD-DEMO', 'name' => 'Demo Block']);
+        $this->room($demo, 'Corridor', 'R01');
+        $live = Building::query()->create(['code' => 'BLD-LIVE', 'name' => 'Live Block']);
+        $plan = $this->plan($live, 'Published');
+        $room = $this->room($live, 'Lab', 'R02');
+        $this->node('NODE-LIVE', $room, $this->boundary($plan, $room));
+
+        Livewire::actingAs($this->user(['dashboard.view', 'settings.manage']))
+            ->test('admin.places')
+            ->assertSee('Remove Empty Block')
+            ->call('removeBuilding', $empty->id)
+            ->assertSee('Empty Block deleted.')
+            ->call('removeBuilding', $demo->id)
+            ->assertSee('Demo Block removed.')
+            ->assertDontSee('Remove Demo Block')
+            ->call('removeBuilding', $live->id)
+            ->assertSee('Live Block still has 1 sensor in use')
+            ->set('showRemoved', true)
+            ->assertSee('Bring back Demo Block')
+            ->call('restoreBuilding', $demo->id)
+            ->set('showRemoved', false)
+            ->assertSee('Remove Demo Block');
+
+        $this->assertModelMissing($empty);
+        $this->assertSame('Active', $demo->fresh()->status);
+        $this->assertSame('Active', $live->fresh()->status);
+
+        Livewire::actingAs($this->user(['dashboard.view']))
+            ->test('admin.places')
+            ->assertDontSee('Remove Demo Block')
+            ->call('removeBuilding', $demo->id)
+            ->assertForbidden();
     }
 
     private function room(Building $building, string $name, string $code): Area

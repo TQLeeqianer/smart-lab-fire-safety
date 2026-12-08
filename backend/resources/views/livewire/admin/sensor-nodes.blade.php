@@ -72,7 +72,7 @@
             </article>
         @empty <p class="apple-empty-state">No sensors found.</p>@endforelse
     </section>
-    @if($generatedDeviceKey)<section class="apple-panel sensor-commissioning-result"><strong>Device key generated</strong><p>Copy this key into the matching ESP32 configuration now. It will not be shown again.</p><code>{{ $generatedDeviceKey }}</code><h3>Commissioning checklist</h3><ul><li>Flash firmware and insert the device key</li><li>Connect DHT22, MQ-2 and Flame Sensor</li><li>Send the first heartbeat and verify Live status</li><li>Run a supervised alarm test before deployment</li></ul></section>@endif
+    @if($generatedDeviceKey)<section class="apple-panel sensor-commissioning-result"><strong>Device key generated</strong><p>Copy this key into the matching ESP32 configuration now. It will not be shown again.</p><code>{{ $generatedDeviceKey }}</code><h3>Commissioning checklist</h3><ul><li>Flash firmware and insert the device key</li><li>Connect DHT22, MQ-2 and Flame Sensor</li><li>Send the first heartbeat and verify Live status</li><li>Run a supervised alarm test before deployment</li></ul><button type="button" class="apple-filter-button" wire:click="$set('generatedDeviceKey', null)">I have copied it</button></section>@endif
     @if($showForm)
         <div class="stitch-drawer-backdrop"><aside class="stitch-node-drawer apple-action-drawer">
             <header><div><h2>{{ $editingId ? 'Edit Sensor Node' : 'Add Sensor Node' }}</h2><p>Register the physical device, room, credentials, and commissioning details.</p></div><button wire:click="$set('showForm', false)" aria-label="Close sensor form"><i data-lucide="x"></i></button></header>
