@@ -219,7 +219,7 @@ class HelpGuide
                 'pages' => ['admin.users', 'admin.access-requests'],
                 'steps' => [
                     ['text' => 'In People, click Invite user and enter their name, email and role. They get an email with a link to set their password.', 'route' => 'admin.users', 'link' => 'Open People', 'spot' => 'invite-user'],
-                    ['text' => 'If someone forgot their password, open People, click the pencil next to their name and click Send password reset link. They get an email to choose a new password; you never see it. Only a Super Admin can do this for a Super Admin.', 'route' => 'admin.users', 'link' => 'Open People'],
+                    ['text' => 'If someone forgot their password, open People, click the pencil next to their name and click Send password reset link. They get an email to choose a new password; you never see it. Only a Lab Manager can do this for a Lab Manager.', 'route' => 'admin.users', 'link' => 'Open People'],
                     ['text' => 'People can also ask for access from the sign-in page. Their requests appear in Access requests, with a count in the menu, for you to approve or reject.', 'route' => 'admin.access-requests', 'link' => 'Open Access requests', 'spot' => 'access-list'],
                     ['text' => 'Role Profiles on the People page shows what each role is allowed to do.', 'route' => 'admin.users', 'link' => 'Open People', 'spot' => 'role-profiles'],
                 ],

@@ -1,0 +1,184 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AlertEvent;
+use App\Models\Area;
+use App\Models\Building;
+use App\Models\LabClass;
+use App\Models\MusterPoint;
+use App\Models\NotificationRecipient;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\RollCall;
+use App\Models\RoomPresence;
+use App\Models\SensorNode;
+use App\Models\TelegramBotSetting;
+use App\Models\User;
+use App\Services\EmergencyResponseService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class EmergencyResponseTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_the_alarm_rings_for_everyone_until_they_answer_and_i_am_safe_stops_it(): void
+    {
+        [, , $node] = $this->building();
+        $student = $this->person('Student', ['admin.access', 'safety.respond'], 'Siti Aminah');
+        Sanctum::actingAs($student);
+
+        $this->getJson('/api/emergency/alarm')->assertOk()->assertJson(['active' => false, 'ringing' => false]);
+
+        $this->alert($node);
+        // A building with no assembly point gets one, so there is somewhere to say "I am safe".
+        $this->assertSame('Fire assembly point', MusterPoint::query()->sole()->name);
+
+        $alarm = $this->getJson('/api/emergency/alarm')->assertOk()
+            ->assertJson(['active' => true, 'ringing' => true, 'my_status' => 'waiting', 'responder' => false])
+            ->assertJsonPath('situation.room', 'Chemistry Lab')
+            ->assertJsonPath('situation.muster_point', 'Fire assembly point');
+        $this->assertSame([['code' => 'NODE-CHEM', 'area_id' => $node->area_id, 'room' => 'Chemistry Lab']], $alarm->json('beacons'));
+
+        $this->postJson('/api/emergency/safe', ['latitude' => 1.5, 'longitude' => 103.6, 'accuracy_m' => 12])->assertOk()
+            ->assertJson(['ringing' => false, 'my_status' => 'safe']);
+        $checkIn = RollCall::query()->sole()->checkIns()->sole();
+        $this->assertSame($student->id, $checkIn->user_id);
+        $this->assertFalse($checkIn->needs_help);
+        $this->assertSame(1.5, $checkIn->latitude);
+    }
+
+    public function test_a_call_for_help_reaches_everyone_can_be_taken_back_and_is_raised_again_when_unanswered(): void
+    {
+        Http::fake(['api.telegram.org/*' => Http::response(['ok' => true])]);
+        [$building, $room, $node] = $this->building();
+        $lab = Area::query()->create(['building_id' => $building->id, 'code' => 'PHY', 'name' => 'Physics Lab', 'area_type' => 'Laboratory', 'floor' => '2']);
+        TelegramBotSetting::query()->create(['name' => 'SafeLab', 'bot_token' => '123:abc', 'default_chat_id' => '-100group', 'is_active' => true]);
+        $student = $this->person('Student', ['admin.access', 'safety.respond'], 'Siti Aminah');
+        $student->update(['phone_number' => '012-555 0101']);
+        $lecturer = $this->person('Lecturer', ['admin.access', 'alert.view', 'alert.acknowledge', 'safety.respond'], 'Dr Tan');
+        $other = $this->person('Student', ['admin.access', 'safety.respond'], 'Ravi Kumar');
+        RoomPresence::query()->create(['area_id' => $lab->id, 'user_id' => $student->id, 'device' => 'phone-1', 'name' => 'Siti Aminah', 'signed_in_at' => now()]);
+        $this->alert($node);
+
+        Sanctum::actingAs($student);
+        $this->postJson('/api/emergency/help', ['latitude' => 1.55, 'longitude' => 103.64, 'accuracy_m' => 25])->assertCreated()
+            ->assertJson(['my_status' => 'help', 'ringing' => false])
+            // The room comes from the lab door the student signed in at.
+            ->assertJsonPath('my_help.room', 'Physics Lab')
+            ->assertJsonPath('my_help.floor', '2');
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'sendMessage') && $request['chat_id'] === '-100group'
+            && str_contains($request['text'], 'SOMEONE NEEDS HELP') && str_contains($request['text'], 'Physics Lab, floor 2')
+            && str_contains($request['text'], 'maps.google.com/?q=1.55,103.64'));
+
+        // A lecturer sees who and where; another student is only told to stay out.
+        Sanctum::actingAs($lecturer);
+        $this->getJson('/api/emergency/alarm')->assertJsonPath('help_requests.0.name', 'Siti Aminah')
+            ->assertJsonPath('help_requests.0.phone', '012-555 0101')->assertJsonPath('responder', true);
+        Sanctum::actingAs($other);
+        $this->getJson('/api/emergency/alarm')->assertJsonPath('help_requests.0.room', 'Physics Lab')
+            ->assertJsonMissingPath('help_requests.0.name')->assertJsonPath('stay_out', 'Someone needs help inside. Do not go back in. Tell the staff at the assembly point where they are.');
+
+        // The bot's questions, answered with one tap each.
+        Sanctum::actingAs($student);
+        $this->postJson('/api/emergency/help/answers', ['answers' => ['trapped' => true, 'injured' => false]])->assertOk()
+            ->assertJsonPath('my_help.answers.trapped', true);
+        Http::assertSent(fn ($request) => str_contains((string) $request['text'], 'Are you trapped? YES'));
+
+        // Pressed by mistake: everyone sees it taken back, and the alarm rings again until a real answer.
+        $this->postJson('/api/emergency/help/cancel')->assertOk()->assertJson(['my_status' => 'waiting', 'ringing' => true]);
+        Http::assertSent(fn ($request) => str_contains((string) $request['text'], 'Taken back'));
+        $this->assertSame([], app(EmergencyResponseService::class)->alarmFor($lecturer)['help_requests']);
+
+        // A new call nobody follows up is raised again after a minute.
+        $this->postJson('/api/emergency/help')->assertCreated();
+        $this->assertSame(0, app(EmergencyResponseService::class)->escalateDue());
+        $this->travel(61)->seconds();
+        $this->assertSame(1, app(EmergencyResponseService::class)->escalateDue());
+        Http::assertSent(fn ($request) => str_contains((string) $request['text'], 'NO REPLY'));
+        $this->assertSame(0, app(EmergencyResponseService::class)->escalateDue(), 'not again straight away');
+    }
+
+    public function test_the_lecturer_ticks_off_the_class_and_sees_whose_answer_does_not_fit(): void
+    {
+        $this->travelTo(now(config('app.operational_timezone'))->startOfWeek()->setTime(10, 0));
+        [$building, $room, $node] = $this->building();
+        $lecturer = $this->person('Lecturer', ['admin.access', 'alert.view', 'alert.acknowledge', 'safety.respond'], 'Dr Tan');
+        $said = $this->person('Student', ['admin.access', 'safety.respond'], 'Aisyah');
+        $quiet = $this->person('Student', ['admin.access', 'safety.respond'], 'Ben');
+        $liar = $this->person('Student', ['admin.access', 'safety.respond'], 'Chong');
+        $class = LabClass::query()->create(['name' => 'CHM101 Organic Lab', 'area_id' => $room->id, 'lecturer_id' => $lecturer->id, 'weekday' => 1, 'starts_at' => '09:00', 'ends_at' => '11:00']);
+        $class->students()->attach([$said->id, $quiet->id, $liar->id]);
+        LabClass::query()->create(['name' => 'Evening class', 'area_id' => $room->id, 'lecturer_id' => $lecturer->id, 'weekday' => 1, 'starts_at' => '18:00', 'ends_at' => '20:00']);
+        MusterPoint::query()->create(['building_id' => $building->id, 'name' => 'Car park A', 'latitude' => 1.5, 'longitude' => 103.6, 'radius_m' => 60]);
+        $this->alert($node);
+        $call = RollCall::query()->sole();
+
+        Sanctum::actingAs($said);
+        $this->postJson('/api/emergency/safe')->assertOk();
+        Sanctum::actingAs($liar);
+        $this->postJson('/api/emergency/safe')->assertOk();
+        // ... but the phone still hears the lab's beacon afterwards.
+        $this->travel(5)->seconds();
+        $this->getJson('/api/emergency/alarm?heard_area_id='.$room->id)->assertOk();
+        // Ben never pressed, but his phone is at the assembly point.
+        Sanctum::actingAs($quiet);
+        $this->getJson('/api/emergency/alarm?latitude=1.50005&longitude=103.60005&accuracy_m=10')->assertJson(['ringing' => true]);
+
+        Sanctum::actingAs($lecturer);
+        $board = $this->getJson('/api/roll-calls')->assertOk()->json('buildings.0.running');
+        $this->assertCount(1, $board['classes'], 'only the class in session now');
+        $states = collect($board['classes'][0]['students'])->pluck('state', 'name')->all();
+        $this->assertSame(['Aisyah' => 'said_safe', 'Ben' => 'maybe_here', 'Chong' => 'mismatch'], $states);
+        $this->assertTrue($board['classes'][0]['mine']);
+
+        // Ticks count more than a student's own word; "whole class here" ticks the rest.
+        $this->postJson("/api/roll-calls/{$call->id}/people/{$said->id}/confirm")->assertOk();
+        $this->postJson("/api/roll-calls/{$call->id}/classes/{$class->id}/confirm")->assertOk();
+        $states = collect($this->getJson('/api/roll-calls')->json('buildings.0.running.classes.0.students'))->pluck('state', 'name')->all();
+        $this->assertSame(['Aisyah' => 'confirmed', 'Ben' => 'confirmed', 'Chong' => 'confirmed'], $states);
+        // A tick by mistake can be undone; a tick that was Ben's only answer goes with it.
+        $this->deleteJson("/api/roll-calls/{$call->id}/people/{$quiet->id}/confirm")->assertOk();
+        $this->assertSame('maybe_here', collect($this->getJson('/api/roll-calls')->json('buildings.0.running.classes.0.students'))->firstWhere('name', 'Ben')['state']);
+
+        // Students cannot tick anyone off.
+        Sanctum::actingAs($said);
+        $this->postJson("/api/roll-calls/{$call->id}/people/{$quiet->id}/confirm")->assertForbidden();
+    }
+
+    public function test_a_student_sees_no_equipment_values_or_alerts(): void
+    {
+        $student = $this->person('Student', ['admin.access', 'safety.respond'], 'Siti Aminah');
+        Sanctum::actingAs($student);
+
+        $this->getJson('/api/assets')->assertForbidden();
+        $this->getJson('/api/alerts')->assertForbidden();
+        $this->getJson('/api/roll-calls')->assertForbidden();
+    }
+
+    private function building(): array
+    {
+        $building = Building::query()->create(['code' => 'SCI', 'name' => 'Science Block', 'status' => 'Active']);
+        $room = Area::query()->create(['building_id' => $building->id, 'code' => 'CHEM', 'name' => 'Chemistry Lab', 'area_type' => 'Laboratory', 'floor' => '1']);
+        $node = SensorNode::query()->create(['area_id' => $room->id, 'node_code' => 'NODE-CHEM', 'location' => 'Bench', 'smoke_threshold' => 400, 'temperature_threshold' => 45, 'flame_threshold' => true, 'node_status' => 'Active']);
+
+        return [$building, $room, $node];
+    }
+
+    private function alert(SensorNode $node): AlertEvent
+    {
+        return AlertEvent::query()->create(['node_id' => $node->id, 'alert_type' => 'Flame Detected', 'severity_level' => 'Critical', 'alert_status' => 'New', 'triggered_at' => now()]);
+    }
+
+    /** @param list<string> $permissions */
+    private function person(string $role, array $permissions, string $name): User
+    {
+        $role = Role::query()->firstOrCreate(['role_name' => $role]);
+        $role->permissions()->syncWithoutDetaching(Permission::query()->whereIn('name', $permissions)->pluck('id'));
+
+        return User::factory()->create(['role_id' => $role->id, 'user_status' => 'Active', 'full_name' => $name]);
+    }
+}

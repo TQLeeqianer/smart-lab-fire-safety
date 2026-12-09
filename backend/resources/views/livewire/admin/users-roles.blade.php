@@ -8,7 +8,7 @@
         <section class="apple-data-card apple-role-profiles" data-help="role-profiles" aria-labelledby="role-profiles-heading">
             <header class="apple-card-heading">
                 <div><h2 id="role-profiles-heading">Role Profiles</h2><p>Choose exactly which modules each administrator profile can access.</p></div>
-                <span class="apple-role-chip">Super Admin: Full access</span>
+                <span class="apple-role-chip">Lab Manager: Full access</span>
             </header>
             <div class="apple-table-scroll">
                 <table class="apple-data-table">

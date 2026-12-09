@@ -146,7 +146,7 @@ return [
     'Adding staff and deciding what each of them can do.' => '添加员工，并决定每个人可以做什么。',
     'In People, click Invite user and enter their name, email and role. They get an email with a link to set their password.' => '在 People 点 Invite user，填写姓名、邮箱和角色。对方会收到一封邮件，里面有设置密码的链接。',
     'Open People' => '打开 People',
-    'If someone forgot their password, open People, click the pencil next to their name and click Send password reset link. They get an email to choose a new password; you never see it. Only a Super Admin can do this for a Super Admin.' => '有人忘记密码时，打开 People，点他名字旁边的铅笔，再点 Send password reset link。他会收到 email 自己设新密码，你看不到他的密码。只有 Super Admin 能帮 Super Admin 发连结。',
+    'If someone forgot their password, open People, click the pencil next to their name and click Send password reset link. They get an email to choose a new password; you never see it. Only a Lab Manager can do this for a Lab Manager.' => '有人忘记密码时，打开 People，点他名字旁边的铅笔，再点 Send password reset link。他会收到 email 自己设新密码，你看不到他的密码。只有 Lab Manager 能帮 Lab Manager 发连结。',
     'People can also ask for access from the sign-in page. Their requests appear in Access requests, with a count in the menu, for you to approve or reject.' => '别人也可以在登录页申请权限。申请会出现在 Access requests，菜单上也会显示数量，由你批准或拒绝。',
     'Open Access requests' => '打开 Access requests',
     'Role Profiles on the People page shows what each role is allowed to do.' => 'People 页面上的 Role Profiles 显示每个角色可以做什么。',

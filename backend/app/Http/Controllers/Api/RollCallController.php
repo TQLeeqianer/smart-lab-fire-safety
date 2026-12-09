@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Building;
+use App\Models\LabClass;
 use App\Models\MusterPoint;
 use App\Models\RollCall;
 use App\Models\RollCallCheckIn;
+use App\Models\RollCallPosition;
 use App\Models\RoomPresence;
 use App\Models\User;
+use App\Services\EmergencyResponseService;
 use App\Services\RollCallService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -35,6 +38,29 @@ class RollCallController extends Controller
         return response()->json($this->board($request->user(), $rollCalls));
     }
 
+    /** A lecturer saw this person at the assembly point. */
+    public function confirm(Request $request, RollCall $rollCall, User $person, EmergencyResponseService $emergency, RollCallService $rollCalls): JsonResponse
+    {
+        $emergency->confirm($rollCall, $person, $request->user());
+
+        return response()->json($this->board($request->user(), $rollCalls));
+    }
+
+    public function unconfirm(Request $request, RollCall $rollCall, User $person, EmergencyResponseService $emergency, RollCallService $rollCalls): JsonResponse
+    {
+        $emergency->unconfirm($rollCall, $person, $request->user());
+
+        return response()->json($this->board($request->user(), $rollCalls));
+    }
+
+    /** "Whole class here". */
+    public function confirmClass(Request $request, RollCall $rollCall, LabClass $labClass, EmergencyResponseService $emergency, RollCallService $rollCalls): JsonResponse
+    {
+        $emergency->confirmClass($rollCall, $labClass->load('students'), $request->user());
+
+        return response()->json($this->board($request->user(), $rollCalls));
+    }
+
     /** @return array<string, mixed> */
     private function board(User $user, RollCallService $rollCalls): array
     {
@@ -49,11 +75,15 @@ class RollCallController extends Controller
 
         return [
             'can_run' => $user->hasPermission('alert.acknowledge'),
-            'buildings' => $buildings->map(function (Building $building) use ($rollCalls): array {
+            'buildings' => $buildings->map(function (Building $building) use ($rollCalls, $user): array {
                 $point = $building->musterPoint;
                 $call = $point?->activeRollCall;
                 $board = $call ? $rollCalls->board($call) : null;
-                $person = fn (RollCallCheckIn $checkIn) => ['name' => $checkIn->name, 'room' => $checkIn->room, 'at' => $checkIn->checked_in_at?->toIso8601String()];
+                $person = fn (RollCallCheckIn $checkIn) => [
+                    'user_id' => $checkIn->user_id, 'name' => $checkIn->name, 'room' => $checkIn->area?->name ?? $checkIn->room, 'floor' => $checkIn->area?->floor,
+                    'at' => $checkIn->checked_in_at?->toIso8601String(), 'confirmed' => $checkIn->confirmed_at !== null,
+                    'confirmed_by' => $checkIn->confirmer?->full_name, 'answers' => $checkIn->answers ?? [],
+                ];
 
                 return [
                     'id' => $building->id,
@@ -68,7 +98,19 @@ class RollCallController extends Controller
                         'safe' => $board['safe']->map($person)->values()->all(),
                         'help' => $board['help']->map($person)->values()->all(),
                         'inside' => $board['inside']->map(fn (RoomPresence $presence) => ['name' => $presence->name, 'room' => $presence->room?->name, 'at' => $presence->signed_in_at?->toIso8601String()])->values()->all(),
-                        'missing' => $board['missing']->map(fn (User $person) => ['name' => $person->full_name, 'phone' => $person->phone_number])->values()->all(),
+                        'missing' => $board['missing']->map(fn (User $person) => ['user_id' => $person->id, 'name' => $person->full_name, 'phone' => $person->phone_number])->values()->all(),
+                        'unconfirmed' => $board['unconfirmed']->map($person)->values()->all(),
+                        'mismatch' => $board['mismatch']->map($person)->values()->all(),
+                        'maybe' => $board['maybe']->map(fn (RollCallPosition $position) => ['user_id' => $position->user_id, 'name' => $position->user?->full_name])->values()->all(),
+                        // The lecturer's list: each class in session in this building, student by student.
+                        'classes' => $board['classes']->map(fn (array $item) => [
+                            'id' => $item['class']->id,
+                            'name' => $item['class']->name,
+                            'room' => $item['class']->room?->name,
+                            'lecturer' => $item['class']->lecturer?->full_name,
+                            'mine' => (int) $item['class']->lecturer_id === (int) $user->id,
+                            'students' => $item['students']->map(fn (array $student) => ['user_id' => $student['user']->id, 'name' => $student['user']->full_name, 'state' => $student['state']])->values()->all(),
+                        ])->values()->all(),
                     ] : null,
                     'recent' => $point ? $point->rollCalls->map(fn (RollCall $past) => [
                         'started_at' => $past->started_at->toIso8601String(),

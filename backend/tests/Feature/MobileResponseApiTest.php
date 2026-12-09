@@ -83,10 +83,11 @@ class MobileResponseApiTest extends TestCase
     public function test_the_dashboard_leaves_out_practice_alerts_and_shows_the_roll_call(): void
     {
         [$building, , $node] = $this->lab();
+        $point = MusterPoint::query()->create(['building_id' => $building->id, 'name' => 'Car park A']);
         $this->alert($node, 'Smoke Level');
         AlertEvent::query()->create(['node_id' => $node->id, 'alert_type' => 'Flame Detected', 'severity_level' => 'Critical', 'alert_status' => 'New', 'source' => 'simulation', 'triggered_at' => now()]);
-        $point = MusterPoint::query()->create(['building_id' => $building->id, 'name' => 'Car park A']);
-        $call = $point->rollCalls()->create(['started_at' => now()->subMinutes(3)]);
+        // The flame alert started this roll call at the assembly point.
+        $call = $point->rollCalls()->sole();
         RollCallCheckIn::query()->create(['roll_call_id' => $call->id, 'name' => 'Lim Wei', 'needs_help' => false, 'checked_in_at' => now()]);
         RollCallCheckIn::query()->create(['roll_call_id' => $call->id, 'name' => 'Siti', 'needs_help' => true, 'checked_in_at' => now()]);
         Sanctum::actingAs($this->duty());

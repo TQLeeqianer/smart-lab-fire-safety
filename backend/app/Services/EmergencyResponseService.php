@@ -1,0 +1,352 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Area;
+use App\Models\LabClass;
+use App\Models\RollCall;
+use App\Models\RollCallCheckIn;
+use App\Models\RollCallPosition;
+use App\Models\SensorNode;
+use App\Models\User;
+use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Everyone's part in a fire, from their own phone. The alarm keeps ringing until the person says "I am safe" or
+ * "I need help", or their lecturer ticks them off. A call for help goes to every phone, the Telegram group and the
+ * lab manager; the bot then asks how they are, and an unanswered call is raised again after a minute.
+ */
+class EmergencyResponseService
+{
+    /** A call for help nobody has followed up is raised again after this long, then every few minutes. */
+    public const ESCALATE_AFTER_SECONDS = 60;
+
+    public const REPEAT_ESCALATION_SECONDS = 180;
+
+    public const MAX_ESCALATIONS = 3;
+
+    /** The phone waits this long before sending "I need help", so a pocket press can be taken back unseen. */
+    public const UNDO_SECONDS = 5;
+
+    /** A position older than this no longer says where the phone is. */
+    public const POSITION_FRESH_SECONDS = 120;
+
+    /** The bot's questions after a call for help. Each is answered yes or no with one tap. */
+    public const QUESTIONS = [
+        'injured' => 'Are you hurt?',
+        'trapped' => 'Are you trapped?',
+        'breathing' => 'Is it hard to breathe?',
+    ];
+
+    /** What the bot tells someone waiting for help. Plain fire-safety guidance, not AI-written. */
+    public const TIPS = [
+        'Stay low, under the smoke.',
+        'Cover your nose and mouth with a wet cloth.',
+        'Close the door between you and the fire.',
+        'Go to a window and wave so rescuers see you.',
+    ];
+
+    public function __construct(
+        private readonly EmergencyBroadcaster $broadcast,
+        private readonly RoomSignInService $signIns,
+        private readonly ActivityLogger $activity,
+    ) {}
+
+    /** @return Collection<int, RollCall> Headcounts running now, for an open fire alert or started by hand. */
+    public function activeRollCalls(): Collection
+    {
+        return RollCall::query()->whereNull('ended_at')
+            ->where(fn ($query) => $query->whereNull('alert_event_id')
+                ->orWhereHas('alert', fn ($alert) => $alert->whereIn('alert_status', ['New', 'Acknowledged'])))
+            ->with(['alert.sensorNode.area', 'musterPoint.building'])
+            ->latest('started_at')->get();
+    }
+
+    public function checkInFor(RollCall $call, User $user): ?RollCallCheckIn
+    {
+        return $call->checkIns()->where('user_id', $user->id)->latest('checked_in_at')->first();
+    }
+
+    /** Where this person stands: waiting (the alarm rings), help, safe or confirmed. */
+    public function statusOf(?RollCallCheckIn $checkIn): string
+    {
+        return match (true) {
+            $checkIn === null, $checkIn->needs_help && $checkIn->cancelled_at !== null => 'waiting',
+            $checkIn->needs_help => 'help',
+            $checkIn->confirmed_at !== null => 'confirmed',
+            default => 'safe',
+        };
+    }
+
+    /**
+     * What one person's phone shows. "ringing" stays true until they answer, so the alarm cannot just be dismissed.
+     *
+     * @return array<string, mixed>
+     */
+    public function alarmFor(User $user): array
+    {
+        $this->escalateDue();
+        $calls = $this->activeRollCalls();
+        if ($calls->isEmpty()) {
+            return ['active' => false, 'ringing' => false];
+        }
+        $call = $calls->first(fn (RollCall $call) => $this->statusOf($this->checkInFor($call, $user)) === 'waiting') ?? $calls->first();
+        $mine = $this->checkInFor($call, $user);
+        $status = $this->statusOf($mine);
+        $room = $call->alert?->sensorNode?->area;
+        $building = $call->musterPoint?->building;
+        $responder = $user->isResponder();
+        $help = $this->openHelp($call);
+
+        return [
+            'active' => true,
+            'ringing' => $status === 'waiting',
+            'practice' => (bool) $call->practice,
+            'situation' => [
+                'roll_call_id' => $call->id,
+                'alert_id' => $call->alert_event_id,
+                'type' => $call->alert?->alert_type ?? 'Fire drill',
+                'room' => $room?->name,
+                'floor' => $room?->floor,
+                'building' => $building?->name,
+                'muster_point' => $call->musterPoint?->name,
+                'started_at' => $call->started_at?->toIso8601String(),
+            ],
+            'my_status' => $status,
+            'my_help' => $status === 'help' ? $this->helpPayload($mine, true) : null,
+            'responder' => $responder,
+            // Responders see who needs help and where. Everyone else is told someone does, and to stay out.
+            'help_requests' => $responder
+                ? $help->map(fn (RollCallCheckIn $checkIn) => $this->helpPayload($checkIn, true))->values()->all()
+                : $help->map(fn (RollCallCheckIn $checkIn) => ['room' => $checkIn->area?->name ?? $checkIn->room, 'floor' => $checkIn->area?->floor])->values()->all(),
+            'stay_out' => $responder ? null : ($help->isNotEmpty() ? 'Someone needs help inside. Do not go back in. Tell the staff at the assembly point where they are.' : null),
+            'beacons' => $building ? $this->beaconsIn($building->id) : [],
+            'questions' => self::QUESTIONS,
+            'tips' => self::TIPS,
+            'undo_seconds' => self::UNDO_SECONDS,
+        ];
+    }
+
+    /** @param array{latitude?: ?float, longitude?: ?float, accuracy_m?: ?int, heard_area_id?: ?int} $where */
+    public function markSafe(User $user, ?int $rollCallId, array $where = []): RollCallCheckIn
+    {
+        $call = $this->callFor($user, $rollCallId);
+        $existing = $this->checkInFor($call, $user);
+        $wasHelp = $existing?->isOpenHelp() ?? false;
+        $checkIn = $this->save($call, $user, $existing, [
+            'needs_help' => false, 'source' => 'self', 'cancelled_at' => null, 'area_id' => null,
+            'room' => $this->signIns->current(null, $user)?->room?->name,
+        ], $where);
+        $this->recordPosition($user, $where, $call);
+        $this->signIns->signOut(null, $user);
+        $this->activity->record('emergency.safe', $checkIn, ['roll_call_id' => $call->id], $user);
+        if ($wasHelp) {
+            $this->broadcast->help($checkIn, 'safe');
+        }
+
+        return $checkIn;
+    }
+
+    /** @param array{latitude?: ?float, longitude?: ?float, accuracy_m?: ?int, heard_area_id?: ?int} $where */
+    public function askForHelp(User $user, ?int $rollCallId, ?int $areaId, array $where = []): RollCallCheckIn
+    {
+        $call = $this->callFor($user, $rollCallId);
+        // The room the person chose, else the lab door they signed in at, else the room the alarm came from.
+        $area = ($areaId ? Area::query()->find($areaId) : null)
+            ?? $this->signIns->current(null, $user)?->room
+            ?? $call->alert?->sensorNode?->area;
+        $checkIn = $this->save($call, $user, $this->checkInFor($call, $user), [
+            'needs_help' => true, 'source' => 'self', 'cancelled_at' => null, 'confirmed_by' => null, 'confirmed_at' => null,
+            'area_id' => $area?->id, 'room' => $area?->name, 'answers' => null, 'answered_at' => null,
+            'escalated_at' => null, 'escalations' => 0,
+        ], $where);
+        $this->recordPosition($user, $where, $call);
+        $this->activity->record('emergency.help_requested', $checkIn, ['roll_call_id' => $call->id, 'room' => $area?->name], $user);
+        $this->broadcast->help($checkIn, 'new');
+
+        return $checkIn;
+    }
+
+    /** "I pressed it by mistake" / "I am fine now": everyone who was told sees it was taken back. */
+    public function cancelHelp(User $user, ?int $rollCallId): RollCallCheckIn
+    {
+        $checkIn = $this->openHelpOf($user, $rollCallId);
+        $checkIn->update(['cancelled_at' => now()]);
+        $this->activity->record('emergency.help_cancelled', $checkIn, ['roll_call_id' => $checkIn->roll_call_id], $user);
+        $this->broadcast->help($checkIn, 'cancelled');
+
+        return $checkIn;
+    }
+
+    /** @param array<string, bool> $answers */
+    public function answer(User $user, ?int $rollCallId, array $answers): RollCallCheckIn
+    {
+        $checkIn = $this->openHelpOf($user, $rollCallId);
+        $known = array_intersect_key($answers, self::QUESTIONS);
+        $checkIn->update(['answers' => [...($checkIn->answers ?? []), ...array_map('boolval', $known)], 'answered_at' => now()]);
+        $this->broadcast->help($checkIn, 'updated');
+
+        return $checkIn;
+    }
+
+    /** A lecturer saw this person at the assembly point. It counts more than the person's own word. */
+    public function confirm(RollCall $call, User $person, User $by): RollCallCheckIn
+    {
+        abort_if($call->ended_at !== null, 422, 'This roll call has ended.');
+        $existing = $this->checkInFor($call, $person);
+        $wasHelp = $existing?->isOpenHelp() ?? false;
+        $checkIn = $this->save($call, $person, $existing, [
+            'needs_help' => false, 'cancelled_at' => null,
+            'source' => $existing && ! $existing->needs_help ? $existing->source : 'lecturer',
+            'confirmed_by' => $by->id, 'confirmed_at' => now(),
+        ], [], keepTime: $existing !== null && ! $existing->needs_help);
+        if ($wasHelp) {
+            // Seen safe by their lecturer: everyone who was told about the call for help hears it is over.
+            $this->broadcast->help($checkIn, 'safe');
+        }
+        $this->activity->record('emergency.confirmed', $checkIn, ['roll_call_id' => $call->id, 'person' => $person->full_name], $by);
+
+        return $checkIn;
+    }
+
+    /** Undoes a lecturer's tick made by mistake. A tick that was the only answer goes away with it. */
+    public function unconfirm(RollCall $call, User $person, User $by): void
+    {
+        $checkIn = $this->checkInFor($call, $person);
+        if (! $checkIn || ! $checkIn->confirmed_at) {
+            return;
+        }
+        $checkIn->source === 'lecturer' ? $checkIn->delete() : $checkIn->update(['confirmed_by' => null, 'confirmed_at' => null]);
+        $this->activity->record('emergency.unconfirmed', $call, ['person' => $person->full_name], $by);
+    }
+
+    /** "Whole class here": ticks every student of the class who is not waiting for help. */
+    public function confirmClass(RollCall $call, LabClass $class, User $by): int
+    {
+        $count = 0;
+        foreach ($class->students as $student) {
+            if (! ($this->checkInFor($call, $student)?->isOpenHelp() ?? false)) {
+                $this->confirm($call, $student, $by);
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    /** @param array{latitude?: ?float, longitude?: ?float, accuracy_m?: ?int, heard_area_id?: ?int} $where */
+    public function recordPosition(User $user, array $where, ?RollCall $call = null): void
+    {
+        $call ??= $this->activeRollCalls()->first();
+        if (! $call || (($where['latitude'] ?? null) === null && ! array_key_exists('heard_area_id', $where))) {
+            return;
+        }
+        RollCallPosition::query()->updateOrCreate(['roll_call_id' => $call->id, 'user_id' => $user->id], [
+            'latitude' => $where['latitude'] ?? null,
+            'longitude' => $where['longitude'] ?? null,
+            'accuracy_m' => $where['accuracy_m'] ?? null,
+            'heard_area_id' => $where['heard_area_id'] ?? null,
+            'reported_at' => now(),
+        ]);
+    }
+
+    /** Raises calls for help that nobody has followed up. Runs every minute and whenever a phone checks in. */
+    public function escalateDue(): int
+    {
+        $due = RollCallCheckIn::query()->with(['user', 'area', 'rollCall.alert'])
+            ->where('needs_help', true)->whereNull('cancelled_at')->whereNull('answered_at')
+            ->where('escalations', '<', self::MAX_ESCALATIONS)
+            ->whereHas('rollCall', fn ($query) => $query->whereNull('ended_at'))
+            ->where(fn ($query) => $query
+                ->where(fn ($first) => $first->whereNull('escalated_at')->where('checked_in_at', '<=', now()->subSeconds(self::ESCALATE_AFTER_SECONDS)))
+                ->orWhere('escalated_at', '<=', now()->subSeconds(self::REPEAT_ESCALATION_SECONDS)))
+            ->get();
+        foreach ($due as $checkIn) {
+            $checkIn->update(['escalated_at' => now(), 'escalations' => $checkIn->escalations + 1]);
+            $this->activity->record('emergency.help_escalated', $checkIn, ['times' => $checkIn->escalations]);
+            $this->broadcast->help($checkIn, 'escalated');
+        }
+
+        return $due->count();
+    }
+
+    /** @return Collection<int, RollCallCheckIn> */
+    public function openHelp(RollCall $call): Collection
+    {
+        return $call->checkIns()->with(['user', 'area'])->where('needs_help', true)->whereNull('cancelled_at')->orderBy('checked_in_at')->get();
+    }
+
+    /** @return array<string, mixed> */
+    public function helpPayload(RollCallCheckIn $checkIn, bool $detail): array
+    {
+        $checkIn->loadMissing(['user', 'area']);
+
+        return [
+            'id' => $checkIn->id,
+            'name' => $checkIn->user?->full_name ?? $checkIn->name,
+            'phone' => $detail ? $checkIn->user?->phone_number : null,
+            'room' => $checkIn->area?->name ?? $checkIn->room,
+            'floor' => $checkIn->area?->floor,
+            'latitude' => $checkIn->latitude,
+            'longitude' => $checkIn->longitude,
+            'accuracy_m' => $checkIn->accuracy_m,
+            'answers' => $checkIn->answers ?? [],
+            'since' => $checkIn->checked_in_at?->toIso8601String(),
+            'no_reply' => $checkIn->answered_at === null && $checkIn->escalations > 0,
+        ];
+    }
+
+    /** @return list<array{code: string, area_id: int, room: string}> The lab beacons a phone listens for in this building. */
+    public function beaconsIn(int $buildingId): array
+    {
+        return SensorNode::query()->with('area')->whereHas('area', fn ($query) => $query->where('building_id', $buildingId))->get()
+            ->map(fn (SensorNode $node) => ['code' => $node->node_code, 'area_id' => (int) $node->area_id, 'room' => (string) $node->area?->name])
+            ->values()->all();
+    }
+
+    private function callFor(User $user, ?int $rollCallId): RollCall
+    {
+        $calls = $this->activeRollCalls();
+        $call = $rollCallId ? $calls->firstWhere('id', $rollCallId) : ($calls->first(fn (RollCall $call) => $this->statusOf($this->checkInFor($call, $user)) === 'waiting') ?? $calls->first());
+        if (! $call) {
+            throw ValidationException::withMessages(['roll_call_id' => 'There is no fire alarm running now.']);
+        }
+
+        return $call;
+    }
+
+    private function openHelpOf(User $user, ?int $rollCallId): RollCallCheckIn
+    {
+        $call = $this->callFor($user, $rollCallId);
+        $checkIn = $this->checkInFor($call, $user);
+        if (! $checkIn?->isOpenHelp()) {
+            throw ValidationException::withMessages(['help' => 'You have no call for help open.']);
+        }
+
+        return $checkIn;
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     * @param  array{latitude?: ?float, longitude?: ?float, accuracy_m?: ?int, heard_area_id?: ?int}  $where
+     */
+    private function save(RollCall $call, User $user, ?RollCallCheckIn $existing, array $values, array $where, bool $keepTime = false): RollCallCheckIn
+    {
+        $values = [
+            'user_id' => $user->id,
+            'device' => $existing?->device ?? 'app:'.$user->id,
+            'name' => $user->full_name ?: $user->name,
+            ...($keepTime ? [] : ['checked_in_at' => now()]),
+            ...array_filter([
+                'latitude' => $where['latitude'] ?? null,
+                'longitude' => $where['longitude'] ?? null,
+                'accuracy_m' => $where['accuracy_m'] ?? null,
+            ], fn ($value) => $value !== null),
+            ...(array_key_exists('heard_area_id', $where) ? ['heard_area_id' => $where['heard_area_id'], 'heard_at' => now()] : []),
+            ...$values,
+        ];
+
+        return $existing ? tap($existing)->update($values) : $call->checkIns()->create($values + ['checked_in_at' => now()]);
+    }
+}

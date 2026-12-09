@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AuthenticationController;
 use App\Http\Controllers\Api\DeviceIngestionController;
 use App\Http\Controllers\Api\DigitalTwinController;
 use App\Http\Controllers\Api\DutyRosterController;
+use App\Http\Controllers\Api\EmergencyController;
 use App\Http\Controllers\Api\FireSafetyController;
 use App\Http\Controllers\Api\FloorPlanController;
 use App\Http\Controllers\Api\FloorPlanZoneController;
@@ -112,6 +113,18 @@ Route::middleware(['auth:sanctum', 'active.api'])->group(function (): void {
     Route::get('/roll-calls', [RollCallController::class, 'index'])->middleware('permission:alert.view');
     Route::post('/muster-points/{point}/roll-calls', [RollCallController::class, 'start'])->middleware('permission:alert.acknowledge');
     Route::post('/roll-calls/{rollCall}/end', [RollCallController::class, 'end'])->middleware('permission:alert.acknowledge');
+    // Lecturers tick off people they see at the assembly point; their tick counts more than the person's own word.
+    Route::post('/roll-calls/{rollCall}/people/{person}/confirm', [RollCallController::class, 'confirm'])->middleware('permission:alert.acknowledge');
+    Route::delete('/roll-calls/{rollCall}/people/{person}/confirm', [RollCallController::class, 'unconfirm'])->middleware('permission:alert.acknowledge');
+    Route::post('/roll-calls/{rollCall}/classes/{labClass}/confirm', [RollCallController::class, 'confirmClass'])->middleware('permission:alert.acknowledge');
+    // Everyone's own alarm: it rings until they say they are safe or ask for help.
+    Route::middleware('permission:safety.respond')->group(function (): void {
+        Route::get('/emergency/alarm', [EmergencyController::class, 'alarm']);
+        Route::post('/emergency/safe', [EmergencyController::class, 'safe']);
+        Route::post('/emergency/help', [EmergencyController::class, 'help'])->middleware('throttle:10,1,emergency-help');
+        Route::post('/emergency/help/cancel', [EmergencyController::class, 'cancelHelp']);
+        Route::post('/emergency/help/answers', [EmergencyController::class, 'answer']);
+    });
     Route::get('/fire-safety', [FireSafetyController::class, 'index'])->middleware('permission:asset.manage');
     Route::post('/fire-safety/{asset}/checks', [FireSafetyController::class, 'check'])->middleware('permission:asset.manage');
     Route::get('/room-risk', [RoomRiskController::class, 'index'])->middleware('permission:asset.manage');

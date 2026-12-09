@@ -83,9 +83,10 @@ class DemoModeTest extends TestCase
         $this->travel(30)->seconds();
         $page->call('tick');
         $this->assertSame(2, $page->get('done'));
-        // No assembly point in this building: the roll call step says so instead of failing.
-        $page->call('next')->call('next')->call('next')->assertSee('This building has no assembly point yet');
-        $this->assertSame(0, RollCall::query()->count());
+        // No assembly point in this building: the fire makes one, so the roll call still runs.
+        $page->call('next')->call('next')->call('next')->assertDontSee('This building has no assembly point yet');
+        $this->assertSame(1, RollCall::query()->count());
+        $this->assertSame('Fire assembly point', MusterPoint::query()->sole()->name);
     }
 
     public function test_the_demo_will_not_start_during_a_real_fire_and_needs_sensor_rights(): void

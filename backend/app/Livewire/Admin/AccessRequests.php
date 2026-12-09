@@ -91,7 +91,7 @@ class AccessRequests extends Component
     {
         $data = $this->validate(['selectedRoleId' => ['required', 'exists:roles,id']]);
         $role = Role::query()->findOrFail($data['selectedRoleId']);
-        abort_if($role->is_super_admin, 422, 'Access requests cannot create a Super Admin.');
+        abort_if($role->is_super_admin, 422, 'Access requests cannot create a Lab Manager.');
 
         return $role;
     }

@@ -34,11 +34,14 @@ class DatabaseSeederTest extends TestCase
     {
         $this->seed();
 
-        $this->assertDatabaseCount('roles', 3);
+        $this->assertDatabaseCount('roles', 4);
         $this->assertDatabaseHas('roles', [
-            'role_name' => 'Super Admin',
+            'role_name' => 'Lab Manager',
             'is_super_admin' => true,
         ]);
+        $this->assertDatabaseHas('roles', ['role_name' => 'Lecturer', 'is_super_admin' => false]);
+        $this->assertDatabaseHas('roles', ['role_name' => 'Student', 'is_super_admin' => false]);
+        $this->assertDatabaseHas('users', ['email' => 'student@smartlab.test', 'user_status' => 'Active']);
         $this->assertDatabaseHas('roles', [
             'role_name' => 'Admin',
             'is_super_admin' => false,
@@ -48,7 +51,7 @@ class DatabaseSeederTest extends TestCase
             'user_status' => 'Active',
         ]);
         $this->assertSame(
-            'Super Admin',
+            'Lab Manager',
             DB::table('users')
                 ->join('roles', 'roles.id', '=', 'users.role_id')
                 ->where('users.email', 'admin@smartlab.test')

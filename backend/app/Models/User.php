@@ -7,6 +7,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -65,6 +66,30 @@ class User extends Authenticatable
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class);
+    }
+
+    /** Classes this person attends as a student. */
+    public function labClasses(): BelongsToMany
+    {
+        return $this->belongsToMany(LabClass::class, 'lab_class_student');
+    }
+
+    /** Classes this person teaches. */
+    public function taughtClasses(): HasMany
+    {
+        return $this->hasMany(LabClass::class, 'lecturer_id');
+    }
+
+    /** A student only answers for themselves; they see no equipment, values or other people. */
+    public function isStudent(): bool
+    {
+        return $this->role?->role_name === 'Student';
+    }
+
+    /** Lab managers and lecturers go to help someone in trouble; students are told to stay out. */
+    public function isResponder(): bool
+    {
+        return $this->hasPermission('alert.acknowledge');
     }
 
     public function notificationRecipients(): HasMany
@@ -127,7 +152,7 @@ class User extends Authenticatable
     {
         return $query->where('user_status', 'Active')
             ->whereHas('role', fn (Builder $role) => $role->where(fn (Builder $eligible) => $eligible->where('is_super_admin', true)
-                ->orWhere('role_name', 'Duty Personnel')
+                ->orWhereIn('role_name', ['Duty Personnel', 'Lecturer'])
                 ->orWhereHas('permissions', fn (Builder $permission) => $permission->where('name', 'alert.acknowledge'))));
     }
 

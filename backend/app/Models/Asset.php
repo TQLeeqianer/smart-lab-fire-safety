@@ -13,11 +13,11 @@ class Asset extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['node_id', 'area_id', 'asset_type_id', 'asset_code', 'floor_plan_zone_id', 'asset_name', 'asset_type', 'location', 'estimated_value', 'asset_status', 'map_x', 'map_y'];
+    protected $fillable = ['node_id', 'area_id', 'asset_type_id', 'asset_code', 'floor_plan_zone_id', 'asset_name', 'asset_type', 'location', 'estimated_value', 'purchase_date', 'contents', 'asset_status', 'map_x', 'map_y'];
 
     protected function casts(): array
     {
-        return ['estimated_value' => 'decimal:2', 'map_x' => 'float', 'map_y' => 'float'];
+        return ['estimated_value' => 'decimal:2', 'purchase_date' => 'date', 'map_x' => 'float', 'map_y' => 'float'];
     }
 
     public function sensorNode(): BelongsTo

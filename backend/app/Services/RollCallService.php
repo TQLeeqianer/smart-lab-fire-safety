@@ -5,9 +5,11 @@ namespace App\Services;
 use App\Models\AlertEvent;
 use App\Models\Building;
 use App\Models\DutyRoster;
+use App\Models\LabClass;
 use App\Models\MusterPoint;
 use App\Models\RollCall;
 use App\Models\RollCallCheckIn;
+use App\Models\RollCallPosition;
 use App\Models\RoomPresence;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -34,7 +36,8 @@ class RollCallService
         // Never let a roll call problem stop an alert from being saved.
         return rescue(function () use ($alert): ?RollCall {
             $buildingId = $alert->sensorNode()->with('area')->first()?->area?->building_id;
-            $point = $buildingId ? MusterPoint::query()->where('building_id', $buildingId)->first() : null;
+            // A building without an assembly point still gets one, so everyone's "I am safe" has somewhere to go.
+            $point = $buildingId ? MusterPoint::query()->firstOrCreate(['building_id' => $buildingId], ['name' => 'Fire assembly point']) : null;
             if (! $point || $point->activeRollCall()->exists()) {
                 return null;
             }
@@ -74,7 +77,7 @@ class RollCallService
         $existing = $call->checkIns()
             ->where(fn ($query) => $query->where('device', $device)->when($user, fn ($query) => $query->orWhere('user_id', $user->id)))
             ->first();
-        $values = ['user_id' => $user?->id, 'device' => $device, 'name' => Str::limit(trim($name), 80, ''), 'room' => $room ?: null, 'needs_help' => $needsHelp, 'checked_in_at' => now()];
+        $values = ['user_id' => $user?->id, 'device' => $device, 'name' => Str::limit(trim($name), 80, ''), 'room' => $room ?: null, 'needs_help' => $needsHelp, 'source' => 'self', 'cancelled_at' => null, 'checked_in_at' => now()];
 
         // Reaching the assembly point safely means they have left whichever lab they signed in to.
         if (! $needsHelp) {
@@ -84,29 +87,79 @@ class RollCallService
         return $existing ? tap($existing)->update($values) : $call->checkIns()->create($values);
     }
 
-    /** @return array{safe: Collection, help: Collection, missing: Collection, inside: Collection, total: int} */
+    /**
+     * The headcount in three layers: what people said themselves, what their lecturer saw, and who is still signed in
+     * at a lab door. A call for help that was taken back counts as no answer, so that person is looked for again.
+     *
+     * @return array{safe: Collection, help: Collection, missing: Collection, inside: Collection, total: int, unconfirmed: Collection, mismatch: Collection, maybe: Collection, classes: Collection}
+     */
     public function board(RollCall $call): array
     {
-        $checkIns = $call->checkIns()->orderBy('checked_in_at')->get();
+        $call->loadMissing('musterPoint');
+        $buildingId = $call->musterPoint?->building_id;
+        $checkIns = $call->checkIns()->with(['user', 'area', 'heardArea', 'confirmer'])->orderBy('checked_in_at')->get()
+            ->reject(fn (RollCallCheckIn $checkIn) => $checkIn->needs_help && $checkIn->cancelled_at !== null)->values();
         $answered = $checkIns->map(fn (RollCallCheckIn $checkIn) => $checkIn->user_id ? 'id:'.$checkIn->user_id : 'name:'.Str::lower(trim($checkIn->name)));
-        $onDuty = DutyRoster::query()->onDutyAt()->covering($call->musterPoint?->building_id)->with(['user', 'substitute'])->get()
+        $hasAnswered = fn (User $person) => $answered->contains('id:'.$person->id) || $answered->contains('name:'.Str::lower(trim((string) $person->full_name)));
+        $onDuty = DutyRoster::query()->onDutyAt()->covering($buildingId)->with(['user', 'substitute'])->get()
             ->map(fn (DutyRoster $shift) => $shift->substitute ?? $shift->user)
             ->filter()->unique('id')->values();
-        $missing = $onDuty->reject(fn (User $person) => $answered->contains('id:'.$person->id) || $answered->contains('name:'.Str::lower(trim((string) $person->full_name))))->values();
+        $classes = $buildingId ? LabClass::query()->inSession()->inBuilding($buildingId)->with(['students', 'lecturer', 'room'])->orderBy('name')->get() : collect();
+        $missing = $onDuty->concat($classes->flatMap->students)->unique('id')->reject($hasAnswered)->values();
         // Signed in at a lab door and not heard from: the first people to look for.
         $devices = $checkIns->pluck('device')->filter();
-        $inside = $this->signIns->insideBuilding($call->musterPoint->building_id)
+        $inside = $buildingId ? $this->signIns->insideBuilding($buildingId)
             ->reject(fn (RoomPresence $presence) => ($presence->device && $devices->contains($presence->device))
                 || ($presence->user_id && $answered->contains('id:'.$presence->user_id))
                 || $answered->contains('name:'.Str::lower(trim($presence->name))))
-            ->values();
+            ->values() : collect();
+
+        $safe = $checkIns->where('needs_help', false)->values();
+        $positions = RollCallPosition::query()->with(['user', 'heardArea'])->where('roll_call_id', $call->id)->get()->keyBy('user_id');
+        // Said "I am safe", yet the phone still hears a lab beacon in this building afterwards.
+        $mismatch = $safe->filter(function (RollCallCheckIn $checkIn) use ($positions, $buildingId): bool {
+            $position = $checkIn->user_id ? $positions->get($checkIn->user_id) : null;
+
+            return ! $checkIn->confirmed_at && $position?->heardArea && (int) $position->heardArea->building_id === (int) $buildingId
+                && $position->reported_at->gte($checkIn->checked_in_at);
+        })->values();
+        // No answer yet, but the phone's GPS puts them at the assembly point: a hint for the lecturer, never a tick.
+        $maybe = $positions->filter(fn (RollCallPosition $position) => $position->user && ! $answered->contains('id:'.$position->user_id)
+            && $call->musterPoint?->contains($position->latitude, $position->longitude, $position->accuracy_m))->values();
 
         return [
-            'safe' => $checkIns->where('needs_help', false)->values(),
+            'safe' => $safe,
             'help' => $checkIns->where('needs_help', true)->values(),
             'missing' => $missing,
             'inside' => $inside,
             'total' => $checkIns->count(),
+            'unconfirmed' => $safe->filter(fn (RollCallCheckIn $checkIn) => $checkIn->confirmed_at === null && $checkIn->source !== 'lecturer')->values(),
+            'mismatch' => $mismatch,
+            'maybe' => $maybe,
+            'classes' => $classes->map(fn (LabClass $class) => [
+                'class' => $class,
+                'students' => $class->students->sortBy('full_name')->map(fn (User $student) => [
+                    'user' => $student,
+                    'state' => $this->stateOf($student, $checkIns, $mismatch, $maybe, $inside),
+                    'checkIn' => $checkIns->firstWhere('user_id', $student->id),
+                ])->values(),
+            ]),
         ];
+    }
+
+    /** One person's place on the lecturer's list. */
+    private function stateOf(User $person, Collection $checkIns, Collection $mismatch, Collection $maybe, Collection $inside): string
+    {
+        $checkIn = $checkIns->firstWhere('user_id', $person->id);
+
+        return match (true) {
+            $checkIn?->needs_help === true => 'help',
+            $checkIn?->confirmed_at !== null => 'confirmed',
+            $mismatch->contains('id', $checkIn?->id) => 'mismatch',
+            $checkIn !== null => 'said_safe',
+            $maybe->contains('user_id', $person->id) => 'maybe_here',
+            $inside->contains('user_id', $person->id) => 'inside',
+            default => 'no_answer',
+        };
     }
 }

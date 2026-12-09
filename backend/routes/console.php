@@ -2,6 +2,7 @@
 
 use App\Services\AlertEscalationService;
 use App\Services\DutyAttendanceService;
+use App\Services\EmergencyResponseService;
 use App\Services\ShiftHandoverService;
 use App\Support\SchedulerStatus;
 use Illuminate\Foundation\Inspiring;
@@ -21,6 +22,11 @@ Schedule::call(fn () => SchedulerStatus::markRun())->name('scheduler:heartbeat')
 Schedule::command('safety:detect-stale-nodes')->everyMinute()->withoutOverlapping();
 Schedule::call(fn () => app(AlertEscalationService::class)->escalateOutstandingAlerts())
     ->name('safety:escalate-alerts')
+    ->everyMinute()
+    ->withoutOverlapping();
+// A call for help nobody has followed up goes out again after a minute (phones checking in also trigger this).
+Schedule::call(fn () => app(EmergencyResponseService::class)->escalateDue())
+    ->name('safety:escalate-help')
     ->everyMinute()
     ->withoutOverlapping();
 Schedule::command('safety:prune-readings')->dailyAt('02:00')->withoutOverlapping();
