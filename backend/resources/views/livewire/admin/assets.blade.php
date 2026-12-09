@@ -1,5 +1,5 @@
 <div class="apple-collection-page">
-    <header class="apple-page-header"><div><h1>All equipment</h1><p>Every item in every room, what it is worth and which sensor watches it. You can also add items straight from a room page.</p></div></header>
+    <header class="apple-page-header"><div><h1>All equipment</h1><p>Every item, its value and its sensor.</p></div></header>
     <x-admin.section-tabs label="Places sections" :tabs="\App\Support\AdminNavigation::tabs('Places', auth()->user(), request())" />
     <section class="apple-summary-grid apple-asset-summary">
         <article><span><i data-lucide="package"></i></span><p>Equipment in use</p><strong>{{ $assetCount }}</strong></article>

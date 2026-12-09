@@ -1,5 +1,5 @@
 <div class="apple-collection-page roll-call-page" @if($running) wire:poll.4s @endif>
-    <header class="apple-page-header"><div><h1>Roll call</h1><p>When people leave a building in a fire, they scan the QR code at the assembly point to say they are safe or need help. A fire alert starts the roll call by itself.</p></div></header>
+    <header class="apple-page-header"><div><h1>Roll call</h1><p>Who is safe at the assembly point. A fire alert starts it.</p></div></header>
     <x-admin.section-tabs label="Response sections" :tabs="\App\Support\AdminNavigation::tabs('Response', auth()->user(), request())" />
     @if($successMessage)<div class="apple-action-success"><i data-lucide="circle-check"></i>{{ $successMessage }}</div>@endif
     @php($canRun = auth()->user()->hasPermission('alert.acknowledge'))

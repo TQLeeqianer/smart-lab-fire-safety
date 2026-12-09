@@ -124,6 +124,17 @@ class _Service implements SafetyPagesService {
   }
 
   @override
+  Future<RollCallBoard> tickPerson(
+    int rollCallId,
+    int userId, {
+    required bool seen,
+  }) async => fetchRollCalls();
+
+  @override
+  Future<RollCallBoard> tickClass(int rollCallId, int classId) async =>
+      fetchRollCalls();
+
+  @override
   Future<FireSafetyOverview> fetchFireSafety() async =>
       FireSafetyOverview.fromJson(_fireSafety());
 

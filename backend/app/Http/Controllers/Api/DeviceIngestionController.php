@@ -7,6 +7,7 @@ use App\Models\AlertEvent;
 use App\Models\SensorHealthEvent;
 use App\Models\SensorHeartbeat;
 use App\Models\SensorNode;
+use App\Models\TelegramBotSetting;
 use App\Services\ActivityLogger;
 use App\Services\HazardEvaluationService;
 use App\Services\MaintenanceTicketService;
@@ -33,11 +34,20 @@ class DeviceIngestionController extends Controller
             abort(401, 'Invalid device key for this sensor node.');
         }
 
+        $node->loadMissing('area.building');
+        $telegram = TelegramBotSetting::query()->active()->latest('id')->first();
+
         return response()->json(array_merge([
             'node_code' => $node->node_code,
             'node_status' => $node->node_status,
             'use_global_thresholds' => $node->use_global_thresholds,
             'cadence' => $policy->cadence(),
+            'room' => trim(($node->area?->name ?? $node->location ?? '').($node->area?->building ? ', '.$node->area->building->name : '')),
+            // If the server goes down during a fire, the node sends the alarm to the safety group itself.
+            // Only a node holding its own device key gets this.
+            'telegram_fallback' => $telegram?->bot_token && $telegram->default_chat_id
+                ? ['bot_token' => $telegram->bot_token, 'chat_id' => (string) $telegram->default_chat_id]
+                : null,
         ], $policy->thresholds($node)));
     }
 

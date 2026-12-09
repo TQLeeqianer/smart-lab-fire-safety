@@ -1,5 +1,5 @@
 <div class="apple-alert-workspace">
-    <header class="apple-page-header"><div><h1>Alerts</h1><p>Real-time monitoring and incident response.</p></div></header>
+    <header class="apple-page-header"><div><h1>Alerts</h1><p>Live alerts and response.</p></div></header>
     <x-admin.section-tabs label="Response sections" :tabs="\App\Support\AdminNavigation::tabs('Response', auth()->user(), request())" />
     <div class="apple-alert-filters admin-toolbar"><label>Status<select wire:model.live="status"><option value="Open">Open</option><option>New</option><option>Acknowledged</option><option>Resolved</option><option>All</option></select></label><label>Severity<select wire:model.live="severity"><option>All</option><option>Critical</option><option>High</option><option>Warning</option><option>Low</option></select></label><label>Sensor<select wire:model.live="nodeId"><option value="">All sensors</option>@foreach($nodes as $node)<option value="{{ $node->id }}">{{ $node->node_code }}</option>@endforeach</select></label></div>
     <div class="apple-alert-layout">

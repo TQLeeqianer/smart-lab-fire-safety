@@ -1,5 +1,5 @@
 <div class="apple-directory-page">
-    <header class="apple-page-header"><div><h1>People</h1><p>Manage system access, assign roles, and monitor personnel status.</p></div><button class="apple-primary-button" wire:click="openInvitationForm" data-help="invite-user">Invite user</button></header>
+    <header class="apple-page-header"><div><h1>People</h1><p>Accounts and roles.</p></div><button class="apple-primary-button" wire:click="openInvitationForm" data-help="invite-user">Invite user</button></header>
     <x-admin.section-tabs label="People & access sections" :tabs="\App\Support\AdminNavigation::subTabs('People & access', auth()->user(), request())" />
     @if($pendingRequests > 0)
         <a wire:navigate class="people-request-banner" href="{{ route('admin.access-requests', ['status' => 'Pending']) }}"><i data-lucide="user-check"></i><span><strong>{{ $pendingRequests }} {{ str('person')->plural($pendingRequests) }} waiting for access</strong><small>Review and approve them in one go.</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></a>

@@ -60,6 +60,8 @@ class RunningRollCall {
     this.help = const [],
     this.inside = const [],
     this.missing = const [],
+    this.classes = const [],
+    this.mismatch = const [],
   });
 
   final int id;
@@ -75,6 +77,12 @@ class RunningRollCall {
   /// On duty and not checked in.
   final List<RollCallPerson> missing;
 
+  /// Each class in session in this building, student by student, for its lecturer to tick off.
+  final List<RollCallClass> classes;
+
+  /// Said "I am safe" but the phone still hears a lab's beacon: check them by eye.
+  final List<RollCallPerson> mismatch;
+
   factory RunningRollCall.fromJson(Map<String, dynamic> json) =>
       RunningRollCall(
         id: json['id'] as int,
@@ -85,7 +93,72 @@ class RunningRollCall {
         help: _list(json['help']).map(RollCallPerson.fromJson).toList(),
         inside: _list(json['inside']).map(RollCallPerson.fromJson).toList(),
         missing: _list(json['missing']).map(RollCallPerson.fromJson).toList(),
+        classes: _list(json['classes']).map(RollCallClass.fromJson).toList(),
+        mismatch: _list(json['mismatch']).map(RollCallPerson.fromJson).toList(),
       );
+}
+
+class RollCallClass {
+  const RollCallClass({
+    required this.id,
+    required this.name,
+    this.room,
+    this.lecturer,
+    this.mine = false,
+    this.students = const [],
+  });
+
+  final int id;
+  final String name;
+  final String? room;
+  final String? lecturer;
+
+  /// This lecturer's own class: shown first.
+  final bool mine;
+  final List<ClassStudent> students;
+
+  int get seen => students.where((student) => student.seen).length;
+
+  factory RollCallClass.fromJson(Map<String, dynamic> json) => RollCallClass(
+    id: json['id'] as int,
+    name: json['name'] as String? ?? 'Class',
+    room: json['room'] as String?,
+    lecturer: json['lecturer'] as String?,
+    mine: json['mine'] as bool? ?? false,
+    students: _list(json['students']).map(ClassStudent.fromJson).toList(),
+  );
+}
+
+class ClassStudent {
+  const ClassStudent({
+    required this.userId,
+    required this.name,
+    required this.state,
+  });
+
+  final int userId;
+  final String name;
+
+  /// confirmed, said_safe, mismatch, maybe_here, help, inside or no_answer.
+  final String state;
+
+  bool get seen => state == 'confirmed';
+
+  String get label => switch (state) {
+    'confirmed' => 'Seen',
+    'said_safe' => 'Says safe',
+    'mismatch' => 'Still near the lab?',
+    'maybe_here' => 'Phone is here',
+    'help' => 'Needs help',
+    'inside' => 'Signed in to lab',
+    _ => 'No answer',
+  };
+
+  factory ClassStudent.fromJson(Map<String, dynamic> json) => ClassStudent(
+    userId: json['user_id'] as int,
+    name: json['name'] as String? ?? 'Student',
+    state: json['state'] as String? ?? 'no_answer',
+  );
 }
 
 class RollCallPerson {

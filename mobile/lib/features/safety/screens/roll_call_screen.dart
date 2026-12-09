@@ -128,6 +128,15 @@ class _RollCallScreenState extends State<RollCallScreen> {
                       building: building,
                       canRun: board.canRun,
                       busy: _busy,
+                      onTick: (call, student) => _run(
+                        () => _service.tickPerson(
+                          call.id,
+                          student.userId,
+                          seen: !student.seen,
+                        ),
+                      ),
+                      onTickClass: (call, group) =>
+                          _run(() => _service.tickClass(call.id, group.id)),
                       onStart: () =>
                           _run(() => _service.startRollCall(building.pointId!)),
                       onEnd: () => _end(building.running!),
@@ -148,6 +157,8 @@ class _BuildingCard extends StatelessWidget {
     required this.busy,
     required this.onStart,
     required this.onEnd,
+    this.onTick,
+    this.onTickClass,
   });
 
   final RollCallBuilding building;
@@ -155,6 +166,8 @@ class _BuildingCard extends StatelessWidget {
   final bool busy;
   final VoidCallback onStart;
   final VoidCallback onEnd;
+  final void Function(RunningRollCall, ClassStudent)? onTick;
+  final void Function(RunningRollCall, RollCallClass)? onTickClass;
 
   @override
   Widget build(BuildContext context) {
@@ -211,6 +224,28 @@ class _BuildingCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (call.mismatch.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  'Said safe, but the phone still hears a lab: '
+                  '${call.mismatch.map((person) => person.name).join(', ')}. Check by eye.',
+                  style: text.bodyMedium?.copyWith(
+                    color: AppColors.warning,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            for (final group in [
+              ...call.classes.where((group) => group.mine),
+              ...call.classes.where((group) => !group.mine),
+            ])
+              _ClassList(
+                group: group,
+                canTick: canRun && !busy,
+                onTick: (student) => onTick?.call(call, student),
+                onTickClass: () => onTickClass?.call(call, group),
+              ),
             _People(
               title: 'Still signed in to a lab',
               color: AppColors.danger,
@@ -348,6 +383,93 @@ class _People extends StatelessWidget {
                   ),
                 ),
               ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A class in session: the lecturer ticks each student they see, or the whole class at once.
+class _ClassList extends StatelessWidget {
+  const _ClassList({
+    required this.group,
+    required this.canTick,
+    required this.onTick,
+    required this.onTickClass,
+  });
+
+  final RollCallClass group;
+  final bool canTick;
+  final ValueChanged<ClassStudent> onTick;
+  final VoidCallback onTickClass;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        border: Border.all(color: AppColors.glassEdge),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(group.name, style: text.titleSmall),
+                    Text(
+                      '${group.seen}/${group.students.length} seen'
+                      '${group.lecturer == null ? '' : ' · ${group.lecturer}'}',
+                      style: text.bodySmall?.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (canTick && group.seen < group.students.length)
+                FilledButton.icon(
+                  key: Key('tick-class-${group.id}'),
+                  onPressed: onTickClass,
+                  icon: const Icon(Icons.done_all),
+                  label: const Text('Whole class here'),
+                ),
+            ],
+          ),
+          for (final student in group.students)
+            ListTile(
+              key: Key('student-${student.userId}'),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: IconButton(
+                tooltip: student.seen ? 'Untick' : 'Tick',
+                onPressed: canTick ? () => onTick(student) : null,
+                icon: Icon(
+                  student.seen
+                      ? Icons.check_circle
+                      : Icons.radio_button_unchecked,
+                  color: student.seen ? AppColors.success : null,
+                ),
+              ),
+              title: Text(student.name),
+              trailing: Text(
+                student.label,
+                style: text.bodySmall?.copyWith(
+                  color: switch (student.state) {
+                    'help' || 'mismatch' => AppColors.danger,
+                    'maybe_here' => AppColors.warning,
+                    _ => AppColors.textMuted,
+                  },
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
         ],
       ),
     );

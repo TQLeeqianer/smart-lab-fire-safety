@@ -52,12 +52,17 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      await _authService.login(email: email, password: password);
+      final session = await _authService.login(
+        email: email,
+        password: password,
+      );
       if (!mounted) return;
+      appSession.setPermissions(session.permissions);
       appSession.markAuthenticated();
       await safetyNotificationService.registerCurrentDevice();
       if (!mounted) return;
-      context.go('/dashboard');
+      // A student's app is the fire alarm page; everyone else starts on Home.
+      context.go(appSession.answersAlarmOnly ? '/alarm' : '/dashboard');
     } on AuthException catch (error) {
       if (mounted) setState(() => _errorMessage = error.message);
     } finally {
