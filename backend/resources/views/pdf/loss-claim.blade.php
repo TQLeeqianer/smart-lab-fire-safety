@@ -49,7 +49,7 @@
 
 <h2>The incident</h2>
 <table class="facts">
-    <tr><th>Place</th><td>{{ $claim->room?->name ?? 'Room removed' }}@if($claim->room?->room_code) ({{ $claim->room->room_code }})@endif @if($claim->room?->building), {{ $claim->room->building->name }}@endif</td></tr>
+    <tr><th>Place</th><td>{{ $claim->room?->name ?? 'Room removed' }}@if($claim->room?->room_code) ({{ $claim->room->room_code }})@endif @if($claim->room?->buildingName()), {{ $claim->room->buildingName() }}@endif</td></tr>
     <tr><th>Date and time</th><td>{{ $claim->incident_at?->local()->format('d M Y, H:i') ?? 'not recorded' }} (Malaysia time)</td></tr>
     @if($claim->alert)
         <tr><th>Alarm</th><td>{{ $claim->alert->alert_type }}, {{ $claim->alert->severity_level }}, from sensor {{ $claim->alert->sensorNode?->node_code }}. Alert #{{ $claim->alert->id }}.</td></tr>

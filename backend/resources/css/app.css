@@ -3031,3 +3031,11 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .roll-call__class li.is-mismatch span, .roll-call__class li.is-help span { color: #ff8a80; font-weight: 700; }
 .roll-call__class li.is-maybe_here span { color: #ffb547; }
 .roll-call__flag { color: #ff8a80; }
+
+/* Claims cards: give everything under the card heading the same inset as the heading. */
+.claims-page .apple-data-card { padding-bottom: 20px; }
+.claims-page .apple-data-card > :not(.apple-inventory-heading):not(footer) { margin-left: 30px; margin-right: 30px; }
+.claims-page .apple-data-card > form, .claims-page .apple-data-card > .claims-pick:first-of-type, .claims-page .apple-data-card > .apple-empty-state { margin-top: 16px; }
+.claims-page .apple-data-card > summary { padding-top: 20px; }
+.claims-page .apple-data-card > footer.claims-foot { margin-top: 6px; padding: 16px 30px 0; }
+.claims-page .apple-data-card > .claims-pick { width: auto; }

@@ -34,7 +34,7 @@ class DeviceIngestionController extends Controller
             abort(401, 'Invalid device key for this sensor node.');
         }
 
-        $node->loadMissing('area.building');
+        $node->loadMissing('area');
         $telegram = TelegramBotSetting::query()->active()->latest('id')->first();
 
         return response()->json(array_merge([
@@ -42,7 +42,7 @@ class DeviceIngestionController extends Controller
             'node_status' => $node->node_status,
             'use_global_thresholds' => $node->use_global_thresholds,
             'cadence' => $policy->cadence(),
-            'room' => trim(($node->area?->name ?? $node->location ?? '').($node->area?->building ? ', '.$node->area->building->name : '')),
+            'room' => trim(($node->area?->name ?? $node->location ?? '').($node->area?->buildingName() ? ', '.$node->area->buildingName() : '')),
             // If the server goes down during a fire, the node sends the alarm to the safety group itself.
             // Only a node holding its own device key gets this.
             'telegram_fallback' => $telegram?->bot_token && $telegram->default_chat_id

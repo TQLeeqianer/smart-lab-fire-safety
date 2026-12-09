@@ -8,7 +8,7 @@
         @if($classes->isEmpty())
             <p class="apple-empty-state">No classes yet. Add one so lecturers get their class list during a fire.</p>
         @else
-            <table class="apple-table">
+            <div class="apple-table-scroll"><table class="apple-data-table">
                 <thead><tr><th>Class</th><th>When</th><th>Lab</th><th>Lecturer</th><th>Students</th><th><span class="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                     @foreach($classes as $class)
@@ -25,7 +25,7 @@
                         </tr>
                     @endforeach
                 </tbody>
-            </table>
+            </table></div>
         @endif
     </section>
 
