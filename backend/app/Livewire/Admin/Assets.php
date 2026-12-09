@@ -60,6 +60,12 @@ class Assets extends Component
 
     public string $assetStatus = 'Active';
 
+    /** What a cabinet or store holds, e.g. "Ethanol 4 L, Acetone 2 L": read to the fire brigade. */
+    public string $contents = '';
+
+    /** Bought on, for the insurance claim. */
+    public ?string $purchaseDate = null;
+
     protected function rules(): array
     {
         return [
@@ -71,6 +77,8 @@ class Assets extends Component
             'assetName' => ['required', 'max:255'],
             'estimatedValue' => ['required', 'numeric', 'min:0'],
             'assetStatus' => ['required', 'in:Active,Maintenance,Inactive'],
+            'contents' => ['nullable', 'string', 'max:500'],
+            'purchaseDate' => ['nullable', 'date', 'before_or_equal:today'],
         ];
     }
 
@@ -119,6 +127,8 @@ class Assets extends Component
         $this->location = $asset->location;
         $this->estimatedValue = $asset->estimated_value;
         $this->assetStatus = $asset->asset_status;
+        $this->contents = (string) $asset->contents;
+        $this->purchaseDate = $asset->purchase_date?->toDateString();
         $this->showForm = true;
     }
 
@@ -140,6 +150,8 @@ class Assets extends Component
             'location' => $area->name,
             'estimated_value' => $data['estimatedValue'],
             'asset_status' => $data['assetStatus'],
+            'contents' => trim((string) $data['contents']) ?: null,
+            'purchase_date' => $data['purchaseDate'] ?: null,
         ];
         if ($areaChanged) {
             $attributes += ['floor_plan_zone_id' => null, 'map_x' => null, 'map_y' => null];
@@ -213,7 +225,7 @@ class Assets extends Component
 
     private function resetForm(): void
     {
-        $this->reset('editingId', 'nodeId', 'areaId', 'assetTypeId', 'assetCategory', 'assetName', 'assetType', 'location');
+        $this->reset('editingId', 'nodeId', 'areaId', 'assetTypeId', 'assetCategory', 'assetName', 'assetType', 'location', 'contents', 'purchaseDate');
         $this->estimatedValue = 0;
         $this->assetStatus = 'Active';
         $this->resetValidation();

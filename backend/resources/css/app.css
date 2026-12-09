@@ -2848,6 +2848,8 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .alert-call__brigade { display: inline-flex; min-height: 40px; align-items: center; gap: 8px; padding: 0 18px; border: 0; border-radius: 999px; color: #fff; background: #d92d20; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
 .alert-call__brigade:hover { background: #b42318; }
 .alert-call__brigade:focus-visible { outline: 3px solid color-mix(in srgb, #d92d20 45%, transparent); outline-offset: 2px; }
+.alert-call__999 { display: inline-flex; min-height: 40px; align-items: center; gap: 8px; padding: 0 18px; border: 2px solid #d92d20; border-radius: 999px; color: #ff8a80; font-size: 13px; font-weight: 700; text-decoration: none; }
+.alert-call__999:hover { background: color-mix(in srgb, #d92d20 18%, transparent); }
 .alert-call__brigade svg { width: 17px; }
 .alert-call__result { display: grid; gap: 10px; padding: 12px 14px; border-radius: 12px; font-size: 13px; line-height: 19px; }
 .alert-call__result p { margin: 0; font-weight: 600; }

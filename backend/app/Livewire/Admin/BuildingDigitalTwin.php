@@ -64,6 +64,9 @@ class BuildingDigitalTwin extends Component
 
     public int|float|string $newAssetValue = 0;
 
+    /** Chemicals and amounts inside, read to the fire brigade. */
+    public string $newAssetContents = '';
+
     public string $newSensorLocation = '';
 
     /** Shown once after a sensor is added: it goes into the ESP32 firmware and is stored only as a hash. */
@@ -153,7 +156,8 @@ class BuildingDigitalTwin extends Component
             'newAssetName' => ['required', 'string', 'max:255'],
             'newAssetTypeId' => ['required', 'exists:asset_types,id'],
             'newAssetValue' => ['required', 'numeric', 'min:0', 'max:999999999'],
-        ], [], ['newAssetName' => 'name', 'newAssetTypeId' => 'kind', 'newAssetValue' => 'value']);
+            'newAssetContents' => ['nullable', 'string', 'max:500'],
+        ], [], ['newAssetName' => 'name', 'newAssetTypeId' => 'kind', 'newAssetValue' => 'value', 'newAssetContents' => 'what is inside']);
         $type = AssetType::query()->findOrFail($data['newAssetTypeId']);
         $asset = Asset::query()->create([
             'node_id' => $room->sensorNodes()->where('node_status', '!=', 'Inactive')->orderBy('node_code')->value('id'),
@@ -164,10 +168,11 @@ class BuildingDigitalTwin extends Component
             'asset_type' => $type->name,
             'location' => $room->name,
             'estimated_value' => $data['newAssetValue'],
+            'contents' => trim((string) $data['newAssetContents']) ?: null,
             'asset_status' => 'Active',
         ]);
         $logger->record('asset.created', $asset, ['area_id' => $room->id, 'after' => $asset->only(['area_id', 'asset_type_id', 'node_id', 'asset_name', 'estimated_value'])]);
-        $this->reset('newAssetName', 'newAssetTypeId');
+        $this->reset('newAssetName', 'newAssetTypeId', 'newAssetContents');
         $this->newAssetValue = 0;
         $this->placingSensorId = null;
         $this->placingAssetId = $asset->id;

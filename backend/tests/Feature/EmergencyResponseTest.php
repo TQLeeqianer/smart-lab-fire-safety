@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\AlertEvent;
+use App\Models\Asset;
+use App\Models\AssetType;
 use App\Models\Area;
 use App\Models\Building;
 use App\Models\LabClass;
@@ -16,8 +18,11 @@ use App\Models\SensorNode;
 use App\Models\TelegramBotSetting;
 use App\Models\User;
 use App\Services\EmergencyResponseService;
+use App\Services\FirefightingAdvice;
+use App\Services\VoiceCall\CallToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\URL;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -147,6 +152,28 @@ class EmergencyResponseTest extends TestCase
         // Students cannot tick anyone off.
         Sanctum::actingAs($said);
         $this->postJson("/api/roll-calls/{$call->id}/people/{$quiet->id}/confirm")->assertForbidden();
+    }
+
+    public function test_the_fire_brigade_hears_where_the_person_needing_help_is_and_what_the_room_holds(): void
+    {
+        [$building, $room, $node] = $this->building();
+        $type = AssetType::query()->create(['type_code' => 'CAB', 'name' => 'Storage cabinet', 'category' => 'Furniture']);
+        Asset::query()->create(['node_id' => $node->id, 'area_id' => $room->id, 'asset_type_id' => $type->id, 'asset_name' => 'Cabinet A', 'asset_type' => 'Storage cabinet', 'location' => 'Chemistry Lab', 'estimated_value' => 500, 'asset_status' => 'Active', 'contents' => 'Sodium metal 500 g, Ethanol 4 L']);
+        $student = $this->person('Student', ['admin.access', 'safety.respond'], 'Siti Aminah');
+        $alert = $this->alert($node);
+
+        Sanctum::actingAs($student);
+        $this->postJson('/api/emergency/help', ['area_id' => $room->id])->assertCreated();
+        $this->postJson('/api/emergency/help/answers', ['answers' => ['trapped' => true]])->assertOk();
+
+        $reply = $this->post('/api/call/turn', ['t' => CallToken::brigade($alert->id)->sign(), 'start' => '1'], ['Accept' => 'application/json'])->assertOk()->json('reply');
+        $this->assertStringContainsString('Siti Aminah needs help in Chemistry Lab, floor 1. They are trapped.', $reply);
+        // What the cabinet holds decides the fire: sodium is a burning-metal fire, so no water.
+        $this->assertStringContainsString('Do not use water.', $reply);
+        $this->assertStringContainsString('Cabinet A: Sodium metal 500 g, Ethanol 4 L', implode(' ', app(FirefightingAdvice::class)->for(FirefightingAdvice::itemsFrom(Asset::query()->with('assetType')->get()))['hazards'][0]['items']));
+
+        $this->get(URL::signedRoute('fire-brigade.show', $building, absolute: false))->assertOk()
+            ->assertSee('Needs rescue')->assertSee('Siti Aminah')->assertSee('TRAPPED');
     }
 
     public function test_a_student_sees_no_equipment_values_or_alerts(): void

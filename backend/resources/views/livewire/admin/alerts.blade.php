@@ -77,6 +77,8 @@
                                     @if($brigadeContact) wire:confirm="Call {{ $brigadeContact }}? SafeLab AI will report this fire to them." @endif>
                                     <i data-lucide="siren"></i><span wire:loading.remove wire:target="callBrigade">Call Bomba (AI)</span><span wire:loading wire:target="callBrigade">Calling...</span>
                                 </button>
+                                {{-- The real emergency line. The phone's dialler opens; nothing is called until the person presses call. --}}
+                                <a class="alert-call__999" href="tel:999"><i data-lucide="phone-call"></i>Call 999</a>
                             @endif
                         </div>
                         @if($brigadeCall)

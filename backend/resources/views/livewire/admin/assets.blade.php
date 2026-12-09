@@ -85,6 +85,8 @@
                 <label>Asset Type<select wire:model="assetTypeId" @disabled($assetCategory === '')><option value="">Select type</option>@foreach($formAssetTypes as $type)<option value="{{ $type->id }}">{{ $type->type_code }} &middot; {{ $type->name }}</option>@endforeach</select>@error('assetTypeId')<small>{{ $message }}</small>@enderror</label>
                 <label>Sensor Node<select wire:model="nodeId"><option value="">Select node</option>@foreach($nodes as $node)<option value="{{ $node->id }}">{{ $node->node_code }} &middot; {{ $node->location }}</option>@endforeach</select>@error('nodeId')<small>{{ $message }}</small>@enderror</label>
                 <label>Estimated Value (RM)<input wire:model="estimatedValue" type="number" step="0.01">@error('estimatedValue')<small>{{ $message }}</small>@enderror</label>
+                <label>What's inside <small>(chemicals and amounts)</small><input wire:model="contents" placeholder="e.g. Ethanol 4 L, Acetone 2 L">@error('contents')<small>{{ $message }}</small>@enderror</label>
+                <label>Bought on<input wire:model="purchaseDate" type="date">@error('purchaseDate')<small>{{ $message }}</small>@enderror</label>
                 <label>Asset Status<select wire:model="assetStatus"><option>Active</option><option>Maintenance</option><option>Inactive</option></select></label>
                 <div><button class="apple-filter-button" type="button" wire:click="$set('showForm', false)">Cancel</button><button type="submit" class="apple-primary-button" wire:loading.attr="disabled" wire:target="save"><span wire:loading.remove wire:target="save">Save Asset</span><span wire:loading wire:target="save">Saving...</span></button></div>
             </form>

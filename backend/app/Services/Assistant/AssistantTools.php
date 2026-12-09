@@ -242,6 +242,17 @@ final class AssistantTools
                 'started' => $this->time($rollCall->started_at),
                 'checked_in_safe' => $board['safe']->count(),
                 'need_help' => $board['help']->map(fn ($c) => $c->name)->values()->all(),
+                // Where each person who pressed "I need help" is, and what they told the bot.
+                'calls_for_help' => $board['help']->map(fn ($c) => [
+                    'name' => $c->user?->full_name ?? $c->name,
+                    'room' => $c->area?->name ?? $c->room,
+                    'floor' => $c->area?->floor,
+                    'trapped' => $c->answers['trapped'] ?? null,
+                    'injured' => $c->answers['injured'] ?? null,
+                    'hard_to_breathe' => $c->answers['breathing'] ?? null,
+                    'gps' => $c->latitude !== null ? $c->latitude.','.$c->longitude : null,
+                    'since' => $this->time($c->checked_in_at),
+                ])->values()->all(),
                 'on_duty_not_checked_in' => $board['missing']->map(fn (User $u) => $u->full_name)->values()->all(),
                 'signed_in_to_a_lab_not_checked_in' => $board['inside']->map(fn (RoomPresence $p) => $p->user?->full_name ?? $p->name)->values()->all(),
             ] : null,

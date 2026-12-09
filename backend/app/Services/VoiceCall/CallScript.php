@@ -88,7 +88,13 @@ class CallScript
         if ($call = $b['roll_call'] ?? null) {
             $missing = [...$call['need_help'], ...$call['on_duty_not_checked_in'], ...$call['signed_in_to_a_lab_not_checked_in']];
             $parts[] = "At the assembly point, {$call['checked_in_safe']} ".self::people_word((int) $call['checked_in_safe']).' checked in safe.';
-            if ($call['need_help']) {
+            foreach ($call['calls_for_help'] ?? [] as $help) {
+                // "Siti needs help in Physics Lab, floor 2. She is trapped." Rescuers need the room before anything else.
+                $state = array_keys(array_filter(['trapped' => $help['trapped'] ?? null, 'hurt' => $help['injured'] ?? null, 'finding it hard to breathe' => $help['hard_to_breathe'] ?? null]));
+                $parts[] = $help['name'].' needs help'.($help['room'] ? ' in '.$help['room'].($help['floor'] ? ', '.self::floor((string) $help['floor']) : '') : '').'.'
+                    .($state ? ' They are '.self::names($state).'.' : '');
+            }
+            if (! isset($call['calls_for_help']) && $call['need_help']) {
                 $parts[] = self::names($call['need_help']).(count($call['need_help']) === 1 ? ' needs' : ' need').' help.';
             }
             $unknown = array_values(array_diff($missing, $call['need_help']));

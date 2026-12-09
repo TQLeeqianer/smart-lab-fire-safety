@@ -135,6 +135,7 @@
                             <label>Name<input wire:model="newAssetName" placeholder="Acetone cabinet">@error('newAssetName')<small>{{ $message }}</small>@enderror</label>
                             <label>Kind<select wire:model="newAssetTypeId"><option value="">Choose a kind</option>@foreach($assetTypes as $type)<option value="{{ $type->id }}">{{ $type->name }}</option>@endforeach</select>@error('newAssetTypeId')<small>{{ $message }}</small>@enderror</label>
                             <label>Value (RM)<input wire:model="newAssetValue" type="number" min="0" step="0.01">@error('newAssetValue')<small>{{ $message }}</small>@enderror</label>
+                            <label>What's inside<input wire:model="newAssetContents" placeholder="Ethanol 4 L, Acetone 2 L">@error('newAssetContents')<small>{{ $message }}</small>@enderror</label>
                             <button type="submit" class="apple-secondary-button"><i data-lucide="package"></i>Add equipment</button>
                         </form>
                         </details>

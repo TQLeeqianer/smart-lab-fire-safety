@@ -58,7 +58,9 @@ class FirefightingAdvice
                 'key' => $key,
                 ...$group,
                 ...($key === 'chemical' ? self::chemicalWording($grouped[$key]) : []),
-                'items' => $grouped[$key]->map(fn (array $item): string => $item['name'].(isset($item['metres']) ? ' ('.$item['metres'].' m from the sensor)' : ''))->values()->all(),
+                // What is inside (chemical names and amounts) comes after a colon, so it survives where the
+                // distance in brackets is cut for speech.
+                'items' => $grouped[$key]->map(fn (array $item): string => $item['name'].(($item['contents'] ?? null) ? ': '.$item['contents'] : '').(isset($item['metres']) ? ' ('.$item['metres'].' m from the sensor)' : ''))->values()->all(),
             ])->values();
         $worst = $hazards->first()['key'] ?? null;
         if ($worst === null) {
@@ -105,6 +107,7 @@ class FirefightingAdvice
             'name' => $asset->asset_name,
             'type' => $asset->assetType?->name ?? $asset->asset_type,
             'category' => $asset->assetType?->category,
+            'contents' => trim((string) $asset->contents) ?: null,
             'metres' => $metres[$asset->id] ?? null,
         ]);
     }
@@ -137,7 +140,8 @@ class FirefightingAdvice
     /** @param  array{name: string, type: ?string, category: ?string}  $item */
     private static function group(array $item): string
     {
-        $words = strtolower($item['name'].' '.$item['type']);
+        // What a cabinet holds decides how to fight it: "Cabinet" holding sodium is a metal fire.
+        $words = strtolower($item['name'].' '.$item['type'].' '.($item['contents'] ?? ''));
 
         return match (true) {
             // Sodium hydroxide or potassium nitrate are salts, not burning metal.
