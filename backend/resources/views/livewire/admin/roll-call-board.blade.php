@@ -48,12 +48,30 @@
                         <article class="is-risk"><strong>{{ $board['inside']->count() }}</strong><span>Signed in to a lab, not out yet</span></article>
                         <article class="is-warn"><strong>{{ $board['missing']->count() }}</strong><span>On duty, not checked in</span></article>
                     </div>
+                    @php($canTick = auth()->user()->hasPermission('alert.acknowledge'))
+                    @php($stateLabels = ['confirmed' => 'Seen', 'said_safe' => 'Says safe', 'mismatch' => 'Still near the lab?', 'maybe_here' => 'Phone is here', 'help' => 'Needs help', 'inside' => 'Signed in to lab', 'no_answer' => 'No answer'])
+                    @if($board['mismatch']->isNotEmpty())
+                        <p class="roll-call__mismatch" role="alert"><i data-lucide="triangle-alert"></i>Said safe, but the phone still hears a lab: {{ $board['mismatch']->map(fn ($c) => $c->name)->join(', ') }}. Check them by eye.</p>
+                    @endif
+                    @foreach($board['classes'] as $class)
+                        @php($c = $class['class'])
+                        <section class="roll-call__class" wire:key="class-{{ $call->id }}-{{ $c->id }}">
+                            <header><div><h3>{{ $c->name }}</h3><small>{{ $c->room?->name }} &middot; {{ $c->lecturer?->full_name ?? 'No lecturer' }} &middot; {{ $class['students']->where('state', 'confirmed')->count() }}/{{ $class['students']->count() }} seen</small></div>
+                                @if($canTick)<button type="button" class="apple-primary-button" wire:click="tickClass({{ $call->id }}, {{ $c->id }})"><i data-lucide="check-check"></i>Whole class here</button>@endif</header>
+                            <ul>@foreach($class['students'] as $student)
+                                <li class="is-{{ $student['state'] }}" wire:key="st-{{ $call->id }}-{{ $student['user']->id }}">
+                                    @if($canTick)<button type="button" wire:click="tick({{ $call->id }}, {{ $student['user']->id }})" aria-pressed="{{ $student['state'] === 'confirmed' ? 'true' : 'false' }}" aria-label="{{ $student['state'] === 'confirmed' ? 'Untick' : 'Tick' }} {{ $student['user']->full_name }}"><i data-lucide="{{ $student['state'] === 'confirmed' ? 'check' : 'circle' }}"></i></button>@endif
+                                    <b>{{ $student['user']->full_name }}</b><span>{{ $stateLabels[$student['state']] ?? $student['state'] }}</span>
+                                </li>
+                            @endforeach</ul>
+                        </section>
+                    @endforeach
                     <div class="roll-call__lists">
                         @if($board['inside']->isNotEmpty())
                             <div class="roll-call__list is-risk" data-help="roll-call-inside"><h3>Signed in to a lab, not out yet</h3><ul>@foreach($board['inside'] as $presence)<li wire:key="inside-{{ $presence->id }}"><b>{{ $presence->name }}</b><span>In {{ $presence->room?->name }} since {{ $presence->signed_in_at->local()->format('H:i') }}</span></li>@endforeach</ul></div>
                         @endif
                         @if($board['help']->isNotEmpty())
-                            <div class="roll-call__list is-risk"><h3>Need help</h3><ul>@foreach($board['help'] as $person)<li wire:key="help-{{ $person->id }}"><b>{{ $person->name }}</b><span>{{ $person->room ? 'Was in '.$person->room.' · ' : '' }}{{ $person->checked_in_at->local()->format('H:i:s') }}</span></li>@endforeach</ul></div>
+                            <div class="roll-call__list is-risk"><h3>Need help</h3><ul>@foreach($board['help'] as $person)<li wire:key="help-{{ $person->id }}"><b>{{ $person->name }}</b><span>{{ ($person->area?->name ?? $person->room) ? 'In '.($person->area?->name ?? $person->room).($person->area?->floor ? ', floor '.$person->area->floor : '').' · ' : '' }}@if($person->answers['trapped'] ?? false)<b class="roll-call__flag">TRAPPED</b> @endif @if($person->answers['injured'] ?? false)<b class="roll-call__flag">HURT</b> @endif{{ $person->checked_in_at->local()->format('H:i:s') }}@if($person->latitude !== null) · <a href="https://maps.google.com/?q={{ $person->latitude }},{{ $person->longitude }}" target="_blank" rel="noopener">map</a>@endif</span></li>@endforeach</ul></div>
                         @endif
                         <div class="roll-call__list"><h3>Safe</h3>@if($board['safe']->isEmpty())<p>Nobody has checked in yet.</p>@else<ul>@foreach($board['safe'] as $person)<li wire:key="safe-{{ $person->id }}"><b>{{ $person->name }}</b><span>{{ $person->room ? 'Was in '.$person->room.' · ' : '' }}{{ $person->checked_in_at->local()->format('H:i:s') }}</span></li>@endforeach</ul>@endif</div>
                         <div class="roll-call__list is-warn"><h3>On duty, not checked in</h3>@if($board['missing']->isEmpty())<p>Everyone on duty has checked in.</p>@else<ul>@foreach($board['missing'] as $person)<li wire:key="missing-{{ $person->id }}"><b>{{ $person->full_name }}</b>@if($person->phone_number)<span>{{ $person->phone_number }}</span>@endif</li>@endforeach</ul>@endif</div>

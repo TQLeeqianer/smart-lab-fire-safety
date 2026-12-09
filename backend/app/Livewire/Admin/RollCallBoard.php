@@ -3,8 +3,11 @@
 namespace App\Livewire\Admin;
 
 use App\Models\Building;
+use App\Models\LabClass;
 use App\Models\MusterPoint;
 use App\Models\RollCall;
+use App\Models\User;
+use App\Services\EmergencyResponseService;
 use App\Services\RollCallService;
 use App\Services\RoomSignInService;
 use Illuminate\View\View;
@@ -45,6 +48,26 @@ class RollCallBoard extends Component
         abort_unless(auth()->user()?->hasPermission('alert.acknowledge'), 403);
         $rollCalls->end(RollCall::query()->findOrFail($rollCallId), auth()->user());
         $this->successMessage = 'Roll call ended.';
+    }
+
+    /** A lecturer saw this person at the assembly point. Pressing again takes the tick back. */
+    public function tick(int $rollCallId, int $userId, EmergencyResponseService $emergency): void
+    {
+        abort_unless(auth()->user()?->hasPermission('alert.acknowledge'), 403);
+        $call = RollCall::query()->whereNull('ended_at')->findOrFail($rollCallId);
+        $person = User::query()->findOrFail($userId);
+        $emergency->checkInFor($call, $person)?->confirmed_at
+            ? $emergency->unconfirm($call, $person, auth()->user())
+            : $emergency->confirm($call, $person, auth()->user());
+    }
+
+    /** "Whole class here". */
+    public function tickClass(int $rollCallId, int $classId, EmergencyResponseService $emergency): void
+    {
+        abort_unless(auth()->user()?->hasPermission('alert.acknowledge'), 403);
+        $class = LabClass::query()->with('students')->findOrFail($classId);
+        $count = $emergency->confirmClass(RollCall::query()->whereNull('ended_at')->findOrFail($rollCallId), $class, auth()->user());
+        $this->successMessage = $class->name.': '.$count.' ticked.';
     }
 
     /** A new alert may have started a roll call. */

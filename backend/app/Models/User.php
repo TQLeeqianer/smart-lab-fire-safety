@@ -137,6 +137,7 @@ class User extends Authenticatable
             'admin.users' => 'user.manage',
             'admin.activity-log' => 'audit.view',
             'admin.places' => 'settings.manage',
+            'admin.my-safety' => 'safety.respond',
         ];
         foreach ($pages as $route => $permission) {
             if ($this->hasPermission($permission)) {

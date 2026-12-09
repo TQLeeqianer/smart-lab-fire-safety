@@ -55,6 +55,11 @@ class AlertEvent extends Model
         return $this->hasMany(NotificationLog::class, 'alert_id');
     }
 
+    public function lossClaim(): HasOne
+    {
+        return $this->hasOne(LossClaim::class, 'alert_event_id');
+    }
+
     public function assetSnapshots(): HasMany
     {
         return $this->hasMany(AlertAssetSnapshot::class, 'alert_id');

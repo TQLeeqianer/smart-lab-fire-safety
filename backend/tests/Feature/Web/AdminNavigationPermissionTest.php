@@ -28,7 +28,7 @@ class AdminNavigationPermissionTest extends TestCase
 
         $response = $this->actingAs($user)->get('/admin/dashboard')->assertOk();
 
-        $response->assertSee('<span class="apple-sidebar-nav-label">Overview</span>', false)->assertSee('<span class="apple-sidebar-nav-label">Response</span>', false);
+        $response->assertSee('<span class="apple-sidebar-nav-label">Menu</span>', false);
         $response->assertSee(route('admin.dashboard'), false);
         $response->assertSee(route('admin.alerts'), false);
         $response->assertDontSee(route('admin.sensor-nodes'), false);
@@ -37,7 +37,7 @@ class AdminNavigationPermissionTest extends TestCase
         $response->assertDontSee(route('admin.settings'), false);
     }
 
-    public function test_sidebar_uses_four_groups_and_marks_the_open_section(): void
+    public function test_sidebar_has_five_main_entries_and_settings_with_the_rest_under_advanced(): void
     {
         $role = Role::query()->create(['role_name' => 'System Administrator', 'description' => 'System Administrator']);
         $administrator = User::factory()->create(['role_id' => $role->id, 'user_status' => 'Active']);
@@ -48,15 +48,29 @@ class AdminNavigationPermissionTest extends TestCase
 
         $response = $this->actingAs($administrator)->get(route('admin.repairs'))->assertOk();
 
-        $response->assertSeeInOrder(['<span class="apple-sidebar-nav-label">Overview</span>', '<span class="apple-sidebar-nav-label">Places</span>', '<span class="apple-sidebar-nav-label">Response</span>', '<span class="apple-sidebar-nav-label">Admin</span>', 'More · 11'], false);
-        // The four groups carry the main line; every other page follows under More.
-        // All equipment, Drills and Roll call are used often, so they are on the main line too.
-        $response->assertSeeInOrder(['<span>Home</span>', '<span>Buildings &amp; rooms</span>', '<span>All equipment</span>', '<span>All sensors</span>', '<span>Alerts</span>', '<span>Duty roster</span>', '<span>Drills</span>', '<span>Roll call</span>', '<span>People &amp; access</span>', '<span>Notifications</span>', '<span>Reports</span>', '<span>Settings</span>', 'More · 11', '<span>Repairs</span>', '<span>Activity log</span>', '<span>System check</span>'], false);
-        // Repairs is a More page, so More is open while it is on screen.
+        // Home, Alerts, Labs, Loss & claims, People, then Settings; every other page is folded under Advanced.
+        $response->assertSeeInOrder(['<span class="apple-sidebar-nav-label">Menu</span>', '<span>Home</span>', '<span>Alerts</span>', '<span>Labs</span>', '<span>Loss &amp; claims</span>', '<span>People</span>', '<span>Settings</span>', 'Advanced · 19', '<span>Help</span>', '<span>All equipment</span>', '<span>Repairs</span>', '<span>Duty roster</span>', '<span>Roll call</span>', '<span>Notifications</span>', '<span>Reports</span>', '<span>System check</span>'], false);
+        $response->assertDontSee('<span class="apple-sidebar-nav-label">Places</span>', false);
+        // Repairs is under Advanced, so Advanced is open while it is on screen.
         $response->assertSee('<details  open >', false);
         $response->assertSee('aria-current="page" ><i data-lucide="wrench"></i><span>Repairs</span>', false);
         $response->assertSee('<b class="apple-sidebar-badge" aria-label="1 waiting">1</b>', false);
-        $response->assertDontSee('<span class="apple-sidebar-nav-label">Monitoring</span>', false);
+        $response->assertDontSee('<span>My safety</span>', false);
+    }
+
+    public function test_a_student_sees_only_their_own_safety_page(): void
+    {
+        $role = Role::query()->create(['role_name' => 'Student']);
+        $role->permissions()->attach(Permission::query()->whereIn('name', ['admin.access', 'safety.respond'])->get());
+        $student = User::factory()->create(['role_id' => $role->id, 'user_status' => 'Active']);
+
+        $this->assertSame('admin.my-safety', $student->adminHomeRoute());
+        $groups = AdminNavigation::for($student, Request::create(route('admin.my-safety')));
+        $this->assertSame([['My safety'], ['Help']], array_map(fn (array $group) => array_column($group['items'], 'label'), $groups));
+        $this->actingAs($student)->get(route('admin.my-safety'))->assertOk()->assertSee('No fire alarm now');
+        foreach (['admin.dashboard', 'admin.alerts', 'admin.claims', 'admin.classes', 'admin.users'] as $route) {
+            $this->actingAs($student)->get(route($route))->assertForbidden();
+        }
     }
 
     public function test_more_stays_closed_on_a_main_line_page_and_section_tabs_keep_to_the_main_line(): void
@@ -94,7 +108,7 @@ class AdminNavigationPermissionTest extends TestCase
         }
 
         // Folding pages away must not lose any of them.
-        $this->assertCount(24, $labels);
+        $this->assertCount(25, $labels);
         $this->assertSame($labels, array_unique($labels));
     }
 

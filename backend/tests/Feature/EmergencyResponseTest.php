@@ -24,6 +24,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\URL;
 use Laravel\Sanctum\Sanctum;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class EmergencyResponseTest extends TestCase
@@ -174,6 +175,42 @@ class EmergencyResponseTest extends TestCase
 
         $this->get(URL::signedRoute('fire-brigade.show', $building, absolute: false))->assertOk()
             ->assertSee('Needs rescue')->assertSee('Siti Aminah')->assertSee('TRAPPED');
+    }
+
+    public function test_the_web_roll_call_board_lists_the_class_and_ticks_it_off(): void
+    {
+        $this->travelTo(now(config('app.operational_timezone'))->startOfWeek()->setTime(10, 0));
+        [, $room, $node] = $this->building();
+        $lecturer = $this->person('Lecturer', ['admin.access', 'alert.view', 'alert.acknowledge', 'safety.respond'], 'Dr Tan');
+        $students = collect(['Aisyah', 'Ben'])->map(fn ($name) => $this->person('Student', ['admin.access', 'safety.respond'], $name));
+        $class = LabClass::query()->create(['name' => 'CHM101 Organic Lab', 'area_id' => $room->id, 'lecturer_id' => $lecturer->id, 'weekday' => 1, 'starts_at' => '09:00', 'ends_at' => '11:00']);
+        $class->students()->attach($students->pluck('id'));
+        $this->alert($node);
+        $call = RollCall::query()->sole();
+
+        $page = Livewire::actingAs($lecturer)->test('admin.roll-call-board')
+            ->assertSee('CHM101 Organic Lab')->assertSee('0/2 seen')->assertSee('No answer')
+            ->call('tick', $call->id, $students[0]->id)->assertSee('1/2 seen')
+            ->call('tick', $call->id, $students[0]->id)->assertSee('0/2 seen')
+            ->call('tickClass', $call->id, $class->id)->assertSee('CHM101 Organic Lab: 2 ticked.')->assertSee('2/2 seen');
+        $this->assertSame(2, $call->checkIns()->whereNotNull('confirmed_at')->count());
+    }
+
+    public function test_a_student_answers_the_alarm_on_the_web_page(): void
+    {
+        Http::fake();
+        [, $room, $node] = $this->building();
+        $student = $this->person('Student', ['admin.access', 'safety.respond'], 'Siti Aminah');
+        $page = Livewire::actingAs($student)->test('admin.my-safety')->assertSee('No fire alarm now');
+        $this->alert($node);
+
+        $page->call('$refresh')->assertSee('Fire alarm. Are you safe?')->assertSee('I need help')
+            ->call('askHelp')->set('helpRoomId', $room->id)->call('help')->assertSee('Help is coming')->assertSee('Are you trapped?')
+            ->call('answer', 'trapped', true)
+            ->call('cancelHelp')->assertSee('Fire alarm. Are you safe?')
+            ->call('safe')->assertSee('You are safe');
+        $checkIn = RollCall::query()->sole()->checkIns()->sole();
+        $this->assertFalse($checkIn->needs_help);
     }
 
     public function test_a_student_sees_no_equipment_values_or_alerts(): void
