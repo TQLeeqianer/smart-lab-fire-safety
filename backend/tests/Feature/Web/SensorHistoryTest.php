@@ -96,6 +96,22 @@ class SensorHistoryTest extends TestCase
         $this->assertSame([34.0, 100, true], [$points[0]['temperature'], $points[0]['smoke'], $points[0]['flame']]);
     }
 
+    public function test_a_fire_older_than_a_week_shows_on_the_30_and_90_day_views(): void
+    {
+        $node = $this->node();
+        $this->reading($node, 20 * 86400, 52, 900);
+        $this->reading($node, 20 * 86400 - 30, 40, 300);
+        $this->reading($node, 60 * 86400, 33, 1500);
+        $this->reading($node, 3600, 25, 100);
+        AlertEvent::query()->create(['node_id' => $node->id, 'alert_type' => 'High Temperature', 'severity_level' => 'High', 'alert_status' => 'Resolved', 'triggered_at' => now()->subDays(20)]);
+
+        $page = Livewire::actingAs($this->user(['dashboard.view']))->test('admin.sensor-history', ['sensorNode' => $node])
+            ->call('setRange', '7d')->assertSee('25 °C')->assertDontSee('52 °C');
+        // Twenty days ago: the peak of its slice, and its alert, are on the 30-day view.
+        $page->call('setRange', '30d')->assertSee('52 °C')->assertSee('3 readings')->assertDontSee('1,500');
+        $page->call('setRange', '90d')->assertSee('1,500')->assertSee('4 readings');
+    }
+
     private function node(): SensorNode
     {
         return SensorNode::query()->create([

@@ -7,14 +7,18 @@ use App\Models\SensorNode;
 use App\Services\HazardEvaluationService;
 use App\Services\SensorPolicyService;
 use App\Support\SensorHistoryChart;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
 class SensorHistory extends Component
 {
-    public const RANGES = ['1h' => ['1 hour', 3600], '6h' => ['6 hours', 21600], '24h' => ['24 hours', 86400], '7d' => ['7 days', 604800]];
+    public const RANGES = ['1h' => ['1 hour', 3600], '6h' => ['6 hours', 21600], '24h' => ['24 hours', 86400], '7d' => ['7 days', 604800], '30d' => ['30 days', 2592000], '90d' => ['90 days', 7776000]];
 
     public const RECENT_ROWS = 30;
 
@@ -30,7 +34,7 @@ class SensorHistory extends Component
             // Open on the shortest period that has data, so a quiet sensor does not start on an empty chart.
             $latest = $sensorNode->readings()->fromDevices()->max('recorded_at');
             $age = $latest ? Carbon::parse($latest)->diffInSeconds(now()) : PHP_INT_MAX;
-            $this->range = collect(self::RANGES)->search(fn (array $range) => $age <= $range[1]) ?: '7d';
+            $this->range = collect(self::RANGES)->search(fn (array $range) => $age <= $range[1]) ?: '90d';
         }
     }
 
@@ -40,14 +44,36 @@ class SensorHistory extends Component
         $this->range = $range;
     }
 
+    /** @return Collection<int, object> one row per slice: its first time and the highest values in it */
+    private function sliced(Builder|HasMany $query, float $seconds): Collection
+    {
+        $size = max(1, (int) round($seconds));
+        // Whole-number division of the time in seconds gives the slice; SQLite has no FLOOR, MySQL has DIV.
+        $slice = DB::connection()->getDriverName() === 'sqlite'
+            ? "(CAST(strftime('%s', recorded_at) AS INTEGER) / {$size})"
+            : "(UNIX_TIMESTAMP(recorded_at) DIV {$size})";
+
+        return (clone $query)->toBase()
+            ->selectRaw("MIN(recorded_at) AS recorded_at, MAX(temperature) AS temperature, MAX(smoke_level) AS smoke_level, MAX(flame_detected) AS flame_detected, {$slice} AS slice")
+            ->groupBy('slice')->orderBy('slice')->get()
+            ->map(function (object $row): object {
+                $row->recorded_at = Carbon::parse($row->recorded_at);
+
+                return $row;
+            });
+    }
+
     public function render(SensorPolicyService $policy): View
     {
         $to = now();
         $from = $to->copy()->subSeconds(self::RANGES[$this->range][1]);
-        $readings = $this->sensorNode->readings()->fromDevices()
-            ->whereBetween('recorded_at', [$from, $to])
-            ->orderBy('recorded_at')
-            ->get(['recorded_at', 'temperature', 'humidity', 'smoke_level', 'flame_detected']);
+        $span = self::RANGES[$this->range][1];
+        $inRange = $this->sensorNode->readings()->fromDevices()->whereBetween('recorded_at', [$from, $to]);
+        // A month or more can hold hundreds of thousands of readings: the database groups them into short slices
+        // first (highest value in each), so the chart still shows every peak without loading them all.
+        $readings = $span > self::RANGES['7d'][1]
+            ? $this->sliced($inRange, $span / 720)
+            : (clone $inRange)->orderBy('recorded_at')->get(['recorded_at', 'temperature', 'humidity', 'smoke_level', 'flame_detected']);
         $alerts = AlertEvent::query()->fromDevices()->where('node_id', $this->sensorNode->id)
             ->whereBetween('triggered_at', [$from, $to])->orderBy('triggered_at')->get();
         $markers = $alerts->map(fn (AlertEvent $alert) => [
@@ -63,7 +89,7 @@ class SensorHistory extends Component
 
         return view('livewire.admin.sensor-history', [
             'ranges' => self::RANGES,
-            'readingCount' => $readings->count(),
+            'readingCount' => $span > self::RANGES['7d'][1] ? (clone $inRange)->count() : $readings->count(),
             'latest' => $latest,
             'peakTemperature' => $readings->max('temperature'),
             'peakSmoke' => $readings->max('smoke_level'),
@@ -73,7 +99,7 @@ class SensorHistory extends Component
             'smokeChart' => SensorHistoryChart::build($points, 'smoke', (float) $thresholds['smoke_threshold'], $from, $to, $markers, '', $gap),
             'live' => $this->range === '1h',
             // Every upload in the period, newest first, so each reading can be checked one by one.
-            'recentReadings' => $readings->sortByDesc('recorded_at')->take(self::RECENT_ROWS)->values(),
+            'recentReadings' => (clone $inRange)->latest('recorded_at')->limit(self::RECENT_ROWS)->get(['recorded_at', 'temperature', 'humidity', 'smoke_level', 'flame_detected']),
         ]);
     }
 }

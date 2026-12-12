@@ -11,7 +11,7 @@
         <article><p>Alerts in this period</p><strong>{{ $alerts->count() }}</strong><small>{{ number_format($readingCount) }} readings</small></article>
     </section>
     @if($readingCount === 0)
-        <section class="apple-panel sensor-history__empty"><p class="apple-empty-state">No readings in the last {{ $ranges[$range][0] }}. @if($range !== '7d')<button type="button" class="device-sim__link" wire:click="setRange('7d')">Show 7 days</button>@endif</p></section>
+        <section class="apple-panel sensor-history__empty"><p class="apple-empty-state">No readings in the last {{ $ranges[$range][0] }}. @if($range !== '90d')<button type="button" class="device-sim__link" wire:click="setRange('90d')">Show 90 days</button>@endif Readings are kept for 90 days; alerts are kept for good (see Alerts and Reports).</p></section>
     @else
         <section class="apple-panel sensor-history__charts">
             <x-admin.history-chart :chart="$temperatureChart" title="Temperature" kind="temperature" />
