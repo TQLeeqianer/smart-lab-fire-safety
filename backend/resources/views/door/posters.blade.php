@@ -24,9 +24,9 @@
 </style>
 </head>
 <body>
+@include('partials.print-bar', ['title' => 'Door QR codes · '.$building->name, 'label' => 'Print codes'])
 <div class="tools">
     <h1>Door QR codes &middot; {{ $building->name }}</h1>
-    <button type="button" onclick="window.print()">Print</button>
     @if($localOnly)<p class="warning">These codes point to this computer's own address, which phones cannot open. Start the server with <code>php artisan serve --host=0.0.0.0</code>, open this page using your computer's network address (for example http://192.168.1.20:8000) and print it from there.</p>@endif
 </div>
 <div class="grid">

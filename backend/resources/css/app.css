@@ -3039,3 +3039,16 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .claims-page .apple-data-card > summary { padding-top: 20px; }
 .claims-page .apple-data-card > footer.claims-foot { margin-top: 6px; padding: 16px 30px 0; }
 .claims-page .apple-data-card > .claims-pick { width: auto; }
+
+/* Rooms list: open a room's equipment beside the plan. */
+.building-rooms-equipment { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 10px; border: 1px solid var(--ios-separator); border-radius: 10px; color: var(--ios-label); background: var(--ios-surface); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.building-rooms-equipment span { color: var(--ios-accent-text, #3ddc97); font-weight: 600; }
+.building-rooms-equipment:hover { background: var(--ios-surface-2); }
+
+/* Pop-up confirmation for every saved message (resources/js/save-toast.js). */
+.save-toasts { position: fixed; z-index: 1000; left: 50%; bottom: 28px; display: grid; gap: 8px; transform: translateX(-50%); pointer-events: none; }
+.save-toast { display: flex; align-items: center; gap: 10px; max-width: min(92vw, 520px); padding: 12px 18px; border: 1px solid rgb(61 220 151 / 45%); border-radius: 14px; color: #eafff4; background: rgb(12 36 27 / 92%); box-shadow: 0 18px 40px -12px rgb(0 0 0 / 55%); backdrop-filter: blur(14px); font-size: 14px; font-weight: 600; animation: save-toast-in .22s ease-out; transition: opacity .35s, transform .35s; }
+.save-toast svg { flex: 0 0 20px; width: 20px; height: 20px; fill: none; stroke: #3ddc97; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.save-toast.is-leaving { opacity: 0; transform: translateY(8px); }
+@keyframes save-toast-in { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { .save-toast { animation: none; transition: none; } }

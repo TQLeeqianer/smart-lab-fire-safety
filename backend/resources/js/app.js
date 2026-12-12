@@ -9,6 +9,7 @@ import { announceAlerts, initializeVoiceAlerts, syncVoiceToggles } from './voice
 import { initializeConnectionWatch } from './connection-watch';
 import { initializeGlobalSearch } from './global-search';
 import { initializePageMotion, swapAlertDetail } from './page-motion.js';
+import { initializeSaveToasts } from './save-toast.js';
 import {
     Activity, ArrowRight, Badge, BadgeCheck, Bell, BellRing, Box, Building2, CalendarDays, CalendarRange, CalendarX,
     ChartNoAxesColumn, ChevronLeft, ChevronRight, CircleCheck, CircleCheckBig, CircleDashed, CircleX,
@@ -249,6 +250,7 @@ const initializeTwinBuilderReveal = (scope = document) => {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
+    initializeSaveToasts();
     refreshIcons();
     applyStoredTheme();
     initializeSidebarToggle();

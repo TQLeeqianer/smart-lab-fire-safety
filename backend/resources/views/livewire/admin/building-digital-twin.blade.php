@@ -120,8 +120,8 @@
                         </details>
                     </section>
                 @endif
-                @if($assetTypes->isNotEmpty())
-                    <section class="building-twin-sensors" data-room-equipment>
+                @if($canManage)
+                    <section class="building-twin-sensors" data-room-equipment id="room-equipment">
                         <h3>Equipment in this room</h3>
                         @foreach($assets as $asset)
                             <div class="building-twin-sensor-row" wire:key="room-asset-{{ $asset->id }}">
@@ -130,10 +130,14 @@
                                 <button type="button" class="is-danger" wire:click="removeAsset({{ $asset->id }})" wire:confirm="Remove {{ $asset->asset_name }} from this room? You can bring it back from Equipment with Show removed." aria-label="Remove {{ $asset->asset_name }}"><i data-lucide="trash-2"></i></button>
                             </div>
                         @endforeach
-                        <details class="building-twin-add" @if($errors->hasAny(['newAssetName', 'newAssetTypeId', 'newAssetValue'])) open @endif><summary><i data-lucide="plus" aria-hidden="true"></i>Add equipment</summary>
+                        <details class="building-twin-add" wire:key="add-equipment-{{ $selectedRoom->id }}" wire:ignore.self @if($errors->hasAny(['newAssetName', 'newAssetTypeId', 'newKindName', 'newAssetValue']) || $assets->isEmpty()) open @endif><summary><i data-lucide="plus" aria-hidden="true"></i>Add equipment</summary>
                         <form wire:submit="addEquipment" class="building-twin-sensor-form">
                             <label>Name<input wire:model="newAssetName" placeholder="Acetone cabinet">@error('newAssetName')<small>{{ $message }}</small>@enderror</label>
-                            <label>Kind<select wire:model="newAssetTypeId"><option value="">Choose a kind</option>@foreach($assetTypes as $type)<option value="{{ $type->id }}">{{ $type->name }}</option>@endforeach</select>@error('newAssetTypeId')<small>{{ $message }}</small>@enderror</label>
+                            <label>Kind<select wire:model.live="newAssetTypeId"><option value="">Choose a kind</option>@foreach($assetTypes as $type)<option value="{{ $type->id }}">{{ $type->name }}</option>@endforeach<option value="new">+ New kind…</option></select>@error('newAssetTypeId')<small>{{ $message }}</small>@enderror</label>
+                            @if($newAssetTypeId === 'new')
+                                <label>New kind<input wire:model="newKindName" placeholder="Fridge, Centrifuge, Cat">@error('newKindName')<small>{{ $message }}</small>@enderror</label>
+                                <label>Group<select wire:model="newKindCategory">@foreach(\App\Services\AssetPhotoRecognitionService::CATEGORIES as $category)<option>{{ $category }}</option>@endforeach</select></label>
+                            @endif
                             <label>Value (RM)<input wire:model="newAssetValue" type="number" min="0" step="0.01">@error('newAssetValue')<small>{{ $message }}</small>@enderror</label>
                             <label>What's inside<input wire:model="newAssetContents" placeholder="Ethanol 4 L, Acetone 2 L">@error('newAssetContents')<small>{{ $message }}</small>@enderror</label>
                             <button type="submit" class="apple-secondary-button"><i data-lucide="package"></i>Add equipment</button>
@@ -141,7 +145,7 @@
                         </details>
                     </section>
                 @endif
-                @if($assetTypes->isEmpty())
+                @if(! $canManage)
                 <section><h3>Equipment</h3>@forelse($assets as $asset)<button type="button" wire:click="selectAsset({{ $asset->id }})" class="{{ $selectedAssetId === $asset->id ? 'is-selected' : '' }}"><span><b>{{ $asset->asset_name }}</b><small>{{ $asset->assetType?->name ?? $asset->asset_type }}</small></span><strong>RM {{ number_format($asset->estimated_value, 2) }}</strong></button>@empty<p>No equipment yet.</p>@endforelse</section>
                 @endif
                 @if($selectedAsset)<section><h3>Selected asset</h3><p><b>{{ $selectedAsset->asset_name }}</b><br>{{ $selectedAsset->sensorNode?->node_code ?? 'No linked sensor' }} &bull; {{ $selectedAsset->asset_status }}</p></section>@endif
@@ -170,7 +174,7 @@
                 </form>
                 <div class="apple-table-scroll">
                     <table class="apple-data-table">
-                        <thead><tr><th>Room</th><th>Type</th><th>Floor</th><th>In staff app</th><th>Sensors</th><th>Status</th><th>Actions</th></tr></thead>
+                        <thead><tr><th>Room</th><th>Type</th><th>Floor</th><th>In staff app</th><th>Sensors</th><th>Equipment</th><th>Status</th><th>Actions</th></tr></thead>
                         <tbody>
                             @forelse($rooms as $room)
                                 <tr wire:key="building-room-{{ $room->id }}" @class(["is-editing" => $areaId === $room->id]) @if($areaId === $room->id) aria-current="true" @endif>
@@ -179,11 +183,12 @@
                                     <td data-label="Floor">{{ $room->floor ?: 'Not set' }}</td>
                                     <td data-label="In staff app">@if($appRoomIds->contains($room->id))<span class="hierarchy-status hierarchy-status--active">Yes</span>@elseif($setupMappedRoomIds->contains($room->id))<span class="hierarchy-status hierarchy-status--restricted">Not yet</span><small class="building-rooms-why">Floor plan is a draft. Publish it above.</small>@else<span class="hierarchy-status hierarchy-status--inactive">No</span><small class="building-rooms-why">Not on the floor plan. <a class="building-rooms-mark" wire:navigate href="{{ route('admin.buildings.floor-plans.import', $building) }}">Mark it on the plan</a></small>@endif</td>
                                     <td data-label="Sensors">{{ $room->sensor_nodes_count }}</td>
+                                    <td data-label="Equipment"><button type="button" class="building-rooms-equipment" wire:click="selectRoom({{ $room->id }})" x-on:click="$nextTick(() => setTimeout(() => document.getElementById('building-map')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 250))" aria-label="Equipment in {{ $room->name }}"><b>{{ $room->assets_count }}</b> {{ $room->assets_count === 1 ? 'item' : 'items' }}<span>Add / edit</span></button></td>
                                     <td data-label="Status"><span class="hierarchy-status hierarchy-status--{{ strtolower($room->status) }}">{{ $room->status }}</span></td>
                                     <td data-label="Actions"><div class="hierarchy-actions"><button type="button" wire:click="editArea({{ $room->id }})" title="Edit room" aria-label="Edit {{ $room->name }}"><i data-lucide="pencil"></i></button><button type="button" wire:click="deleteArea({{ $room->id }})" wire:confirm="Delete this empty room, or deactivate it if linked records exist?" title="Delete room" aria-label="Delete {{ $room->name }}"><i data-lucide="trash-2"></i></button></div></td>
                                 </tr>
                             @empty
-                                <tr><td colspan="7" class="apple-empty-state">No rooms yet. Add one here, or create them from the floor plan outlines.</td></tr>
+                                <tr><td colspan="8" class="apple-empty-state">No rooms yet. Add one here, or create them from the floor plan outlines.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

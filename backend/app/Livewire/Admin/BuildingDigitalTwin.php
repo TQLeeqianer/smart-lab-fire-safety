@@ -13,6 +13,7 @@ use App\Models\MusterPoint;
 use App\Models\SensorNode;
 use App\Models\SystemSetting;
 use App\Services\ActivityLogger;
+use App\Services\AssetPhotoRecognitionService;
 use App\Services\BuildingSetupProgress;
 use App\Services\RoomRisk;
 use App\Services\RollCallService;
@@ -60,7 +61,12 @@ class BuildingDigitalTwin extends Component
 
     public string $newAssetName = '';
 
-    public ?int $newAssetTypeId = null;
+    /** An existing kind's id, or "new" to name a kind right here instead of going to Equipment kinds first. */
+    public int|string|null $newAssetTypeId = null;
+
+    public string $newKindName = '';
+
+    public string $newKindCategory = 'General';
 
     public int|float|string $newAssetValue = 0;
 
@@ -125,9 +131,15 @@ class BuildingDigitalTwin extends Component
 
     public function selectRoom(int $id): void
     {
-        $this->selectedRoomId = $this->building->rooms()->findOrFail($id)->id;
+        $room = $this->building->rooms()->findOrFail($id);
+        $this->selectedRoomId = $room->id;
         $this->selectedAssetId = null;
         $this->placingSensorId = null;
+        // From the rooms list: show that room's floor, so its equipment panel opens beside the plan.
+        $planId = $this->building->floorPlans()->visibleTo(auth()->user())->whereHas('zones', fn ($query) => $query->where('area_id', $room->id))->value('id');
+        if ($planId) {
+            $this->selectedFloorPlanId = $planId;
+        }
     }
 
     /** Publishing a floor plan is what lets the staff app show its rooms. */
@@ -152,15 +164,34 @@ class BuildingDigitalTwin extends Component
     {
         abort_unless(auth()->user()?->hasPermission('asset.manage') || auth()->user()?->hasPermission('settings.manage'), 403);
         $room = $this->building->rooms()->findOrFail((int) $this->selectedRoomId);
+        // Every item is watched by a sensor in its room, so a room without one cannot take equipment yet.
+        $nodeId = $room->sensorNodes()->where('node_status', '!=', 'Inactive')->orderBy('node_code')->value('id');
+        if (! $nodeId) {
+            $this->addError('newAssetName', 'Add a sensor to this room first (Sensors in this room, above). Its equipment is watched by that sensor.');
+
+            return;
+        }
+        $newKind = $this->newAssetTypeId === 'new';
         $data = $this->validate([
             'newAssetName' => ['required', 'string', 'max:255'],
-            'newAssetTypeId' => ['required', 'exists:asset_types,id'],
+            'newAssetTypeId' => $newKind ? ['required'] : ['required', 'exists:asset_types,id'],
+            'newKindName' => $newKind ? ['required', 'string', 'max:120'] : ['nullable'],
+            'newKindCategory' => $newKind ? ['required', Rule::in(AssetPhotoRecognitionService::CATEGORIES)] : ['nullable'],
             'newAssetValue' => ['required', 'numeric', 'min:0', 'max:999999999'],
             'newAssetContents' => ['nullable', 'string', 'max:500'],
-        ], [], ['newAssetName' => 'name', 'newAssetTypeId' => 'kind', 'newAssetValue' => 'value', 'newAssetContents' => 'what is inside']);
-        $type = AssetType::query()->findOrFail($data['newAssetTypeId']);
+        ], [], ['newAssetName' => 'name', 'newAssetTypeId' => 'kind', 'newKindName' => 'new kind', 'newKindCategory' => 'group', 'newAssetValue' => 'value', 'newAssetContents' => 'what is inside']);
+        if ($newKind) {
+            // A kind with the same name is reused, so typing "Fridge" twice does not make two kinds.
+            $type = AssetType::query()->whereRaw('lower(name) = ?', [Str::lower(trim($data['newKindName']))])->first()
+                ?? AssetType::query()->create(['name' => trim($data['newKindName']), 'category' => $data['newKindCategory'], 'default_risk_level' => $data['newKindCategory'] === 'Chemical' ? 'High' : 'Medium', 'is_active' => true]);
+            if ($type->wasRecentlyCreated) {
+                $logger->record('asset_type.created', $type, ['source' => 'building_page', 'after' => $type->only(['name', 'category', 'default_risk_level'])]);
+            }
+        } else {
+            $type = AssetType::query()->findOrFail($data['newAssetTypeId']);
+        }
         $asset = Asset::query()->create([
-            'node_id' => $room->sensorNodes()->where('node_status', '!=', 'Inactive')->orderBy('node_code')->value('id'),
+            'node_id' => $nodeId,
             'area_id' => $room->id,
             'asset_type_id' => $type->id,
             'asset_code' => Asset::nextCodeFor($type),
@@ -172,8 +203,9 @@ class BuildingDigitalTwin extends Component
             'asset_status' => 'Active',
         ]);
         $logger->record('asset.created', $asset, ['area_id' => $room->id, 'after' => $asset->only(['area_id', 'asset_type_id', 'node_id', 'asset_name', 'estimated_value'])]);
-        $this->reset('newAssetName', 'newAssetTypeId', 'newAssetContents');
+        $this->reset('newAssetName', 'newAssetTypeId', 'newAssetContents', 'newKindName', 'newKindCategory');
         $this->newAssetValue = 0;
+        $this->successMessage = $asset->asset_name.' added to '.$room->name.'. Click on the plan to place it.';
         $this->placingSensorId = null;
         $this->placingAssetId = $asset->id;
     }

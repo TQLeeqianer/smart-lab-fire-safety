@@ -27,8 +27,8 @@
 </style>
 </head>
 <body>
+@include('partials.print-bar', ['title' => 'Assembly point poster · '.$point->name, 'label' => 'Print poster'])
 <div class="tools">
-    <button type="button" onclick="window.print()">Print poster</button>
     @if($localOnly)<p class="warning">This code points to {{ $url }}, which phones cannot open. To let phones reach it, start the server with <code>php artisan serve --host=0.0.0.0</code>, open this page using your computer's network address (for example http://192.168.1.20:8000) and print it from there.</p>@endif
 </div>
 <section class="poster">
