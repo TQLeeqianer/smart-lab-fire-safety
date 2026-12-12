@@ -7,6 +7,7 @@ use App\Models\Building;
 use App\Models\DoorCode;
 use App\Services\DoorSafetySign;
 use App\Services\RoomSignInService;
+use App\Support\PublicAddress;
 use App\Support\QrCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -88,19 +89,17 @@ class DoorController extends Controller
     public function safetySigns(Request $request, Building $building, DoorSafetySign $signs): View
     {
         return view('door.safety-signs', [
-            ...$signs->for($building, $request->getSchemeAndHttpHost(), $request->integer('room') ?: null),
-            'localOnly' => in_array($request->getHost(), ['127.0.0.1', 'localhost', '::1'], true),
+            ...$signs->for($building, PublicAddress::for($request), $request->integer('room') ?: null),
         ]);
     }
 
     public function posters(Request $request, Building $building, RoomSignInService $signIns): View
     {
-        $base = $request->getSchemeAndHttpHost();
+        $base = PublicAddress::for($request);
 
         return view('door.posters', [
             'building' => $building,
             'codes' => $signIns->codesFor($building)->map(fn (DoorCode $code) => ['room' => $code->room, 'url' => $code->signInUrl($base), 'qr' => QrCode::svg($code->signInUrl($base))]),
-            'localOnly' => in_array($request->getHost(), ['127.0.0.1', 'localhost', '::1'], true),
         ]);
     }
 }

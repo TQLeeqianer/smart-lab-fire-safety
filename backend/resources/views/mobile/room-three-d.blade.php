@@ -1,12 +1,14 @@
 @extends('layouts.presentation', ['title' => $room->name.' · 3D'])
 
 @section('content')
-<div class="room-3d room-3d--mobile" data-room-three-d-root data-room-three-d-placing="false" data-room-three-d-exit-url="" data-room-three-d-sensor-url="">
+<div class="room-3d room-3d--mobile @if($embedded) room-3d--embedded @endif" data-room-three-d-root data-room-three-d-placing="false" data-room-three-d-exit-url="" data-room-three-d-sensor-url="">
     <script type="application/json" data-room-three-d-scene>@json($scene, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)</script>
+    @unless($embedded)
     <header class="room-3d-mobile__header">
         <p>{{ $room->room_code ?: $room->code }} &middot; {{ $room->buildingName() }}</p>
         <h1>{{ $room->name }}</h1>
     </header>
+    @endunless
     <nav class="room-3d__modes" role="tablist" aria-label="3D room mode"><button type="button" role="tab" aria-selected="true" data-room-three-d-mode="live">Live</button><button type="button" role="tab" aria-selected="false" data-room-three-d-mode="assets">Equipment</button><button type="button" role="tab" aria-selected="false" data-room-three-d-mode="risk">Risk</button></nav>
     <div class="room-3d__workspace">
         <section class="room-3d__stage">

@@ -354,3 +354,6 @@
 .building-twin-sensor-row button.is-danger svg { width:15px; height:15px; }
 .building-twin-sensors__error { margin:0; color:var(--ios-danger-text, var(--ios-danger)); font-size:12px; }
 .building-twin-stage text { pointer-events:none; }
+.room-3d--embedded { position:relative; display:block; min-height:100dvh; padding:0; background:transparent; }
+.room-3d--embedded .room-3d__modes { position:absolute; top:12px; right:12px; z-index:6; }
+.room-3d--embedded .room-3d__stage { height:100dvh; min-height:0; border-radius:0; }

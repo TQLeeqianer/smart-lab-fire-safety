@@ -68,7 +68,6 @@
 <div class="tools">
     <h1>Door safety signs &middot; {{ $building->name }}</h1>
     <p>One A4 sign for each lab door: what to do in a fire, where the nearest exits are, how to deal with a small fire in that room and the room's sign-in code. Print and stick at eye level next to the door.</p>
-    @if($localOnly)<p class="warning">The sign-in codes point to this computer's own address, which phones cannot open. Start the server with <code>php artisan serve --host=0.0.0.0</code>, open this page using your computer's network address (for example http://192.168.1.20:8000) and print it from there.</p>@endif
     @unless($plan)<p class="warning">{{ $building->name }} has no published floor plan, so the signs have no "you are here" map. Publish one in New building setup.</p>@endunless
 </div>
 

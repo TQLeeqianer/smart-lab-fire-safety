@@ -31,7 +31,6 @@
 @include('partials.print-bar', ['title' => 'Fire brigade poster · '.$building->name, 'label' => 'Print poster'])
 <div class="tools">
     <a style="margin-left:0" href="{{ $url }}" target="_blank" rel="noopener">Open the page</a><a href="{{ route('admin.fire-brigade.pdf', $building) }}" target="_blank" rel="noopener">Printed copy (PDF)</a>
-    @if($localOnly)<p class="warning">This code points to {{ $url }}, which phones cannot open. To let phones reach it, start the server with <code>php artisan serve --host=0.0.0.0</code>, open this page using your computer's network address (for example http://192.168.1.20:8000) and print it from there.</p>@endif
 </div>
 <section class="poster">
     <div class="banner"><h1>FOR THE FIRE BRIGADE</h1><p>Untuk BOMBA · 消防队专用</p></div>

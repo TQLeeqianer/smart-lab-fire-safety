@@ -7,6 +7,7 @@ use App\Models\Area;
 use App\Models\FloorPlan;
 use App\Models\FloorPlanZone;
 use App\Services\RoomThreeDSceneService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\URL;
 use Illuminate\View\View;
 
@@ -18,7 +19,7 @@ class MobileRoomThreeDController extends Controller
 {
     public const LINK_MINUTES = 30;
 
-    public function show(Area $room, RoomThreeDSceneService $scenes): View
+    public function show(Request $request, Area $room, RoomThreeDSceneService $scenes): View
     {
         $plan = self::planFor($room);
         abort_unless($plan, 404);
@@ -26,6 +27,8 @@ class MobileRoomThreeDController extends Controller
         return view('mobile.room-three-d', [
             'room' => $room,
             'scene' => $scenes->build($room, $plan),
+            // Shown inside the web dashboard, which names the room itself.
+            'embedded' => $request->boolean('embed'),
         ]);
     }
 
@@ -42,12 +45,12 @@ class MobileRoomThreeDController extends Controller
     }
 
     /** A relative signed link, so it works whichever address the app uses to reach the server. */
-    public static function link(Area $room): ?string
+    public static function link(Area $room, bool $embed = false): ?string
     {
         if (! $room->building_id || ! self::planFor($room)) {
             return null;
         }
 
-        return url(URL::temporarySignedRoute('mobile.room-3d', now()->addMinutes(self::LINK_MINUTES), ['room' => $room], absolute: false));
+        return url(URL::temporarySignedRoute('mobile.room-3d', now()->addMinutes(self::LINK_MINUTES), ['room' => $room, ...($embed ? ['embed' => 1] : [])], absolute: false));
     }
 }

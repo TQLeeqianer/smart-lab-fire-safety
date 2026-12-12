@@ -3061,3 +3061,19 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .my-safety__demo { align-self: flex-start; margin-top: 4px; }
 .my-safety__privacy { margin: 0; color: rgba(255,255,255,.78); font-size: 12px; }
 .my-safety__safe:disabled { opacity: .7; cursor: progress; }
+.home-3d { display: grid; gap: 14px; margin-bottom: 18px; }
+.home-3d.is-danger { box-shadow: inset 0 0 0 2px var(--ios-danger-text); }
+.home-3d__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.home-3d__head h2 { margin: 0; font-size: 20px; }
+.home-3d__head > a { flex: 0 0 auto; }
+.home-3d__head p { margin: 2px 0 0; color: var(--ios-label-2); font-size: 13px; }
+.home-3d__head p b { color: var(--ios-danger-text); }
+.home-3d__rooms { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.home-3d__rooms button { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 1px solid var(--ios-separator); border-radius: 999px; background: var(--ios-fill); color: var(--ios-label); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+.home-3d__rooms button small { color: var(--ios-label-3); font-weight: 500; }
+.home-3d__rooms button[aria-pressed="true"] { border-color: transparent; background: var(--ios-success-soft); color: var(--ios-success-text); }
+.home-3d__rooms button.is-danger { border-color: var(--ios-danger-text); color: var(--ios-danger-text); }
+.home-3d__rooms button svg { width: 14px; height: 14px; }
+.home-3d__frame { overflow: hidden; height: min(62vh, 560px); min-height: 360px; border-radius: 16px; background: var(--ios-fill); }
+.home-3d__frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+@media (max-width: 720px) { .home-3d__frame { height: 420px; } }

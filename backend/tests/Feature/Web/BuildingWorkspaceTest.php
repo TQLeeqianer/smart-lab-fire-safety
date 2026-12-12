@@ -251,6 +251,23 @@ class BuildingWorkspaceTest extends TestCase
         $this->get("/m/rooms/{$room->id}/3d")->assertForbidden();
     }
 
+    public function test_the_dashboard_shows_rooms_in_3d_and_switches_between_them(): void
+    {
+        [$building, $room, $plan] = $this->buildingWithMarkedRoom('Published');
+        $store = Area::query()->create(['building_id' => $building->id, 'code' => 'BLD-ENG-L102', 'room_code' => 'L102', 'name' => 'Store Room', 'area_type' => 'Laboratory', 'floor' => 'Ground']);
+        $plan->zones()->create(['area_id' => $store->id, 'name' => $store->name, 'zone_type' => 'Operational', 'geometry_role' => 'RoomBoundary', 'polygon' => [[0.5, 0.1], [0.9, 0.1], [0.9, 0.5], [0.5, 0.5]]]);
+        $user = $this->userWithPermissions(['admin.access', 'dashboard.view']);
+
+        $page = Livewire::actingAs($user)->test(\App\Livewire\Admin\Dashboard::class)
+            ->assertSee('Chemistry Lab in 3D')->assertSee('Store Room')->assertSee('embed=1', false);
+        $page->call('showRoomIn3d', $store->id)->assertSee('Store Room in 3D');
+
+        // The embedded page leaves out its own heading; the dashboard names the room.
+        $link = MobileRoomThreeDController::link($store, embed: true);
+        $this->get(parse_url($link, PHP_URL_PATH).'?'.parse_url($link, PHP_URL_QUERY))->assertOk()
+            ->assertSee('room-3d--embedded', false)->assertDontSee('room-3d-mobile__header', false);
+    }
+
     public function test_a_draft_floor_plan_gives_no_3d_link(): void
     {
         [, $room] = $this->buildingWithMarkedRoom('Draft');
