@@ -143,7 +143,7 @@ class MobileSafetyPagesApiTest extends TestCase
             ->assertJsonPath('alerts.0.type', 'High Smoke Level')
             ->assertJsonPath('alerts.0.early_warning', false);
 
-        $this->getJson("/api/sensor-nodes/{$node->id}/history?range=7d")->assertOk()->assertJsonPath('range', '7d')->assertJsonCount(4, 'ranges');
+        $this->getJson("/api/sensor-nodes/{$node->id}/history?range=7d")->assertOk()->assertJsonPath('range', '7d')->assertJsonCount(6, 'ranges');
     }
 
     private function lab(): array

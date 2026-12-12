@@ -79,17 +79,21 @@ class _SensorHistoryScreenState extends State<SensorHistoryScreen> {
                       ),
                     ),
                   const SizedBox(height: 12),
-                  SegmentedButton<String>(
-                    showSelectedIcon: false,
-                    segments: [
-                      for (final option in history.ranges)
-                        ButtonSegment(value: option.$1, label: Text(option.$2)),
-                    ],
-                    selected: {history.range},
-                    onSelectionChanged: (value) {
-                      setState(() => _range = value.first);
-                      _load();
-                    },
+                  // Six periods do not fit across a phone, so they scroll sideways.
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: SegmentedButton<String>(
+                      showSelectedIcon: false,
+                      segments: [
+                        for (final option in history.ranges)
+                          ButtonSegment(value: option.$1, label: Text(option.$2)),
+                      ],
+                      selected: {history.range},
+                      onSelectionChanged: (value) {
+                        setState(() => _range = value.first);
+                        _load();
+                      },
+                    ),
                   ),
                   const SizedBox(height: 16),
                   Row(

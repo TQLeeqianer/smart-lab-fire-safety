@@ -45,7 +45,7 @@ class SensorHistory extends Component
     }
 
     /** @return Collection<int, object> one row per slice: its first time and the highest values in it */
-    private function sliced(Builder|HasMany $query, float $seconds): Collection
+    public static function sliced(Builder|HasMany $query, float $seconds): Collection
     {
         $size = max(1, (int) round($seconds));
         // Whole-number division of the time in seconds gives the slice; SQLite has no FLOOR, MySQL has DIV.
@@ -72,7 +72,7 @@ class SensorHistory extends Component
         // A month or more can hold hundreds of thousands of readings: the database groups them into short slices
         // first (highest value in each), so the chart still shows every peak without loading them all.
         $readings = $span > self::RANGES['7d'][1]
-            ? $this->sliced($inRange, $span / 720)
+            ? self::sliced($inRange, $span / 720)
             : (clone $inRange)->orderBy('recorded_at')->get(['recorded_at', 'temperature', 'humidity', 'smoke_level', 'flame_detected']);
         $alerts = AlertEvent::query()->fromDevices()->where('node_id', $this->sensorNode->id)
             ->whereBetween('triggered_at', [$from, $to])->orderBy('triggered_at')->get();

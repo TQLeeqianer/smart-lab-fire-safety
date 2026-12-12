@@ -28,10 +28,12 @@ class SensorHistoryController extends Controller
 
         $to = now();
         $from = $to->copy()->subSeconds(SensorHistory::RANGES[$range][1]);
-        $readings = $sensorNode->readings()->fromDevices()
-            ->whereBetween('recorded_at', [$from, $to])
-            ->orderBy('recorded_at')
-            ->get(['recorded_at', 'temperature', 'smoke_level', 'flame_detected']);
+        $span = SensorHistory::RANGES[$range][1];
+        $inRange = $sensorNode->readings()->fromDevices()->whereBetween('recorded_at', [$from, $to]);
+        // Over a week, the database keeps each short slice's peak instead of sending every reading.
+        $long = $span > SensorHistory::RANGES['7d'][1];
+        $readings = $long ? SensorHistory::sliced($inRange, $span / 240)
+            : (clone $inRange)->orderBy('recorded_at')->get(['recorded_at', 'temperature', 'smoke_level', 'flame_detected']);
         $alerts = AlertEvent::query()->fromDevices()->where('node_id', $sensorNode->id)
             ->whereBetween('triggered_at', [$from, $to])->orderBy('triggered_at')->get();
         $thresholds = $policy->thresholds($sensorNode);
@@ -45,7 +47,7 @@ class SensorHistoryController extends Controller
             'to' => $to->toIso8601String(),
             'temperature_limit' => (float) $thresholds['temperature_threshold'],
             'smoke_limit' => (float) $thresholds['smoke_threshold'],
-            'reading_count' => $readings->count(),
+            'reading_count' => $long ? (clone $inRange)->count() : $readings->count(),
             'peak_temperature' => $readings->max('temperature') === null ? null : (float) $readings->max('temperature'),
             'peak_smoke' => $readings->max('smoke_level') === null ? null : (int) $readings->max('smoke_level'),
             // At most 120 points, keeping each slot's highest values so short peaks still show on a small screen.

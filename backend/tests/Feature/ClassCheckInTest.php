@@ -57,17 +57,24 @@ class ClassCheckInTest extends TestCase
         $this->get("/door/{$token}/login")->assertRedirect(route('admin.login'));
         $this->assertSame(route('door.show', $token), session('url.intended'));
 
-        $this->actingAs($student)->get("/door/{$token}")->assertOk()->assertSee('CHM101')->assertSee('Signing in marks you present');
+        $this->actingAs($student)->get("/door/{$token}")->assertOk()->assertSee('CHM101')->assertSee('Signing in marks you present as a student')->assertSee('Student');
         $this->actingAs($student)->post("/door/{$token}", ['latitude' => self::LAB['latitude'], 'longitude' => self::LAB['longitude'], 'accuracy_m' => 12])->assertRedirect();
         $presence = RoomPresence::query()->sole();
         $this->assertSame($class->id, $presence->lab_class_id);
         $this->assertSame('Siti Aminah', $presence->name);
         $this->assertSame(12, $presence->accuracy_m);
-        $this->actingAs($student)->get("/door/{$token}")->assertSee('Marked present for CHM101');
+        $this->actingAs($student)->get("/door/{$token}")->assertSee('Marked present for CHM101 as a student');
 
-        // The lecturer's scan counts too.
+        // The door knows the lecturer is the lecturer, and their scan counts too.
+        $this->actingAs($lecturer)->get("/door/{$token}")->assertSee('Lecturer')->assertSee('You teach this class');
         $this->actingAs($lecturer)->post("/door/{$token}", [])->assertRedirect();
         $this->assertEqualsCanonicalizing([$student->id, $lecturer->id], app(RoomSignInService::class)->attendance($class)->all());
+        $this->actingAs($lecturer)->get("/door/{$token}")->assertSee('Signed in as the lecturer for CHM101');
+
+        // Handing the phone to someone else signs the lecturer out of the room and logs them out.
+        $this->actingAs($lecturer)->post("/door/{$token}/switch")->assertRedirect(route('admin.login'));
+        $this->assertGuest();
+        $this->assertSame(1, RoomPresence::query()->whereNull('signed_out_at')->count());
     }
 
     public function test_the_end_of_class_signs_people_out_but_never_while_a_fire_alarm_runs(): void
@@ -95,6 +102,21 @@ class ClassCheckInTest extends TestCase
         $this->assertSame('class_ended', RoomPresence::query()->sole()->signed_out_by);
         $this->assertCount(0, $signIns->insideBuilding($building->id));
         $this->assertSame($class->id, RoomPresence::query()->sole()->lab_class_id);
+    }
+
+    public function test_a_fire_alarm_bar_follows_people_to_any_page_until_they_are_out(): void
+    {
+        [, , $node] = $this->building();
+        $student = $this->person('Student', ['admin.access', 'safety.respond'], 'Siti Aminah');
+        $this->actingAs($student)->get(route('admin.profile'))->assertOk()->assertDontSee('Open My safety');
+
+        $this->alert($node);
+        $this->actingAs($student)->get(route('admin.profile'))->assertSee('Fire alarm in Science Block')->assertSee('Open My safety');
+        // My safety shows the full alarm itself, so the bar stays away there.
+        $this->actingAs($student)->get(route('admin.my-safety'))->assertDontSee('Open My safety');
+
+        app(EmergencyResponseService::class)->markSafe($student, null, self::CAR_PARK + ['accuracy_m' => 15]);
+        $this->actingAs($student)->get(route('admin.profile'))->assertDontSee('Open My safety');
     }
 
     public function test_i_am_safe_is_refused_next_to_the_lab_and_accepted_far_away(): void

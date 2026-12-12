@@ -11,6 +11,7 @@ use App\Support\PublicAddress;
 use App\Support\QrCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -74,6 +75,18 @@ class DoorController extends Controller
         $request->session()->put('url.intended', route('door.show', $token));
 
         return redirect()->route('admin.login');
+    }
+
+    /** Hand the phone to someone else: the last person is signed out of the room and logged out, then the next one logs in. */
+    public function switchUser(Request $request, string $token, RoomSignInService $signIns): RedirectResponse
+    {
+        DoorCode::query()->where('token', $token)->firstOrFail();
+        $signIns->signOut($request->cookie(self::DEVICE_COOKIE), $request->user(), 'door');
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return $this->login($request, $token);
     }
 
     public function signOut(Request $request, string $token, RoomSignInService $signIns): RedirectResponse

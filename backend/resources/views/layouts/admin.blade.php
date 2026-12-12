@@ -70,6 +70,9 @@
         </header>
         <main class="apple-admin-content">@yield('content')</main>
     </div>
+    @if(auth()->user()->hasPermission('safety.respond'))
+        <livewire:admin.fire-alarm-bar />
+    @endif
     @if(auth()->user()->hasPermission('alert.view'))
         @persist('alert-watch')<livewire:admin.alert-watch />@endpersist
     @endif

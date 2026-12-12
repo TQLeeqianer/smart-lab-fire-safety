@@ -3077,3 +3077,11 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .home-3d__frame { overflow: hidden; height: min(62vh, 560px); min-height: 360px; border-radius: 16px; background: var(--ios-fill); }
 .home-3d__frame iframe { display: block; width: 100%; height: 100%; border: 0; }
 @media (max-width: 720px) { .home-3d__frame { height: 420px; } }
+
+/* Fire alarm bar: on every page for people who answer the alarm, until they say they are out. */
+.fire-alarm-bar { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 90; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; width: min(720px, calc(100vw - 24px)); padding: 14px 18px; border-radius: 18px; background: #d92d20; color: #fff; text-decoration: none; box-shadow: 0 12px 32px rgba(217, 45, 32, .45); animation: fire-alarm-bar-pulse 1.2s ease-in-out infinite; }
+.fire-alarm-bar strong { font-size: 16px; }
+.fire-alarm-bar span { flex: 1 1 200px; font-size: 14px; }
+.fire-alarm-bar b { padding: 8px 14px; border-radius: 999px; background: #fff; color: #b42318; font-size: 14px; }
+@keyframes fire-alarm-bar-pulse { 50% { box-shadow: 0 12px 40px rgba(217, 45, 32, .8); } }
+@media (prefers-reduced-motion: reduce) { .fire-alarm-bar { animation: none; } }

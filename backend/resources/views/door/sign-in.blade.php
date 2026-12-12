@@ -33,6 +33,7 @@
     .class strong { display: block; }
     .privacy { margin: 14px 2px 0; color: var(--muted); font-size: 12px; }
     .login { color: var(--accent); background: transparent; border: 2px solid var(--accent); }
+    .switch { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; font: inherit; cursor: pointer; }
     .or { margin: 16px 0 8px; color: var(--muted); font-size: 13px; text-align: center; }
 </style>
 </head>
@@ -54,7 +55,9 @@
         <div class="status" role="status">
             <strong>{{ $current->name }}, you are signed in.</strong>
             Since {{ $current->signed_in_at->local()->format('H:i') }}. If there is a fire, the team will know you were here.
-            @if($current->labClass)<br><b>Marked present for {{ $current->labClass->name }}.</b> You are signed out when it ends at {{ substr((string) $current->labClass->ends_at, 0, 5) }}.@endif
+            @if($current->labClass && $current->labClass->lecturer_id === $current->user_id)<br><b>Signed in as the lecturer for {{ $current->labClass->name }}.</b> Your students' scans show on your attendance list; in a fire you tick them off.
+            @elseif($current->labClass)<br><b>Marked present for {{ $current->labClass->name }} as a student.</b>@endif
+            @if($current->labClass) You are signed out when it ends at {{ substr((string) $current->labClass->ends_at, 0, 5) }}.@endif
             @if($current->latitude === null)<br><small>Location was not shared, so during a fire your "I am safe" is checked by your lecturer instead.</small>@endif
             <span class="lang">Anda sudah mendaftar masuk. · 你已签到。</span>
         </div>
@@ -66,13 +69,15 @@
         @if(session('signedOut'))<div class="status" role="status"><strong>Signed out. Thank you.</strong><span class="lang">Sudah daftar keluar. · 已签退。</span></div>@endif
         @if($current)<p class="where">You are still signed in to {{ $current->room?->name }}. Signing in here signs you out there.</p>@endif
         @if($user && $nextClass)
-            <div class="class"><strong>{{ $nextClass->name }}</strong>{{ $nextClass->timeLabel() }}. Signing in marks you present.</div>
+            <div class="class"><strong>{{ $nextClass->name }}</strong>{{ $nextClass->timeLabel() }}. @if($nextClass->lecturer_id === $user->id)You teach this class: signing in shows you are in the lab, and in a fire you tick off its students.@else Signing in marks you present as a student.@endif</div>
+        @elseif($user)
+            <div class="class">No class of yours in this lab right now. Signing in still tells the team you are here.</div>
         @endif
         <form class="card" method="post" action="{{ route('door.sign-in', $code->token) }}" data-locate>
             @csrf
             <input type="hidden" name="latitude"><input type="hidden" name="longitude"><input type="hidden" name="accuracy_m">
             @if($user)
-                <p style="margin:0 0 4px">Signed in on this phone as <b>{{ $user->full_name ?: $user->name }}</b>.</p>
+                <p style="margin:0 0 4px">Signed in on this phone as <b>{{ $user->full_name ?: $user->name }}</b> &middot; {{ $user->role?->role_name ?? 'No role' }}. <button type="submit" form="door-switch" class="switch">Not you? Log out</button></p>
             @else
                 <label><span>Your name <small class="lang">Nama anda · 你的名字</small></span><input name="name" value="{{ old('name', $name) }}" autocomplete="name" required maxlength="80">@error('name')<span class="error">{{ $message }}</span>@enderror</label>
             @endif
@@ -84,6 +89,7 @@
             <p class="privacy">Your phone will ask to share its location. It is kept with this sign-in so that, in a fire, "I am safe" can be checked against where you were. Only the safety team sees it. You can say no and still sign in.</p>
         </form>
     @endif
+    @if($user)<form id="door-switch" method="post" action="{{ route('door.switch', $code->token) }}" hidden>@csrf</form>@endif
 </main>
 <script>
 // Read where the phone is when it signs in, then send the form. A refusal or a slow fix still signs in.
