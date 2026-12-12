@@ -10,6 +10,7 @@ import { initializeConnectionWatch } from './connection-watch';
 import { initializeGlobalSearch } from './global-search';
 import { initializePageMotion, swapAlertDetail } from './page-motion.js';
 import { initializeSaveToasts } from './save-toast.js';
+import { initializeMySafetyLocation } from './my-safety-location.js';
 import {
     Activity, ArrowRight, Badge, BadgeCheck, Bell, BellRing, Box, Building2, CalendarDays, CalendarRange, CalendarX,
     ChartNoAxesColumn, ChevronLeft, ChevronRight, CircleCheck, CircleCheckBig, CircleDashed, CircleX,
@@ -248,6 +249,9 @@ const initializeTwinBuilderReveal = (scope = document) => {
         twinRevealTimers.set(stage, timers);
     });
 };
+
+// Livewire starts Alpine after this module runs, so components registered here are ready for the first page.
+document.addEventListener('alpine:init', () => initializeMySafetyLocation(window.Alpine));
 
 document.addEventListener('DOMContentLoaded', () => {
     initializeSaveToasts();

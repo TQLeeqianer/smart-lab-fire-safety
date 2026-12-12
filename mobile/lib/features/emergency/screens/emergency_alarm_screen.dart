@@ -175,8 +175,30 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
                           ),
                         ),
                       ),
+                    if (alarm.recheck != null) _Banner(alarm.recheck!),
                     const SizedBox(height: 24),
-                    if (status == 'waiting') ..._answerButtons(),
+                    if (status == 'waiting' || status == 'recheck') ...[
+                      ..._answerButtons(),
+                      if (alarm.demoAssembly)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: _WhiteButton(
+                            key: const Key('alarm-demo-assembly'),
+                            label: 'I am at the assembly point (demo)',
+                            onPressed: _sending
+                                ? null
+                                : () => _send(_watcher.markSafeAtAssemblyDemo),
+                          ),
+                        ),
+                      const Padding(
+                        padding: EdgeInsets.only(top: 12),
+                        child: Text(
+                          'Your location is read when you press I am safe, to check you are out. Only the safety team sees it.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white70, fontSize: 12),
+                        ),
+                      ),
+                    ],
                     if (status == 'help') ..._helpView(alarm),
                     if (status == 'safe' || status == 'confirmed')
                       _WhiteButton(
@@ -489,7 +511,7 @@ class _WhiteButton extends StatelessWidget {
   const _WhiteButton({super.key, required this.label, required this.onPressed});
 
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) => SizedBox(

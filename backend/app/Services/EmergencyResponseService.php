@@ -8,7 +8,9 @@ use App\Models\RollCall;
 use App\Models\RollCallCheckIn;
 use App\Models\RollCallPosition;
 use App\Models\SensorNode;
+use App\Models\SystemSetting;
 use App\Models\User;
+use App\Support\Geo;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -31,6 +33,21 @@ class EmergencyResponseService
 
     /** A position older than this no longer says where the phone is. */
     public const POSITION_FRESH_SECONDS = 120;
+
+    /** "I am safe" from closer than this to where the phone signed in at the lab door is refused: still inside. */
+    public const STILL_NEAR_METRES = 25;
+
+    /** This far from where the phone signed in counts as having left the building. */
+    public const MOVED_AWAY_METRES = 60;
+
+    /** A GPS fix less sure than this proves nothing either way. */
+    public const USEFUL_ACCURACY_METRES = 50;
+
+    /** An "I am safe" nothing could back up rings again after this long, until a lecturer ticks the person off. */
+    public const RECHECK_SECONDS = 60;
+
+    /** Lab manager's switch: shows "I am at the assembly point (demo)" on every alarm, for a presentation indoors. */
+    public const PRESENTATION_SETTING = 'presentation_mode';
 
     /** The bot's questions after a call for help. Each is answered yes or no with one tap. */
     public const QUESTIONS = [
@@ -75,8 +92,15 @@ class EmergencyResponseService
             $checkIn === null, $checkIn->needs_help && $checkIn->cancelled_at !== null => 'waiting',
             $checkIn->needs_help => 'help',
             $checkIn->confirmed_at !== null => 'confirmed',
+            // Only their word, and a minute has passed: ask again, now that they should be outside.
+            $checkIn->verified_by === null && $checkIn->checked_in_at?->lte(now()->subSeconds(self::RECHECK_SECONDS)) => 'recheck',
             default => 'safe',
         };
+    }
+
+    public static function presentationMode(): bool
+    {
+        return (bool) SystemSetting::settingValue(self::PRESENTATION_SETTING, false);
     }
 
     /**
@@ -91,7 +115,7 @@ class EmergencyResponseService
         if ($calls->isEmpty()) {
             return ['active' => false, 'ringing' => false];
         }
-        $call = $calls->first(fn (RollCall $call) => $this->statusOf($this->checkInFor($call, $user)) === 'waiting') ?? $calls->first();
+        $call = $calls->first(fn (RollCall $call) => in_array($this->statusOf($this->checkInFor($call, $user)), ['waiting', 'recheck'], true)) ?? $calls->first();
         $mine = $this->checkInFor($call, $user);
         $status = $this->statusOf($mine);
         $room = $call->alert?->sensorNode?->area;
@@ -101,8 +125,11 @@ class EmergencyResponseService
 
         return [
             'active' => true,
-            'ringing' => $status === 'waiting',
+            'ringing' => in_array($status, ['waiting', 'recheck'], true),
             'practice' => (bool) $call->practice,
+            // Why the alarm came back after "I am safe".
+            'recheck' => $status === 'recheck' ? 'We could not confirm you are out. Once you are outside, press I am safe again with location on, or go to your lecturer at the assembly point.' : null,
+            'demo_assembly' => (bool) $call->practice || self::presentationMode(),
             'situation' => [
                 'roll_call_id' => $call->id,
                 'alert_id' => $call->alert_event_id,
@@ -128,24 +155,71 @@ class EmergencyResponseService
         ];
     }
 
-    /** @param array{latitude?: ?float, longitude?: ?float, accuracy_m?: ?int, heard_area_id?: ?int} $where */
-    public function markSafe(User $user, ?int $rollCallId, array $where = []): RollCallCheckIn
+    /**
+     * "I am safe". Where the phone is backs it up: at the assembly point, or well away from where it signed in at the
+     * lab door. Still next to that door, or still hearing a lab beacon in the building, it is refused and the alarm
+     * stays, so a press made by mistake inside cannot stop it. With no location at all it is taken on trust, and
+     * asked again after a minute until a lecturer ticks the person off.
+     *
+     * @param array{latitude?: ?float, longitude?: ?float, accuracy_m?: ?int, heard_area_id?: ?int} $where
+     */
+    public function markSafe(User $user, ?int $rollCallId, array $where = [], bool $demoAtAssembly = false): RollCallCheckIn
     {
         $call = $this->callFor($user, $rollCallId);
         $existing = $this->checkInFor($call, $user);
         $wasHelp = $existing?->isOpenHelp() ?? false;
+        $this->recordPosition($user, $where, $call);
+        $verified = $existing?->confirmed_at ? 'lecturer' : $this->verify($call, $user, $where, $demoAtAssembly);
         $checkIn = $this->save($call, $user, $existing, [
             'needs_help' => false, 'source' => 'self', 'cancelled_at' => null, 'area_id' => null,
-            'room' => $this->signIns->current(null, $user)?->room?->name,
+            'room' => $this->signIns->current(null, $user)?->room?->name ?? $existing?->room,
+            'verified_by' => $verified,
         ], $where);
-        $this->recordPosition($user, $where, $call);
-        $this->signIns->signOut(null, $user);
-        $this->activity->record('emergency.safe', $checkIn, ['roll_call_id' => $call->id], $user);
+        $this->signIns->signOut(null, $user, 'safe');
+        $this->activity->record('emergency.safe', $checkIn, ['roll_call_id' => $call->id, 'verified_by' => $verified], $user);
         if ($wasHelp) {
             $this->broadcast->help($checkIn, 'safe');
         }
 
         return $checkIn;
+    }
+
+    /**
+     * How "I am safe" is backed up, or null when nothing can say. Throws when the phone is plainly still inside.
+     *
+     * @param array{latitude?: ?float, longitude?: ?float, accuracy_m?: ?int, heard_area_id?: ?int} $where
+     */
+    public function verify(RollCall $call, User $user, array $where, bool $demoAtAssembly = false): ?string
+    {
+        $call->loadMissing('musterPoint');
+        if ($demoAtAssembly && ($call->practice || self::presentationMode())) {
+            return 'demo';
+        }
+        $buildingId = $call->musterPoint?->building_id;
+        $heard = ($where['heard_area_id'] ?? null) ? Area::query()->find($where['heard_area_id']) : null;
+        if ($heard && (int) $heard->building_id === (int) $buildingId) {
+            throw ValidationException::withMessages(['safe' => "Your phone still hears the lab beacon in {$heard->name}. Get out of the building first, then press I am safe."]);
+        }
+        $lat = $where['latitude'] ?? null;
+        $lng = $where['longitude'] ?? null;
+        $accuracy = $where['accuracy_m'] ?? null;
+        if ($lat === null || $lng === null || ($accuracy !== null && $accuracy > self::USEFUL_ACCURACY_METRES)) {
+            return null;
+        }
+        if ($call->musterPoint?->contains($lat, $lng, $accuracy)) {
+            return 'assembly';
+        }
+        $door = $this->signIns->lastCheckIn($user, $call->started_at);
+        if (! $door || $door->latitude === null || $door->longitude === null) {
+            return null;
+        }
+        $metres = Geo::metres($door->latitude, $door->longitude, $lat, $lng);
+        if ($metres < self::STILL_NEAR_METRES) {
+            $room = $door->room?->name ?? 'the lab';
+            throw ValidationException::withMessages(['safe' => "You still look to be at {$room}, where you checked in. Get out of the building first, then press I am safe."]);
+        }
+
+        return $metres >= self::MOVED_AWAY_METRES ? 'moved' : null;
     }
 
     /** @param array{latitude?: ?float, longitude?: ?float, accuracy_m?: ?int, heard_area_id?: ?int} $where */
@@ -199,7 +273,7 @@ class EmergencyResponseService
         $checkIn = $this->save($call, $person, $existing, [
             'needs_help' => false, 'cancelled_at' => null,
             'source' => $existing && ! $existing->needs_help ? $existing->source : 'lecturer',
-            'confirmed_by' => $by->id, 'confirmed_at' => now(),
+            'confirmed_by' => $by->id, 'confirmed_at' => now(), 'verified_by' => 'lecturer',
         ], [], keepTime: $existing !== null && ! $existing->needs_help);
         if ($wasHelp) {
             // Seen safe by their lecturer: everyone who was told about the call for help hears it is over.
@@ -217,7 +291,7 @@ class EmergencyResponseService
         if (! $checkIn || ! $checkIn->confirmed_at) {
             return;
         }
-        $checkIn->source === 'lecturer' ? $checkIn->delete() : $checkIn->update(['confirmed_by' => null, 'confirmed_at' => null]);
+        $checkIn->source === 'lecturer' ? $checkIn->delete() : $checkIn->update(['confirmed_by' => null, 'confirmed_at' => null, 'verified_by' => $checkIn->verified_by === 'lecturer' ? null : $checkIn->verified_by]);
         $this->activity->record('emergency.unconfirmed', $call, ['person' => $person->full_name], $by);
     }
 
@@ -308,7 +382,7 @@ class EmergencyResponseService
     private function callFor(User $user, ?int $rollCallId): RollCall
     {
         $calls = $this->activeRollCalls();
-        $call = $rollCallId ? $calls->firstWhere('id', $rollCallId) : ($calls->first(fn (RollCall $call) => $this->statusOf($this->checkInFor($call, $user)) === 'waiting') ?? $calls->first());
+        $call = $rollCallId ? $calls->firstWhere('id', $rollCallId) : ($calls->first(fn (RollCall $call) => in_array($this->statusOf($this->checkInFor($call, $user)), ['waiting', 'recheck'], true)) ?? $calls->first());
         if (! $call) {
             throw ValidationException::withMessages(['roll_call_id' => 'There is no fire alarm running now.']);
         }

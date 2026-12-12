@@ -91,7 +91,7 @@ class RollCallService
      * The headcount in three layers: what people said themselves, what their lecturer saw, and who is still signed in
      * at a lab door. A call for help that was taken back counts as no answer, so that person is looked for again.
      *
-     * @return array{safe: Collection, help: Collection, missing: Collection, inside: Collection, total: int, unconfirmed: Collection, mismatch: Collection, maybe: Collection, classes: Collection}
+     * @return array{safe: Collection, help: Collection, missing: Collection, inside: Collection, total: int, unconfirmed: Collection, mismatch: Collection, maybe: Collection, atStart: Collection, atStartOut: Collection, classes: Collection}
      */
     public function board(RollCall $call): array
     {
@@ -115,6 +115,11 @@ class RollCallService
             ->values() : collect();
 
         $safe = $checkIns->where('needs_help', false)->values();
+        // Everyone who scanned in at a lab door in this building and was still in when the alarm went off.
+        $atStart = $this->signIns->atStart($call)->unique(fn (RoomPresence $presence) => $presence->user_id ? 'id:'.$presence->user_id : 'device:'.$presence->device)->values();
+        $atStartOut = $atStart->filter(fn (RoomPresence $presence) => ($presence->device && $devices->contains($presence->device))
+            || ($presence->user_id && $safe->contains('user_id', $presence->user_id))
+            || $safe->contains(fn (RollCallCheckIn $checkIn) => Str::lower(trim($checkIn->name)) === Str::lower(trim($presence->name))))->values();
         $positions = RollCallPosition::query()->with(['user', 'heardArea'])->where('roll_call_id', $call->id)->get()->keyBy('user_id');
         // Said "I am safe", yet the phone still hears a lab beacon in this building afterwards.
         $mismatch = $safe->filter(function (RollCallCheckIn $checkIn) use ($positions, $buildingId): bool {
@@ -136,14 +141,23 @@ class RollCallService
             'unconfirmed' => $safe->filter(fn (RollCallCheckIn $checkIn) => $checkIn->confirmed_at === null && $checkIn->source !== 'lecturer')->values(),
             'mismatch' => $mismatch,
             'maybe' => $maybe,
-            'classes' => $classes->map(fn (LabClass $class) => [
-                'class' => $class,
-                'students' => $class->students->sortBy('full_name')->map(fn (User $student) => [
-                    'user' => $student,
-                    'state' => $this->stateOf($student, $checkIns, $mismatch, $maybe, $inside),
-                    'checkIn' => $checkIns->firstWhere('user_id', $student->id),
-                ])->values(),
-            ]),
+            'atStart' => $atStart,
+            'atStartOut' => $atStartOut,
+            'classes' => $classes->map(function (LabClass $class) use ($call, $checkIns, $mismatch, $maybe, $inside) {
+                $attended = $this->signIns->attendance($class, $call->started_at);
+
+                return [
+                    'class' => $class,
+                    'attended' => $attended->count(),
+                    'lecturerIn' => $class->lecturer_id !== null && $attended->contains($class->lecturer_id),
+                    'students' => $class->students->sortBy('full_name')->map(fn (User $student) => [
+                        'user' => $student,
+                        'state' => $this->stateOf($student, $checkIns, $mismatch, $maybe, $inside),
+                        'checkIn' => $checkIns->firstWhere('user_id', $student->id),
+                        'scannedIn' => $attended->contains($student->id),
+                    ])->values(),
+                ];
+            }),
         ];
     }
 
@@ -156,6 +170,7 @@ class RollCallService
             $checkIn?->needs_help === true => 'help',
             $checkIn?->confirmed_at !== null => 'confirmed',
             $mismatch->contains('id', $checkIn?->id) => 'mismatch',
+            $checkIn !== null && $checkIn->verified_by !== null => 'phone_out',
             $checkIn !== null => 'said_safe',
             $maybe->contains('user_id', $person->id) => 'maybe_here',
             $inside->contains('user_id', $person->id) => 'inside',

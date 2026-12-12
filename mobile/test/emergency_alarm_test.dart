@@ -25,8 +25,10 @@ class _NoProbe extends LocationProbe {
 
 Map<String, dynamic> _alarm(String status, {Map<String, bool> answers = const {}}) => {
   'active': true,
-  'ringing': status == 'waiting',
+  'ringing': status == 'waiting' || status == 'recheck',
   'practice': false,
+  'recheck': status == 'recheck' ? 'We could not confirm you are out.' : null,
+  'demo_assembly': true,
   'situation': {
     'roll_call_id': 1,
     'type': 'Flame Detected',
@@ -51,6 +53,9 @@ Map<String, dynamic> _alarm(String status, {Map<String, bool> answers = const {}
 class _Service implements EmergencyService {
   String status = 'waiting';
   final calls = <String>[];
+
+  /// Set to refuse the next "I am safe", as the server does next to the lab.
+  String? refuse;
   Position? lastWhere;
   final answers = <String, bool>{};
 
@@ -61,8 +66,13 @@ class _Service implements EmergencyService {
   Future<EmergencyAlarm> fetch([Position? where]) async => _now;
 
   @override
-  Future<EmergencyAlarm> markSafe([Position? where]) async {
-    calls.add('safe');
+  Future<EmergencyAlarm> markSafe([Position? where, bool demoAtAssembly = false]) async {
+    if (refuse != null) {
+      final message = refuse!;
+      refuse = null;
+      throw EmergencyException(message);
+    }
+    calls.add(demoAtAssembly ? 'safe-demo' : 'safe');
     lastWhere = where;
     status = 'safe';
     return _now;
@@ -137,6 +147,32 @@ void main() {
     expect(service.lastWhere?.latitude, 1.55);
     expect(find.text('You are safe'), findsOneWidget);
     expect(tester.widget<PopScope>(find.byType(PopScope)).canPop, isTrue);
+  });
+
+  testWidgets('a refused I am safe keeps the alarm, and it comes back to ask again', (
+    tester,
+  ) async {
+    await open(tester);
+    service.refuse = 'You still look to be at Chemistry Lab.';
+    await tester.tap(find.byKey(const Key('alarm-safe')));
+    await tester.pump();
+    expect(find.text('You still look to be at Chemistry Lab.'), findsOneWidget);
+    expect(find.text('FIRE ALARM'), findsOneWidget);
+    expect(tester.widget<PopScope>(find.byType(PopScope)).canPop, isFalse);
+
+    // Nothing could confirm it: the alarm rings again and says why.
+    service.status = 'recheck';
+    await watcher.check();
+    await tester.pump();
+    expect(find.text('We could not confirm you are out.'), findsOneWidget);
+    expect(tester.widget<PopScope>(find.byType(PopScope)).canPop, isFalse);
+
+    // The presentation button.
+    await tester.scrollUntilVisible(find.byKey(const Key('alarm-demo-assembly')), 200);
+    await tester.tap(find.byKey(const Key('alarm-demo-assembly')));
+    await tester.pump();
+    expect(service.calls, ['safe-demo']);
+    expect(find.text('You are safe'), findsOneWidget);
   });
 
   testWidgets('I need help must be held for two seconds and can be taken back', (

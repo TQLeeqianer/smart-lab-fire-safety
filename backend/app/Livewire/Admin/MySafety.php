@@ -23,11 +23,26 @@ class MySafety extends Component
         abort_unless(auth()->user()?->hasPermission('safety.respond'), 403);
     }
 
-    public function safe(EmergencyResponseService $emergency): void
+    /** The page reads the browser's location first, so "I am safe" can be checked against where the person is. */
+    public function safe(EmergencyResponseService $emergency, ?float $latitude = null, ?float $longitude = null, ?int $accuracy = null, bool $demo = false): void
     {
-        $emergency->markSafe(auth()->user(), null);
+        $where = $latitude !== null && $longitude !== null && abs($latitude) <= 90 && abs($longitude) <= 180
+            ? ['latitude' => $latitude, 'longitude' => $longitude, 'accuracy_m' => $accuracy !== null ? max(0, $accuracy) : null]
+            : [];
+        $checkIn = $emergency->markSafe(auth()->user(), null, array_filter($where, fn ($value) => $value !== null), $demo);
         $this->confirmingHelp = false;
-        $this->message = 'Thank you. You are marked safe.';
+        $this->message = $checkIn->verified_by
+            ? 'Thank you. You are marked safe.'
+            : 'Thank you. Your location could not confirm you are out, so this page will ask again in a minute. Your lecturer can also tick you off.';
+    }
+
+    /** Where the page should send the person's location while the alarm runs. */
+    public function report(EmergencyResponseService $emergency, float $latitude, float $longitude, ?int $accuracy = null): void
+    {
+        if (abs($latitude) <= 90 && abs($longitude) <= 180) {
+            $emergency->recordPosition(auth()->user(), array_filter(['latitude' => $latitude, 'longitude' => $longitude, 'accuracy_m' => $accuracy], fn ($value) => $value !== null));
+        }
+        $this->skipRender();
     }
 
     public function askHelp(): void

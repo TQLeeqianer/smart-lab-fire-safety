@@ -82,7 +82,12 @@ class AlarmWatcher extends ChangeNotifier {
     }
   }
 
-  Future<void> markSafe() => _act(() async => _service.markSafe(await _where()));
+  /// The server checks where the phone is: next to the lab it refuses, and the alarm stays.
+  Future<void> markSafe() => _act(() async => _service.markSafe(await _fresh()));
+
+  /// Presentation only: the server accepts it in a practice drill or presentation mode.
+  Future<void> markSafeAtAssemblyDemo() =>
+      _act(() => _service.markSafe(null, true));
 
   Future<void> askForHelp() =>
       _act(() async => _service.askForHelp(await _where()));
@@ -91,6 +96,13 @@ class AlarmWatcher extends ChangeNotifier {
 
   Future<void> answer(String question, bool yes) =>
       _act(() => _service.answer(question, yes));
+
+  /// Always a new reading for "I am safe", so a position from inside the lab is not reused.
+  Future<Position?> _fresh() async {
+    _position = await _probe.read(_alarm.beacons);
+    _lastPosition = DateTime.now();
+    return _position;
+  }
 
   Future<Position?> _where() async {
     if (_alarm.beacons.isEmpty && _position != null) return _position;

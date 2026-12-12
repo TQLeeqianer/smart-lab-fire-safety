@@ -85,7 +85,7 @@ class RollCallTest extends TestCase
             ->assertSee('ravi kumar')
             ->assertSee('Hafiz Rahman')
             ->assertSee('012-3456789')
-            ->assertSeeInOrder(['On duty, not checked in', 'Hafiz Rahman']);
+            ->assertSeeInOrder(['On duty or in class, no answer', 'Hafiz Rahman']);
 
         $page->call('end', $point->activeRollCall->id)->assertSee('Roll call ended.')->assertSee('Past roll calls')->assertSee('1 safe');
         $this->get(route('muster.show', $point->token))->assertSee('No roll call is running right now.');

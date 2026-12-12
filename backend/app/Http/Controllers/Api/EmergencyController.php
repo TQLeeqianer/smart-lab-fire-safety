@@ -23,7 +23,7 @@ class EmergencyController extends Controller
 
     public function safe(Request $request, EmergencyResponseService $emergency): JsonResponse
     {
-        $emergency->markSafe($request->user(), $request->integer('roll_call_id') ?: null, $this->where($request));
+        $emergency->markSafe($request->user(), $request->integer('roll_call_id') ?: null, $this->where($request), $request->boolean('demo_at_assembly'));
 
         return response()->json($emergency->alarmFor($request->user()));
     }

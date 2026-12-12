@@ -28,11 +28,17 @@ class DoorController extends Controller
         $building = Building::query()->with('musterPoint.activeRollCall')->find($code->room->building_id);
         $point = $building?->musterPoint;
 
+        $signIns->endFinishedClasses();
+        $current = $signIns->current($request->cookie(self::DEVICE_COOKIE), $request->user());
+
         return view('door.sign-in', [
             'code' => $code,
             'room' => $code->room,
             'buildingName' => $building?->name,
-            'current' => $signIns->current($request->cookie(self::DEVICE_COOKIE), $request->user()),
+            'current' => $current?->loadMissing('labClass'),
+            'user' => $request->user(),
+            'nextClass' => $request->user() ? $signIns->classFor($code->room, $request->user()) : null,
+            'loginUrl' => route('door.login', $token),
             'name' => $request->user()?->full_name ?? $request->cookie(self::NAME_COOKIE, ''),
             'point' => $point,
             'evacuating' => $point?->activeRollCall !== null,
@@ -42,19 +48,37 @@ class DoorController extends Controller
     public function signIn(Request $request, string $token, RoomSignInService $signIns): RedirectResponse
     {
         $code = DoorCode::query()->with('room')->where('token', $token)->firstOrFail();
-        $data = $request->validate(['name' => ['required', 'string', 'max:80']], ['name.required' => 'Please enter your name.']);
+        $data = $request->validate([
+            'name' => [$request->user() ? 'nullable' : 'required', 'string', 'max:80'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
+            'accuracy_m' => ['nullable', 'integer', 'min:0', 'max:100000'],
+        ], ['name.required' => 'Please enter your name.']);
         $device = $request->cookie(self::DEVICE_COOKIE) ?: Str::random(40);
-        $signIns->signIn($code->room, $device, $data['name'], $request->user());
+        $name = $request->user()?->full_name ?: ($data['name'] ?? $request->user()?->name ?? '');
+        $where = isset($data['latitude'], $data['longitude'])
+            ? ['latitude' => (float) $data['latitude'], 'longitude' => (float) $data['longitude'], 'accuracy_m' => isset($data['accuracy_m']) ? (int) $data['accuracy_m'] : null]
+            : [];
+        $signIns->signIn($code->room, $device, $name, $request->user(), $where);
 
         return redirect()->route('door.show', $token)
             ->withCookie(cookie()->forever(self::DEVICE_COOKIE, $device))
-            ->withCookie(cookie()->forever(self::NAME_COOKIE, trim($data['name'])));
+            ->withCookie(cookie()->forever(self::NAME_COOKIE, trim($name)));
+    }
+
+    /** Log in once on this phone, then come straight back to the door to check in to class. */
+    public function login(Request $request, string $token): RedirectResponse
+    {
+        DoorCode::query()->where('token', $token)->firstOrFail();
+        $request->session()->put('url.intended', route('door.show', $token));
+
+        return redirect()->route('admin.login');
     }
 
     public function signOut(Request $request, string $token, RoomSignInService $signIns): RedirectResponse
     {
         DoorCode::query()->where('token', $token)->firstOrFail();
-        $signIns->signOut($request->cookie(self::DEVICE_COOKIE), $request->user());
+        $signIns->signOut($request->cookie(self::DEVICE_COOKIE), $request->user(), 'door');
 
         return redirect()->route('door.show', $token)->with('signedOut', true);
     }

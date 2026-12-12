@@ -1,4 +1,4 @@
-<div class="apple-collection-page my-safety" wire:poll.5s>
+<div class="apple-collection-page my-safety" wire:poll.5s x-data="mySafetyLocation($wire, {{ ($alarm['active'] ?? false) ? 'true' : 'false' }})">
     @if(! $alarm['active'])
         <section class="my-safety__calm">
             <i data-lucide="shield-check" aria-hidden="true"></i>
@@ -10,16 +10,21 @@
         @php($s = $alarm['situation'])
         <section class="my-safety__alarm is-{{ $alarm['my_status'] }}" role="alert">
             @if($alarm['practice'])<p class="my-safety__practice">Practice drill</p>@endif
-            <h1>@if($alarm['my_status'] === 'waiting')Fire alarm. Are you safe?@elseif($alarm['my_status'] === 'help')Help is coming @else You are safe @endif</h1>
+            <h1>@if(in_array($alarm['my_status'], ['waiting', 'recheck'], true))Fire alarm. Are you safe?@elseif($alarm['my_status'] === 'help')Help is coming @else You are safe @endif</h1>
             <p class="my-safety__where">{{ $s['type'] }}@if($s['room']) in {{ $s['room'] }}@endif @if($s['building']) &middot; {{ $s['building'] }}@endif</p>
             @if($s['muster_point'])<p>Go to <b>{{ $s['muster_point'] }}</b>.</p>@endif
 
-            @if($alarm['my_status'] === 'waiting')
+            @if($alarm['recheck'] ?? null)<p class="my-safety__recheck" role="alert">{{ $alarm['recheck'] }}</p>@endif
+            {{-- Not @error: it would clear this page's own $message. --}}
+            @if($errors->has('safe'))<p class="my-safety__recheck" role="alert">{{ $errors->first('safe') }}</p>@endif
+            @if(in_array($alarm['my_status'], ['waiting', 'recheck'], true))
                 @if(! $confirmingHelp)
                     <div class="my-safety__buttons">
-                        <button type="button" class="my-safety__safe" wire:click="safe"><i data-lucide="check"></i>I am safe</button>
+                        <button type="button" class="my-safety__safe" x-on:click="safe(false)" x-bind:disabled="busy"><i data-lucide="check"></i><span x-text="busy ? 'Checking where you are…' : 'I am safe'">I am safe</span></button>
                         <button type="button" class="my-safety__help" wire:click="askHelp"><i data-lucide="siren"></i>I need help</button>
                     </div>
+                    @if($alarm['demo_assembly'] ?? false)<button type="button" class="my-safety__back my-safety__demo" x-on:click="safe(true)">I am at the assembly point (demo)</button>@endif
+                    <p class="my-safety__privacy">Your location is only read during a fire alarm, to check you are out. Only the safety team sees it.</p>
                 @else
                     <div class="my-safety__confirm">
                         <p>Where are you?</p>

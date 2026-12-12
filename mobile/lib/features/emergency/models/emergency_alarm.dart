@@ -19,6 +19,8 @@ class EmergencyAlarm {
     this.questions = const {},
     this.tips = const [],
     this.undoSeconds = 5,
+    this.recheck,
+    this.demoAssembly = false,
   });
 
   static const none = EmergencyAlarm(active: false, ringing: false);
@@ -46,6 +48,12 @@ class EmergencyAlarm {
   final List<String> tips;
   final int undoSeconds;
 
+  /// Why the alarm came back after "I am safe": nothing could confirm the person is out.
+  final String? recheck;
+
+  /// Practice or presentation mode: offer "I am at the assembly point (demo)".
+  final bool demoAssembly;
+
   factory EmergencyAlarm.fromJson(Map<String, dynamic> json) {
     if (json['active'] != true) return none;
     final situation = json['situation'] as Map<String, dynamic>? ?? const {};
@@ -53,6 +61,8 @@ class EmergencyAlarm {
       active: true,
       ringing: json['ringing'] == true,
       practice: json['practice'] == true,
+      recheck: json['recheck'] as String?,
+      demoAssembly: json['demo_assembly'] == true,
       rollCallId: situation['roll_call_id'] as int?,
       type: situation['type'] as String? ?? 'Fire alarm',
       room: situation['room'] as String?,

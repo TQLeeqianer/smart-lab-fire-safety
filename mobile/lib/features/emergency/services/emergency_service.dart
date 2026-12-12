@@ -17,7 +17,7 @@ class EmergencyException implements Exception {
 /// The phone's side of a fire alarm: "I am safe", "I need help", taking it back and the bot's questions.
 abstract class EmergencyService {
   Future<EmergencyAlarm> fetch([Position? where]);
-  Future<EmergencyAlarm> markSafe([Position? where]);
+  Future<EmergencyAlarm> markSafe([Position? where, bool demoAtAssembly = false]);
   Future<EmergencyAlarm> askForHelp([Position? where]);
   Future<EmergencyAlarm> cancelHelp();
   Future<EmergencyAlarm> answer(String question, bool yes);
@@ -40,10 +40,16 @@ class LaravelEmergencyService implements EmergencyService {
           ));
 
   @override
-  Future<EmergencyAlarm> markSafe([Position? where]) =>
+  Future<EmergencyAlarm> markSafe([
+    Position? where,
+    bool demoAtAssembly = false,
+  ]) =>
       _call(() async => _dio.post<Map<String, dynamic>>(
             '/emergency/safe',
-            data: where?.toJson() ?? const {},
+            data: {
+              ...?where?.toJson(),
+              if (demoAtAssembly) 'demo_at_assembly': true,
+            },
             options: await _options(),
           ));
 

@@ -3,6 +3,7 @@
 use App\Services\AlertEscalationService;
 use App\Services\DutyAttendanceService;
 use App\Services\EmergencyResponseService;
+use App\Services\RoomSignInService;
 use App\Services\ShiftHandoverService;
 use App\Support\SchedulerStatus;
 use Illuminate\Foundation\Inspiring;
@@ -27,6 +28,11 @@ Schedule::call(fn () => app(AlertEscalationService::class)->escalateOutstandingA
 // A call for help nobody has followed up goes out again after a minute (phones checking in also trigger this).
 Schedule::call(fn () => app(EmergencyResponseService::class)->escalateDue())
     ->name('safety:escalate-help')
+    ->everyMinute()
+    ->withoutOverlapping();
+// Students and lecturers who scanned in to a class are signed out when it ends, but never during a fire alarm.
+Schedule::call(fn () => app(RoomSignInService::class)->endFinishedClasses())
+    ->name('safety:end-finished-classes')
     ->everyMinute()
     ->withoutOverlapping();
 Schedule::command('safety:prune-readings')->dailyAt('02:00')->withoutOverlapping();

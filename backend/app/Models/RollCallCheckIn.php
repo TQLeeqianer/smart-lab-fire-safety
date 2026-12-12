@@ -11,7 +11,7 @@ class RollCallCheckIn extends Model
     protected $fillable = [
         'roll_call_id', 'user_id', 'device', 'name', 'room', 'area_id', 'needs_help', 'source', 'checked_in_at',
         'latitude', 'longitude', 'accuracy_m', 'heard_area_id', 'heard_at', 'answers', 'answered_at',
-        'confirmed_by', 'confirmed_at', 'cancelled_at', 'escalated_at', 'escalations',
+        'confirmed_by', 'confirmed_at', 'verified_by', 'cancelled_at', 'escalated_at', 'escalations',
     ];
 
     protected function casts(): array

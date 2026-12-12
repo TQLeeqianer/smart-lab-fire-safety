@@ -6,6 +6,10 @@
         <div><h1>Demo mode</h1><p>Plays a whole fire on one sensor, from the first warning to closing the alert, for a presentation or training. Everything is marked as practice: it never counts in reports, and no Telegram or phone messages go out.</p></div>
     </header>
     @if($message)<div class="apple-action-success"><i data-lucide="circle-check"></i>{{ $message }}</div>@endif
+    <label class="demo__presentation" data-help="demo-presentation">
+        <input type="checkbox" wire:model.live="presentation">
+        <span><b>Presentation mode</b>Phones get an "I am at the assembly point (demo)" button during any alarm, real sensor or demo, so "I am safe" can be shown indoors. Without it, "I am safe" needs the phone to be outside.</span>
+    </label>
 
     @if($done === 0)
         <section class="apple-data-card demo__setup" data-help="demo-start">

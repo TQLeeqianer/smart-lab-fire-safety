@@ -9,6 +9,8 @@ use App\Models\MusterPoint;
 use App\Models\RollCall;
 use App\Models\SensorNode;
 use App\Models\SensorReading;
+use App\Models\SystemSetting;
+use App\Services\EmergencyResponseService;
 use App\Services\FireDemo;
 use App\Services\RollCallService;
 use Illuminate\Support\Collection;
@@ -51,10 +53,22 @@ class DemoMode extends Component
 
     public ?string $message = null;
 
+    /** Presentation mode: every alarm shows "I am at the assembly point (demo)", for a talk given indoors. */
+    public bool $presentation = false;
+
     public function mount(): void
     {
         abort_unless(auth()->user()?->hasPermission('sensor.manage'), 403);
         $this->nodeId = $this->nodes()->first()?->id;
+        $this->presentation = EmergencyResponseService::presentationMode();
+    }
+
+    public function updatedPresentation(): void
+    {
+        SystemSetting::putValue(EmergencyResponseService::PRESENTATION_SETTING, $this->presentation ? '1' : '0', updatedBy: auth()->id());
+        $this->message = $this->presentation
+            ? 'Presentation mode on: phones show "I am at the assembly point (demo)" during an alarm. Turn it off after the talk.'
+            : 'Presentation mode off.';
     }
 
     public function start(FireDemo $demo): void

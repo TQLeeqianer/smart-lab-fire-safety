@@ -52,6 +52,7 @@ Route::post('/muster/{token}', [MusterController::class, 'store'])->middleware('
 Route::get('/call', [VoiceCallController::class, 'show'])->middleware('throttle:60,1,call-view')->name('call.show');
 Route::get('/door/{token}', [DoorController::class, 'show'])->middleware('throttle:60,1,door-view')->name('door.show');
 Route::post('/door/{token}', [DoorController::class, 'signIn'])->middleware('throttle:20,1,door-answer')->name('door.sign-in');
+Route::get('/door/{token}/login', [DoorController::class, 'login'])->middleware('throttle:60,1,door-view')->name('door.login');
 Route::post('/door/{token}/out', [DoorController::class, 'signOut'])->middleware('throttle:20,1,door-answer')->name('door.sign-out');
 Route::get('/lobby/{building}', [LobbyController::class, 'show'])->middleware(['signed:relative', 'throttle:120,1,lobby'])->name('lobby.show');
 Route::get('/m/rooms/{room}/3d', [MobileRoomThreeDController::class, 'show'])->middleware(['signed:relative', 'throttle:120,1,mobile-3d'])->name('mobile.room-3d');

@@ -29,6 +29,11 @@
     .alarm { margin-bottom: 18px; padding: 18px; border-radius: 16px; color: #fff; background: #d70015; }
     .alarm strong { display: block; font-size: 22px; }
     .alarm .button { color: #d70015; background: #fff; }
+    .class { margin: 0 0 16px; padding: 14px 16px; border-radius: 14px; background: var(--card); font-size: 15px; }
+    .class strong { display: block; }
+    .privacy { margin: 14px 2px 0; color: var(--muted); font-size: 12px; }
+    .login { color: var(--accent); background: transparent; border: 2px solid var(--accent); }
+    .or { margin: 16px 0 8px; color: var(--muted); font-size: 13px; text-align: center; }
 </style>
 </head>
 <body>
@@ -49,6 +54,8 @@
         <div class="status" role="status">
             <strong>{{ $current->name }}, you are signed in.</strong>
             Since {{ $current->signed_in_at->local()->format('H:i') }}. If there is a fire, the team will know you were here.
+            @if($current->labClass)<br><b>Marked present for {{ $current->labClass->name }}.</b> You are signed out when it ends at {{ substr((string) $current->labClass->ends_at, 0, 5) }}.@endif
+            @if($current->latitude === null)<br><small>Location was not shared, so during a fire your "I am safe" is checked by your lecturer instead.</small>@endif
             <span class="lang">Anda sudah mendaftar masuk. · 你已签到。</span>
         </div>
         <form class="card" method="post" action="{{ route('door.sign-out', $code->token) }}">
@@ -58,12 +65,43 @@
     @else
         @if(session('signedOut'))<div class="status" role="status"><strong>Signed out. Thank you.</strong><span class="lang">Sudah daftar keluar. · 已签退。</span></div>@endif
         @if($current)<p class="where">You are still signed in to {{ $current->room?->name }}. Signing in here signs you out there.</p>@endif
-        <form class="card" method="post" action="{{ route('door.sign-in', $code->token) }}">
+        @if($user && $nextClass)
+            <div class="class"><strong>{{ $nextClass->name }}</strong>{{ $nextClass->timeLabel() }}. Signing in marks you present.</div>
+        @endif
+        <form class="card" method="post" action="{{ route('door.sign-in', $code->token) }}" data-locate>
             @csrf
-            <label><span>Your name <small class="lang">Nama anda · 你的名字</small></span><input name="name" value="{{ old('name', $name) }}" autocomplete="name" required maxlength="80">@error('name')<span class="error">{{ $message }}</span>@enderror</label>
+            <input type="hidden" name="latitude"><input type="hidden" name="longitude"><input type="hidden" name="accuracy_m">
+            @if($user)
+                <p style="margin:0 0 4px">Signed in on this phone as <b>{{ $user->full_name ?: $user->name }}</b>.</p>
+            @else
+                <label><span>Your name <small class="lang">Nama anda · 你的名字</small></span><input name="name" value="{{ old('name', $name) }}" autocomplete="name" required maxlength="80">@error('name')<span class="error">{{ $message }}</span>@enderror</label>
+            @endif
             <button class="in" type="submit">Sign in to {{ $room->name }}<small>Daftar masuk · 签到</small></button>
+            @unless($user)
+                <p class="or">Student or lecturer with a class here?</p>
+                <a class="button login" href="{{ $loginUrl }}">Log in to check in to class<small>Only once on this phone</small></a>
+            @endunless
+            <p class="privacy">Your phone will ask to share its location. It is kept with this sign-in so that, in a fire, "I am safe" can be checked against where you were. Only the safety team sees it. You can say no and still sign in.</p>
         </form>
     @endif
 </main>
+<script>
+// Read where the phone is when it signs in, then send the form. A refusal or a slow fix still signs in.
+document.querySelectorAll('form[data-locate]').forEach((form) => {
+    form.addEventListener('submit', (event) => {
+        if (form.dataset.sent || !('geolocation' in navigator)) return;
+        event.preventDefault();
+        const button = form.querySelector('button[type=submit]');
+        button.disabled = true;
+        const send = () => { form.dataset.sent = '1'; form.submit(); };
+        navigator.geolocation.getCurrentPosition((position) => {
+            form.latitude.value = position.coords.latitude;
+            form.longitude.value = position.coords.longitude;
+            form.accuracy_m.value = Math.round(position.coords.accuracy);
+            send();
+        }, send, { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 });
+    });
+});
+</script>
 </body>
 </html>

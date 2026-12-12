@@ -6,6 +6,8 @@ use App\Models\AlertEvent;
 use App\Models\Area;
 use App\Models\Building;
 use App\Models\DoorCode;
+use App\Models\LabClass;
+use App\Models\RollCall;
 use App\Models\RoomPresence;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -45,25 +47,101 @@ class RoomSignInService
             ->latest('signed_in_at')->first();
     }
 
-    /** Signing in to one room signs the same phone out of any other. */
-    public function signIn(Area $room, string $device, string $name, ?User $user): RoomPresence
+    /** A class can be checked in to this long before it starts. */
+    public const EARLY_CHECK_IN_MINUTES = 15;
+
+    /**
+     * Signing in to one room signs the same phone out of any other. A student or lecturer of the class held in that
+     * room now is marked present, and where the phone was is kept for the fire check later.
+     *
+     * @param  array{latitude?: ?float, longitude?: ?float, accuracy_m?: ?int}  $where
+     */
+    public function signIn(Area $room, string $device, string $name, ?User $user, array $where = []): RoomPresence
     {
         $this->signOut($device, $user);
 
         return RoomPresence::query()->create([
             'area_id' => $room->id, 'user_id' => $user?->id, 'device' => $device,
+            'lab_class_id' => $user ? $this->classFor($room, $user)?->id : null,
             'name' => Str::limit(trim($name), 80, ''), 'signed_in_at' => now(),
+            'latitude' => $where['latitude'] ?? null, 'longitude' => $where['longitude'] ?? null, 'accuracy_m' => $where['accuracy_m'] ?? null,
         ]);
     }
 
-    public function signOut(?string $device, ?User $user = null): void
+    /** The class this person teaches or takes in this room now, or starting within a quarter of an hour. */
+    public function classFor(Area $room, User $user): ?LabClass
+    {
+        return LabClass::query()->where('area_id', $room->id)
+            ->where(fn ($query) => $query->inSession()->orWhere(fn ($soon) => $soon->inSession(now()->addMinutes(self::EARLY_CHECK_IN_MINUTES))))
+            ->where(fn ($query) => $query->where('lecturer_id', $user->id)->orWhereHas('students', fn ($students) => $students->where('users.id', $user->id)))
+            ->orderBy('starts_at')->first();
+    }
+
+    /** @param  string  $by  door, safe or class_ended */
+    public function signOut(?string $device, ?User $user = null, string $by = 'door'): void
     {
         if (! $device && ! $user) {
             return;
         }
         RoomPresence::query()->whereNull('signed_out_at')
             ->where(fn ($query) => $query->when($device, fn ($query) => $query->where('device', $device))->when($user, fn ($query) => $query->orWhere('user_id', $user->id)))
-            ->update(['signed_out_at' => now()]);
+            ->update(['signed_out_at' => now(), 'signed_out_by' => $by]);
+    }
+
+    /**
+     * Signs out everyone whose class has ended. Never while a fire alarm or roll call runs in that building: then
+     * everyone signed in stays on the list until they answer, are ticked off, or reach the assembly point.
+     */
+    public function endFinishedClasses(): int
+    {
+        $busy = RollCall::query()->whereNull('ended_at')->with('musterPoint')->get()->pluck('musterPoint.building_id')->filter()->all();
+        $count = 0;
+        RoomPresence::query()->inside()->whereNotNull('lab_class_id')->with(['labClass', 'room'])->get()
+            ->each(function (RoomPresence $presence) use ($busy, &$count): void {
+                $class = $presence->labClass;
+                if (! $class || in_array($presence->room?->building_id, $busy, true)) {
+                    return;
+                }
+                $end = $presence->signed_in_at->copy()->timezone(config('app.operational_timezone'))->setTimeFromTimeString((string) $class->ends_at);
+                if ($end->lte(now())) {
+                    $presence->update(['signed_out_at' => now(), 'signed_out_by' => 'class_ended']);
+                    $count++;
+                }
+            });
+
+        return $count;
+    }
+
+    /** @return Collection<int, RoomPresence> Everyone signed in somewhere in the building when the roll call began. */
+    public function atStart(RollCall $call): Collection
+    {
+        $buildingId = $call->musterPoint?->building_id;
+        $at = $call->started_at ?? now();
+
+        return $buildingId ? RoomPresence::query()->with('room')
+            ->whereHas('room', fn ($query) => $query->where('building_id', $buildingId))
+            ->where('signed_in_at', '<=', $at)->where('signed_in_at', '>', $at->copy()->subHours(self::FORGOTTEN_AFTER_HOURS))
+            ->where(fn ($query) => $query->whereNull('signed_out_at')->orWhere('signed_out_at', '>=', $at))
+            ->get() : collect();
+    }
+
+    /** @return Collection<int, int> Who checked in to this class on the day of $at (students and lecturer). */
+    public function attendance(LabClass $class, ?Carbon $at = null): Collection
+    {
+        $day = ($at ?? now())->copy()->timezone(config('app.operational_timezone'));
+
+        return RoomPresence::query()->where('lab_class_id', $class->id)
+            ->whereBetween('signed_in_at', [$day->copy()->startOfDay()->utc(), $day->copy()->endOfDay()->utc()])
+            ->whereNotNull('user_id')->pluck('user_id')->unique()->values();
+    }
+
+    /** The last door sign-in today with a GPS fix: where this person was when they went in. */
+    public function lastCheckIn(User $user, ?Carbon $before = null): ?RoomPresence
+    {
+        return RoomPresence::query()->where('user_id', $user->id)
+            ->where('signed_in_at', '>', ($before ?? now())->copy()->subHours(self::FORGOTTEN_AFTER_HOURS))
+            ->where('signed_in_at', '<=', $before ?? now())
+            ->latest('signed_in_at')->first();
     }
 
     /**
@@ -95,6 +173,9 @@ class RoomSignInService
     /** @return Collection<int, RoomPresence> */
     public function insideBuilding(int $buildingId): Collection
     {
+        // Also done every minute by the scheduler; done here too so a page never lists a class that has ended.
+        $this->endFinishedClasses();
+
         return RoomPresence::query()->inside()->with('room')
             ->whereHas('room', fn ($query) => $query->where('building_id', $buildingId))
             ->orderBy('signed_in_at')->get();

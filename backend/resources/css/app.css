@@ -1655,7 +1655,7 @@ a.home-room:hover { border-color: var(--ios-accent); transform: translateY(-1px)
 .roll-call__pulse { display: inline-block; margin-right: 6px; vertical-align: 1px; width: 10px; height: 10px; border-radius: 50%; background: var(--ios-danger); animation: roll-call-pulse 1.4s ease-in-out infinite; }
 @keyframes roll-call-pulse { 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { .roll-call__pulse { animation: none; } }
-.roll-call__counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.roll-call__counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
 .roll-call__counts article { display: grid; gap: 2px; padding: 16px 18px; border-radius: 14px; background: var(--ios-fill); }
 .roll-call__counts strong { font-size: 40px; line-height: 46px; }
 .roll-call__counts span { color: var(--ios-label-2); font-size: 13px; font-weight: 600; }
@@ -3030,6 +3030,7 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .roll-call__class li button[aria-pressed="true"] { border-color: transparent; background: #3ddc97; color: #062016; }
 .roll-call__class li.is-mismatch span, .roll-call__class li.is-help span { color: #ff8a80; font-weight: 700; }
 .roll-call__class li.is-maybe_here span { color: #ffb547; }
+.roll-call__class li.is-phone_out span { color: var(--ios-success-text); }
 .roll-call__flag { color: #ff8a80; }
 
 /* Claims cards: give everything under the card heading the same inset as the heading. */
@@ -3052,3 +3053,11 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .save-toast.is-leaving { opacity: 0; transform: translateY(8px); }
 @keyframes save-toast-in { from { opacity: 0; transform: translateY(10px); } }
 @media (prefers-reduced-motion: reduce) { .save-toast { animation: none; transition: none; } }
+.demo__presentation { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 18px; padding: 14px 16px; border-radius: 14px; background: var(--ios-fill); cursor: pointer; }
+.demo__presentation input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--ios-success-text); }
+.demo__presentation span { display: grid; gap: 2px; color: var(--ios-label-2); font-size: 13px; }
+.demo__presentation b { color: var(--ios-label); font-size: 15px; }
+.my-safety__recheck { margin: 0; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,.16); color: #fff; font-weight: 700; }
+.my-safety__demo { align-self: flex-start; margin-top: 4px; }
+.my-safety__privacy { margin: 0; color: rgba(255,255,255,.78); font-size: 12px; }
+.my-safety__safe:disabled { opacity: .7; cursor: progress; }
