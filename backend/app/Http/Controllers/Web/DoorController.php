@@ -3,8 +3,12 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Models\Area;
 use App\Models\Building;
 use App\Models\DoorCode;
+use App\Models\LabClass;
+use App\Models\User;
+use App\Services\ClassCoverService;
 use App\Services\DoorSafetySign;
 use App\Services\RoomSignInService;
 use App\Support\PublicAddress;
@@ -23,7 +27,7 @@ class DoorController extends Controller
 
     private const NAME_COOKIE = 'muster_name';
 
-    public function show(Request $request, string $token, RoomSignInService $signIns): View
+    public function show(Request $request, string $token, RoomSignInService $signIns, ClassCoverService $cover): View
     {
         $code = DoorCode::query()->with('room')->where('token', $token)->firstOrFail();
         // Area also has a plain "building" text column, so load the building by its id.
@@ -37,9 +41,13 @@ class DoorController extends Controller
             'code' => $code,
             'room' => $code->room,
             'buildingName' => $building?->name,
-            'current' => $current?->loadMissing('labClass'),
+            'current' => $current?->loadMissing('labClass.lecturer'),
+            'currentTeacher' => $current?->labClass ? $cover->teacherFor($current->labClass) : null,
             'user' => $request->user(),
-            'nextClass' => $request->user() ? $signIns->classFor($code->room, $request->user()) : null,
+            'nextClass' => $nextClass = $request->user() ? $signIns->classFor($code->room, $request->user()) : null,
+            'teacher' => $nextClass ? $cover->teacherFor($nextClass) : null,
+            // A lecturer scanning a lab whose class has nobody teaching yet can take it over for today.
+            'coverable' => $request->user() && ! $nextClass ? $this->coverable($code->room, $request->user(), $cover) : null,
             'loginUrl' => route('door.login', $token),
             'name' => $request->user()?->full_name ?? $request->cookie(self::NAME_COOKIE, ''),
             'point' => $point,
@@ -47,9 +55,14 @@ class DoorController extends Controller
         ]);
     }
 
-    public function signIn(Request $request, string $token, RoomSignInService $signIns): RedirectResponse
+    public function signIn(Request $request, string $token, RoomSignInService $signIns, ClassCoverService $cover): RedirectResponse
     {
         $code = DoorCode::query()->with('room')->where('token', $token)->firstOrFail();
+        if ($request->filled('cover') && $request->user()) {
+            $class = $this->coverable($code->room, $request->user(), $cover);
+            abort_unless($class && (int) $class->id === $request->integer('cover'), 422);
+            $cover->cover($class, $request->user());
+        }
         $data = $request->validate([
             'name' => [$request->user() ? 'nullable' : 'required', 'string', 'max:80'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
@@ -87,6 +100,13 @@ class DoorController extends Controller
         $request->session()->regenerateToken();
 
         return $this->login($request, $token);
+    }
+
+    private function coverable(Area $room, User $user, ClassCoverService $cover): ?LabClass
+    {
+        return LabClass::query()->with('lecturer')->where('area_id', $room->id)
+            ->where(fn ($query) => $query->inSession()->orWhere(fn ($soon) => $soon->inSession(now()->addMinutes(RoomSignInService::EARLY_CHECK_IN_MINUTES))))
+            ->orderBy('starts_at')->get()->first(fn (LabClass $class) => $cover->coverable($class, $user));
     }
 
     public function signOut(Request $request, string $token, RoomSignInService $signIns): RedirectResponse

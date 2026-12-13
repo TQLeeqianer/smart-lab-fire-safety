@@ -71,7 +71,8 @@ class AdminNavigation
                 $target = collect($item['targets'] ?? [[$item['route'], $item['permission'], $item['query'] ?? []]])
                     ->first(fn (array $target) => self::allowed($user, $target[1]));
                 // "unless": a page only for people without this permission (a student's own safety page).
-                if (! $target || (isset($item['unless']) && self::allowed($user, $item['unless']))) {
+                // "when": shown only to people it fits (my classes: only those who teach).
+                if (! $target || (isset($item['unless']) && self::allowed($user, $item['unless'])) || (isset($item['when']) && ! ($item['when'])($user))) {
                     continue;
                 }
 
@@ -176,6 +177,7 @@ class AdminNavigation
                 ['label' => 'Alerts', 'main' => 2, 'icon' => 'bell-ring', 'route' => 'admin.alerts', 'permission' => 'alert.view', 'active' => ['admin.alerts'], 'badge' => fn () => AlertEvent::query()->fromDevices()->whereIn('alert_status', ['New', 'Acknowledged'])->count()],
                 ['label' => 'Duty roster', 'icon' => 'contact-round', 'route' => 'admin.duty-roster', 'permission' => 'roster.manage', 'active' => ['admin.duty-roster']],
                 ['label' => 'Drills', 'icon' => 'list-checks', 'route' => 'admin.drills', 'permission' => 'drill.view', 'active' => ['admin.drills', 'admin.safety-drills.*']],
+                ['label' => 'My classes', 'icon' => 'calendar-days', 'route' => 'admin.my-classes', 'permission' => 'admin.access', 'when' => fn (User $user) => $user->role?->role_name === 'Lecturer', 'active' => ['admin.my-classes']],
                 ['label' => 'Roll call', 'icon' => 'user-round-check', 'route' => 'admin.roll-call', 'permission' => 'alert.view', 'active' => ['admin.roll-call']],
                 ['label' => 'Loss & claims', 'main' => 4, 'more' => true, 'icon' => 'receipt', 'route' => 'admin.claims', 'permission' => 'claim.manage', 'active' => ['admin.claims']],
                 ['label' => 'Hot work permits', 'more' => true, 'icon' => 'flame', 'route' => 'admin.hot-work', 'permission' => 'alert.view', 'active' => ['admin.hot-work']],

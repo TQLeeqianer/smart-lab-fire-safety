@@ -104,7 +104,8 @@ class RollCallService
         $onDuty = DutyRoster::query()->onDutyAt()->covering($buildingId)->with(['user', 'substitute'])->get()
             ->map(fn (DutyRoster $shift) => $shift->substitute ?? $shift->user)
             ->filter()->unique('id')->values();
-        $classes = $buildingId ? LabClass::query()->inSession()->inBuilding($buildingId)->with(['students', 'lecturer', 'room'])->orderBy('name')->get() : collect();
+        // Each class carries today's teacher: its lecturer, the colleague covering, or nobody (then the lab manager).
+        $classes = $buildingId ? app(ClassCoverService::class)->withTeachers(LabClass::query()->inSession()->inBuilding($buildingId)->with(['students', 'lecturer', 'room'])->orderBy('name')->get()) : collect();
         $missing = $onDuty->concat($classes->flatMap->students)->unique('id')->reject($hasAnswered)->values();
         // Signed in at a lab door and not heard from: the first people to look for.
         $devices = $checkIns->pluck('device')->filter();
@@ -149,7 +150,7 @@ class RollCallService
                 return [
                     'class' => $class,
                     'attended' => $attended->count(),
-                    'lecturerIn' => $class->lecturer_id !== null && $attended->contains($class->lecturer_id),
+                    'lecturerIn' => $class->teacher !== null && $attended->contains($class->teacher->id),
                     'students' => $class->students->sortBy('full_name')->map(fn (User $student) => [
                         'user' => $student,
                         'state' => $this->stateOf($student, $checkIns, $mismatch, $maybe, $inside),

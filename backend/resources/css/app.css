@@ -3085,3 +3085,28 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .fire-alarm-bar b { padding: 8px 14px; border-radius: 999px; background: #fff; color: #b42318; font-size: 14px; }
 @keyframes fire-alarm-bar-pulse { 50% { box-shadow: 0 12px 40px rgba(217, 45, 32, .8); } }
 @media (prefers-reduced-motion: reduce) { .fire-alarm-bar { animation: none; } }
+
+/* My classes: a lecturer's coming class dates, leave and cover. */
+.my-classes__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.my-classes__item { display: grid; grid-template-columns: 110px 1fr auto; gap: 8px 16px; align-items: center; padding: 14px 16px; border: 1px solid var(--apple-line, rgba(255,255,255,.12)); border-radius: 16px; }
+.my-classes__item.is-asked { border-color: #f79009; box-shadow: 0 0 0 1px #f79009 inset; }
+.my-classes__when { display: grid; } .my-classes__when span, .my-classes__what span { opacity: .72; font-size: 14px; }
+.my-classes__what { display: grid; gap: 2px; }
+.my-classes__ask { margin: 6px 0 0; color: #f79009; font-weight: 600; }
+.my-classes__actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.my-classes__leave { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.my-classes__leave label { display: grid; gap: 4px; flex: 1 1 260px; }
+.my-classes__leave div { display: flex; gap: 8px; }
+.my-classes__note { opacity: .72; font-size: 14px; }
+@media (max-width: 640px) { .my-classes__item { grid-template-columns: 1fr; } .my-classes__actions { justify-content: flex-start; } }
+
+/* Classes page: timetable upload and today's status. */
+.classes-import { display: grid; gap: 12px; }
+.classes-import h2 { margin: 0 0 4px; font-size: 18px; }
+.classes-import p { margin: 0; opacity: .75; }
+.classes-import form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.classes-import__error { color: #f04438; }
+.classes-import__problems { margin: 0; padding-left: 18px; color: #f79009; font-size: 14px; display: grid; gap: 4px; }
+.classes-today { font-size: 13px; opacity: .7; white-space: nowrap; }
+.classes-today.is-cover { opacity: 1; color: #2e90fa; }
+.classes-today.is-warn { opacity: 1; color: #f79009; font-weight: 600; }

@@ -119,6 +119,7 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::get('/roll-call/{building}/door-codes', [DoorController::class, 'posters'])->middleware('permission:alert.view')->name('roll-call.door-codes');
         Route::get('/roll-call/{building}/safety-signs', [DoorController::class, 'safetySigns'])->middleware('permission:alert.view')->name('roll-call.safety-signs');
         Route::get('/my-safety', fn () => view('admin.my-safety'))->middleware('permission:safety.respond')->name('my-safety');
+        Route::get('/my-classes', fn () => view('admin.my-classes'))->middleware('permission:admin.access')->name('my-classes');
         Route::get('/classes', fn () => view('admin.classes'))->middleware('permission:class.manage')->name('classes');
         Route::get('/claims', fn () => view('admin.loss-claims'))->middleware('permission:claim.manage')->name('claims');
         Route::get('/claims/{claim}/purchase-list.xlsx', [LossClaimController::class, 'purchaseList'])->middleware('permission:claim.manage')->name('claims.purchase-list');

@@ -4,12 +4,25 @@
     <x-admin.section-tabs label="People sections" :tabs="\App\Support\AdminNavigation::subTabs('People', auth()->user(), request())" />
     @if($successMessage)<div class="apple-action-success" role="status"><i data-lucide="circle-check"></i>{{ $successMessage }}</div>@endif
 
+    <section class="apple-data-card classes-import">
+        <div><h2>Upload the school timetable</h2><p>One row per weekly class: Class, Lab, Day, Start, End, Lecturer (email or staff ID), Students (emails or IDs, separated by ;). Uploading a new version updates the same classes.</p></div>
+        <form wire:submit="importTimetable">
+            <input type="file" wire:model="timetable" accept=".xlsx,.csv" aria-label="Timetable file">
+            <button type="submit" class="apple-primary-button" wire:loading.attr="disabled" wire:target="timetable,importTimetable"><i data-lucide="upload"></i>Upload timetable</button>
+            <button type="button" class="apple-filter-button" wire:click="downloadExample"><i data-lucide="download"></i>Example file</button>
+        </form>
+        @error('timetable')<p class="classes-import__error" role="alert">{{ $message }}</p>@enderror
+        @if($importProblems)
+            <ul class="classes-import__problems" role="status">@foreach($importProblems as $problem)<li>{{ $problem }}</li>@endforeach</ul>
+        @endif
+    </section>
+
     <section class="apple-data-card">
         @if($classes->isEmpty())
             <p class="apple-empty-state">No classes yet. Add one so lecturers get their class list during a fire.</p>
         @else
             <div class="apple-table-scroll"><table class="apple-data-table">
-                <thead><tr><th>Class</th><th>When</th><th>Lab</th><th>Lecturer</th><th>Students</th><th><span class="sr-only">Actions</span></th></tr></thead>
+                <thead><tr><th>Class</th><th>When</th><th>Lab</th><th>Lecturer</th><th>Today</th><th>Students</th><th><span class="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                     @foreach($classes as $class)
                         <tr wire:key="class-{{ $class->id }}">
@@ -17,6 +30,12 @@
                             <td>{{ $class->timeLabel() }}</td>
                             <td>{{ $class->room?->name ?? 'Removed' }}</td>
                             <td>{{ $class->lecturer?->full_name ?? 'Not set' }}</td>
+                            <td>@if($class->weekday !== $todayWeekday)<span class="classes-today">Not today</span>
+                                @elseif($class->today?->status === 'covered')<span class="classes-today is-cover">{{ $class->teacher?->full_name }} covers</span>
+                                @elseif($class->today?->status === 'leave')<span class="classes-today is-warn">Lecturer away, no cover</span>
+                                @elseif($class->today?->escalated_at)<span class="classes-today is-warn">Lecturer not in, no answer</span>
+                                @elseif($class->today?->asked_at && $class->today?->status !== 'here')<span class="classes-today is-cover">Lecturer asked if they came</span>
+                                @else<span class="classes-today">As timetabled</span>@endif</td>
                             <td>{{ $class->students_count }}</td>
                             <td class="classes-actions">
                                 <button type="button" class="apple-filter-button" wire:click="edit({{ $class->id }})" aria-label="Edit {{ $class->name }}"><i data-lucide="pencil"></i>Edit</button>

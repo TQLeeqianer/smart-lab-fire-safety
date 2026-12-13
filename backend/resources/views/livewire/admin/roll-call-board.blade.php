@@ -57,7 +57,7 @@
                     @foreach($board['classes'] as $class)
                         @php($c = $class['class'])
                         <section class="roll-call__class" wire:key="class-{{ $call->id }}-{{ $c->id }}">
-                            <header><div><h3>{{ $c->name }}</h3><small>{{ $c->room?->name }} &middot; {{ $c->lecturer?->full_name ?? 'No lecturer' }} &middot; {{ $class['students']->where('state', 'confirmed')->count() }}/{{ $class['students']->count() }} seen &middot; {{ $class['attended'] }} scanned in today{{ $class['lecturerIn'] ? ' (lecturer in)' : '' }}</small></div>
+                            <header><div><h3>{{ $c->name }}</h3><small>{{ $c->room?->name }} &middot; @if($c->today?->status === 'covered'){{ $c->teacher?->full_name }}, covering for {{ $c->lecturer?->full_name }}@elseif($c->today?->status === 'leave'){{ $c->lecturer?->full_name }} is on leave, no cover: the lab manager ticks this list @else{{ $c->lecturer?->full_name ?? 'No lecturer' }}@endif &middot; {{ $class['students']->where('state', 'confirmed')->count() }}/{{ $class['students']->count() }} seen &middot; {{ $class['attended'] }} scanned in today{{ $class['lecturerIn'] ? ' (lecturer in)' : '' }}</small></div>
                                 @if($canTick)<button type="button" class="apple-primary-button" wire:click="tickClass({{ $call->id }}, {{ $c->id }})"><i data-lucide="check-check"></i>Whole class here</button>@endif</header>
                             <ul>@foreach($class['students'] as $student)
                                 <li class="is-{{ $student['state'] }}" wire:key="st-{{ $call->id }}-{{ $student['user']->id }}">

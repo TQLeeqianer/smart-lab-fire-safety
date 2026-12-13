@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AlertEvent;
 use App\Models\Area;
 use App\Models\Building;
+use App\Models\ClassDay;
 use App\Models\DoorCode;
 use App\Models\LabClass;
 use App\Models\RollCall;
@@ -73,7 +74,11 @@ class RoomSignInService
     {
         return LabClass::query()->where('area_id', $room->id)
             ->where(fn ($query) => $query->inSession()->orWhere(fn ($soon) => $soon->inSession(now()->addMinutes(self::EARLY_CHECK_IN_MINUTES))))
-            ->where(fn ($query) => $query->where('lecturer_id', $user->id)->orWhereHas('students', fn ($students) => $students->where('users.id', $user->id)))
+            ->where(fn ($query) => $query->where('lecturer_id', $user->id)
+                ->orWhereHas('students', fn ($students) => $students->where('users.id', $user->id))
+                // Covering for a colleague today counts as teaching it.
+                ->orWhereIn('id', ClassDay::query()->where('status', 'covered')->where('substitute_id', $user->id)
+                    ->whereDate('date', ClassCoverService::today()->toDateString())->select('lab_class_id')))
             ->orderBy('starts_at')->first();
     }
 
