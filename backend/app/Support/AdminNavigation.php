@@ -177,7 +177,7 @@ class AdminNavigation
                 ['label' => 'Alerts', 'main' => 2, 'icon' => 'bell-ring', 'route' => 'admin.alerts', 'permission' => 'alert.view', 'active' => ['admin.alerts'], 'badge' => fn () => AlertEvent::query()->fromDevices()->whereIn('alert_status', ['New', 'Acknowledged'])->count()],
                 ['label' => 'Duty roster', 'icon' => 'contact-round', 'route' => 'admin.duty-roster', 'permission' => 'roster.manage', 'active' => ['admin.duty-roster']],
                 ['label' => 'Drills', 'icon' => 'list-checks', 'route' => 'admin.drills', 'permission' => 'drill.view', 'active' => ['admin.drills', 'admin.safety-drills.*']],
-                ['label' => 'My classes', 'icon' => 'calendar-days', 'route' => 'admin.my-classes', 'permission' => 'admin.access', 'when' => fn (User $user) => $user->role?->role_name === 'Lecturer', 'active' => ['admin.my-classes']],
+                ['label' => 'My classes', 'main' => 6, 'icon' => 'calendar-days', 'route' => 'admin.my-classes', 'permission' => 'admin.access', 'when' => fn (User $user) => $user->role?->role_name === 'Lecturer', 'active' => ['admin.my-classes']],
                 ['label' => 'Roll call', 'icon' => 'user-round-check', 'route' => 'admin.roll-call', 'permission' => 'alert.view', 'active' => ['admin.roll-call']],
                 ['label' => 'Loss & claims', 'main' => 4, 'more' => true, 'icon' => 'receipt', 'route' => 'admin.claims', 'permission' => 'claim.manage', 'active' => ['admin.claims']],
                 ['label' => 'Hot work permits', 'more' => true, 'icon' => 'flame', 'route' => 'admin.hot-work', 'permission' => 'alert.view', 'active' => ['admin.hot-work']],
