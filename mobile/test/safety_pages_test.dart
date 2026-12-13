@@ -208,6 +208,14 @@ class _Service implements SafetyPagesService {
       'to': '2026-10-21T06:30:00Z',
       'temperature_limit': 45,
       'smoke_limit': 400,
+      'flame_alarm': true,
+      'latest': {
+        'at': '2026-10-21T06:28:00Z',
+        'temperature': 29.6,
+        'humidity': 64,
+        'smoke': 1594,
+        'flame': false,
+      },
       'reading_count': 3,
       'peak_temperature': 52.0,
       'peak_smoke': 610,
@@ -367,6 +375,11 @@ void main() {
     await pump(tester, SensorHistoryScreen(nodeId: 1, service: service));
 
     expect(find.text('NODE-CHEM'), findsOneWidget);
+    expect(find.text('29.6 °C · 64%'), findsOneWidget);
+    expect(find.text('1594'), findsOneWidget);
+    // The reading is old, so each row says it is the last one, not live.
+    expect(find.text('Last reading'), findsNWidgets(3));
+    expect(find.text('No flame'), findsOneWidget);
     expect(find.text('52.0 °C'), findsOneWidget);
     expect(find.text('610'), findsOneWidget);
     expect(find.byType(LineChart), findsNWidgets(2));
@@ -374,6 +387,9 @@ void main() {
     expect(find.text('Alarm level 400'), findsOneWidget);
     expect(find.textContaining('High Smoke Level'), findsOneWidget);
 
+    // The periods scroll sideways on a phone, so bring "7 days" into view first.
+    await tester.ensureVisible(find.text('7 days'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('7 days'));
     await tester.pumpAndSettle();
     expect(service.range, '7d');

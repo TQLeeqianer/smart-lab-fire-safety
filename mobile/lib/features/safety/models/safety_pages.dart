@@ -409,9 +409,15 @@ class SensorHistory {
     this.peakSmoke,
     this.points = const [],
     this.alerts = const [],
+    this.flameAlarm = true,
+    this.latest,
   });
 
   final String code;
+  final bool flameAlarm;
+
+  /// The node's newest reading, for the three-sensor panel; null when it has sent nothing yet.
+  final LatestReading? latest;
   final String? room;
   final String range;
 
@@ -447,8 +453,37 @@ class SensorHistory {
       peakSmoke: json['peak_smoke'] as int?,
       points: _list(json['points']).map(HistoryPoint.fromJson).toList(),
       alerts: _list(json['alerts']).map(HistoryAlert.fromJson).toList(),
+      flameAlarm: json['flame_alarm'] as bool? ?? true,
+      latest: json['latest'] is Map<String, dynamic>
+          ? LatestReading.fromJson(json['latest'] as Map<String, dynamic>)
+          : null,
     );
   }
+}
+
+/// The newest reading of a node: one value from each of its three sensors.
+class LatestReading {
+  const LatestReading({
+    required this.at,
+    required this.temperature,
+    required this.smoke,
+    required this.flame,
+    this.humidity,
+  });
+
+  final DateTime at;
+  final double temperature;
+  final double? humidity;
+  final int smoke;
+  final bool flame;
+
+  factory LatestReading.fromJson(Map<String, dynamic> json) => LatestReading(
+    at: _time(json['at']) ?? DateTime.now(),
+    temperature: _number(json['temperature']),
+    humidity: json['humidity'] == null ? null : _number(json['humidity']),
+    smoke: _number(json['smoke']).toInt(),
+    flame: json['flame'] as bool? ?? false,
+  );
 }
 
 class HistoryPoint {

@@ -46,6 +46,15 @@ class SensorHistoryController extends Controller
             'from' => $from->toIso8601String(),
             'to' => $to->toIso8601String(),
             'temperature_limit' => (float) $thresholds['temperature_threshold'],
+            'flame_alarm' => (bool) $thresholds['flame_threshold'],
+            // The newest reading, so the phone can show each of the node's three sensors as it is now.
+            'latest' => ($now = $sensorNode->readings()->fromDevices()->latest('recorded_at')->first()) ? [
+                'at' => $now->recorded_at->toIso8601String(),
+                'temperature' => (float) $now->temperature,
+                'humidity' => $now->humidity === null ? null : (float) $now->humidity,
+                'smoke' => (int) $now->smoke_level,
+                'flame' => (bool) $now->flame_detected,
+            ] : null,
             'smoke_limit' => (float) $thresholds['smoke_threshold'],
             'reading_count' => $long ? (clone $inRange)->count() : $readings->count(),
             'peak_temperature' => $readings->max('temperature') === null ? null : (float) $readings->max('temperature'),

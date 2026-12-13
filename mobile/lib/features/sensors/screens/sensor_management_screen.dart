@@ -7,6 +7,7 @@ import '../../../core/widgets/ios_components.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../models/sensor_node.dart';
 import '../services/sensor_node_service.dart';
+import '../widgets/node_sensors_panel.dart';
 import 'threshold_configuration_screen.dart';
 
 /// Online and Offline come from the node's heartbeat (health status), not from its
@@ -247,25 +248,27 @@ class _SensorCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 14),
-              const Divider(height: 1),
-              const SizedBox(height: 12),
+              NodeSensorsPanel(
+                temperature: latestReading?.temperature,
+                humidity: latestReading?.humidity,
+                smoke: latestReading?.smokeLevel,
+                flame: latestReading?.flameDetected,
+                temperatureLimit: node.temperatureThreshold,
+                smokeLimit: node.smokeThreshold,
+                flameAlarm: node.flameThreshold,
+                stale: connection == 'Offline',
+              ),
+              const SizedBox(height: 4),
               Row(
                 children: [
                   Expanded(
-                    child: _ReadingItem(
-                      icon: Icons.thermostat,
-                      label: latestReading == null
-                          ? 'No reading'
-                          : '${latestReading.temperature.toStringAsFixed(1)} C',
-                    ),
-                  ),
-                  Expanded(
-                    child: _ReadingItem(
-                      icon: Icons.cloud_outlined,
-                      label: latestReading == null
-                          ? 'No reading'
-                          : '${latestReading.smokeLevel} ppm',
-                    ),
+                    child: latestReading == null
+                        ? const SizedBox.shrink()
+                        : Text(
+                            'Updated ${DateFormat('d MMM, HH:mm').format(latestReading.recordedAt)}',
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(color: AppColors.textMuted),
+                          ),
                   ),
                   IconButton(
                     key: Key('sensor-history-${node.id}'),
@@ -280,50 +283,10 @@ class _SensorCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Temperature alarm at: ${node.temperatureThreshold.toStringAsFixed(0)} C',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelMedium?.copyWith(color: AppColors.textMuted),
-                ),
-              ),
-              if (latestReading != null) ...[
-                const SizedBox(height: 4),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Updated ${DateFormat('d MMM, HH:mm').format(latestReading.recordedAt)}',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                ),
-              ],
             ],
           ),
         ),
       ),
-    );
-  }
-}
-
-class _ReadingItem extends StatelessWidget {
-  const _ReadingItem({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: AppColors.secondary),
-        const SizedBox(width: 6),
-        Expanded(child: Text(label, overflow: TextOverflow.ellipsis)),
-      ],
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../sensors/widgets/node_sensors_panel.dart';
 import '../models/safety_pages.dart';
 import '../services/safety_pages_service.dart';
 
@@ -96,6 +97,28 @@ class _SensorHistoryScreenState extends State<SensorHistoryScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
+                  Text('Its three sensors now', style: text.titleMedium),
+                  Text(
+                    history.latest == null
+                        ? 'No reading yet.'
+                        : 'Latest reading ${DateFormat('d MMM, HH:mm:ss').format(history.latest!.at.toLocal())}.',
+                    style: text.bodySmall?.copyWith(color: AppColors.textMuted),
+                  ),
+                  const SizedBox(height: 8),
+                  NodeSensorsPanel(
+                    temperature: history.latest?.temperature,
+                    humidity: history.latest?.humidity,
+                    smoke: history.latest?.smoke,
+                    flame: history.latest?.flame,
+                    temperatureLimit: history.temperatureLimit,
+                    smokeLimit: history.smokeLimit.round(),
+                    flameAlarm: history.flameAlarm,
+                    stale:
+                        history.latest != null &&
+                        DateTime.now().difference(history.latest!.at) >
+                            const Duration(minutes: 2),
+                  ),
+                  const SizedBox(height: 16),
                   Row(
                     children: [
                       _Stat('Readings', '${history.readingCount}'),
@@ -106,7 +129,7 @@ class _SensorHistoryScreenState extends State<SensorHistoryScreen> {
                             : '${history.peakTemperature!.toStringAsFixed(1)} °C',
                       ),
                       _Stat(
-                        'Highest smoke',
+                        'Highest smoke / gas (MQ-2)',
                         history.peakSmoke == null
                             ? '-'
                             : '${history.peakSmoke}',
@@ -128,7 +151,7 @@ class _SensorHistoryScreenState extends State<SensorHistoryScreen> {
                   else ...[
                     _HistoryChart(
                       key: const Key('temperature-chart'),
-                      title: 'Temperature',
+                      title: 'Temperature (DHT22)',
                       unit: ' °C',
                       history: history,
                       value: (point) => point.temperature,
@@ -138,7 +161,7 @@ class _SensorHistoryScreenState extends State<SensorHistoryScreen> {
                     const SizedBox(height: 20),
                     _HistoryChart(
                       key: const Key('smoke-chart'),
-                      title: 'Smoke',
+                      title: 'Smoke and gas (MQ-2)',
                       unit: '',
                       history: history,
                       value: (point) => point.smoke,

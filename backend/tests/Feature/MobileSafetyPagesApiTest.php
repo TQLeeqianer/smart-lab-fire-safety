@@ -139,6 +139,9 @@ class MobileSafetyPagesApiTest extends TestCase
             ->assertJsonPath('peak_temperature', 52)
             ->assertJsonPath('peak_smoke', 610)
             ->assertJsonPath('smoke_limit', 400)
+            ->assertJsonPath('latest.smoke', 610)
+            ->assertJsonPath('latest.humidity', 50)
+            ->assertJsonPath('latest.flame', false)
             ->assertJsonCount(3, 'points')
             ->assertJsonPath('alerts.0.type', 'High Smoke Level')
             ->assertJsonPath('alerts.0.early_warning', false);
