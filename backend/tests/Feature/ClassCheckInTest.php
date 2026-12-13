@@ -181,7 +181,9 @@ class ClassCheckInTest extends TestCase
         // The demo button is refused while presentation mode is off.
         $this->actingAs($student);
         Livewire::test(MySafety::class)->assertDontSee('I am at the assembly point (demo)')
-            ->call('safe', 1.56001, 103.64, 10, true)->assertHasErrors('safe');
+            ->call('safe', 1.56001, 103.64, 10, true)->assertHasErrors('safe')
+            // The page polls every 5 seconds: the reason must still be on screen after the next poll.
+            ->call('$refresh')->assertSeeHtml('my-safety__recheck');
 
         $this->actingAs($manager);
         Livewire::test(DemoMode::class)->set('presentation', true)->assertSee('Presentation mode on');

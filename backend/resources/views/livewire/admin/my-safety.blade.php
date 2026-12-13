@@ -15,8 +15,8 @@
             @if($s['muster_point'])<p>Go to <b>{{ $s['muster_point'] }}</b>.</p>@endif
 
             @if($alarm['recheck'] ?? null)<p class="my-safety__recheck" role="alert">{{ $alarm['recheck'] }}</p>@endif
-            {{-- Not @error: it would clear this page's own $message. --}}
-            @if($errors->has('safe'))<p class="my-safety__recheck" role="alert">{{ $errors->first('safe') }}</p>@endif
+            {{-- A property, not the error bag: the page polls every 5 seconds and the next poll would clear the error. --}}
+            @if($refusal && in_array($alarm['my_status'], ['waiting', 'recheck'], true))<p class="my-safety__recheck" role="alert">{{ $refusal }}</p>@endif
             @if(in_array($alarm['my_status'], ['waiting', 'recheck'], true))
                 @if(! $confirmingHelp)
                     <div class="my-safety__buttons">

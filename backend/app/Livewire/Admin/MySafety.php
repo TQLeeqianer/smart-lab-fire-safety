@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin;
 
 use App\Services\EmergencyResponseService;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Component;
 
@@ -18,6 +19,9 @@ class MySafety extends Component
 
     public ?string $message = null;
 
+    /** Why the last "I am safe" was refused. Kept as state, because the page polls and an error bag is cleared by the next poll. */
+    public ?string $refusal = null;
+
     public function mount(): void
     {
         abort_unless(auth()->user()?->hasPermission('safety.respond'), 403);
@@ -29,7 +33,15 @@ class MySafety extends Component
         $where = $latitude !== null && $longitude !== null && abs($latitude) <= 90 && abs($longitude) <= 180
             ? ['latitude' => $latitude, 'longitude' => $longitude, 'accuracy_m' => $accuracy !== null ? max(0, $accuracy) : null]
             : [];
-        $checkIn = $emergency->markSafe(auth()->user(), null, array_filter($where, fn ($value) => $value !== null), $demo);
+        try {
+            $checkIn = $emergency->markSafe(auth()->user(), null, array_filter($where, fn ($value) => $value !== null), $demo);
+        } catch (ValidationException $refused) {
+            $this->refusal = $refused->validator->errors()->first('safe') ?: $refused->getMessage();
+            $this->addError('safe', $this->refusal);
+
+            return;
+        }
+        $this->refusal = null;
         $this->confirmingHelp = false;
         $this->message = $checkIn->verified_by
             ? 'Thank you. You are marked safe.'
@@ -54,6 +66,7 @@ class MySafety extends Component
     {
         $this->validate(['helpRoomId' => ['nullable', 'exists:areas,id']]);
         $emergency->askForHelp(auth()->user(), null, $this->helpRoomId);
+        $this->refusal = null;
         $this->confirmingHelp = false;
         $this->message = 'Help is on the way. Everyone has been told where you are.';
     }
