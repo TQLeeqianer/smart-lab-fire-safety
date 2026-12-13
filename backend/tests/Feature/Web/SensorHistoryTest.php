@@ -96,6 +96,19 @@ class SensorHistoryTest extends TestCase
         $this->assertSame([34.0, 100, true], [$points[0]['temperature'], $points[0]['smoke'], $points[0]['flame']]);
     }
 
+    public function test_the_node_shows_its_three_sensors_each_with_its_own_state(): void
+    {
+        $node = $this->node();
+        // Gas from an unlit lighter: the MQ-2 sees it, the flame sensor does not.
+        $node->readings()->create(['temperature' => 29.6, 'humidity' => 64, 'smoke_level' => 1594, 'flame_detected' => false, 'recorded_at' => now()->subSeconds(10), 'received_at' => now()]);
+        $user = $this->user(['dashboard.view', 'sensor.manage']);
+
+        $this->actingAs($user)->get(route('admin.sensor-nodes.history', $node))->assertOk()
+            ->assertSeeInOrder(['DHT22', '29.6 °C · 64%', 'Normal', 'MQ-2', '1,594', 'Smoke or gas found', 'Flame sensor', 'No flame', 'Clear'])
+            ->assertSee('Smoke and gas (MQ-2)');
+        Livewire::actingAs($user)->test('admin.sensor-nodes')->assertSeeInOrder(['NODE-HIST', 'DHT22', 'MQ-2', 'Smoke or gas found', 'Flame sensor']);
+    }
+
     public function test_a_fire_older_than_a_week_shows_on_the_30_and_90_day_views(): void
     {
         $node = $this->node();

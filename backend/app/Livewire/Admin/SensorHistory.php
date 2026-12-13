@@ -93,6 +93,7 @@ class SensorHistory extends Component
             'latest' => $latest,
             'peakTemperature' => $readings->max('temperature'),
             'peakSmoke' => $readings->max('smoke_level'),
+            'flameCount' => (clone $inRange)->where('flame_detected', true)->count(),
             'alerts' => $alerts,
             'thresholds' => $thresholds,
             'temperatureChart' => SensorHistoryChart::build($points, 'temperature', (float) $thresholds['temperature_threshold'], $from, $to, $markers, '°C', $gap),

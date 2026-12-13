@@ -3110,3 +3110,30 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .classes-today { font-size: 13px; opacity: .7; white-space: nowrap; }
 .classes-today.is-cover { opacity: 1; color: #2e90fa; }
 .classes-today.is-warn { opacity: 1; color: #f79009; font-weight: 600; }
+
+/* One node, three sensors: DHT22, MQ-2 and the flame sensor each on their own line. */
+.node-sensors { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 8px; }
+.node-sensors__item { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 4px 10px; padding: 10px 12px; border-radius: 14px; background: var(--ios-surface-2); border: 1px solid transparent; }
+.node-sensors__item > svg { width: 18px; height: 18px; color: var(--ios-label-3); }
+.node-sensors__name { display: grid; line-height: 1.2; }
+.node-sensors__name b { color: var(--ios-label); font-size: 14px; }
+.node-sensors__name small, .node-sensors__note { color: var(--ios-label-3); font-size: 11px; }
+.node-sensors__value { display: grid; justify-items: end; line-height: 1.2; }
+.node-sensors__value strong { color: var(--ios-label); font-size: 17px; }
+.node-sensors__state { font-size: 11px; font-weight: 600; }
+.node-sensors__item.is-ok .node-sensors__state { color: var(--ios-success-text); }
+.node-sensors__item.is-warn { border-color: color-mix(in srgb, #f79009 45%, transparent); }
+.node-sensors__item.is-warn .node-sensors__state, .node-sensors__item.is-warn > svg { color: #f79009; }
+.node-sensors__item.is-alarm { border-color: color-mix(in srgb, var(--ios-danger) 55%, transparent); }
+.node-sensors__item.is-alarm .node-sensors__state, .node-sensors__item.is-alarm > svg { color: var(--ios-danger-text); }
+.node-sensors__item.is-idle .node-sensors__state { color: var(--ios-label-3); }
+.node-sensors__bar { grid-column: 2 / -1; height: 4px; border-radius: 999px; background: var(--ios-fill); overflow: hidden; }
+.node-sensors__bar span { display: block; height: 100%; border-radius: inherit; background: var(--ios-success-text); }
+.node-sensors__item.is-warn .node-sensors__bar span { background: #f79009; }
+.node-sensors__item.is-alarm .node-sensors__bar span { background: var(--ios-danger); }
+.node-sensors__note { grid-column: 2 / -1; }
+.sensor-history__sensors { padding: 20px 24px; }
+.sensor-history__sensors h2 { margin: 0 0 4px; font-size: 18px; }
+.sensor-history__sensors > p { margin: 0; color: var(--ios-label-3); font-size: 13px; }
+.sensor-history__sensors .node-sensors { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .sensor-history__sensors .node-sensors { grid-template-columns: 1fr; } }
