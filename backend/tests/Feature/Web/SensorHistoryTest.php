@@ -104,9 +104,8 @@ class SensorHistoryTest extends TestCase
         $user = $this->user(['dashboard.view', 'sensor.manage']);
 
         $this->actingAs($user)->get(route('admin.sensor-nodes.history', $node))->assertOk()
-            ->assertSeeInOrder(['DHT22', '29.6 °C · 64%', 'Normal', 'MQ-2', '1,594', 'Smoke or gas found', 'Flame sensor', 'No flame', 'Clear'])
-            ->assertSee('Smoke and gas (MQ-2)');
-        Livewire::actingAs($user)->test('admin.sensor-nodes')->assertSeeInOrder(['NODE-HIST', 'DHT22', 'MQ-2', 'Smoke or gas found', 'Flame sensor']);
+            ->assertSeeInOrder(['Smoke or gas but no flame', 'Temperature', '29.6 °C', 'Normal', 'humidity 64%', 'DHT22 sensor', 'Smoke or gas', 'Detected', 'Above alarm level', 'Reading 1,594', 'MQ-2 sensor', 'Flame', 'No flame']);
+        Livewire::actingAs($user)->test('admin.sensor-nodes')->assertSeeInOrder(['NODE-HIST', 'Smoke or gas but no flame', 'Temperature', 'Smoke or gas', 'Detected', 'Flame']);
     }
 
     public function test_a_fire_older_than_a_week_shows_on_the_30_and_90_day_views(): void

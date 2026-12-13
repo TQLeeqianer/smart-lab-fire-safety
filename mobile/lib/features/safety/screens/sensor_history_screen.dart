@@ -97,7 +97,7 @@ class _SensorHistoryScreenState extends State<SensorHistoryScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Text('Its three sensors now', style: text.titleMedium),
+                  Text('What it sees now', style: text.titleMedium),
                   Text(
                     history.latest == null
                         ? 'No reading yet.'
@@ -129,7 +129,7 @@ class _SensorHistoryScreenState extends State<SensorHistoryScreen> {
                             : '${history.peakTemperature!.toStringAsFixed(1)} °C',
                       ),
                       _Stat(
-                        'Highest smoke / gas (MQ-2)',
+                        'Highest smoke or gas',
                         history.peakSmoke == null
                             ? '-'
                             : '${history.peakSmoke}',
@@ -151,7 +151,7 @@ class _SensorHistoryScreenState extends State<SensorHistoryScreen> {
                   else ...[
                     _HistoryChart(
                       key: const Key('temperature-chart'),
-                      title: 'Temperature (DHT22)',
+                      title: 'Temperature',
                       unit: ' °C',
                       history: history,
                       value: (point) => point.temperature,
@@ -161,7 +161,7 @@ class _SensorHistoryScreenState extends State<SensorHistoryScreen> {
                     const SizedBox(height: 20),
                     _HistoryChart(
                       key: const Key('smoke-chart'),
-                      title: 'Smoke and gas (MQ-2)',
+                      title: 'Smoke or gas',
                       unit: '',
                       history: history,
                       value: (point) => point.smoke,

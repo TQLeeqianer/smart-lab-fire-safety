@@ -3137,3 +3137,7 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .sensor-history__sensors > p { margin: 0; color: var(--ios-label-3); font-size: 13px; }
 .sensor-history__sensors .node-sensors { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 900px) { .sensor-history__sensors .node-sensors { grid-template-columns: 1fr; } }
+.node-sensors-wrap { margin: 16px 0; }
+.node-sensors-wrap .node-sensors { margin: 0; }
+.node-sensors__advice { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; color: var(--ios-danger-text); background: color-mix(in srgb, var(--ios-danger) 14%, transparent); font-size: 13px; font-weight: 600; line-height: 1.4; }
+.node-sensors__advice svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }

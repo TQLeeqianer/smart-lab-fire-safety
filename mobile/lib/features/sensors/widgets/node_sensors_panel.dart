@@ -4,8 +4,8 @@ import '../../../core/theme/app_colors.dart';
 
 enum _Level { idle, ok, warn, alarm }
 
-/// One sensor node carries three sensors. Each gets its own row with its latest value and what that value means,
-/// so the gas sensor (MQ-2) and the flame sensor are seen on their own, not hidden inside one "sensor".
+/// One sensor node carries three sensors. Each row says what it watches in plain words (temperature, smoke or gas,
+/// flame) and what it sees now, so a lab manager can tell a gas leak from a fire. Part names stay in small print.
 class NodeSensorsPanel extends StatelessWidget {
   const NodeSensorsPanel({
     super.key,
@@ -40,52 +40,105 @@ class NodeSensorsPanel extends StatelessWidget {
     final t = temperature;
     final s = smoke;
     final f = flame;
+    final hot = t != null && t >= temperatureLimit;
+    final smoky = s != null && s >= smokeLimit;
+    // What the person looking should do, from the three together. Only for a live reading.
+    final advice = stale
+        ? null
+        : f == true
+        ? 'Flame seen: get everyone out now and call 999 (Bomba).'
+        : smoky
+        ? 'Smoke or gas but no flame: it may be a leak. Open the windows, shut the gas valve, do not switch electrical equipment on or off, and keep people out.'
+        : hot
+        ? 'Too hot but no smoke or flame: check the room for equipment that is overheating.'
+        : null;
+    final text = Theme.of(context).textTheme;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (advice != null) ...[
+          Container(
+            key: const Key('sensor-advice'),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.danger.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.warning_amber_rounded,
+                  size: 18,
+                  color: AppColors.danger,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    advice,
+                    style: text.bodySmall?.copyWith(
+                      color: AppColors.danger,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
         _SensorRow(
-          key: const Key('sensor-dht22'),
+          key: const Key('sensor-temperature'),
           icon: Icons.thermostat,
-          name: 'DHT22',
-          what: 'Temperature and humidity',
-          value: t == null
-              ? '--'
-              : '${_fmt(t)} °C${humidity == null ? '' : ' · ${_fmt(humidity!)}%'}',
+          name: 'Temperature',
+          value: t == null ? '--' : '${_fmt(t)} °C',
           level: t == null
               ? _Level.idle
-              : t >= temperatureLimit
+              : hot
               ? _Level.alarm
+              : t >= temperatureLimit * 0.85
+              ? _Level.warn
               : _Level.ok,
           state: t == null
               ? 'No reading'
-              : t >= temperatureLimit
-              ? 'Above alarm level'
+              : hot
+              ? 'Too hot'
+              : t >= temperatureLimit * 0.85
+              ? 'Getting warm'
               : 'Normal',
-          note: 'Alarm at ${_fmt(temperatureLimit)} °C',
+          note:
+              'Alarm at ${_fmt(temperatureLimit)} °C${humidity == null ? '' : ' · humidity ${_fmt(humidity!)}%'} · DHT22 sensor',
           bar: t == null ? null : (t / temperatureLimit).clamp(0.0, 1.0),
           stale: stale,
         ),
         const SizedBox(height: 8),
         _SensorRow(
-          key: const Key('sensor-mq2'),
+          key: const Key('sensor-smoke'),
           icon: Icons.cloud_outlined,
-          name: 'MQ-2',
-          what: 'Smoke and gas',
-          value: s == null ? '--' : '$s',
+          name: 'Smoke or gas',
+          value: s == null
+              ? '--'
+              : smoky
+              ? 'Detected'
+              : s >= smokeLimit * 0.7
+              ? 'Rising'
+              : 'Clear',
           level: s == null
               ? _Level.idle
-              : s >= smokeLimit
+              : smoky
               ? _Level.alarm
               : s >= smokeLimit * 0.7
               ? _Level.warn
               : _Level.ok,
           state: s == null
               ? 'No reading'
-              : s >= smokeLimit
-              ? 'Smoke or gas found'
+              : smoky
+              ? 'Above alarm level'
               : s >= smokeLimit * 0.7
-              ? 'Rising'
-              : 'Clear',
-          note: 'Alarm at $smokeLimit (0 to 4095)',
+              ? 'Near alarm level'
+              : 'Normal',
+          note:
+              '${s == null ? 'Alarm' : 'Reading $s, alarm'} at $smokeLimit · MQ-2 sensor',
           bar: s == null ? null : (s / smokeLimit).clamp(0.0, 1.0),
           stale: stale,
         ),
@@ -93,8 +146,7 @@ class NodeSensorsPanel extends StatelessWidget {
         _SensorRow(
           key: const Key('sensor-flame'),
           icon: Icons.local_fire_department_outlined,
-          name: 'Flame sensor',
-          what: 'Visible flame',
+          name: 'Flame',
           value: f == null
               ? '--'
               : f
@@ -109,10 +161,9 @@ class NodeSensorsPanel extends StatelessWidget {
               ? 'No reading'
               : f
               ? (flameAlarm ? 'Fire' : 'Seen, alarm off')
-              : 'Clear',
-          note: flameAlarm
-              ? 'Any flame raises the alarm'
-              : 'Flame alarm is off',
+              : 'Normal',
+          note:
+              '${flameAlarm ? 'Any flame raises the alarm' : 'Flame alarm is off'} · flame sensor',
           stale: stale,
         ),
       ],
@@ -125,7 +176,6 @@ class _SensorRow extends StatelessWidget {
     super.key,
     required this.icon,
     required this.name,
-    required this.what,
     required this.value,
     required this.level,
     required this.state,
@@ -136,7 +186,6 @@ class _SensorRow extends StatelessWidget {
 
   final IconData icon;
   final String name;
-  final String what;
   final String value;
   final _Level level;
   final String state;
@@ -183,12 +232,6 @@ class _SensorRow extends StatelessWidget {
                       name,
                       style: text.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      what,
-                      style: text.labelSmall?.copyWith(
-                        color: AppColors.textMuted,
                       ),
                     ),
                   ],

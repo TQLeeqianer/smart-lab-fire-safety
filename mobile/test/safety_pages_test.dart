@@ -375,8 +375,8 @@ void main() {
     await pump(tester, SensorHistoryScreen(nodeId: 1, service: service));
 
     expect(find.text('NODE-CHEM'), findsOneWidget);
-    expect(find.text('29.6 °C · 64%'), findsOneWidget);
-    expect(find.text('1594'), findsOneWidget);
+    expect(find.text('29.6 °C'), findsOneWidget);
+    expect(find.textContaining('Reading 1594'), findsOneWidget);
     // The reading is old, so each row says it is the last one, not live.
     expect(find.text('Last reading'), findsNWidgets(3));
     expect(find.text('No flame'), findsOneWidget);
