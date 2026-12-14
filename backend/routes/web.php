@@ -124,6 +124,7 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::get('/claims', fn () => view('admin.loss-claims'))->middleware('permission:claim.manage')->name('claims');
         Route::get('/claims/{claim}/purchase-list.xlsx', [LossClaimController::class, 'purchaseList'])->middleware('permission:claim.manage')->name('claims.purchase-list');
         Route::get('/claims/{claim}/claim.pdf', [LossClaimController::class, 'pdf'])->middleware('permission:claim.manage')->name('claims.pdf');
+        Route::get('/claims/{claim}/claim-pack.zip', [LossClaimController::class, 'pack'])->middleware('permission:claim.manage')->name('claims.pack');
         Route::get('/fire-safety', fn () => view('admin.fire-safety'))->middleware('permission:asset.manage')->name('fire-safety');
         Route::get('/fire-safety/checklist', FireSafetyReportController::class)->middleware('permission:asset.manage')->name('fire-safety.pdf');
         Route::get('/drills', fn () => view('admin.drills'))->middleware('permission:drill.view')->name('drills');

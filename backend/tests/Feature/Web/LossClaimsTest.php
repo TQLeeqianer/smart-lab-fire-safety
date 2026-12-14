@@ -12,6 +12,7 @@ use App\Models\LabClass;
 use App\Models\LossClaim;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\SensorReading;
 use App\Models\SensorNode;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -89,6 +90,78 @@ class LossClaimsTest extends TestCase
         $this->assertSame('Paid', $claim->fresh()->status);
     }
 
+    public function test_the_claim_pack_has_what_a_malaysian_fire_insurer_asks_for(): void
+    {
+        Storage::fake('local');
+        [$room, $node] = $this->lab();
+        $type = AssetType::query()->create(['type_code' => 'EQ', 'name' => 'Lab equipment', 'category' => 'Laboratory Equipment']);
+        $make = fn (string $name, float $value) => Asset::query()->create(['node_id' => $node->id, 'area_id' => $room->id, 'asset_type_id' => $type->id, 'asset_name' => $name, 'asset_type' => 'Lab equipment', 'location' => 'Chemistry Lab', 'estimated_value' => $value, 'asset_status' => 'Active']);
+        $hood = $make('Fume hood', 20000);
+        $stirrer = $make('Hot plate stirrer', 2000);
+        $fireAt = now()->subDays(2)->setTime(3, 10);
+        $reading = SensorReading::query()->create(['node_id' => $node->id, 'temperature' => 78.5, 'humidity' => 40, 'smoke_level' => 900, 'flame_detected' => true, 'recorded_at' => $fireAt, 'received_at' => $fireAt, 'source' => 'device']);
+        $alert = AlertEvent::query()->create(['node_id' => $node->id, 'sensor_reading_id' => $reading->id, 'alert_type' => 'Flame Detected', 'severity_level' => 'Critical', 'alert_status' => 'Resolved', 'triggered_at' => $fireAt]);
+        $manager = $this->manager();
+
+        // Under-insured: 50,000 insured of 100,000 total value, so the insurer pays half of each loss.
+        $page = Livewire::actingAs($manager)->test('admin.loss-claims')
+            ->set('insurer', 'Etiqa')->set('insuredName', 'Southern University College')->set('policyNumber', 'FIRE-9')
+            ->set('sumInsured', '50000')->set('propertyValue', '100000')->set('excess', '500')
+            ->set('startsOn', now()->subYear()->toDateString())->set('endsOn', now()->addMonth()->toDateString())
+            ->call('savePolicy')->assertHasNoErrors()
+            ->set('alertId', $alert->id)->call('start');
+        $claim = LossClaim::query()->sole();
+        $item = fn (Asset $asset) => $claim->items()->where('asset_id', $asset->id)->value('id');
+        $page->assertSee('What the insurer needs')->assertSee('2 of 9 ready')
+            ->assertSee('Insurer told in writing')->assertSee('The written claim is due by '.$fireAt->copy()->local()->startOfDay()->addDays(14)->format('j M Y'));
+
+        $page->call('mark', $item($hood), 'destroyed')
+            ->set('repairCosts.'.$item($stirrer), '600')->call('mark', $item($stirrer), 'repairable')
+            ->set('photos.'.$item($hood), UploadedFile::fake()->image('hood.jpg'))->call('saveDetails', $item($hood))
+            ->set('photos.'.$item($stirrer), UploadedFile::fake()->image('stirrer.jpg'))->call('saveDetails', $item($stirrer))
+            ->set('details.cause', 'Electrical fault in hot plate')->set('details.what_happened', 'Hot plate left on overnight caught fire.')
+            ->set('details.premises_occupied', '0')
+            ->set('details.police_station', 'IPD Iskandar Puteri')->set('details.police_report_no', 'ISK/RPT/1234/26')
+            ->set('details.bomba_station', 'BBP Skudai')->set('details.bomba_report_no', 'SLKK-778')
+            ->set('details.insurer_notified_on', now()->addDay()->toDateString())->call('saveClaimDetails')->assertHasErrors('details.insurer_notified_on')
+            ->set('details.insurer_notified_on', now()->toDateString())->call('saveClaimDetails')->assertHasNoErrors()->assertSee('Claim details saved.');
+        foreach (['police_report' => 'police.pdf', 'bomba_report' => 'slkk.pdf', 'invoice' => 'invoice.pdf', 'quotation' => 'quote.pdf'] as $kind => $file) {
+            $page->set('docKind', $kind)->set('docFile', UploadedFile::fake()->create($file, 50, 'application/pdf'))->call('uploadDocument')->assertHasNoErrors();
+        }
+        $page->set('docKind', 'other')->set('docFile', UploadedFile::fake()->create('virus.exe', 5))->call('uploadDocument')->assertHasErrors('docFile');
+        $page->assertSee('9 of 9 ready')->assertSee('under-insured: 50% share');
+
+        $claim->refresh();
+        $this->assertSame('ISK/RPT/1234/26', $claim->police_report_no);
+        $this->assertFalse($claim->premises_occupied);
+        $this->assertSame(4, $claim->documents()->count());
+        // Lost 20,000 + 600 = 20,600; half under the average clause = 10,300; less 500 excess = 9,800.
+        $totals = $claim->totals();
+        $this->assertSame([20600.0, 0.5, 10300.0, 9800.0, false], [$totals['lost'], $totals['average'], $totals['after_average'], $totals['claim'], $totals['capped']]);
+
+        $html = view('pdf.loss-claim', app(\App\Services\LossClaimService::class)->claimDocument($claim))->render();
+        foreach (['Southern University College', 'Electrical fault in hot plate', 'ISK/RPT/1234/26', 'SLKK-778', 'No, the room was empty', 'Average clause', 'RM 9,800.00', '78.50', 'Statement of claim'] as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
+
+        $pack = $this->actingAs($manager)->get(route('admin.claims.pack', $claim))->assertOk()->assertHeader('Content-Type', 'application/zip');
+        $path = tempnam(sys_get_temp_dir(), 'pack');
+        file_put_contents($path, $pack->getContent());
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($path) === true);
+        $names = collect(range(0, $zip->numFiles - 1))->map(fn ($i) => $zip->getNameIndex($i))->all();
+        $zip->close();
+        @unlink($path);
+        $this->assertContains('CL-0001 claim.pdf', $names);
+        $this->assertContains('CL-0001 purchase list.xlsx', $names);
+        $this->assertCount(4, array_filter($names, fn ($name) => str_starts_with($name, 'documents/')));
+        $this->assertCount(2, array_filter($names, fn ($name) => str_starts_with($name, 'photos/')));
+
+        $document = $claim->documents()->where('kind', 'quotation')->sole();
+        $page->call('removeDocument', $document->id)->assertSee('Removed.')->assertSee('8 of 9 ready');
+        Storage::disk('local')->assertMissing($document->path);
+    }
+
     public function test_only_lab_managers_handle_claims_and_classes(): void
     {
         $role = Role::query()->create(['role_name' => 'Lecturer']);
@@ -99,6 +172,7 @@ class LossClaimsTest extends TestCase
         $this->actingAs($lecturer)->get(route('admin.claims'))->assertForbidden();
         $this->actingAs($lecturer)->get(route('admin.claims.pdf', $claim))->assertForbidden();
         $this->actingAs($lecturer)->get(route('admin.claims.purchase-list', $claim))->assertForbidden();
+        $this->actingAs($lecturer)->get(route('admin.claims.pack', $claim))->assertForbidden();
         $this->actingAs($lecturer)->get(route('admin.classes'))->assertForbidden();
     }
 

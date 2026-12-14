@@ -2976,6 +2976,27 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .claims-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.08); }
 .claims-paid { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
 @media (max-width: 640px) { .claims-items > li { grid-template-columns: 1fr; } }
+.claims-hint { color: var(--muted, #9aa8a3); font-size: 11px; }
+.claims-ready { margin: 0 0 14px; padding: 14px 16px; border-radius: 14px; background: rgba(255,255,255,.05); }
+.claims-ready h3, .claims-section summary h3 { margin: 0; font-size: 15px; }
+.claims-ready h3 small { margin-left: 6px; color: var(--muted, #9aa8a3); font-weight: 500; font-size: 12px; }
+.claims-ready ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 16px; margin: 10px 0 0; padding: 0; list-style: none; }
+.claims-ready li { display: flex; gap: 8px; align-items: flex-start; }
+.claims-ready li > svg, .claims-ready li > i { flex: none; width: 18px; height: 18px; color: #ffb547; }
+.claims-ready li.is-done > svg, .claims-ready li.is-done > i { color: #3ddc97; }
+.claims-ready li div { display: grid; gap: 1px; }
+.claims-ready li small { color: var(--muted, #9aa8a3); font-size: 12px; }
+.claims-section { margin: 0 0 14px; padding: 12px 0; border-top: 1px solid rgba(255,255,255,.08); }
+.claims-section summary { display: flex; align-items: baseline; gap: 8px; cursor: pointer; list-style: none; }
+.claims-section summary small { color: var(--muted, #9aa8a3); font-size: 12px; }
+.claims-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; align-items: end; }
+.claims-details .claims-wide { grid-column: 1 / -1; }
+.claims-details textarea { width: 100%; }
+.claims-docs { display: grid; gap: 6px; margin: 10px 0; padding: 0; list-style: none; }
+.claims-docs li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.04); }
+.claims-docs li div { display: grid; flex: 1; min-width: 0; }
+.claims-docs li small { overflow: hidden; color: var(--muted, #9aa8a3); text-overflow: ellipsis; white-space: nowrap; }
+.claims-upload { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 10px; }
 
 /* Classes */
 .classes-actions { display: flex; gap: 6px; justify-content: flex-end; }

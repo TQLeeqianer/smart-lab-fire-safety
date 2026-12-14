@@ -11,11 +11,11 @@ class LossClaim extends Model
 {
     public const STATUSES = ['Checking', 'Sent', 'Paid'];
 
-    protected $fillable = ['alert_event_id', 'area_id', 'insurance_policy_id', 'status', 'incident_at', 'what_happened', 'created_by', 'submitted_at', 'settled_amount'];
+    protected $fillable = ['alert_event_id', 'area_id', 'insurance_policy_id', 'status', 'incident_at', 'what_happened', 'cause', 'premises_occupied', 'police_station', 'police_report_no', 'bomba_station', 'bomba_report_no', 'insurer_notified_on', 'insurer_claim_no', 'other_insurance', 'created_by', 'submitted_at', 'settled_amount'];
 
     protected function casts(): array
     {
-        return ['incident_at' => 'datetime', 'submitted_at' => 'datetime', 'settled_amount' => 'float'];
+        return ['incident_at' => 'datetime', 'submitted_at' => 'datetime', 'settled_amount' => 'float', 'insurer_notified_on' => 'date', 'premises_occupied' => 'boolean'];
     }
 
     public function alert(): BelongsTo
@@ -43,11 +43,37 @@ class LossClaim extends Model
         return $this->hasMany(LossClaimItem::class)->orderBy('name');
     }
 
+    /** The papers in the order an insurer reads them: police report, Bomba report, invoices, quotations, others. */
+    public function documentsInOrder(): \Illuminate\Support\Collection
+    {
+        $order = array_flip(array_keys(LossClaimDocument::KINDS));
+
+        return $this->documents->sortBy(fn (LossClaimDocument $document) => [$order[$document->kind] ?? 99, $document->id])->values();
+    }
+
+    public function documents(): HasMany
+    {
+        return $this->hasMany(LossClaimDocument::class)->orderBy('id');
+    }
+
+    public function reference(): string
+    {
+        return 'CL-'.str_pad((string) $this->id, 4, '0', STR_PAD_LEFT);
+    }
+
+    /** Fire policies in Malaysia want the written claim within 14 to 15 days of the fire; we use the earlier. */
+    public const CLAIM_DAYS = 14;
+
+    public function claimDueOn(): ?\Illuminate\Support\Carbon
+    {
+        return $this->incident_at?->copy()->local()->startOfDay()->addDays(self::CLAIM_DAYS);
+    }
+
     /**
      * The sums: what was lost, what must be bought again, and what the insurance pays
-     * (the loss up to the sum insured, less the excess).
+     * (the loss, cut by the average clause when under-insured, up to the sum insured, less the excess).
      *
-     * @return array{items: int, checked: int, lost: float, rebuy: float, repair: float, claim: float, excess: float, capped: bool}
+     * @return array{items: int, checked: int, lost: float, rebuy: float, repair: float, claim: float, excess: float, capped: bool, average: float, after_average: float}
      */
     public function totals(): array
     {
@@ -56,7 +82,9 @@ class LossClaim extends Model
         $repair = (float) $items->where('condition', 'repairable')->sum(fn (LossClaimItem $item) => $item->repair_cost ?? 0);
         $lost = $rebuy + $repair;
         $policy = $this->policy;
-        $covered = $policy ? min($lost, $policy->sum_insured) : $lost;
+        $average = $policy?->averageRatio() ?? 1.0;
+        $afterAverage = $lost * $average;
+        $covered = $policy ? min($afterAverage, $policy->sum_insured) : $lost;
         $excess = (float) ($policy?->excess ?? 0);
 
         return [
@@ -67,7 +95,9 @@ class LossClaim extends Model
             'repair' => round($repair, 2),
             'claim' => round(max(0, $covered - $excess), 2),
             'excess' => $excess,
-            'capped' => $policy !== null && $lost > $policy->sum_insured,
+            'capped' => $policy !== null && $afterAverage > $policy->sum_insured,
+            'average' => round($average, 4),
+            'after_average' => round($afterAverage, 2),
         ];
     }
 }
