@@ -65,9 +65,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Pinned to the Flutter line the app was built with. The first CI run used the latest
+      # stable (3.50.3) and failed: since Flutter 3.44, CupertinoPageTransitionsBuilder is no
+      # longer exported by package:flutter/material.dart (lib/core/theme/app_theme.dart:22).
+      # Upgrading Flutter therefore needs a small migration first; see the pull request notes.
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.41.6'
           cache: true
 
       - name: Install Dart dependencies
