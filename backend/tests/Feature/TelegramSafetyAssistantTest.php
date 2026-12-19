@@ -366,6 +366,8 @@ class TelegramSafetyAssistantTest extends TestCase
 
     public function test_a_replaced_reply_still_answers_the_topic_the_ai_looked_up(): void
     {
+        // The fixture's history sits a few hours back; at midnight it would fall into yesterday.
+        $this->travelTo(now(config('app.operational_timezone'))->setTime(14, 0));
         $fixture = app(AssistantEval::class)->fixture();
         $model = new class implements ChatModel
         {

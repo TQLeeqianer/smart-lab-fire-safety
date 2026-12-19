@@ -183,6 +183,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 }
 
+/// The time the greeting reads. Tests pin it so screenshots do not change with the hour.
+@visibleForTesting
+DateTime Function() greetingClock = DateTime.now;
+
 /// "Good afternoon" and who is signed in, with alerts and profile on the right.
 class _Greeting extends StatelessWidget {
   const _Greeting({this.name});
@@ -191,7 +195,7 @@ class _Greeting extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hour = DateTime.now().hour;
+    final hour = greetingClock().hour;
     final hello = hour < 12
         ? 'Good morning'
         : hour < 18
