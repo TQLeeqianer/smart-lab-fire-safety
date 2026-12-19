@@ -46,7 +46,8 @@
                         </div>
                     @endforeach
                 </div>
-                <ul class="my-safety__tips">@foreach($alarm['tips'] as $tip)<li>{{ $tip }}</li>@endforeach</ul>
+                <h2 class="my-safety__tips-title">What to do now</h2>
+                <ol class="my-safety__tips">@foreach($alarm['tips'] as $tip)<li>{{ $tip }}</li>@endforeach</ol>
                 <button type="button" class="my-safety__back" wire:click="cancelHelp" wire:confirm="Take back your call for help?">I pressed it by mistake</button>
             @endif
             @if($alarm['stay_out'])<p class="my-safety__stay">{{ $alarm['stay_out'] }}</p>@endif

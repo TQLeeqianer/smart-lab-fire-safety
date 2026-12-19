@@ -3194,3 +3194,7 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 }
 :root[data-palette="navy"] .mc-status .mc-kpi__icon { background: rgba(255, 255, 255, .16); }
 :root[data-palette="navy"] .room-3d { --r3-chip: rgba(10, 18, 36, .8); --r3-mint: #3b82f6; --r3-mint-ink: #ffffff; }
+.my-safety__tips-title { margin: 14px 0 4px; font-size: 17px; text-align: left; }
+ol.my-safety__tips { padding-left: 24px; list-style: decimal; }
+ol.my-safety__tips li::marker { font-weight: 800; }
+ol.my-safety__tips li { margin: 6px 0; line-height: 1.4; font-weight: 600; }

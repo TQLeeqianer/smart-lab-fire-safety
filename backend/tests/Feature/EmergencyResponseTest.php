@@ -57,6 +57,24 @@ class EmergencyResponseTest extends TestCase
         $this->assertSame(1.5, $checkIn->latitude);
     }
 
+    public function test_the_steps_for_someone_waiting_for_help_follow_their_answers_and_the_room(): void
+    {
+        $plain = EmergencyResponseService::guidance([], 'Flame Detected');
+        $this->assertStringStartsWith('Before opening a door', $plain[0]);
+        $this->assertSame('If your clothes catch fire: stop, drop to the floor and roll.', end($plain));
+
+        // Hard to breathe comes first of all: get low, cover the face.
+        $smoke = EmergencyResponseService::guidance(['breathing' => true, 'trapped' => true, 'injured' => true], 'Flame Detected', chemicals: true);
+        $this->assertStringStartsWith('Get down on your hands and knees', $smoke[0]);
+        $this->assertStringStartsWith('Cover your nose and mouth', $smoke[1]);
+        $this->assertStringStartsWith('Shut the door', $smoke[2]);
+        $this->assertContains('If you are bleeding, press a clean cloth hard on the wound.', $smoke);
+        $this->assertContains('Keep away from chemical shelves and gas cylinders. Do not throw water on burning chemicals.', $smoke);
+
+        // A smoke alarm means smoke, even before they answer.
+        $this->assertStringStartsWith('Get down on your hands and knees', EmergencyResponseService::guidance([], 'High Smoke Level')[0]);
+    }
+
     public function test_a_call_for_help_reaches_everyone_can_be_taken_back_and_is_raised_again_when_unanswered(): void
     {
         Http::fake(['api.telegram.org/*' => Http::response(['ok' => true])]);

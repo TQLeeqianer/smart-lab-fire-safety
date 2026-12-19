@@ -337,13 +337,30 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
             ],
           ),
         ),
-      const SizedBox(height: 8),
-      for (final tip in alarm.tips)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 4),
+      const SizedBox(height: 12),
+      if (alarm.tips.isNotEmpty)
+        const Padding(
+          padding: EdgeInsets.only(bottom: 6),
           child: Text(
-            '•  $tip',
-            style: const TextStyle(color: Colors.white, fontSize: 16),
+            'What to do now',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      for (final (index, tip) in alarm.tips.indexed)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text(
+            '${index + 1}.  $tip',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              height: 1.35,
+            ),
           ),
         ),
       const SizedBox(height: 20),

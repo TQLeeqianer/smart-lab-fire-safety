@@ -56,13 +56,59 @@ class EmergencyResponseService
         'breathing' => 'Is it hard to breathe?',
     ];
 
-    /** What the bot tells someone waiting for help. Plain fire-safety guidance, not AI-written. */
+    /** First steps for anyone waiting for help, before their answers are known. Plain fire-safety guidance, not AI-written. */
     public const TIPS = [
         'Stay low, under the smoke.',
-        'Cover your nose and mouth with a wet cloth.',
+        'Cover your nose and mouth with a cloth, wet if you can.',
         'Close the door between you and the fire.',
         'Go to a window and wave so rescuers see you.',
     ];
+
+    /** Whether the room the person is in keeps chemicals, so the steps warn them off. */
+    private static function hasChemicals(?Area $room): bool
+    {
+        return $room !== null && $room->assets()->where('asset_type', 'like', '%hemical%')->exists();
+    }
+
+    /**
+     * What to do now, in order, for someone who asked for help. Their yes/no answers and what set the alarm off
+     * decide which steps come first, so a student who does not know fire safety is told the next thing to do.
+     *
+     * @param  array<string, bool>  $answers
+     * @return list<string>
+     */
+    public static function guidance(array $answers, ?string $alertType, bool $chemicals = false): array
+    {
+        $steps = [];
+        $breathing = ($answers['breathing'] ?? false) || $alertType === 'High Smoke Level';
+        $trapped = $answers['trapped'] ?? null;
+
+        if ($breathing) {
+            $steps[] = 'Get down on your hands and knees. The cleaner air is near the floor.';
+            $steps[] = 'Cover your nose and mouth with a cloth or your sleeve, wet if you can.';
+        }
+        if ($trapped === true) {
+            $steps[] = 'Shut the door between you and the fire. Push a lab coat or cloth into the gap under it.';
+            $steps[] = 'Go to a window. Wave something bright and shout so rescuers can see you.';
+            $steps[] = 'Call 999 and say which room you are in. Help already knows, but stay on the line.';
+        } else {
+            $steps[] = 'Before opening a door, touch it with the back of your hand. If it is hot, do not open it.';
+            $steps[] = 'If the way out is clear, leave now by the stairs. Never use the lift.';
+        }
+        if (! $breathing) {
+            $steps[] = 'If smoke comes in, get down low and cover your nose and mouth.';
+        }
+        if ($answers['injured'] ?? false) {
+            $steps[] = 'If you are badly hurt, stay where you are and keep answering here so rescuers know.';
+            $steps[] = 'If you are bleeding, press a clean cloth hard on the wound.';
+        }
+        if ($chemicals) {
+            $steps[] = 'Keep away from chemical shelves and gas cylinders. Do not throw water on burning chemicals.';
+        }
+        $steps[] = 'If your clothes catch fire: stop, drop to the floor and roll.';
+
+        return $steps;
+    }
 
     public function __construct(
         private readonly EmergencyBroadcaster $broadcast,
@@ -147,10 +193,13 @@ class EmergencyResponseService
             'help_requests' => $responder
                 ? $help->map(fn (RollCallCheckIn $checkIn) => $this->helpPayload($checkIn, true))->values()->all()
                 : $help->map(fn (RollCallCheckIn $checkIn) => ['room' => $checkIn->area?->name ?? $checkIn->room, 'floor' => $checkIn->area?->floor])->values()->all(),
-            'stay_out' => $responder ? null : ($help->isNotEmpty() ? 'Someone needs help inside. Do not go back in. Tell the staff at the assembly point where they are.' : null),
+            // Not shown to the person who is the one waiting for help.
+            'stay_out' => $responder || $status === 'help' ? null : ($help->isNotEmpty() ? 'Someone needs help inside. Do not go back in. Tell the staff at the assembly point where they are.' : null),
             'beacons' => $building ? $this->beaconsIn($building->id) : [],
             'questions' => self::QUESTIONS,
-            'tips' => self::TIPS,
+            'tips' => $status === 'help'
+                ? self::guidance($mine?->answers ?? [], $call->alert?->alert_type, self::hasChemicals($mine?->area ?? $room))
+                : self::TIPS,
             'undo_seconds' => self::UNDO_SECONDS,
         ];
     }
