@@ -66,9 +66,17 @@ class RollCallService
         }
     }
 
-    public function setUp(Building $building, string $name): MusterPoint
+    /**
+     * @param  array{0: float, 1: float}|null|false  $location  Latitude and longitude; null clears it; false keeps what is saved.
+     */
+    public function setUp(Building $building, string $name, array|null|false $location = false): MusterPoint
     {
-        return MusterPoint::query()->updateOrCreate(['building_id' => $building->id], ['name' => $name]);
+        $values = ['name' => $name];
+        if ($location !== false) {
+            $values += ['latitude' => $location[0] ?? null, 'longitude' => $location[1] ?? null];
+        }
+
+        return MusterPoint::query()->updateOrCreate(['building_id' => $building->id], $values);
     }
 
     /** A person answering from their phone. Answering again from the same phone updates the earlier answer. */

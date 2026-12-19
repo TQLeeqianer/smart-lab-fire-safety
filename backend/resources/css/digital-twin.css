@@ -357,3 +357,8 @@
 .room-3d--embedded { position:relative; display:block; min-height:100dvh; padding:0; background:transparent; }
 .room-3d--embedded .room-3d__modes { position:absolute; top:12px; right:12px; z-index:6; }
 .room-3d--embedded .room-3d__stage { height:100dvh; min-height:0; border-radius:0; }
+.building-assembly { grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto; }
+.building-assembly__hint { display:block; color:var(--ios-label-3); font-size:12px; font-weight:400; line-height:1.4; }
+.building-assembly__hint a { color:var(--ios-accent-text); }
+.building-assembly__here { justify-self:start; margin-top:4px; }
+@media (max-width: 900px) { .building-assembly { grid-template-columns:1fr; } }

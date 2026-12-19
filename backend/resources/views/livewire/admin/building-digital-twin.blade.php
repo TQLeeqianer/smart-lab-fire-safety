@@ -157,6 +157,8 @@
             <form wire:submit="saveAssemblyPoint" class="building-assembly">
                 <div><h2>Assembly point</h2><p>Where people gather in a fire. Roll call starts here.</p></div>
                 <label>Name<input wire:model="assemblyPointName" placeholder="Car park A, next to the guardhouse">@error('assemblyPointName')<small>{{ $message }}</small>@enderror</label>
+                <label>Place on the map<input wire:model="assemblyPointLocation" placeholder="1.533161, 103.679852" inputmode="decimal"><span class="building-assembly__hint">In Google Maps, press and hold the spot and copy the numbers. "I am safe" is accepted within 60 m of it.@if($assemblyPointLocation !== '' && ! $errors->has('assemblyPointLocation')) <a href="https://maps.google.com/?q={{ urlencode($assemblyPointLocation) }}" target="_blank" rel="noopener">Check on the map</a>@endif</span>@error('assemblyPointLocation')<small>{{ $message }}</small>@enderror
+                    <button type="button" class="apple-filter-button building-assembly__here" x-data x-on:click="navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => $wire.set('assemblyPointLocation', p.coords.latitude.toFixed(6) + ', ' + p.coords.longitude.toFixed(6)), () => alert('This browser could not get your location. Paste it from Google Maps instead.'), { enableHighAccuracy: true, timeout: 15000 }) : alert('This browser cannot share its location.')"><i data-lucide="locate-fixed"></i>Use where I am now</button></label>
                 <button type="submit" class="apple-primary-button">{{ $setup['assemblyPoint'] ? 'Save' : 'Set assembly point' }}</button>
             </form>
         </section>

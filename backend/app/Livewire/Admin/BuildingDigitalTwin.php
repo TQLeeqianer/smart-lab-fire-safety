@@ -56,6 +56,9 @@ class BuildingDigitalTwin extends Component
 
     public string $assemblyPointName = '';
 
+    /** Where the assembly point is, as "latitude, longitude" (copied from Google Maps). "I am safe" there is accepted. */
+    public string $assemblyPointLocation = '';
+
     /** The equipment item waiting for a click on the plan to say where it stands. */
     public ?int $placingAssetId = null;
 
@@ -87,7 +90,9 @@ class BuildingDigitalTwin extends Component
 
         $this->building = $building;
         $this->selectedFloorPlanId = $building->floorPlans()->visibleTo($user)->latest()->value('id');
-        $this->assemblyPointName = MusterPoint::query()->where('building_id', $building->id)->value('name') ?? '';
+        $point = MusterPoint::query()->where('building_id', $building->id)->first();
+        $this->assemblyPointName = $point?->name ?? '';
+        $this->assemblyPointLocation = $point?->latitude !== null && $point?->longitude !== null ? $point->latitude.', '.$point->longitude : '';
         $this->areaFloor = $building->floorPlans()->whereNull('area_id')->orderBy('floor_label')->value('floor_label') ?? 'Ground';
     }
 
@@ -222,9 +227,26 @@ class BuildingDigitalTwin extends Component
     public function saveAssemblyPoint(RollCallService $rollCalls): void
     {
         $this->authorizePlaceManagement();
-        $this->validate(['assemblyPointName' => ['required', 'string', 'max:120']], ['assemblyPointName.required' => 'Name the assembly point, for example Car park A.']);
-        $point = $rollCalls->setUp($this->building, trim($this->assemblyPointName));
-        $this->successMessage = 'Assembly point saved: '.$point->name.'. Print its QR poster in Roll call and put it up there.';
+        $this->validate([
+            'assemblyPointName' => ['required', 'string', 'max:120'],
+            'assemblyPointLocation' => ['nullable', 'string', 'max:80', 'regex:/^\s*-?\d{1,2}(\.\d+)?\s*,\s*-?\d{1,3}(\.\d+)?\s*$/'],
+        ], [
+            'assemblyPointName.required' => 'Name the assembly point, for example Car park A.',
+            'assemblyPointLocation.regex' => 'Paste it as latitude, longitude, for example 1.533161, 103.679852.',
+        ]);
+        $location = null;
+        if (trim($this->assemblyPointLocation) !== '') {
+            [$lat, $lng] = array_map(fn ($part) => (float) trim($part), explode(',', $this->assemblyPointLocation));
+            if (abs($lat) > 90 || abs($lng) > 180) {
+                $this->addError('assemblyPointLocation', 'That is not a place on the map.');
+
+                return;
+            }
+            $location = [round($lat, 7), round($lng, 7)];
+        }
+        $point = $rollCalls->setUp($this->building, trim($this->assemblyPointName), $location);
+        $this->assemblyPointLocation = $location ? $location[0].', '.$location[1] : '';
+        $this->successMessage = 'Assembly point saved: '.$point->name.($location ? ', with its place on the map' : '').'. Print its QR poster in Roll call and put it up there.';
     }
 
     /** Adds a sensor to the selected room and goes straight on to placing it. */
