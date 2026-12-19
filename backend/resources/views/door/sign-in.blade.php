@@ -44,7 +44,7 @@
         <div class="alarm" role="alert">
             <strong>Fire alarm. Leave the building now.</strong>
             Go to {{ $point->currentName() }}.@if($point->isClosedNow()) {{ $point->name }} cannot be used today.@endif Do not use the lift.
-            <span class="lang" style="color:#fff">Penggera kebakaran. Keluar sekarang. · 火警，请立即离开大楼。</span>
+            <span class="lang" style="color:#fff">Penggera kebakaran. Keluar sekarang. · 火警，请立即离开大楼。@if($point->isClosedNow())<br>{{ __('safety.ui.changed_body', ['old' => $point->name, 'new' => $point->currentName()], 'ms') }}<br>{{ __('safety.ui.changed_body', ['old' => $point->name, 'new' => $point->currentName()], 'zh') }}@endif</span>
             <a class="button" href="{{ $point->checkInUrl() }}">I am out, tell the team<small>Saya sudah keluar · 我已离开</small></a>
         </div>
     @endif

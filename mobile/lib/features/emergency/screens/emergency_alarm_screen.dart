@@ -41,6 +41,9 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
   int? _undoLeft;
   bool _sending = false;
 
+  /// Assembly point changes this person has already tapped away.
+  final Set<String> _seenNotices = {};
+
   @override
   void initState() {
     super.initState();
@@ -132,105 +135,154 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
           body: child,
         ),
         child: SafeArea(
-          child: !alarm.active
-              ? _NoAlarm(onClose: _close)
-              : _undoLeft != null
-              ? _UndoCountdown(seconds: _undoLeft!, onUndo: _undo)
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-                  children: [
-                    if (alarm.practice) const _Pill('PRACTICE DRILL'),
-                    Text(
-                      switch (status) {
-                        'help' => 'Help is coming',
-                        'safe' || 'confirmed' => 'You are safe',
-                        _ => 'FIRE ALARM',
-                      },
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 38,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      [
-                        alarm.type,
-                        if (alarm.room != null) 'in ${alarm.room}',
-                      ].join(' '),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white, fontSize: 18),
-                    ),
-                    if (alarm.musterPoint != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          'Go to ${alarm.musterPoint}',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    if (alarm.musterChanged != null)
-                      _Banner(
-                        alarm.musterChanged!,
-                        key: const Key('alarm-muster-changed'),
-                        warning: true,
-                      ),
-                    if (alarm.recheck != null) _Banner(alarm.recheck!),
-                    const SizedBox(height: 24),
-                    if (status == 'waiting' || status == 'recheck') ...[
-                      ..._answerButtons(),
-                      if (alarm.demoAssembly)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: _WhiteButton(
-                            key: const Key('alarm-demo-assembly'),
-                            label: 'I am at the assembly point (demo)',
-                            onPressed: _sending
-                                ? null
-                                : () => _send(_watcher.markSafeAtAssemblyDemo),
-                          ),
-                        ),
-                      const Padding(
-                        padding: EdgeInsets.only(top: 12),
-                        child: Text(
-                          'Your location is read when you press I am safe, to check you are out. Only the safety team sees it.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.white70, fontSize: 12),
-                        ),
-                      ),
-                    ],
-                    if (status == 'help') ..._helpView(alarm),
-                    if (status == 'safe' || status == 'confirmed')
-                      _WhiteButton(label: 'Close', onPressed: _close),
-                    if (_watcher.error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Text(
-                          _watcher.error!,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    if (alarm.stayOut != null) _Banner(alarm.stayOut!),
-                    if (alarm.responder && alarm.helpRequests.isNotEmpty)
-                      ..._responderList(alarm.helpRequests),
-                  ],
+          child: Stack(
+            children: [
+              Positioned.fill(child: _body(alarm, status)),
+              if (alarm.musterNotice != null &&
+                  !_seenNotices.contains(alarm.musterNotice!.key))
+                _MusterNoticeOverlay(
+                  notice: alarm.musterNotice!,
+                  showWay: alarm.t('show_way', 'Show me the way'),
+                  onOk: () =>
+                      setState(() => _seenNotices.add(alarm.musterNotice!.key)),
                 ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  List<Widget> _answerButtons() => [
+  Widget _languages(EmergencyAlarm alarm) => alarm.languages.length < 2
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final entry in alarm.languages.entries)
+                ChoiceChip(
+                  key: Key('alarm-lang-${entry.key}'),
+                  label: Text(entry.value),
+                  selected: alarm.language == entry.key,
+                  onSelected: _sending
+                      ? null
+                      : (_) => _send(() => _watcher.setLanguage(entry.key)),
+                ),
+            ],
+          ),
+        );
+
+  Widget _body(EmergencyAlarm alarm, String status) => !alarm.active
+      ? _NoAlarm(onClose: _close, alarm: alarm, languages: _languages(alarm))
+      : _undoLeft != null
+      ? _UndoCountdown(seconds: _undoLeft!, onUndo: _undo)
+      : ListView(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+          children: [
+            _languages(alarm),
+            if (alarm.practice)
+              _Pill(alarm.t('practice', 'Practice drill').toUpperCase()),
+            Text(
+              switch (status) {
+                'help' => alarm.t('help_coming', 'Help is coming'),
+                'safe' ||
+                'confirmed' => alarm.t('you_are_safe', 'You are safe'),
+                _ => alarm.t('fire_alarm', 'FIRE ALARM'),
+              },
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 38,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              alarm.room == null
+                  ? alarm.typeLabel ?? alarm.type
+                  : alarm
+                        .t('where', ':type in :room')
+                        .replaceAll(':type', alarm.typeLabel ?? alarm.type)
+                        .replaceAll(':room', alarm.room!),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 18),
+            ),
+            if (alarm.musterPoint != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  alarm
+                      .t('go_to', 'Go to :place.')
+                      .replaceAll(':place', alarm.musterPoint!),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            if (alarm.musterChanged != null)
+              _Banner(
+                alarm.musterChanged!,
+                key: const Key('alarm-muster-changed'),
+                warning: true,
+              ),
+            if (alarm.recheck != null) _Banner(alarm.recheck!),
+            const SizedBox(height: 24),
+            if (status == 'waiting' || status == 'recheck') ...[
+              ..._answerButtons(alarm),
+              if (alarm.demoAssembly)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: _WhiteButton(
+                    key: const Key('alarm-demo-assembly'),
+                    label: alarm.t(
+                      'demo_assembly',
+                      'I am at the assembly point (demo)',
+                    ),
+                    onPressed: _sending
+                        ? null
+                        : () => _send(_watcher.markSafeAtAssemblyDemo),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  alarm.t(
+                    'location_note',
+                    'Your location is read when you press I am safe, to check you are out. Only the safety team sees it.',
+                  ),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ),
+            ],
+            if (status == 'help') ..._helpView(alarm),
+            if (status == 'safe' || status == 'confirmed')
+              _WhiteButton(label: alarm.t('close', 'Close'), onPressed: _close),
+            if (_watcher.error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  _watcher.error!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            if (alarm.stayOut != null) _Banner(alarm.stayOut!),
+            if (alarm.responder && alarm.helpRequests.isNotEmpty)
+              ..._responderList(alarm.helpRequests),
+          ],
+        );
+
+  List<Widget> _answerButtons(EmergencyAlarm alarm) => [
     SizedBox(
       height: 110,
       child: FilledButton.icon(
@@ -245,7 +297,7 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
         ),
         onPressed: _sending ? null : () => _send(_watcher.markSafe),
         icon: const Icon(Icons.check_rounded, size: 34),
-        label: const Text('I AM SAFE'),
+        label: Text(alarm.t('i_am_safe', 'I am safe').toUpperCase()),
       ),
     ),
     const SizedBox(height: 16),
@@ -276,21 +328,21 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
                 widthFactor: _hold.value,
                 child: Container(color: const Color(0xFFFFC2BD)),
               ),
-              const Center(
+              Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'I NEED HELP',
-                      style: TextStyle(
+                      alarm.t('i_need_help', 'I need help').toUpperCase(),
+                      style: const TextStyle(
                         color: _red,
                         fontSize: 26,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
                     Text(
-                      'Hold 2 seconds',
-                      style: TextStyle(color: _red, fontSize: 14),
+                      alarm.t('hold', 'Hold 2 seconds'),
+                      style: const TextStyle(color: _red, fontSize: 14),
                     ),
                   ],
                 ),
@@ -306,7 +358,11 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
     final mine = alarm.myHelp;
     return [
       Text(
-        'Everyone has been told you are in ${mine?.where ?? 'the building'}.',
+        mine?.room == null
+            ? alarm.t('told', 'Everyone has been told.')
+            : alarm
+                  .t('told_where', 'Everyone has been told you are in :room.')
+                  .replaceAll(':room', mine!.where),
         textAlign: TextAlign.center,
         style: const TextStyle(color: Colors.white, fontSize: 17),
       ),
@@ -327,13 +383,13 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
                 ),
               ),
               _Choice(
-                label: 'Yes',
+                label: alarm.t('yes', 'Yes'),
                 selected: mine?.answers[entry.key] == true,
                 onTap: () => _send(() => _watcher.answer(entry.key, true)),
               ),
               const SizedBox(width: 8),
               _Choice(
-                label: 'No',
+                label: alarm.t('no', 'No'),
                 selected: mine?.answers[entry.key] == false,
                 onTap: () => _send(() => _watcher.answer(entry.key, false)),
               ),
@@ -342,30 +398,35 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
         ),
       const SizedBox(height: 12),
       if (alarm.tips.isNotEmpty)
-        const Padding(
-          padding: EdgeInsets.only(bottom: 6),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
           child: Text(
-            'What to do now',
-            style: TextStyle(
+            alarm.t('what_now', 'What to do now'),
+            style: const TextStyle(
               color: Colors.white,
               fontSize: 18,
               fontWeight: FontWeight.w800,
             ),
           ),
         ),
-      for (final (index, tip) in alarm.tips.indexed)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Text(
-            '${index + 1}.  $tip',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              height: 1.35,
+      // With pictures when the server sent them, so the step is seen before it is read.
+      if (alarm.steps.isNotEmpty)
+        for (final (index, step) in alarm.steps.indexed)
+          _StepCard(number: index + 1, step: step)
+      else
+        for (final (index, tip) in alarm.tips.indexed)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              '${index + 1}.  $tip',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                height: 1.35,
+              ),
             ),
           ),
-        ),
       const SizedBox(height: 20),
       OutlinedButton(
         key: const Key('alarm-mistake'),
@@ -375,7 +436,7 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
           minimumSize: const Size.fromHeight(52),
         ),
         onPressed: _sending ? null : () => _send(_watcher.cancelHelp),
-        child: const Text('I pressed it by mistake'),
+        child: Text(alarm.t('mistake', 'I pressed it by mistake')),
       ),
     ];
   }
@@ -447,9 +508,15 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
 }
 
 class _NoAlarm extends StatelessWidget {
-  const _NoAlarm({required this.onClose});
+  const _NoAlarm({
+    required this.onClose,
+    required this.alarm,
+    required this.languages,
+  });
 
   final VoidCallback onClose;
+  final EmergencyAlarm alarm;
+  final Widget languages;
 
   @override
   Widget build(BuildContext context) {
@@ -459,21 +526,26 @@ class _NoAlarm extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
+          languages,
           const Icon(Icons.verified_user_rounded, color: _mint, size: 72),
           const SizedBox(height: 16),
-          const Text(
-            'No fire alarm now',
-            style: TextStyle(
+          Text(
+            alarm.t('no_alarm', 'No fire alarm now'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
               color: Colors.white,
               fontSize: 30,
               fontWeight: FontWeight.w900,
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'If the alarm goes off, this phone rings until you answer.',
+          Text(
+            alarm.t(
+              'no_alarm_hint_app',
+              'If the alarm goes off, this phone rings until you answer.',
+            ),
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white70, fontSize: 16),
+            style: const TextStyle(color: Colors.white70, fontSize: 16),
           ),
           const SizedBox(height: 28),
           if (student)
@@ -485,7 +557,7 @@ class _NoAlarm extends StatelessWidget {
               child: const Text('Log out'),
             )
           else
-            _WhiteButton(label: 'Close', onPressed: onClose),
+            _WhiteButton(label: alarm.t('close', 'Close'), onPressed: onClose),
         ],
       ),
     );
@@ -620,6 +692,144 @@ class _Banner extends StatelessWidget {
         color: warning ? const Color(0xFF1A1300) : Colors.white,
         fontSize: 16,
         fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
+}
+
+/// One self-rescue step: its picture first, then the words.
+class _StepCard extends StatelessWidget {
+  const _StepCard({required this.number, required this.step});
+
+  final int number;
+  final SafetyStep step;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: 8),
+    padding: const EdgeInsets.all(8),
+    decoration: BoxDecoration(
+      color: Colors.black.withValues(alpha: 0.2),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Row(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Image.asset(
+            step.asset,
+            width: 72,
+            height: 72,
+            errorBuilder: (_, _, _) => const SizedBox(width: 72, height: 72),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            '$number.  ${step.text}',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              height: 1.35,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// "Assembly point changed" over the whole screen, flashing, until the person taps that they read it.
+class _MusterNoticeOverlay extends StatelessWidget {
+  const _MusterNoticeOverlay({
+    required this.notice,
+    required this.showWay,
+    required this.onOk,
+  });
+
+  final MusterNotice notice;
+  final String showWay;
+  final VoidCallback onOk;
+
+  @override
+  Widget build(BuildContext context) => Positioned.fill(
+    child: ColoredBox(
+      key: const Key('alarm-muster-notice'),
+      color: Colors.black.withValues(alpha: 0.75),
+      child: Center(
+        child: Container(
+          margin: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFC53D),
+            border: Border.all(color: const Color(0xFF1A1300), width: 6),
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.signpost_rounded,
+                size: 56,
+                color: Color(0xFF1A1300),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                notice.title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Color(0xFF1A1300),
+                  fontSize: 26,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                notice.body,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Color(0xFF1A1300),
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (notice.map != null)
+                TextButton(
+                  onPressed: () => launchUrl(
+                    Uri.parse(notice.map!),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                  child: Text(
+                    showWay,
+                    style: const TextStyle(
+                      color: Color(0xFF1A1300),
+                      fontWeight: FontWeight.w800,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 58,
+                child: FilledButton(
+                  key: const Key('alarm-muster-ok'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF1A1300),
+                    foregroundColor: const Color(0xFFFFC53D),
+                    textStyle: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  onPressed: onOk,
+                  child: Text(notice.button, textAlign: TextAlign.center),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     ),
   );

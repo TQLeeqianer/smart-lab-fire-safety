@@ -70,6 +70,10 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Pictures for the self-rescue steps on the fire alarm screen. Bundled, so they show without a network.
+  assets:
+    - assets/safety/
+
   fonts:
     - family: Geist
       fonts:

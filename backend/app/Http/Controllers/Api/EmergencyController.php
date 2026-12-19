@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\EmergencyResponseService;
+use App\Support\SafetyLanguage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /** The alarm screen on everyone's phone: it rings until the person answers, and carries their call for help. */
 class EmergencyController extends Controller
@@ -54,6 +56,15 @@ class EmergencyController extends Controller
         $emergency->answer($request->user(), $request->integer('roll_call_id') ?: null, $data['answers']);
 
         return response()->json($emergency->alarmFor($request->user()));
+    }
+
+    /** The language switch on the alarm screen. Empty goes back to following the phone's language. */
+    public function language(Request $request, EmergencyResponseService $emergency): JsonResponse
+    {
+        $data = $request->validate(['language' => ['nullable', 'string', Rule::in(array_keys(SafetyLanguage::SUPPORTED))]]);
+        $request->user()->update(['language' => $data['language'] ?? null]);
+
+        return response()->json($emergency->alarmFor($request->user()->refresh()));
     }
 
     /** @return array{latitude?: float, longitude?: float, accuracy_m?: int, heard_area_id?: ?int} */

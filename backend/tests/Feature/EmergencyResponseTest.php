@@ -88,6 +88,8 @@ class EmergencyResponseTest extends TestCase
             ->call('moveToBackup', $call->id)
             ->assertSee('Everyone was sent to Field behind Block C.');
         $this->getJson('/api/emergency/alarm')->assertJsonPath('situation.muster_point', 'Field behind Block C')
+            ->assertJsonPath('situation.muster_notice.title', 'ASSEMBLY POINT CHANGED')
+            ->assertJsonPath('situation.muster_notice.button', 'OK, I will go to Field behind Block C')
             ->assertJsonPath('situation.muster_changed', 'Assembly point changed: Car park A cannot be used. Go to Field behind Block C instead.');
         Livewire::actingAs($student)->test(MySafety::class)->assertSee('Car park A cannot be used. Go to Field behind Block C instead.');
         // "I am safe" is now backed up at the backup point, not the closed one.
@@ -100,6 +102,54 @@ class EmergencyResponseTest extends TestCase
         // Car park A is clear again.
         Livewire::actingAs($manager)->test(RollCallBoard::class)->call('moveToBackup', $call->id, true);
         $this->getJson('/api/emergency/alarm')->assertJsonPath('situation.muster_point', 'Car park A')->assertJsonPath('situation.muster_changed', null);
+    }
+
+    public function test_the_alarm_speaks_the_students_language_with_a_picture_for_each_step(): void
+    {
+        [$building, , $node] = $this->building();
+        $student = $this->person('Student', ['admin.access', 'safety.respond'], 'Wei Ling');
+        Sanctum::actingAs($student);
+
+        // No choice yet: the phone's language decides.
+        $this->getJson('/api/emergency/alarm', ['Accept-Language' => 'zh-CN,zh;q=0.9'])
+            ->assertJsonPath('language', 'zh')->assertJsonPath('labels.no_alarm', '现在没有火警');
+        $this->getJson('/api/emergency/alarm', ['Accept-Language' => 'ms-MY'])->assertJsonPath('language', 'ms');
+        $this->getJson('/api/emergency/alarm')->assertJsonPath('language', 'en');
+
+        $this->alert($node);
+        $this->postJson('/api/emergency/help')->assertCreated();
+        $this->postJson('/api/emergency/help/answers', ['answers' => ['breathing' => true]]);
+        // Picked on the alarm screen and remembered, whatever the phone says.
+        $alarm = $this->postJson('/api/emergency/language', ['language' => 'ms'], ['Accept-Language' => 'zh-CN'])->assertOk()
+            ->assertJsonPath('language', 'ms')
+            ->assertJsonPath('labels.i_am_safe', 'Saya selamat')
+            ->assertJsonPath('questions.trapped', 'Adakah anda terperangkap?')
+            ->assertJsonPath('situation.type_label', 'Api dikesan');
+        $this->assertSame('ms', $student->refresh()->language);
+        $this->assertSame('crawl', $alarm->json('steps.0.icon'));
+        $this->assertStringEndsWith('/images/safety/crawl.svg', $alarm->json('steps.0.image'));
+        $this->assertStringStartsWith('Merangkak', $alarm->json('steps.0.text'));
+        $this->assertFileExists(public_path('images/safety/crawl.svg'));
+        foreach (array_column($alarm->json('steps'), 'icon') as $icon) {
+            $this->assertFileExists(public_path('images/safety/'.$icon.'.svg'));
+            $this->assertFileExists(base_path('../mobile/assets/safety/'.$icon.'.png'));
+        }
+        $this->postJson('/api/emergency/language', ['language' => 'fr'])->assertUnprocessable();
+
+        // The web page switches too.
+        Livewire::actingAs($student)->test(MySafety::class)->call('setLanguage', 'zh')
+            ->assertSee('现在要做什么')->assertSee('趴下，用手和膝盖爬行');
+    }
+
+    public function test_every_language_has_every_word(): void
+    {
+        $english = require lang_path('en/safety.php');
+        foreach (['ms', 'zh'] as $code) {
+            $other = require lang_path($code.'/safety.php');
+            foreach ($english as $group => $words) {
+                $this->assertSame(array_keys($words), array_keys($other[$group]), "$code is missing words in $group");
+            }
+        }
     }
 
     public function test_the_steps_for_someone_waiting_for_help_follow_their_answers_and_the_room(): void

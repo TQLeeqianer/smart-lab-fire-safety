@@ -99,6 +99,9 @@ class AlarmWatcher extends ChangeNotifier {
   Future<void> answer(String question, bool yes) =>
       _act(() => _service.answer(question, yes));
 
+  Future<void> setLanguage(String language) =>
+      _act(() => _service.setLanguage(language));
+
   /// Always a new reading for "I am safe", so a position from inside the lab is not reused.
   Future<Position?> _fresh() async {
     _position = await _probe.read(_alarm.beacons);

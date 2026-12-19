@@ -124,6 +124,7 @@ Route::middleware(['auth:sanctum', 'active.api'])->group(function (): void {
         Route::post('/emergency/help', [EmergencyController::class, 'help'])->middleware('throttle:10,1,emergency-help');
         Route::post('/emergency/help/cancel', [EmergencyController::class, 'cancelHelp']);
         Route::post('/emergency/help/answers', [EmergencyController::class, 'answer']);
+        Route::post('/emergency/language', [EmergencyController::class, 'language']);
     });
     Route::get('/fire-safety', [FireSafetyController::class, 'index'])->middleware('permission:asset.manage');
     Route::post('/fire-safety/{asset}/checks', [FireSafetyController::class, 'check'])->middleware('permission:asset.manage');

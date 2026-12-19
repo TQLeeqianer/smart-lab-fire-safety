@@ -32,6 +32,7 @@ class User extends Authenticatable
         'phone_number',
         'staff_id',
         'department',
+        'language',
         'job_title',
         'emergency_contact_name',
         'emergency_contact_phone',

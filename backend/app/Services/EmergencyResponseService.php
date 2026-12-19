@@ -11,6 +11,7 @@ use App\Models\SensorNode;
 use App\Models\SystemSetting;
 use App\Models\User;
 use App\Support\Geo;
+use App\Support\SafetyLanguage;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -57,12 +58,7 @@ class EmergencyResponseService
     ];
 
     /** First steps for anyone waiting for help, before their answers are known. Plain fire-safety guidance, not AI-written. */
-    public const TIPS = [
-        'Stay low, under the smoke.',
-        'Cover your nose and mouth with a cloth, wet if you can.',
-        'Close the door between you and the fire.',
-        'Go to a window and wave so rescuers see you.',
-    ];
+    public const TIPS = ['smoke_low', 'cover_mouth', 'shut_door', 'window'];
 
     /** Whether the room the person is in keeps chemicals, so the steps warn them off. */
     private static function hasChemicals(?Area $room): bool
@@ -77,37 +73,48 @@ class EmergencyResponseService
      * @param  array<string, bool>  $answers
      * @return list<string>
      */
-    public static function guidance(array $answers, ?string $alertType, bool $chemicals = false): array
+    public static function guidanceKeys(array $answers, ?string $alertType, bool $chemicals = false): array
     {
         $steps = [];
         $breathing = ($answers['breathing'] ?? false) || $alertType === 'High Smoke Level';
         $trapped = $answers['trapped'] ?? null;
 
         if ($breathing) {
-            $steps[] = 'Get down on your hands and knees. The cleaner air is near the floor.';
-            $steps[] = 'Cover your nose and mouth with a cloth or your sleeve, wet if you can.';
+            $steps[] = 'crawl';
+            $steps[] = 'cover_mouth';
         }
         if ($trapped === true) {
-            $steps[] = 'Shut the door between you and the fire. Push a lab coat or cloth into the gap under it.';
-            $steps[] = 'Go to a window. Wave something bright and shout so rescuers can see you.';
-            $steps[] = 'Call 999 and say which room you are in. Help already knows, but stay on the line.';
+            $steps[] = 'shut_door';
+            $steps[] = 'window';
+            $steps[] = 'call';
         } else {
-            $steps[] = 'Before opening a door, touch it with the back of your hand. If it is hot, do not open it.';
-            $steps[] = 'If the way out is clear, leave now by the stairs. Never use the lift.';
+            $steps[] = 'touch_door';
+            $steps[] = 'stairs';
         }
         if (! $breathing) {
-            $steps[] = 'If smoke comes in, get down low and cover your nose and mouth.';
+            $steps[] = 'smoke_low';
         }
         if ($answers['injured'] ?? false) {
-            $steps[] = 'If you are badly hurt, stay where you are and keep answering here so rescuers know.';
-            $steps[] = 'If you are bleeding, press a clean cloth hard on the wound.';
+            $steps[] = 'stay_put';
+            $steps[] = 'bleeding';
         }
         if ($chemicals) {
-            $steps[] = 'Keep away from chemical shelves and gas cylinders. Do not throw water on burning chemicals.';
+            $steps[] = 'chemicals';
         }
-        $steps[] = 'If your clothes catch fire: stop, drop to the floor and roll.';
+        $steps[] = 'stop_drop_roll';
 
         return $steps;
+    }
+
+    /**
+     * The same steps as sentences, in the person's language.
+     *
+     * @param  array<string, bool>  $answers
+     * @return list<string>
+     */
+    public static function guidance(array $answers, ?string $alertType, bool $chemicals = false, string $language = 'en'): array
+    {
+        return array_map(fn (string $key) => SafetyLanguage::line('steps.'.$key, $language), self::guidanceKeys($answers, $alertType, $chemicals));
     }
 
     public function __construct(
@@ -154,12 +161,14 @@ class EmergencyResponseService
      *
      * @return array<string, mixed>
      */
-    public function alarmFor(User $user): array
+    public function alarmFor(User $user, ?string $languageHint = null): array
     {
         $this->escalateDue();
+        $lang = SafetyLanguage::for($user, $languageHint ?? request()?->header('Accept-Language'));
+        $words = ['language' => $lang, 'languages' => SafetyLanguage::SUPPORTED, 'labels' => SafetyLanguage::labels($lang)];
         $calls = $this->activeRollCalls();
         if ($calls->isEmpty()) {
-            return ['active' => false, 'ringing' => false];
+            return ['active' => false, 'ringing' => false] + $words;
         }
         $call = $calls->first(fn (RollCall $call) => in_array($this->statusOf($this->checkInFor($call, $user)), ['waiting', 'recheck'], true)) ?? $calls->first();
         $mine = $this->checkInFor($call, $user);
@@ -168,24 +177,36 @@ class EmergencyResponseService
         $building = $call->musterPoint?->building;
         $responder = $user->isResponder();
         $help = $this->openHelp($call);
+        $moved = $call->movedToBackup();
+        $stepKeys = $status === 'help' ? self::guidanceKeys($mine?->answers ?? [], $call->alert?->alert_type, self::hasChemicals($mine?->area ?? $room)) : self::TIPS;
+        $steps = array_map(fn (string $key) => ['icon' => $key, 'text' => SafetyLanguage::line('steps.'.$key, $lang), 'image' => asset('images/safety/'.$key.'.svg')], $stepKeys);
 
         return [
             'active' => true,
             'ringing' => in_array($status, ['waiting', 'recheck'], true),
             'practice' => (bool) $call->practice,
             // Why the alarm came back after "I am safe".
-            'recheck' => $status === 'recheck' ? 'We could not confirm you are out. Once you are outside, press I am safe again with location on, or go to your lecturer at the assembly point.' : null,
+            'recheck' => $status === 'recheck' ? SafetyLanguage::line('messages.recheck', $lang) : null,
             'demo_assembly' => (bool) $call->practice || self::presentationMode(),
             'situation' => [
                 'roll_call_id' => $call->id,
                 'alert_id' => $call->alert_event_id,
                 'type' => $call->alert?->alert_type ?? 'Fire drill',
+                'type_label' => SafetyLanguage::line('alert_types.'.($call->alert?->alert_type ?? 'Fire drill'), $lang),
                 'room' => $room?->name,
                 'floor' => $room?->floor,
                 'building' => $building?->name,
                 'muster_point' => $call->assemblyName(),
                 // Said plainly on every phone, so nobody walks to the place that was closed.
-                'muster_changed' => $call->movedToBackup() ? 'Assembly point changed: '.$call->musterPoint->name.' cannot be used. Go to '.$call->musterPoint->backup_name.' instead.' : null,
+                'muster_changed' => $moved ? SafetyLanguage::line('messages.muster_changed', $lang, ['old' => $call->musterPoint->name, 'new' => $call->musterPoint->backup_name]) : null,
+                // A notice the person has to tap away, so a changed assembly point is not missed under the big buttons.
+                'muster_notice' => $moved ? [
+                    'key' => $call->id.'-'.$call->moved_to_backup_at?->timestamp,
+                    'title' => SafetyLanguage::line('ui.changed_title', $lang),
+                    'body' => SafetyLanguage::line('ui.changed_body', $lang, ['old' => $call->musterPoint->name, 'new' => $call->musterPoint->backup_name]),
+                    'button' => SafetyLanguage::line('ui.got_it', $lang, ['new' => $call->musterPoint->backup_name]),
+                    'map' => $call->musterPoint->backup_latitude !== null ? 'https://maps.google.com/?q='.$call->musterPoint->backup_latitude.','.$call->musterPoint->backup_longitude : null,
+                ] : null,
                 'started_at' => $call->started_at?->toIso8601String(),
             ],
             'my_status' => $status,
@@ -196,14 +217,14 @@ class EmergencyResponseService
                 ? $help->map(fn (RollCallCheckIn $checkIn) => $this->helpPayload($checkIn, true))->values()->all()
                 : $help->map(fn (RollCallCheckIn $checkIn) => ['room' => $checkIn->area?->name ?? $checkIn->room, 'floor' => $checkIn->area?->floor])->values()->all(),
             // Not shown to the person who is the one waiting for help.
-            'stay_out' => $responder || $status === 'help' ? null : ($help->isNotEmpty() ? 'Someone needs help inside. Do not go back in. Tell the staff at the assembly point where they are.' : null),
+            'stay_out' => $responder || $status === 'help' ? null : ($help->isNotEmpty() ? SafetyLanguage::line('messages.stay_out', $lang) : null),
             'beacons' => $building ? $this->beaconsIn($building->id) : [],
-            'questions' => self::QUESTIONS,
-            'tips' => $status === 'help'
-                ? self::guidance($mine?->answers ?? [], $call->alert?->alert_type, self::hasChemicals($mine?->area ?? $room))
-                : self::TIPS,
+            'questions' => collect(self::QUESTIONS)->map(fn (string $question, string $key) => SafetyLanguage::line('questions.'.$key, $lang))->all(),
+            'tips' => array_column($steps, 'text'),
+            // Each step with its picture, for someone who takes in a picture faster than a sentence.
+            'steps' => $steps,
             'undo_seconds' => self::UNDO_SECONDS,
-        ];
+        ] + $words;
     }
 
     /**
@@ -249,7 +270,7 @@ class EmergencyResponseService
         $buildingId = $call->musterPoint?->building_id;
         $heard = ($where['heard_area_id'] ?? null) ? Area::query()->find($where['heard_area_id']) : null;
         if ($heard && (int) $heard->building_id === (int) $buildingId) {
-            throw ValidationException::withMessages(['safe' => "Your phone still hears the lab beacon in {$heard->name}. Get out of the building first, then press I am safe."]);
+            throw ValidationException::withMessages(['safe' => SafetyLanguage::line('messages.beacon', SafetyLanguage::for($user, request()?->header('Accept-Language')), ['room' => $heard->name])]);
         }
         $lat = $where['latitude'] ?? null;
         $lng = $where['longitude'] ?? null;
@@ -267,7 +288,7 @@ class EmergencyResponseService
         $metres = Geo::metres($door->latitude, $door->longitude, $lat, $lng);
         if ($metres < self::STILL_NEAR_METRES) {
             $room = $door->room?->name ?? 'the lab';
-            throw ValidationException::withMessages(['safe' => "You still look to be at {$room}, where you checked in. Get out of the building first, then press I am safe."]);
+            throw ValidationException::withMessages(['safe' => SafetyLanguage::line('messages.still_at', SafetyLanguage::for($user, request()?->header('Accept-Language')), ['room' => $room])]);
         }
 
         return $metres >= self::MOVED_AWAY_METRES ? 'moved' : null;

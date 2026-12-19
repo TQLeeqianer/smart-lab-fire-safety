@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin;
 
 use App\Services\EmergencyResponseService;
+use App\Support\SafetyLanguage;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Component;
@@ -43,9 +44,7 @@ class MySafety extends Component
         }
         $this->refusal = null;
         $this->confirmingHelp = false;
-        $this->message = $checkIn->verified_by
-            ? 'Thank you. You are marked safe.'
-            : 'Thank you. Your location could not confirm you are out, so this page will ask again in a minute. Your lecturer can also tick you off.';
+        $this->message = $this->say($checkIn->verified_by ? 'messages.marked_safe' : 'messages.not_confirmed');
     }
 
     /** Where the page should send the person's location while the alarm runs. */
@@ -68,19 +67,32 @@ class MySafety extends Component
         $emergency->askForHelp(auth()->user(), null, $this->helpRoomId);
         $this->refusal = null;
         $this->confirmingHelp = false;
-        $this->message = 'Help is on the way. Everyone has been told where you are.';
+        $this->message = $this->say('messages.help_sent');
     }
 
     public function cancelHelp(EmergencyResponseService $emergency): void
     {
         $emergency->cancelHelp(auth()->user(), null);
-        $this->message = 'Taken back. Please answer again.';
+        $this->message = $this->say('messages.taken_back');
     }
 
     public function answer(string $question, bool $yes, EmergencyResponseService $emergency): void
     {
         abort_unless(array_key_exists($question, EmergencyResponseService::QUESTIONS), 422);
         $emergency->answer(auth()->user(), null, [$question => $yes]);
+    }
+
+    /** The language switch at the top of the page. It is remembered for the app too. */
+    public function setLanguage(string $language): void
+    {
+        abort_unless(isset(SafetyLanguage::SUPPORTED[$language]), 422);
+        auth()->user()->update(['language' => $language]);
+        $this->message = null;
+    }
+
+    private function say(string $key): string
+    {
+        return SafetyLanguage::line($key, SafetyLanguage::for(auth()->user(), request()->header('Accept-Language')));
     }
 
     public function render(EmergencyResponseService $emergency): View

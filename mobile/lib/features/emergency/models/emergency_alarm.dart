@@ -22,6 +22,12 @@ class EmergencyAlarm {
     this.undoSeconds = 5,
     this.recheck,
     this.demoAssembly = false,
+    this.typeLabel,
+    this.steps = const [],
+    this.musterNotice,
+    this.language = 'en',
+    this.languages = const {},
+    this.labels = const {},
   });
 
   static const none = EmergencyAlarm(active: false, ringing: false);
@@ -58,8 +64,41 @@ class EmergencyAlarm {
   /// Practice or presentation mode: offer "I am at the assembly point (demo)".
   final bool demoAssembly;
 
+  /// The alert type in the person's language.
+  final String? typeLabel;
+
+  /// What to do now, each with its picture.
+  final List<SafetyStep> steps;
+
+  /// A changed assembly point, shown over the screen until the person taps it away.
+  final MusterNotice? musterNotice;
+
+  /// en, ms or zh: the person's own choice, or their phone's language.
+  final String language;
+
+  /// Code => name, for the language switch.
+  final Map<String, String> languages;
+  final Map<String, String> labels;
+
+  /// A label in the person's language, or the English one when the server sent none.
+  String t(String key, String fallback) => labels[key] ?? fallback;
+
   factory EmergencyAlarm.fromJson(Map<String, dynamic> json) {
-    if (json['active'] != true) return none;
+    final language = json['language'] as String? ?? 'en';
+    final languages = (json['languages'] as Map<String, dynamic>? ?? const {})
+        .map((key, value) => MapEntry(key, value.toString()));
+    final labels = (json['labels'] as Map<String, dynamic>? ?? const {}).map(
+      (key, value) => MapEntry(key, value.toString()),
+    );
+    if (json['active'] != true) {
+      return EmergencyAlarm(
+        active: false,
+        ringing: false,
+        language: language,
+        languages: languages,
+        labels: labels,
+      );
+    }
     final situation = json['situation'] as Map<String, dynamic>? ?? const {};
     return EmergencyAlarm(
       active: true,
@@ -95,6 +134,19 @@ class EmergencyAlarm {
           .map((tip) => tip.toString())
           .toList(),
       undoSeconds: json['undo_seconds'] as int? ?? 5,
+      typeLabel: situation['type_label'] as String?,
+      steps: (json['steps'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(SafetyStep.fromJson)
+          .toList(),
+      musterNotice: situation['muster_notice'] is Map<String, dynamic>
+          ? MusterNotice.fromJson(
+              situation['muster_notice'] as Map<String, dynamic>,
+            )
+          : null,
+      language: language,
+      languages: languages,
+      labels: labels,
     );
   }
 }
@@ -154,5 +206,45 @@ class Beacon {
     code: json['code'] as String? ?? '',
     areaId: json['area_id'] as int? ?? 0,
     room: json['room'] as String? ?? '',
+  );
+}
+
+/// One self-rescue step, with the picture bundled in the app under assets/safety/.
+class SafetyStep {
+  const SafetyStep({required this.icon, required this.text});
+
+  final String icon;
+  final String text;
+
+  String get asset => 'assets/safety/$icon.png';
+
+  factory SafetyStep.fromJson(Map<String, dynamic> json) => SafetyStep(
+    icon: json['icon'] as String? ?? '',
+    text: json['text'] as String? ?? '',
+  );
+}
+
+/// "Assembly point changed", worded for the person.
+class MusterNotice {
+  const MusterNotice({
+    required this.key,
+    required this.title,
+    required this.body,
+    required this.button,
+    this.map,
+  });
+
+  final String key;
+  final String title;
+  final String body;
+  final String button;
+  final String? map;
+
+  factory MusterNotice.fromJson(Map<String, dynamic> json) => MusterNotice(
+    key: json['key']?.toString() ?? '',
+    title: json['title'] as String? ?? '',
+    body: json['body'] as String? ?? '',
+    button: json['button'] as String? ?? 'OK',
+    map: json['map'] as String?,
   );
 }

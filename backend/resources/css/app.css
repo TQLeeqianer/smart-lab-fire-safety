@@ -3204,3 +3204,21 @@ ol.my-safety__tips li { margin: 6px 0; line-height: 1.4; font-weight: 600; }
 .roll-call__moved span { color: var(--ios-label-2); font-size: 13px; }
 .my-safety__moved { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0; padding: 12px 14px; border-radius: 12px; background: #ffc53d; color: #1a1300; font-weight: 700; text-align: left; }
 .my-safety__moved svg { flex: none; width: 20px; height: 20px; }
+.my-safety__langs { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.my-safety__langs button { padding: 6px 14px; border: 1px solid var(--ios-separator); border-radius: 999px; background: var(--ios-surface-2); color: var(--ios-label-2); font-weight: 650; font-size: 14px; }
+.my-safety__langs button[aria-pressed="true"] { background: var(--ios-accent); border-color: var(--ios-accent); color: #fff; }
+.my-safety__go { margin: 10px 0 0; font-size: 17px; }
+.my-safety__steps { display: grid; gap: 10px; margin: 6px 0 14px; padding: 0; list-style: none; counter-reset: step; text-align: left; }
+.my-safety__steps li { display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: center; padding: 8px; border-radius: 14px; background: rgb(0 0 0 / 18%); counter-increment: step; }
+.my-safety__steps img { width: 72px; height: 72px; border-radius: 12px; background: #fff; }
+.my-safety__steps span { font-weight: 650; line-height: 1.35; }
+.my-safety__steps span::before { content: counter(step) ". "; font-weight: 800; }
+.my-safety__notice { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 20px; background: rgb(0 0 0 / 72%); }
+.my-safety__notice-card { display: grid; gap: 14px; justify-items: center; width: min(440px, 100%); padding: 28px 22px; border: 6px solid #1a1300; border-radius: 22px; background: #ffc53d; color: #1a1300; text-align: center; animation: my-safety-flash 1s steps(2, jump-none) infinite; }
+.my-safety__notice-card svg { width: 56px; height: 56px; }
+.my-safety__notice-card h2 { margin: 0; font-size: 28px; font-weight: 900; line-height: 1.15; }
+.my-safety__notice-card p { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.35; }
+.my-safety__notice-card a { color: #1a1300; font-weight: 800; font-size: 17px; }
+.my-safety__notice-card button { width: 100%; min-height: 58px; padding: 10px 16px; line-height: 1.25; border: 0; border-radius: 16px; background: #1a1300; color: #ffc53d; font-size: 19px; font-weight: 800; }
+@keyframes my-safety-flash { 0% { border-color: #1a1300; } 100% { border-color: #b91c1c; } }
+@media (prefers-reduced-motion: reduce) { .my-safety__notice-card { animation: none; } }

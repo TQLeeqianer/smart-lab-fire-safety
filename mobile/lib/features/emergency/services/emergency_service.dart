@@ -1,3 +1,5 @@
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -24,6 +26,9 @@ abstract class EmergencyService {
   Future<EmergencyAlarm> askForHelp([Position? where]);
   Future<EmergencyAlarm> cancelHelp();
   Future<EmergencyAlarm> answer(String question, bool yes);
+
+  /// The language switch on the alarm screen; remembered on the account.
+  Future<EmergencyAlarm> setLanguage(String language);
 }
 
 class LaravelEmergencyService implements EmergencyService {
@@ -83,6 +88,15 @@ class LaravelEmergencyService implements EmergencyService {
     ),
   );
 
+  @override
+  Future<EmergencyAlarm> setLanguage(String language) => _call(
+    () async => _dio.post<Map<String, dynamic>>(
+      '/emergency/language',
+      data: {'language': language},
+      options: await _options(),
+    ),
+  );
+
   Future<EmergencyAlarm> _call(
     Future<Response<Map<String, dynamic>>> Function() request,
   ) async {
@@ -107,6 +121,12 @@ class LaravelEmergencyService implements EmergencyService {
   Future<Options> _options() async {
     final token = await _storage.read(key: 'auth_token');
     if (token == null) throw const EmergencyException('Please log in again.');
-    return Options(headers: {'Authorization': 'Bearer $token'});
+    return Options(
+      headers: {
+        'Authorization': 'Bearer $token',
+        // Until the person picks a language, the alarm speaks the phone's.
+        'Accept-Language': PlatformDispatcher.instance.locale.toLanguageTag(),
+      },
+    );
   }
 }

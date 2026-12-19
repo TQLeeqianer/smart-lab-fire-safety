@@ -64,6 +64,12 @@ Map<String, dynamic> _alarm(
 };
 
 class _Service implements EmergencyService {
+  @override
+  Future<EmergencyAlarm> setLanguage(String language) async {
+    calls.add('lang=$language');
+    return EmergencyAlarm.fromJson(_alarm(status));
+  }
+
   String status = 'waiting';
   final calls = <String>[];
 
@@ -151,7 +157,7 @@ void main() {
     expect(rang, 1);
     await open(tester);
     expect(find.text('FIRE ALARM'), findsOneWidget);
-    expect(find.text('Go to Car park A'), findsOneWidget);
+    expect(find.text('Go to Car park A.'), findsOneWidget);
 
     // Back is blocked while it rings.
     final popScope = tester.widget<PopScope>(find.byType(PopScope));
@@ -253,5 +259,21 @@ void main() {
     expect(alarm.musterPoint, 'Field behind Block C');
     expect(alarm.musterChanged, contains('Car park A cannot be used'));
     expect(EmergencyAlarm.fromJson(_alarm('waiting')).musterChanged, isNull);
+  });
+
+  test('steps carry their picture, and labels follow the language', () {
+    final alarm = EmergencyAlarm.fromJson({
+      ..._alarm('help'),
+      'language': 'zh',
+      'languages': {'en': 'English', 'ms': 'Bahasa Melayu', 'zh': '中文'},
+      'labels': {'i_am_safe': '我安全了'},
+      'steps': [
+        {'icon': 'crawl', 'text': '趴下'},
+      ],
+    });
+    expect(alarm.t('i_am_safe', 'I am safe'), '我安全了');
+    expect(alarm.t('i_need_help', 'I need help'), 'I need help');
+    expect(alarm.steps.single.asset, 'assets/safety/crawl.png');
+    expect(alarm.languages.length, 3);
   });
 }
