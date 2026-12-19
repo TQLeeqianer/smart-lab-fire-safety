@@ -362,3 +362,6 @@
 .building-assembly__hint a { color:var(--ios-accent-text); }
 .building-assembly__here { justify-self:start; margin-top:4px; }
 @media (max-width: 900px) { .building-assembly { grid-template-columns:1fr; } }
+.building-assembly__backup-head { grid-column:1; align-self:end; }
+.building-assembly__backup-head h3 { margin:0 0 4px; font-size:15px; }
+.building-assembly__backup-head h3 span { font-weight:400; color:var(--ios-label-3); font-size:13px; }

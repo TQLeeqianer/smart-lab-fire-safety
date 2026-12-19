@@ -183,7 +183,9 @@ class EmergencyResponseService
                 'room' => $room?->name,
                 'floor' => $room?->floor,
                 'building' => $building?->name,
-                'muster_point' => $call->musterPoint?->name,
+                'muster_point' => $call->assemblyName(),
+                // Said plainly on every phone, so nobody walks to the place that was closed.
+                'muster_changed' => $call->movedToBackup() ? 'Assembly point changed: '.$call->musterPoint->name.' cannot be used. Go to '.$call->musterPoint->backup_name.' instead.' : null,
                 'started_at' => $call->started_at?->toIso8601String(),
             ],
             'my_status' => $status,
@@ -210,7 +212,7 @@ class EmergencyResponseService
      * stays, so a press made by mistake inside cannot stop it. With no location at all it is taken on trust, and
      * asked again after a minute until a lecturer ticks the person off.
      *
-     * @param array{latitude?: ?float, longitude?: ?float, accuracy_m?: ?int, heard_area_id?: ?int} $where
+     * @param  array{latitude?: ?float, longitude?: ?float, accuracy_m?: ?int, heard_area_id?: ?int}  $where
      */
     public function markSafe(User $user, ?int $rollCallId, array $where = [], bool $demoAtAssembly = false): RollCallCheckIn
     {
@@ -236,7 +238,7 @@ class EmergencyResponseService
     /**
      * How "I am safe" is backed up, or null when nothing can say. Throws when the phone is plainly still inside.
      *
-     * @param array{latitude?: ?float, longitude?: ?float, accuracy_m?: ?int, heard_area_id?: ?int} $where
+     * @param  array{latitude?: ?float, longitude?: ?float, accuracy_m?: ?int, heard_area_id?: ?int}  $where
      */
     public function verify(RollCall $call, User $user, array $where, bool $demoAtAssembly = false): ?string
     {
@@ -255,7 +257,7 @@ class EmergencyResponseService
         if ($lat === null || $lng === null || ($accuracy !== null && $accuracy > self::USEFUL_ACCURACY_METRES)) {
             return null;
         }
-        if ($call->musterPoint?->contains($lat, $lng, $accuracy)) {
+        if ($call->atAssembly($lat, $lng, $accuracy)) {
             return 'assembly';
         }
         $door = $this->signIns->lastCheckIn($user, $call->started_at);

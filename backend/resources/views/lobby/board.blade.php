@@ -28,7 +28,7 @@
             </div>
             <div class="lobby__step">
                 <span>Go to &middot; Pergi ke &middot; 前往</span>
-                <b>{{ $point?->name ?? 'The fire assembly point' }}</b>
+                <b>{{ $point?->currentName() ?? 'The fire assembly point' }}</b>
                 <small>Do not use the lift. Do not go back in.</small>
             </div>
             <div class="lobby__step is-call">
@@ -74,7 +74,7 @@
         <aside class="lobby__side">
             @if($state === 'fire')
                 <section class="lobby__panel">
-                    <h3>Roll call at {{ $point?->name ?? 'the assembly point' }}</h3>
+                    <h3>Roll call at {{ $point?->currentName() ?? 'the assembly point' }}</h3>
                     @if($rollCall)
                         <div class="lobby__counts">
                             <div class="is-ok"><b>{{ $rollCall['safe'] }}</b><span>safe</span></div>
@@ -98,7 +98,7 @@
             @if($state !== 'fire')
                 <section class="lobby__panel lobby__panel--plain">
                     <p><b>{{ $inside }}</b> {{ $inside === 1 ? 'person is' : 'people are' }} signed in to a lab now.</p>
-                    <p>If there is a fire: leave by the nearest emergency exit, do not use the lift and go to <b>{{ $point?->name ?? 'the fire assembly point' }}</b>. Emergency: <b>999</b>.</p>
+                    <p>If there is a fire: leave by the nearest emergency exit, do not use the lift and go to <b>{{ $point?->currentName() ?? 'the fire assembly point' }}</b>. Emergency: <b>999</b>.</p>
                 </section>
             @endif
         </aside>

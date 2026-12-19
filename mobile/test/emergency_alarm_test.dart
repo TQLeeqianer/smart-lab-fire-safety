@@ -23,7 +23,11 @@ class _NoProbe extends LocationProbe {
       const Position(latitude: 1.55, longitude: 103.64, accuracy: 10);
 }
 
-Map<String, dynamic> _alarm(String status, {Map<String, bool> answers = const {}}) => {
+Map<String, dynamic> _alarm(
+  String status, {
+  Map<String, bool> answers = const {},
+  bool moved = false,
+}) => {
   'active': true,
   'ringing': status == 'waiting' || status == 'recheck',
   'practice': false,
@@ -35,11 +39,20 @@ Map<String, dynamic> _alarm(String status, {Map<String, bool> answers = const {}
     'room': 'Chemistry Lab',
     'floor': '1',
     'building': 'Science Block',
-    'muster_point': 'Car park A',
+    'muster_point': moved ? 'Field behind Block C' : 'Car park A',
+    'muster_changed': moved
+        ? 'Assembly point changed: Car park A cannot be used. Go to Field behind Block C instead.'
+        : null,
   },
   'my_status': status,
   'my_help': status == 'help'
-      ? {'id': 9, 'name': 'Siti', 'room': 'Chemistry Lab', 'floor': '1', 'answers': answers}
+      ? {
+          'id': 9,
+          'name': 'Siti',
+          'room': 'Chemistry Lab',
+          'floor': '1',
+          'answers': answers,
+        }
       : null,
   'responder': false,
   'help_requests': [],
@@ -66,7 +79,10 @@ class _Service implements EmergencyService {
   Future<EmergencyAlarm> fetch([Position? where]) async => _now;
 
   @override
-  Future<EmergencyAlarm> markSafe([Position? where, bool demoAtAssembly = false]) async {
+  Future<EmergencyAlarm> markSafe([
+    Position? where,
+    bool demoAtAssembly = false,
+  ]) async {
     if (refuse != null) {
       final message = refuse!;
       refuse = null;
@@ -149,78 +165,93 @@ void main() {
     expect(tester.widget<PopScope>(find.byType(PopScope)).canPop, isTrue);
   });
 
-  testWidgets('a refused I am safe keeps the alarm, and it comes back to ask again', (
-    tester,
-  ) async {
-    await open(tester);
-    service.refuse = 'You still look to be at Chemistry Lab.';
-    await tester.tap(find.byKey(const Key('alarm-safe')));
-    await tester.pump();
-    expect(find.text('You still look to be at Chemistry Lab.'), findsOneWidget);
-    expect(find.text('FIRE ALARM'), findsOneWidget);
-    expect(tester.widget<PopScope>(find.byType(PopScope)).canPop, isFalse);
+  testWidgets(
+    'a refused I am safe keeps the alarm, and it comes back to ask again',
+    (tester) async {
+      await open(tester);
+      service.refuse = 'You still look to be at Chemistry Lab.';
+      await tester.tap(find.byKey(const Key('alarm-safe')));
+      await tester.pump();
+      expect(
+        find.text('You still look to be at Chemistry Lab.'),
+        findsOneWidget,
+      );
+      expect(find.text('FIRE ALARM'), findsOneWidget);
+      expect(tester.widget<PopScope>(find.byType(PopScope)).canPop, isFalse);
 
-    // Nothing could confirm it: the alarm rings again and says why.
-    service.status = 'recheck';
-    await watcher.check();
-    await tester.pump();
-    expect(find.text('We could not confirm you are out.'), findsOneWidget);
-    expect(tester.widget<PopScope>(find.byType(PopScope)).canPop, isFalse);
+      // Nothing could confirm it: the alarm rings again and says why.
+      service.status = 'recheck';
+      await watcher.check();
+      await tester.pump();
+      expect(find.text('We could not confirm you are out.'), findsOneWidget);
+      expect(tester.widget<PopScope>(find.byType(PopScope)).canPop, isFalse);
 
-    // The presentation button.
-    await tester.scrollUntilVisible(find.byKey(const Key('alarm-demo-assembly')), 200);
-    await tester.tap(find.byKey(const Key('alarm-demo-assembly')));
-    await tester.pump();
-    expect(service.calls, ['safe-demo']);
-    expect(find.text('You are safe'), findsOneWidget);
-  });
+      // The presentation button.
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('alarm-demo-assembly')),
+        200,
+      );
+      await tester.tap(find.byKey(const Key('alarm-demo-assembly')));
+      await tester.pump();
+      expect(service.calls, ['safe-demo']);
+      expect(find.text('You are safe'), findsOneWidget);
+    },
+  );
 
-  testWidgets('I need help must be held for two seconds and can be taken back', (
-    tester,
-  ) async {
-    await open(tester);
+  testWidgets(
+    'I need help must be held for two seconds and can be taken back',
+    (tester) async {
+      await open(tester);
 
-    // A tap does nothing.
-    await tester.tap(find.byKey(const Key('alarm-help')));
-    await tester.pump(const Duration(seconds: 3));
-    expect(service.calls, isEmpty);
+      // A tap does nothing.
+      await tester.tap(find.byKey(const Key('alarm-help')));
+      await tester.pump(const Duration(seconds: 3));
+      expect(service.calls, isEmpty);
 
-    // Holding starts a five-second countdown that can be cancelled.
-    final gesture = await tester.startGesture(
-      tester.getCenter(find.byKey(const Key('alarm-help'))),
-    );
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pump(const Duration(milliseconds: 2100));
-    await gesture.up();
-    await tester.pump();
-    expect(find.text('Sending for help in'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('alarm-undo')));
-    await tester.pump(const Duration(seconds: 6));
-    expect(service.calls, isEmpty);
-    expect(find.text('FIRE ALARM'), findsOneWidget);
+      // Holding starts a five-second countdown that can be cancelled.
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byKey(const Key('alarm-help'))),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 2100));
+      await gesture.up();
+      await tester.pump();
+      expect(find.text('Sending for help in'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('alarm-undo')));
+      await tester.pump(const Duration(seconds: 6));
+      expect(service.calls, isEmpty);
+      expect(find.text('FIRE ALARM'), findsOneWidget);
 
-    // Hold again and let the countdown run out: help is sent.
-    final again = await tester.startGesture(
-      tester.getCenter(find.byKey(const Key('alarm-help'))),
-    );
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pump(const Duration(milliseconds: 2100));
-    await again.up();
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    expect(service.calls, ['help']);
-    expect(find.text('Help is coming'), findsOneWidget);
-    expect(find.text('Are you trapped?'), findsOneWidget);
+      // Hold again and let the countdown run out: help is sent.
+      final again = await tester.startGesture(
+        tester.getCenter(find.byKey(const Key('alarm-help'))),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 2100));
+      await again.up();
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(service.calls, ['help']);
+      expect(find.text('Help is coming'), findsOneWidget);
+      expect(find.text('Are you trapped?'), findsOneWidget);
 
-    await tester.tap(find.text('Yes').last);
-    await tester.pump();
-    expect(service.calls.last, 'trapped=true');
+      await tester.tap(find.text('Yes').last);
+      await tester.pump();
+      expect(service.calls.last, 'trapped=true');
 
-    await tester.ensureVisible(find.byKey(const Key('alarm-mistake')));
-    await tester.tap(find.byKey(const Key('alarm-mistake')));
-    await tester.pump();
-    expect(service.calls.last, 'cancel');
-    expect(find.text('FIRE ALARM'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('alarm-mistake')));
+      await tester.tap(find.byKey(const Key('alarm-mistake')));
+      await tester.pump();
+      expect(service.calls.last, 'cancel');
+      expect(find.text('FIRE ALARM'), findsOneWidget);
+    },
+  );
+
+  test('a moved assembly point says where to go instead', () {
+    final alarm = EmergencyAlarm.fromJson(_alarm('waiting', moved: true));
+    expect(alarm.musterPoint, 'Field behind Block C');
+    expect(alarm.musterChanged, contains('Car park A cannot be used'));
+    expect(EmergencyAlarm.fromJson(_alarm('waiting')).musterChanged, isNull);
   });
 }

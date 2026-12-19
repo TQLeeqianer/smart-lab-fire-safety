@@ -17,7 +17,10 @@ class EmergencyException implements Exception {
 /// The phone's side of a fire alarm: "I am safe", "I need help", taking it back and the bot's questions.
 abstract class EmergencyService {
   Future<EmergencyAlarm> fetch([Position? where]);
-  Future<EmergencyAlarm> markSafe([Position? where, bool demoAtAssembly = false]);
+  Future<EmergencyAlarm> markSafe([
+    Position? where,
+    bool demoAtAssembly = false,
+  ]);
   Future<EmergencyAlarm> askForHelp([Position? where]);
   Future<EmergencyAlarm> cancelHelp();
   Future<EmergencyAlarm> answer(String question, bool yes);
@@ -32,51 +35,53 @@ class LaravelEmergencyService implements EmergencyService {
   final FlutterSecureStorage _storage;
 
   @override
-  Future<EmergencyAlarm> fetch([Position? where]) =>
-      _call(() async => _dio.get<Map<String, dynamic>>(
-            '/emergency/alarm',
-            queryParameters: where?.toJson(),
-            options: await _options(),
-          ));
+  Future<EmergencyAlarm> fetch([Position? where]) => _call(
+    () async => _dio.get<Map<String, dynamic>>(
+      '/emergency/alarm',
+      queryParameters: where?.toJson(),
+      options: await _options(),
+    ),
+  );
 
   @override
   Future<EmergencyAlarm> markSafe([
     Position? where,
     bool demoAtAssembly = false,
-  ]) =>
-      _call(() async => _dio.post<Map<String, dynamic>>(
-            '/emergency/safe',
-            data: {
-              ...?where?.toJson(),
-              if (demoAtAssembly) 'demo_at_assembly': true,
-            },
-            options: await _options(),
-          ));
+  ]) => _call(
+    () async => _dio.post<Map<String, dynamic>>(
+      '/emergency/safe',
+      data: {...?where?.toJson(), if (demoAtAssembly) 'demo_at_assembly': true},
+      options: await _options(),
+    ),
+  );
 
   @override
-  Future<EmergencyAlarm> askForHelp([Position? where]) =>
-      _call(() async => _dio.post<Map<String, dynamic>>(
-            '/emergency/help',
-            data: where?.toJson() ?? const {},
-            options: await _options(),
-          ));
+  Future<EmergencyAlarm> askForHelp([Position? where]) => _call(
+    () async => _dio.post<Map<String, dynamic>>(
+      '/emergency/help',
+      data: where?.toJson() ?? const {},
+      options: await _options(),
+    ),
+  );
 
   @override
-  Future<EmergencyAlarm> cancelHelp() =>
-      _call(() async => _dio.post<Map<String, dynamic>>(
-            '/emergency/help/cancel',
-            options: await _options(),
-          ));
+  Future<EmergencyAlarm> cancelHelp() => _call(
+    () async => _dio.post<Map<String, dynamic>>(
+      '/emergency/help/cancel',
+      options: await _options(),
+    ),
+  );
 
   @override
-  Future<EmergencyAlarm> answer(String question, bool yes) =>
-      _call(() async => _dio.post<Map<String, dynamic>>(
-            '/emergency/help/answers',
-            data: {
-              'answers': {question: yes},
-            },
-            options: await _options(),
-          ));
+  Future<EmergencyAlarm> answer(String question, bool yes) => _call(
+    () async => _dio.post<Map<String, dynamic>>(
+      '/emergency/help/answers',
+      data: {
+        'answers': {question: yes},
+      },
+      options: await _options(),
+    ),
+  );
 
   Future<EmergencyAlarm> _call(
     Future<Response<Map<String, dynamic>>> Function() request,

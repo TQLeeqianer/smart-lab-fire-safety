@@ -10,6 +10,7 @@ class EmergencyAlarm {
     this.floor,
     this.building,
     this.musterPoint,
+    this.musterChanged,
     this.myStatus = 'waiting',
     this.myHelp,
     this.responder = false,
@@ -36,6 +37,9 @@ class EmergencyAlarm {
   final String? floor;
   final String? building;
   final String? musterPoint;
+
+  /// Set when the main assembly point cannot be used and everyone was sent to the backup.
+  final String? musterChanged;
 
   /// waiting, help, safe or confirmed (a lecturer saw them).
   final String myStatus;
@@ -69,6 +73,7 @@ class EmergencyAlarm {
       floor: situation['floor']?.toString(),
       building: situation['building'] as String?,
       musterPoint: situation['muster_point'] as String?,
+      musterChanged: situation['muster_changed'] as String?,
       myStatus: json['my_status'] as String? ?? 'waiting',
       myHelp: json['my_help'] is Map<String, dynamic>
           ? HelpRequest.fromJson(json['my_help'] as Map<String, dynamic>)
@@ -83,8 +88,9 @@ class EmergencyAlarm {
           .whereType<Map<String, dynamic>>()
           .map(Beacon.fromJson)
           .toList(),
-      questions: (json['questions'] as Map<String, dynamic>? ?? const {})
-          .map((key, value) => MapEntry(key, value.toString())),
+      questions: (json['questions'] as Map<String, dynamic>? ?? const {}).map(
+        (key, value) => MapEntry(key, value.toString()),
+      ),
       tips: (json['tips'] as List<dynamic>? ?? const [])
           .map((tip) => tip.toString())
           .toList(),
@@ -129,8 +135,9 @@ class HelpRequest {
     floor: json['floor']?.toString(),
     latitude: (json['latitude'] as num?)?.toDouble(),
     longitude: (json['longitude'] as num?)?.toDouble(),
-    answers: (json['answers'] is Map ? json['answers'] as Map : const {})
-        .map((key, value) => MapEntry(key.toString(), value == true)),
+    answers: (json['answers'] is Map ? json['answers'] as Map : const {}).map(
+      (key, value) => MapEntry(key.toString(), value == true),
+    ),
     noReply: json['no_reply'] == true,
   );
 }

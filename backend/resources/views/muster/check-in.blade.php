@@ -45,6 +45,7 @@
         </div>
     @else
         @if($call->practice)<p class="practice">This is a practice roll call.</p>@endif
+        @if($call->movedToBackup())<p class="practice moved" role="alert"><b>This assembly point cannot be used now. Go to {{ $point->backup_name }}.</b>@if($point->backup_latitude !== null) <a href="https://maps.google.com/?q={{ $point->backup_latitude }},{{ $point->backup_longitude }}" target="_blank" rel="noopener">Show me the way</a>@endif<br>Already there or on your way? You can still say you are safe below.</p>@endif
         @if($answer)
             <div class="done {{ $answer->needs_help ? 'is-help' : '' }}" role="status">
                 <strong>{{ $answer->needs_help ? 'Help is on the way, '.$answer->name.'.' : 'Thank you, '.$answer->name.'. You are marked safe.' }}</strong>

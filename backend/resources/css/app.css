@@ -3198,3 +3198,9 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 ol.my-safety__tips { padding-left: 24px; list-style: decimal; }
 ol.my-safety__tips li::marker { font-weight: 800; }
 ol.my-safety__tips li { margin: 6px 0; line-height: 1.4; font-weight: 600; }
+.roll-call__backup { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 10px 0; padding: 10px 12px; border: 1px dashed var(--ios-separator); border-radius: 12px; color: var(--ios-label-2); font-weight: 600; }
+.roll-call__moved { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 10px 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, #ffb547 22%, transparent); }
+.roll-call__moved > div { display: grid; gap: 2px; flex: 1; min-width: 220px; }
+.roll-call__moved span { color: var(--ios-label-2); font-size: 13px; }
+.my-safety__moved { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0; padding: 12px 14px; border-radius: 12px; background: #ffc53d; color: #1a1300; font-weight: 700; text-align: left; }
+.my-safety__moved svg { flex: none; width: 20px; height: 20px; }

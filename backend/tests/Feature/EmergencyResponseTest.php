@@ -2,14 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Admin\BuildingDigitalTwin;
+use App\Livewire\Admin\MySafety;
+use App\Livewire\Admin\RollCallBoard;
 use App\Models\AlertEvent;
+use App\Models\Area;
 use App\Models\Asset;
 use App\Models\AssetType;
-use App\Models\Area;
 use App\Models\Building;
 use App\Models\LabClass;
 use App\Models\MusterPoint;
-use App\Models\NotificationRecipient;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\RollCall;
@@ -55,6 +57,49 @@ class EmergencyResponseTest extends TestCase
         $this->assertSame($student->id, $checkIn->user_id);
         $this->assertFalse($checkIn->needs_help);
         $this->assertSame(1.5, $checkIn->latitude);
+    }
+
+    public function test_a_closed_assembly_point_sends_everyone_to_the_backup_and_back(): void
+    {
+        [$building, , $node] = $this->building();
+        $manager = $this->person('Lab Manager', ['admin.access', 'settings.manage', 'alert.view', 'alert.acknowledge', 'safety.respond'], 'Pn Rosmah');
+        $student = $this->person('Student', ['admin.access', 'safety.respond'], 'Siti Aminah');
+
+        // Set up on the building page, with the main point and a backup.
+        Livewire::actingAs($manager)->test(BuildingDigitalTwin::class, ['building' => $building])
+            ->set('assemblyPointName', 'Car park A')->set('assemblyPointLocation', '1.533161, 103.679852')
+            ->set('backupPointName', 'Car park A')->call('saveAssemblyPoint')
+            ->assertHasErrors(['backupPointName' => 'different'])
+            ->set('backupPointName', '')->set('backupPointLocation', '1.5342, 103.681')->call('saveAssemblyPoint')
+            ->assertHasErrors('backupPointName')
+            ->set('backupPointName', 'Field behind Block C')->call('saveAssemblyPoint')
+            ->assertHasNoErrors()->assertSee('Backup: Field behind Block C');
+        $point = MusterPoint::query()->sole();
+        $this->assertSame(1.5342, $point->backup_latitude);
+
+        $this->alert($node);
+        $call = RollCall::query()->sole();
+        Sanctum::actingAs($student);
+        $this->getJson('/api/emergency/alarm')->assertJsonPath('situation.muster_point', 'Car park A')->assertJsonPath('situation.muster_changed', null);
+
+        // Car park A is blocked: one button on Roll call sends everyone to the backup.
+        Livewire::actingAs($manager)->test(RollCallBoard::class)
+            ->assertSee('Send everyone to Field behind Block C')
+            ->call('moveToBackup', $call->id)
+            ->assertSee('Everyone was sent to Field behind Block C.');
+        $this->getJson('/api/emergency/alarm')->assertJsonPath('situation.muster_point', 'Field behind Block C')
+            ->assertJsonPath('situation.muster_changed', 'Assembly point changed: Car park A cannot be used. Go to Field behind Block C instead.');
+        Livewire::actingAs($student)->test(MySafety::class)->assertSee('Car park A cannot be used. Go to Field behind Block C instead.');
+        // "I am safe" is now backed up at the backup point, not the closed one.
+        $call->refresh();
+        $this->assertTrue($call->atAssembly(1.5342, 103.681, 10));
+        $this->assertFalse($call->atAssembly(1.533161, 103.679852, 10));
+        // Someone who scans the QR at the closed point is told where to go.
+        $this->get('/muster/'.$point->token)->assertSee('This assembly point cannot be used now. Go to Field behind Block C.', false);
+
+        // Car park A is clear again.
+        Livewire::actingAs($manager)->test(RollCallBoard::class)->call('moveToBackup', $call->id, true);
+        $this->getJson('/api/emergency/alarm')->assertJsonPath('situation.muster_point', 'Car park A')->assertJsonPath('situation.muster_changed', null);
     }
 
     public function test_the_steps_for_someone_waiting_for_help_follow_their_answers_and_the_room(): void

@@ -10,7 +10,7 @@
         @php($call = $point?->activeRollCall)
         <section class="apple-data-card roll-call {{ $call ? 'is-running' : '' }}" wire:key="building-{{ $building->id }}" @if($loop->first) data-help="roll-call-building" @endif>
             <header class="apple-inventory-heading roll-call__head">
-                <div><h2>{{ $building->name }}</h2><p>@if($point)Assembly point: <b>{{ $point->name }}</b>@else No assembly point yet @endif</p></div>
+                <div><h2>{{ $building->name }}</h2><p>@if($point)@if($call?->movedToBackup())Assembly point: <s>{{ $point->name }}</s> <b>{{ $point->backup_name }}</b> (backup)@else Assembly point: <b>{{ $point->name }}</b>@if($point->hasBackup()) &middot; backup: {{ $point->backup_name }}@endif @endif @else No assembly point yet @endif</p></div>
                 <div class="roll-call__actions">
                     <a class="apple-filter-button" href="{{ \App\Http\Controllers\Web\LobbyController::link($building) }}" target="_blank" rel="noopener" @if($loop->first) data-help="lobby-screen" @endif><i data-lucide="monitor"></i>Lobby screen</a>
                     <a class="apple-filter-button" href="{{ route('admin.fire-brigade.poster', $building) }}" target="_blank" rel="noopener" @if($loop->first) data-help="fire-brigade" @endif><i data-lucide="siren"></i>Fire brigade info</a>
@@ -42,6 +42,15 @@
                         @if($call->alert) &middot; started by the {{ $call->alert->alert_type }} alert @elseif($call->starter) &middot; started by {{ $call->starter->full_name }} @endif
                         @if($call->practice) &middot; <b>practice</b> @endif
                     </p>
+                    @if($point->hasBackup() && $canRun)
+                        @if($call->movedToBackup())
+                            <div class="roll-call__moved" role="status" data-help="roll-call-backup"><i data-lucide="signpost"></i><div><b>Everyone was sent to {{ $point->backup_name }}.</b><span>Phones, the lobby screen and the QR page now say {{ $point->name }} cannot be used.</span></div>
+                                <button type="button" class="apple-filter-button" wire:click="moveToBackup({{ $call->id }}, true)" wire:confirm="Send everyone back to {{ $point->name }}?">Use {{ $point->name }} again</button></div>
+                        @else
+                            <div class="roll-call__backup" data-help="roll-call-backup"><span>{{ $point->name }} blocked or unsafe?</span>
+                                <button type="button" class="apple-primary-button" wire:click="moveToBackup({{ $call->id }})" wire:confirm="Send everyone to {{ $point->backup_name }} instead of {{ $point->name }}? Every phone is told at once."><i data-lucide="signpost"></i>Send everyone to {{ $point->backup_name }}</button></div>
+                        @endif
+                    @endif
                     <div class="roll-call__counts">
                         <article data-help="roll-call-at-start"><strong>{{ $board['atStartOut']->count() }}/{{ $board['atStart']->count() }}</strong><span>Scanned in when the alarm went off, now out</span></article>
                         <article class="is-ok"><strong>{{ $board['safe']->count() }}</strong><span>Safe</span></article>

@@ -43,7 +43,7 @@
     @if($evacuating)
         <div class="alarm" role="alert">
             <strong>Fire alarm. Leave the building now.</strong>
-            Go to {{ $point->name }}. Do not use the lift.
+            Go to {{ $point->currentName() }}.@if($point->isClosedNow()) {{ $point->name }} cannot be used today.@endif Do not use the lift.
             <span class="lang" style="color:#fff">Penggera kebakaran. Keluar sekarang. · 火警，请立即离开大楼。</span>
             <a class="button" href="{{ $point->checkInUrl() }}">I am out, tell the team<small>Saya sudah keluar · 我已离开</small></a>
         </div>

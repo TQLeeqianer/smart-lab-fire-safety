@@ -13,6 +13,7 @@
             <h1>@if(in_array($alarm['my_status'], ['waiting', 'recheck'], true))Fire alarm. Are you safe?@elseif($alarm['my_status'] === 'help')Help is coming @else You are safe @endif</h1>
             <p class="my-safety__where">{{ $s['type'] }}@if($s['room']) in {{ $s['room'] }}@endif @if($s['building']) &middot; {{ $s['building'] }}@endif</p>
             @if($s['muster_point'])<p>Go to <b>{{ $s['muster_point'] }}</b>.</p>@endif
+            @if($s['muster_changed'] ?? null)<p class="my-safety__moved" role="alert"><i data-lucide="signpost"></i>{{ $s['muster_changed'] }}</p>@endif
 
             @if($alarm['recheck'] ?? null)<p class="my-safety__recheck" role="alert">{{ $alarm['recheck'] }}</p>@endif
             {{-- A property, not the error bag: the page polls every 5 seconds and the next poll would clear the error. --}}

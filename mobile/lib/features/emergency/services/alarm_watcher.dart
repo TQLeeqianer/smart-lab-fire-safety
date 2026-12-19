@@ -66,7 +66,8 @@ class AlarmWatcher extends ChangeNotifier {
     if (_busy || !_session.isAuthenticated) return;
     _busy = true;
     try {
-      final due = _alarm.active &&
+      final due =
+          _alarm.active &&
           (_lastPosition == null ||
               DateTime.now().difference(_lastPosition!) >= positionEvery);
       if (due) {
@@ -83,7 +84,8 @@ class AlarmWatcher extends ChangeNotifier {
   }
 
   /// The server checks where the phone is: next to the lab it refuses, and the alarm stays.
-  Future<void> markSafe() => _act(() async => _service.markSafe(await _fresh()));
+  Future<void> markSafe() =>
+      _act(() async => _service.markSafe(await _fresh()));
 
   /// Presentation only: the server accepts it in a practice drill or presentation mode.
   Future<void> markSafeAtAssemblyDemo() =>
@@ -132,13 +134,16 @@ class AlarmWatcher extends ChangeNotifier {
   void _ring(EmergencyAlarm next) {
     final notifications = _notifications;
     if (next.ringing) {
-      final iosAgain = defaultTargetPlatform == TargetPlatform.iOS &&
+      final iosAgain =
+          defaultTargetPlatform == TargetPlatform.iOS &&
           _lastRing != null &&
           DateTime.now().difference(_lastRing!) >= iosRingEvery;
       if (!_ringing || iosAgain) {
         _lastRing = DateTime.now();
         notifications?.showAlarm(
-          title: next.practice ? 'FIRE DRILL: are you safe?' : 'FIRE ALARM: are you safe?',
+          title: next.practice
+              ? 'FIRE DRILL: are you safe?'
+              : 'FIRE ALARM: are you safe?',
           body: [
             next.type,
             if (next.room != null) 'in ${next.room}',

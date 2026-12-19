@@ -54,7 +54,7 @@ class MonitoringController extends Controller
                 return [
                     'id' => $call->id,
                     'building' => $call->musterPoint->building?->name,
-                    'point' => $call->musterPoint->name,
+                    'point' => $call->assemblyName(),
                     'practice' => (bool) $call->practice,
                     'started_at' => $call->started_at->toIso8601String(),
                     'alert' => $call->alert ? ['id' => $call->alert->id, 'type' => $call->alert->alert_type, 'room' => $call->alert->sensorNode?->area?->name] : null,

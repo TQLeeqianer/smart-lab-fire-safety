@@ -175,6 +175,12 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
                           ),
                         ),
                       ),
+                    if (alarm.musterChanged != null)
+                      _Banner(
+                        alarm.musterChanged!,
+                        key: const Key('alarm-muster-changed'),
+                        warning: true,
+                      ),
                     if (alarm.recheck != null) _Banner(alarm.recheck!),
                     const SizedBox(height: 24),
                     if (status == 'waiting' || status == 'recheck') ...[
@@ -201,10 +207,7 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
                     ],
                     if (status == 'help') ..._helpView(alarm),
                     if (status == 'safe' || status == 'confirmed')
-                      _WhiteButton(
-                        label: 'Close',
-                        onPressed: _close,
-                      ),
+                      _WhiteButton(label: 'Close', onPressed: _close),
                     if (_watcher.error != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 12),
@@ -588,31 +591,33 @@ class _Pill extends StatelessWidget {
         color: const Color(0xFFFFB547),
         borderRadius: BorderRadius.circular(99),
       ),
-      child: Text(
-        text,
-        style: const TextStyle(fontWeight: FontWeight.w900),
-      ),
+      child: Text(text, style: const TextStyle(fontWeight: FontWeight.w900)),
     ),
   );
 }
 
 class _Banner extends StatelessWidget {
-  const _Banner(this.text);
+  const _Banner(this.text, {super.key, this.warning = false});
 
   final String text;
+
+  /// Yellow, for news that changes where to go.
+  final bool warning;
 
   @override
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.only(top: 20),
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: Colors.black.withValues(alpha: 0.25),
+      color: warning
+          ? const Color(0xFFFFC53D)
+          : Colors.black.withValues(alpha: 0.25),
       borderRadius: BorderRadius.circular(14),
     ),
     child: Text(
       text,
-      style: const TextStyle(
-        color: Colors.white,
+      style: TextStyle(
+        color: warning ? const Color(0xFF1A1300) : Colors.white,
         fontSize: 16,
         fontWeight: FontWeight.w700,
       ),

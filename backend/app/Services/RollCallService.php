@@ -58,6 +58,24 @@ class RollCallService
         return $call;
     }
 
+    /**
+     * The main assembly point cannot be used (blocked, smoke, works going on): everyone is sent to the backup point.
+     * Phones pick it up on their next poll. Pressing it again with $back sends everyone to the main point again.
+     */
+    public function moveToBackup(RollCall $call, User $user, bool $back = false): void
+    {
+        $call->loadMissing('musterPoint');
+        abort_unless($call->ended_at === null && $call->musterPoint?->hasBackup(), 422);
+        $call->update(['moved_to_backup_at' => $back ? null : now(), 'moved_by' => $back ? null : $user->id]);
+        $this->activity->record($back ? 'roll_call.moved_back' : 'roll_call.moved_to_backup', $call, ['to' => $call->assemblyName()], $user);
+        $point = $call->musterPoint;
+        rescue(fn () => app(PushNotificationService::class)->broadcast(
+            $back ? 'Assembly point: '.$point->name : 'ASSEMBLY POINT CHANGED',
+            $back ? 'Go to '.$point->name.' again.' : $point->name.' cannot be used. Go to '.$point->backup_name.' instead.',
+            ['type' => 'muster_changed', 'roll_call_id' => (string) $call->id, 'route' => '/alarm'],
+        ));
+    }
+
     public function end(RollCall $call, ?User $user): void
     {
         if ($call->ended_at === null) {

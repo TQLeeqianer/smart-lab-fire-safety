@@ -15,8 +15,8 @@ use App\Models\SystemSetting;
 use App\Services\ActivityLogger;
 use App\Services\AssetPhotoRecognitionService;
 use App\Services\BuildingSetupProgress;
-use App\Services\RoomRisk;
 use App\Services\RollCallService;
+use App\Services\RoomRisk;
 use App\Support\PlanGeometry;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -59,6 +59,11 @@ class BuildingDigitalTwin extends Component
     /** Where the assembly point is, as "latitude, longitude" (copied from Google Maps). "I am safe" there is accepted. */
     public string $assemblyPointLocation = '';
 
+    /** A second place for a day the main one is closed. Roll call can switch everyone to it with one button. */
+    public string $backupPointName = '';
+
+    public string $backupPointLocation = '';
+
     /** The equipment item waiting for a click on the plan to say where it stands. */
     public ?int $placingAssetId = null;
 
@@ -93,6 +98,8 @@ class BuildingDigitalTwin extends Component
         $point = MusterPoint::query()->where('building_id', $building->id)->first();
         $this->assemblyPointName = $point?->name ?? '';
         $this->assemblyPointLocation = $point?->latitude !== null && $point?->longitude !== null ? $point->latitude.', '.$point->longitude : '';
+        $this->backupPointName = $point?->backup_name ?? '';
+        $this->backupPointLocation = $point?->backup_latitude !== null && $point?->backup_longitude !== null ? $point->backup_latitude.', '.$point->backup_longitude : '';
         $this->areaFloor = $building->floorPlans()->whereNull('area_id')->orderBy('floor_label')->value('floor_label') ?? 'Ground';
     }
 
@@ -227,26 +234,50 @@ class BuildingDigitalTwin extends Component
     public function saveAssemblyPoint(RollCallService $rollCalls): void
     {
         $this->authorizePlaceManagement();
+        $place = ['nullable', 'string', 'max:80', 'regex:/^\s*-?\d{1,2}(\.\d+)?\s*,\s*-?\d{1,3}(\.\d+)?\s*$/'];
         $this->validate([
             'assemblyPointName' => ['required', 'string', 'max:120'],
-            'assemblyPointLocation' => ['nullable', 'string', 'max:80', 'regex:/^\s*-?\d{1,2}(\.\d+)?\s*,\s*-?\d{1,3}(\.\d+)?\s*$/'],
+            'assemblyPointLocation' => $place,
+            'backupPointName' => ['nullable', 'string', 'max:120', 'different:assemblyPointName'],
+            'backupPointLocation' => $place,
         ], [
             'assemblyPointName.required' => 'Name the assembly point, for example Car park A.',
             'assemblyPointLocation.regex' => 'Paste it as latitude, longitude, for example 1.533161, 103.679852.',
+            'backupPointLocation.regex' => 'Paste it as latitude, longitude, for example 1.533161, 103.679852.',
+            'backupPointName.different' => 'The backup must be a different place from the main assembly point.',
         ]);
-        $location = null;
-        if (trim($this->assemblyPointLocation) !== '') {
-            [$lat, $lng] = array_map(fn ($part) => (float) trim($part), explode(',', $this->assemblyPointLocation));
-            if (abs($lat) > 90 || abs($lng) > 180) {
-                $this->addError('assemblyPointLocation', 'That is not a place on the map.');
+        if (trim($this->backupPointName) === '' && trim($this->backupPointLocation) !== '') {
+            $this->addError('backupPointName', 'Name the backup point too, for example Field behind Block C.');
 
-                return;
-            }
-            $location = [round($lat, 7), round($lng, 7)];
+            return;
+        }
+        $location = $this->mapPlace('assemblyPointLocation');
+        $backup = $this->mapPlace('backupPointLocation');
+        if ($location === false || $backup === false) {
+            return;
         }
         $point = $rollCalls->setUp($this->building, trim($this->assemblyPointName), $location);
+        $point->update(['backup_name' => trim($this->backupPointName) ?: null, 'backup_latitude' => $backup[0] ?? null, 'backup_longitude' => $backup[1] ?? null]);
         $this->assemblyPointLocation = $location ? $location[0].', '.$location[1] : '';
-        $this->successMessage = 'Assembly point saved: '.$point->name.($location ? ', with its place on the map' : '').'. Print its QR poster in Roll call and put it up there.';
+        $this->backupPointLocation = $backup ? $backup[0].', '.$backup[1] : '';
+        $this->successMessage = 'Assembly point saved: '.$point->name.($location ? ', with its place on the map' : '')
+            .($point->hasBackup() ? '. Backup: '.$point->backup_name : '').'. Print its QR poster in Roll call and put it up there.';
+    }
+
+    /** @return array{0: float, 1: float}|null|false A place typed as "latitude, longitude"; null when empty, false (with an error) when off the map. */
+    private function mapPlace(string $field): array|null|false
+    {
+        if (trim($this->{$field}) === '') {
+            return null;
+        }
+        [$lat, $lng] = array_map(fn ($part) => (float) trim($part), explode(',', $this->{$field}));
+        if (abs($lat) > 90 || abs($lng) > 180) {
+            $this->addError($field, 'That is not a place on the map.');
+
+            return false;
+        }
+
+        return [round($lat, 7), round($lng, 7)];
     }
 
     /** Adds a sensor to the selected room and goes straight on to placing it. */

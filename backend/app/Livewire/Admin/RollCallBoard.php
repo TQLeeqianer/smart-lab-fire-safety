@@ -43,6 +43,15 @@ class RollCallBoard extends Component
         $this->successMessage = null;
     }
 
+    /** The main assembly point is blocked or unsafe: everyone goes to the backup. $back undoes it. */
+    public function moveToBackup(int $rollCallId, RollCallService $rollCalls, bool $back = false): void
+    {
+        abort_unless(auth()->user()?->hasPermission('alert.acknowledge'), 403);
+        $call = RollCall::query()->with('musterPoint')->findOrFail($rollCallId);
+        $rollCalls->moveToBackup($call, auth()->user(), $back);
+        $this->successMessage = $back ? 'Everyone is told to go to '.$call->musterPoint->name.' again.' : 'Everyone is told to go to '.$call->musterPoint->backup_name.'.';
+    }
+
     public function end(int $rollCallId, RollCallService $rollCalls): void
     {
         abort_unless(auth()->user()?->hasPermission('alert.acknowledge'), 403);
