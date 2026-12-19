@@ -3162,3 +3162,35 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .node-sensors-wrap .node-sensors { margin: 0; }
 .node-sensors__advice { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; color: var(--ios-danger-text); background: color-mix(in srgb, var(--ios-danger) 14%, transparent); font-size: 13px; font-weight: 600; line-height: 1.4; }
 .node-sensors__advice svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+
+/* ===== Deep navy (2026-12-19, trial for Lee). Same structure as the mint night shift, with deep blue in place of mint.
+   Switched on with data-palette="navy" on <html>. Red stays for fire, amber for warnings, green for "safe". ===== */
+:root[data-palette="navy"]:not([data-theme="light"]) {
+    --ios-bg: #060c1a; --ios-surface: #0d1628; --ios-surface-2: #121e35; --ios-fill: rgba(160, 190, 255, .07);
+    --ios-sidebar: #081022; --ios-bar: rgba(6, 12, 26, .84);
+    --ios-separator: #1f2c47; --ios-separator-soft: rgba(160, 190, 255, .08);
+    --ios-label: #eaf0fb; --ios-label-2: #a3b1cc; --ios-label-3: #6f7f9f;
+    --ios-accent: #3b82f6; --ios-accent-hover: #5a97f8; --ios-accent-text: #7fb0ff; --ios-accent-soft: rgba(59, 130, 246, .16); --ios-on-accent: #ffffff;
+    --ios-success: #3ddc97; --ios-success-text: #6fe3a5; --ios-success-soft: rgba(61, 220, 151, .14);
+    --ios-teal: #38bdf8; --ios-teal-text: #7dd3fc; --ios-teal-soft: rgba(56, 189, 248, .14);
+    --ios-card-shadow: 0 0 0 1px rgba(160, 190, 255, .07);
+    --ios-shadow-2: 0 0 0 1px rgba(160, 190, 255, .1), 0 24px 48px rgba(0, 0, 0, .6);
+    --ios-glass: rgba(13, 22, 40, .88); --ios-glass-strong: rgba(13, 22, 40, .96); --ios-row-hover: rgba(160, 190, 255, .04);
+    --ios-sidebar-icon: #a3b1cc; --ios-seg-active: #1f2c47;
+    --ios-chart-line: #5a97f8; --ios-chart-area: rgba(59, 130, 246, .14);
+    --mc-paper: #eaf0fb; --mc-paper-ink: #060c1a; --mc-mint-ink: #ffffff;
+    --gl-page: radial-gradient(640px 480px at 15% 5%, rgba(37, 99, 235, .42), transparent 62%), radial-gradient(640px 500px at 90% 25%, rgba(30, 64, 175, .40), transparent 62%), radial-gradient(700px 520px at 40% 100%, rgba(56, 189, 248, .16), transparent 62%);
+    --gl-bar: rgba(6, 12, 26, .55);
+}
+:root[data-palette="navy"][data-theme="light"] {
+    --ios-bg: #edf2fa; --ios-surface: #ffffff; --ios-surface-2: #f4f7fc; --ios-sidebar: #f6f9fe; --ios-bar: rgba(237, 242, 250, .86);
+    --ios-separator: #d6dfee; --ios-label: #0b1730; --ios-label-2: #44526e; --ios-label-3: #64728d;
+    --ios-accent: #1d4ed8; --ios-accent-hover: #1e40af; --ios-accent-text: #1d4ed8; --ios-accent-soft: rgba(29, 78, 216, .1); --ios-on-accent: #ffffff;
+    --ios-teal: #0284c7; --ios-teal-text: #0369a1; --ios-teal-soft: rgba(2, 132, 199, .1);
+    --ios-chart-line: #1d4ed8; --ios-chart-area: rgba(29, 78, 216, .1);
+    --mc-paper: #0b1730; --mc-paper-ink: #eef3fc; --mc-mint-ink: #ffffff;
+    --gl-page: radial-gradient(600px 460px at 15% 5%, rgba(59, 130, 246, .35), transparent 62%), radial-gradient(640px 500px at 90% 25%, rgba(30, 64, 175, .25), transparent 62%), radial-gradient(700px 520px at 40% 100%, rgba(56, 189, 248, .2), transparent 62%);
+    --gl-bar: rgba(237, 242, 250, .55);
+}
+:root[data-palette="navy"] .mc-status .mc-kpi__icon { background: rgba(255, 255, 255, .16); }
+:root[data-palette="navy"] .room-3d { --r3-chip: rgba(10, 18, 36, .8); --r3-mint: #3b82f6; --r3-mint-ink: #ffffff; }
