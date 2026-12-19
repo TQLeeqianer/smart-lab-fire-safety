@@ -57,7 +57,7 @@ class _AppPaletteScopeState extends State<AppPaletteScope> {
 
   @override
   Widget build(BuildContext context) {
-    // Soft mint and teal light behind every page; cards are frosted glass over it.
+    // Soft blue light behind every page; cards are frosted glass over it.
     return DecoratedBox(
       decoration: BoxDecoration(color: AppColors.background),
       child: Stack(

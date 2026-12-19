@@ -123,7 +123,7 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
         animation: _pulse,
         builder: (context, child) => Scaffold(
           backgroundColor: !alarm.active
-              ? const Color(0xFF0E1714)
+              ? const Color(0xFF0D1628)
               : status == 'safe' || status == 'confirmed'
               ? _green
               : status == 'help'
