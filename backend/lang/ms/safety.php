@@ -39,6 +39,8 @@ return [
         'taken_back' => 'Sudah ditarik balik. Sila jawab semula.',
     ],
     'ui' => [
+        'silence' => 'Hentikan bunyi penggera',
+        'silenced' => 'Bunyi penggera dimatikan pada telefon ini untuk penggera ini. Penggera baharu akan berbunyi semula.',
         'no_alarm' => 'Tiada penggera kebakaran sekarang',
         'no_alarm_hint' => 'Jika penggera berbunyi, halaman ini menjadi merah. Jawab di sini atau dalam aplikasi SafeLab.',
         'no_alarm_hint_app' => 'Jika penggera berbunyi, telefon ini akan berdering sehingga anda menjawab.',

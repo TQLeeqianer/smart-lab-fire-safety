@@ -39,6 +39,8 @@ return [
         'taken_back' => 'Taken back. Please answer again.',
     ],
     'ui' => [
+        'silence' => 'Stop the alarm sound',
+        'silenced' => 'Alarm sound off on this phone for this alarm. A new alarm will ring again.',
         'no_alarm' => 'No fire alarm now',
         'no_alarm_hint' => 'If the alarm goes off, this page turns red. Answer it here or in the SafeLab app.',
         'no_alarm_hint_app' => 'If the alarm goes off, this phone rings until you answer.',

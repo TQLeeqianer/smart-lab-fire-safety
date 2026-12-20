@@ -68,19 +68,55 @@ class AlarmWatcher extends ChangeNotifier {
     try {
       final due =
           _alarm.active &&
+          !_locating &&
           (_lastPosition == null ||
               DateTime.now().difference(_lastPosition!) >= positionEvery);
       if (due) {
         _lastPosition = DateTime.now();
-        _position = await _probe.read(_alarm.beacons);
+        // Never wait for the position here: reading it can open a permission prompt that nobody answers, and
+        // the check must keep running so the alarm stops the moment the server ends it.
+        unawaited(_locate());
       }
-      _set(await _service.fetch(due ? _position : null));
+      final send = _unsentPosition;
+      _unsentPosition = null;
+      _set(await _service.fetch(send));
       error = null;
     } catch (_) {
       // Offline: keep the last state, so a ringing alarm keeps ringing.
     } finally {
       _busy = false;
     }
+  }
+
+  bool _locating = false;
+  Position? _unsentPosition;
+
+  Future<void> _locate() async {
+    _locating = true;
+    try {
+      _position = await _probe.read(_alarm.beacons);
+      _unsentPosition = _position;
+    } catch (_) {
+      // No position this time; the alarm itself does not depend on it.
+    } finally {
+      _locating = false;
+    }
+  }
+
+  /// Which alarm was silenced: the sound stops for this alarm only, and a new alarm rings again.
+  String? _silencedKey;
+
+  bool get silenced => _alarm.ringing && _silencedKey == _key(_alarm);
+
+  String _key(EmergencyAlarm alarm) =>
+      '${alarm.rollCallId ?? 0}-${alarm.type}-${alarm.room}-${alarm.practice}';
+
+  /// Stops the ringing on this phone without answering: the alarm screen stays until "I am safe" or the end.
+  void silence() {
+    if (!_alarm.ringing) return;
+    _silencedKey = _key(_alarm);
+    _notifications?.cancelAlarm();
+    notifyListeners();
   }
 
   /// The server checks where the phone is: next to the lab it refuses, and the alarm stays.
@@ -136,6 +172,11 @@ class AlarmWatcher extends ChangeNotifier {
 
   void _ring(EmergencyAlarm next) {
     final notifications = _notifications;
+    if (next.ringing && _silencedKey == _key(next)) {
+      // Silenced by this person: keep quiet, but stay "ringing" so the alarm screen stays up.
+      _ringing = true;
+      return;
+    }
     if (next.ringing) {
       final iosAgain =
           defaultTargetPlatform == TargetPlatform.iOS &&
@@ -163,6 +204,7 @@ class AlarmWatcher extends ChangeNotifier {
       _lastRing = null;
       notifications?.cancelAlarm();
     }
+    if (!next.active) _silencedKey = null;
   }
 
   void _announceHelp(EmergencyAlarm next) {

@@ -39,6 +39,8 @@ return [
         'taken_back' => '已取消，请重新回答。',
     ],
     'ui' => [
+        'silence' => '停止警报声',
+        'silenced' => '这部手机这次警报的声音已关闭。有新的警报时会再响。',
         'no_alarm' => '现在没有火警',
         'no_alarm_hint' => '火警响起时，这个页面会变红。请在这里或 SafeLab App 回答。',
         'no_alarm_hint_app' => '火警响起时，手机会一直响，直到你回答。',

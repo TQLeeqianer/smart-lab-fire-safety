@@ -153,6 +153,43 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
     );
   }
 
+  /// Stops only the ringing on this phone, for this alarm. The alarm and its questions stay, and a new alarm
+  /// rings again.
+  Widget _silenceControl(EmergencyAlarm alarm) {
+    if (!alarm.ringing) return const SizedBox.shrink();
+    if (_watcher.silenced) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Text(
+          alarm.t(
+            'silenced',
+            'Alarm sound off on this phone for this alarm. A new alarm will ring again.',
+          ),
+          key: const Key('alarm-silenced'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white70, fontSize: 13),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Center(
+        child: OutlinedButton.icon(
+          key: const Key('alarm-silence'),
+          onPressed: _watcher.silence,
+          icon: const Icon(Icons.volume_off_rounded, color: Colors.white),
+          label: Text(
+            alarm.t('silence', 'Stop the alarm sound'),
+            style: const TextStyle(color: Colors.white),
+          ),
+          style: OutlinedButton.styleFrom(
+            side: const BorderSide(color: Colors.white70),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _languages(EmergencyAlarm alarm) => alarm.languages.length < 2
       ? const SizedBox.shrink()
       : Padding(
@@ -183,6 +220,7 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
           children: [
             _languages(alarm),
+            _silenceControl(alarm),
             if (alarm.practice)
               _Pill(alarm.t('practice', 'Practice drill').toUpperCase()),
             Text(
