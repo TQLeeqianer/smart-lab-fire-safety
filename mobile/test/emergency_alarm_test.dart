@@ -200,6 +200,8 @@ void main() {
       await tester.tap(find.byKey(const Key('alarm-demo-assembly')));
       await tester.pump();
       expect(service.calls, ['safe-demo']);
+      // The stop-sound button above makes the page longer: scroll back to the title.
+      await tester.scrollUntilVisible(find.text('You are safe'), -200);
       expect(find.text('You are safe'), findsOneWidget);
     },
   );
