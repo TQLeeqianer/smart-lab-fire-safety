@@ -177,7 +177,7 @@ class DigitalTwinPresentationServiceTest extends TestCase
             'smoke_level' => $smoke,
             'flame_detected' => $flame,
             'recorded_at' => $recordedAt ?? now(),
-            'source' => 'simulation',
+            'source' => 'device',
         ]);
     }
 

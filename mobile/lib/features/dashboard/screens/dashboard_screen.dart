@@ -153,6 +153,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 hasWarning: _hasWarning,
                 openAlerts: _openAlerts,
                 roomCount: rooms.length,
+                notReporting: _nodes
+                    .where((node) => node.healthStatus != 'Online')
+                    .length,
               ),
               const SizedBox(height: 12),
               _SafetySummary(
@@ -256,20 +259,91 @@ class _Greeting extends StatelessWidget {
   }
 }
 
+/// Shown instead of "Safe." when a sensor is offline or silent: no alert is not the same as safe.
+class _UnknownBanner extends StatelessWidget {
+  const _UnknownBanner({required this.notReporting, required this.roomCount});
+
+  final int notReporting;
+  final int roomCount;
+
+  @override
+  Widget build(BuildContext context) {
+    const ink = Color(0xFF2B1D00);
+    final muted = ink.withValues(alpha: 0.75);
+    return Container(
+      key: const Key('status-unknown'),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5B83D),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            roomCount == 0
+                ? 'No sensors'
+                : 'All $roomCount room${roomCount == 1 ? '' : 's'}',
+            style: TextStyle(
+              color: muted,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 34),
+          const Text(
+            'Unknown.',
+            style: TextStyle(
+              color: ink,
+              fontSize: 72,
+              height: 0.9,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -3.5,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            notReporting == 0
+                ? 'No sensor is set up yet'
+                : '$notReporting sensor${notReporting == 1 ? ' is' : 's are'} not reporting',
+            style: const TextStyle(
+              color: ink,
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'No alarm does not mean safe: these rooms are not being watched until the sensor is back.',
+            style: TextStyle(color: muted, fontSize: 14),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The big status tile: black "Safe." when all is well, red when alerts need a response.
 class _SystemStatusBanner extends StatelessWidget {
   const _SystemStatusBanner({
     required this.hasWarning,
     required this.openAlerts,
     required this.roomCount,
+    this.notReporting = 0,
   });
 
   final bool hasWarning;
   final int openAlerts;
   final int roomCount;
 
+  /// Sensors that are offline or have never reported: their rooms cannot be called safe.
+  final int notReporting;
+
   @override
   Widget build(BuildContext context) {
+    if (!hasWarning && (notReporting > 0 || roomCount == 0)) {
+      return _UnknownBanner(notReporting: notReporting, roomCount: roomCount);
+    }
     // Red only when there is a fire to deal with; otherwise a plain card.
     // Mint "Safe." like the web's all-rooms tile; deep red when there is a fire.
     final ink = hasWarning ? Colors.white : AppColors.onAccent;

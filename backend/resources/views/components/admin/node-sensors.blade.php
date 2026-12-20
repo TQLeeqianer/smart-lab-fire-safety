@@ -50,10 +50,11 @@
     @if($advice)<p class="node-sensors__advice" role="alert"><i data-lucide="triangle-alert"></i>{{ $advice }}</p>@endif
     <ul class="node-sensors" aria-label="What this sensor node sees">
         @foreach($sensors as $sensor)
-            <li class="node-sensors__item {{ $sensor['state'][1] }}">
+            {{-- An old reading keeps its number but loses its colour: it is not the room now. --}}
+            <li class="node-sensors__item {{ $stale ? 'is-idle is-stale' : $sensor['state'][1] }}">
                 <i data-lucide="{{ $sensor['icon'] }}"></i>
                 <div class="node-sensors__name"><b>{{ $sensor['name'] }}</b></div>
-                <div class="node-sensors__value"><strong>{{ $sensor['value'] }}</strong><span class="node-sensors__state">{{ $stale && $sensor['state'][1] !== 'is-idle' ? 'Last reading' : $sensor['state'][0] }}</span></div>
+                <div class="node-sensors__value"><strong>{{ $sensor['value'] }}</strong><span class="node-sensors__state">{{ $stale && $sensor['state'][1] !== 'is-idle' ? 'Old reading' : $sensor['state'][0] }}</span></div>
                 @if($sensor['bar'] !== null)<span class="node-sensors__bar" aria-hidden="true"><span style="width: {{ round($sensor['bar']) }}%"></span></span>@endif
                 <small class="node-sensors__note">{{ $sensor['detail'] }}</small>
             </li>

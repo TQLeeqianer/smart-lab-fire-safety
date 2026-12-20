@@ -43,10 +43,19 @@
             <p>Staff are checking it. There is no need to leave. If the fire alarm sounds, leave by the nearest emergency exit.</p>
         </section>
     @else
+        @php($silent = $rooms->where('label', 'Sensor offline')->count())
+        @if($silent > 0)
+        {{-- No alarm is not the same as safe: a room whose sensor is silent is not being watched. --}}
+        <section class="lobby__clear is-unknown" role="status">
+            <span class="lobby__tick" aria-hidden="true">?</span>
+            <div><h2>No fire alarm</h2><p>{{ $silent }} {{ str('room')->plural($silent) }} with a sensor that is not reporting, so {{ $silent === 1 ? 'it' : 'they' }} cannot be confirmed safe &middot; checked {{ $now->format('H:i:s') }}</p></div>
+        </section>
+        @else
         <section class="lobby__clear" role="status">
             <span class="lobby__tick" aria-hidden="true">&#10003;</span>
             <div><h2>All clear</h2><p>{{ $rooms->where('state', 'clear')->count() }} of {{ $rooms->count() }} {{ str('room')->plural($rooms->count()) }} watched by live sensors &middot; checked {{ $now->format('H:i:s') }}</p></div>
         </section>
+        @endif
     @endif
 
     <div class="lobby__body">

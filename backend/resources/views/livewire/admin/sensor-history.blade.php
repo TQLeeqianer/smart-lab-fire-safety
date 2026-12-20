@@ -2,12 +2,15 @@
     <header class="apple-page-header"><div><x-admin.breadcrumb :items="[['All sensors', auth()->user()?->hasPermission('sensor.manage') ? route('admin.sensor-nodes') : null], [$sensorNode->node_code, null]]" /><h1>{{ $sensorNode->node_code }} history</h1><p>It watches the room's temperature, smoke or gas, and flame. Below, each one over time, with the alarm levels and every alert.@if($sensorNode->area) {{ $sensorNode->area->name }}@if($sensorNode->location && $sensorNode->location !== $sensorNode->area->name) &middot; {{ $sensorNode->location }}@endif.@endif</p></div></header>
     <div class="sensor-history__controls">
         <div class="apple-log-tabs" role="tablist" aria-label="Period">@foreach($ranges as $key => [$label])<button type="button" role="tab" aria-selected="{{ $range === $key ? 'true' : 'false' }}" class="{{ $range === $key ? 'is-active' : '' }}" wire:click="setRange('{{ $key }}')">{{ $label }}</button>@endforeach</div>
-        @if($live)<span class="sensor-history__live"><i></i>Live, updates every 5 seconds</span>@endif
+        @php($stale = ! $latest || $latest->recorded_at->lt(now()->subMinutes(2)))
+        {{-- "Live" only while readings are actually arriving; an old reading is never shown as the room now. --}}
+        @if($live && ! $stale)<span class="sensor-history__live"><i></i>Live, updates every 5 seconds</span>
+        @elseif($live)<span class="sensor-history__live is-stale"><i></i>Not live: {{ $latest ? 'no reading since '.$latest->recorded_at->local()->format('d M, H:i') : 'no reading yet' }}</span>@endif
     </div>
     <section class="apple-panel sensor-history__sensors">
-        <h2>What it sees now</h2>
-        <p>{{ $latest ? 'Latest reading '.$latest->recorded_at->local()->format('d M, H:i:s').'.' : 'No reading yet.' }}</p>
-        <x-admin.node-sensors :reading="$latest" :levels="$thresholds" :stale="$latest && $latest->recorded_at->lt(now()->subMinutes(2))" />
+        <h2>{{ $latest && $stale ? 'Last reading, not now' : 'What it sees now' }}</h2>
+        <p @class(['sensor-history__stale' => $latest && $stale])>{{ ! $latest ? 'No reading yet, so the room is unknown.' : ($stale ? 'From '.$latest->recorded_at->local()->format('d M, H:i:s').' ('.$latest->recorded_at->diffForHumans().'). The sensor is not reporting, so the room right now is unknown.' : 'Latest reading '.$latest->recorded_at->local()->format('d M, H:i:s').'.') }}</p>
+        <x-admin.node-sensors :reading="$latest" :levels="$thresholds" :stale="$latest && $stale" />
     </section>
     <section class="apple-summary-grid sensor-history__summary">
         <article><p>Latest reading</p><strong>{{ $latest ? rtrim(rtrim(number_format((float) $latest->temperature, 1), '0'), '.').' °C · '.$latest->smoke_level : '--' }}</strong><small>{{ $latest ? $latest->recorded_at->local()->format('d M, H:i:s') : 'No reading yet' }}</small></article>

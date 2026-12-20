@@ -270,11 +270,11 @@ final class AssistantTools
      */
     private function trend(SensorNode $node): ?array
     {
-        $latest = SensorReading::query()->where('node_id', $node->id)->latest('recorded_at')->first();
+        $latest = SensorReading::query()->fromDevices()->where('node_id', $node->id)->latest('recorded_at')->first();
         if (! $latest) {
             return null;
         }
-        $rows = SensorReading::query()->where('node_id', $node->id)
+        $rows = SensorReading::query()->fromDevices()->where('node_id', $node->id)
             ->where('recorded_at', '>=', $latest->recorded_at->copy()->subMinutes(self::TREND_MINUTES))
             ->orderBy('recorded_at')->get();
         $first = $rows->first();

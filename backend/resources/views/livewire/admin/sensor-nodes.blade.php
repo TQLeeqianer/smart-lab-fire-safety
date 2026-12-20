@@ -16,8 +16,14 @@
                 @if($item['battery'] !== null)<div class="sensor-forecast__battery" aria-label="Battery {{ $item['battery'] }} percent"><span style="width: {{ max(2, $item['battery']) }}%"></span><small>{{ $item['battery'] }}%</small></div>@endif
             </article>
         @empty
-            <p class="sensor-forecast__ok"><i data-lucide="circle-check"></i>Every sensor that is online looks healthy: batteries, Wi-Fi and check-ins are fine.</p>
+            @if($silentNodes->isEmpty())
+                <p class="sensor-forecast__ok"><i data-lucide="circle-check"></i>Every sensor is online and looks healthy: batteries, Wi-Fi and check-ins are fine.</p>
+            @endif
         @endforelse
+        @if($silentNodes->isNotEmpty())
+            {{-- Offline sensors cannot be checked, so never say "all healthy" while one is silent. --}}
+            <p class="sensor-forecast__unknown"><i data-lucide="circle-help"></i><span><b>Cannot check {{ $silentNodes->count() }} {{ str('sensor')->plural($silentNodes->count()) }}: {{ $silentNodes->pluck('node_code')->join(', ') }}.</b> {{ $silentNodes->count() === 1 ? 'It is' : 'They are' }} offline or {{ $silentNodes->count() === 1 ? 'has' : 'have' }} never sent a reading, so {{ $silentNodes->count() === 1 ? 'its' : 'their' }} health and {{ $silentNodes->count() === 1 ? 'its room are' : 'their rooms are' }} unknown. Check the power and Wi-Fi first.</span></p>
+        @endif
     </section>
     <section class="apple-data-card sensor-forecast sensor-reading-check" data-help="sensor-reading-check">
         <header class="apple-inventory-heading"><div><h2>Readings that look wrong</h2><p>Each sensor's last {{ \App\Services\SensorReadingCheck::WINDOW_HOURS }} hours of readings, checked for a value that never changes, values a lab cannot have, sudden jumps and a flame sensor that never turns off.</p></div></header>
@@ -28,8 +34,13 @@
                 <a class="sensor-reading-check__link" href="{{ route('admin.sensor-nodes.history', $item['node']) }}" wire:navigate>See readings<i data-lucide="chevron-right"></i></a>
             </article>
         @empty
-            <p class="sensor-forecast__ok"><i data-lucide="circle-check"></i>All readings look like a working sensor: nothing stuck, out of range or jumping.</p>
+            @if($uncheckedNodes->isEmpty())
+                <p class="sensor-forecast__ok"><i data-lucide="circle-check"></i>All readings look like a working sensor: nothing stuck, out of range or jumping.</p>
+            @endif
         @endforelse
+        @if($uncheckedNodes->isNotEmpty())
+            <p class="sensor-forecast__unknown"><i data-lucide="circle-help"></i><span><b>Not checked: {{ $uncheckedNodes->pluck('node_code')->join(', ') }}.</b> Too few readings in the last {{ \App\Services\SensorReadingCheck::WINDOW_HOURS }} hours to tell whether {{ $uncheckedNodes->count() === 1 ? 'it works' : 'they work' }}. No readings is not the same as normal readings.</span></p>
+        @endif
     </section>
     <section class="apple-data-card sensor-levels" id="alarm-levels" data-help="sensor-policy">
         <header class="apple-inventory-heading"><div><h2>Alarm levels</h2><p>When a sensor raises a fire alert. Every sensor uses the system-wide levels unless it has its own.</p></div></header>
@@ -59,7 +70,7 @@
     </div>
     <section class="apple-node-grid">
         @forelse($nodes as $node)
-            @php($reading = $node->readings->first())
+            @php($reading = $node->latestReading)
             <article wire:key="sensor-node-{{ $node->id }}" class="{{ $node->node_status === 'Warning' ? 'is-maintenance' : '' }}">
                 @php($inactive = $node->trashed() || $node->node_status === 'Inactive')
                 @php($state = $node->trashed() ? ['Removed', 'is-maintenance'] : ($node->node_status === 'Inactive' ? ['Deactivated', 'is-maintenance'] : ($node->node_status === 'Warning' ? ['In maintenance', 'is-maintenance'] : match ($node->connectivity_status) { 'Online' => ['Online', 'is-online'], 'Offline' => ['Offline', 'is-offline'], default => ['No data yet', 'is-maintenance'] })))

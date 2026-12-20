@@ -365,3 +365,5 @@
 .building-assembly__backup-head { grid-column:1; align-self:end; }
 .building-assembly__backup-head h3 { margin:0 0 4px; font-size:15px; }
 .building-assembly__backup-head h3 span { font-weight:400; color:var(--ios-label-3); font-size:13px; }
+.sensor-history__live.is-stale{color:var(--ios-warning-text);font-weight:600}.sensor-history__live.is-stale i{background:var(--ios-warning);animation:none}
+.sensor-history__stale{color:var(--ios-warning-text);font-weight:600}

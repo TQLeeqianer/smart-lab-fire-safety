@@ -33,7 +33,8 @@ class SensorNode extends Model
 
     public function latestReading(): HasOne
     {
-        return $this->hasOne(SensorReading::class, 'node_id')->latestOfMany('recorded_at');
+        // Only what the board itself sent: a drill's made-up readings must never make a quiet sensor look online.
+        return $this->hasOne(SensorReading::class, 'node_id')->ofMany(['recorded_at' => 'max', 'id' => 'max'], fn ($query) => $query->where('source', '!=', 'simulation'));
     }
 
     public function alerts(): HasMany

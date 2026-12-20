@@ -19,7 +19,7 @@ class MonitoringController extends Controller
     public function dashboard(Request $request, SensorHealthService $sensorHealth, RollCallService $rollCalls, HotWorkService $hotWork): JsonResponse
     {
         $nodes = SensorNode::query()->orderBy('node_code')->get()->map(function (SensorNode $node) use ($sensorHealth): SensorNode {
-            $node->setRelation('latest_reading', $node->readings()->latest('recorded_at')->first());
+            $node->setRelation('latest_reading', $node->readings()->fromDevices()->latest('recorded_at')->first());
             $node->setAttribute('health_status', $sensorHealth->status($node));
 
             return $node;

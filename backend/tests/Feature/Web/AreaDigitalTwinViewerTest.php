@@ -329,7 +329,7 @@ class AreaDigitalTwinViewerTest extends TestCase
             'smoke_level' => 120,
             'flame_detected' => false,
             'recorded_at' => now(),
-            'source' => 'simulation',
+            'source' => 'device',
         ]);
 
         Livewire::test('admin.area-digital-twin', ['area' => $area, 'presentationMode' => true])

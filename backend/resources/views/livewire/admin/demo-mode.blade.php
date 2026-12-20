@@ -87,7 +87,7 @@
                     </ul>
                 @elseif($warning)
                     <p><b>{{ $warning->alert_type }}</b> <span class="apple-table-status is-warn">Warning</span></p>
-                    <ul class="demo__facts"><li>Climbing {{ $warning->threshold_snapshot['rate_of_rise']['temperature_rise_per_minute'] ?? '?' }} °C a minute, still under the alarm level.</li></ul>
+                    <ul class="demo__facts"><li>Climbing {{ $warning->threshold_snapshot['rate_of_rise']['temperature_rise_per_minute'] ?? '?' }} °C a minute. Now {{ rtrim(rtrim(number_format((float) $warning->triggerReading?->temperature, 1), '0'), '.') }} °C, still under this sensor's alarm level of {{ rtrim(rtrim(number_format((float) ($warning->threshold_snapshot['temperature_threshold'] ?? 0), 1), '0'), '.') }} °C.</li></ul>
                 @else
                     <p class="demo__muted">No alert yet.</p>
                 @endif

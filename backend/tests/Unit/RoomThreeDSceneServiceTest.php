@@ -70,7 +70,7 @@ class RoomThreeDSceneServiceTest extends TestCase
 
         $reading = fn (int $secondsAgo, float $temperature) => $node->readings()->create([
             'temperature' => $temperature, 'humidity' => 60, 'smoke_level' => 100, 'flame_detected' => false,
-            'recorded_at' => now()->subSeconds($secondsAgo), 'source' => 'simulation',
+            'recorded_at' => now()->subSeconds($secondsAgo), 'source' => 'device',
         ]);
         $reading(300, 20);
         $reading(40, 30);

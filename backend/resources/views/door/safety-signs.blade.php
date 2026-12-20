@@ -120,7 +120,7 @@
             @else
                 <p class="none">Nothing is recorded in this room yet, so this sign cannot say what may burn. Dry powder (ABC) works on most fires.</p>
             @endif
-            <p class="leave">{{ $advice['leave'] }}</p>
+            <p class="leave">{{ $advice['leave'] }}</p>@if($advice['unrecorded'] ?? [])<p class="leave"><b>Not recorded:</b> what is inside {{ implode(', ', $advice['unrecorded']) }}. Treat as flammable.</p>@endif
         </section>
 
         @if($sign['clashes'] !== [])

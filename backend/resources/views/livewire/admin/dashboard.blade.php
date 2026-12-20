@@ -58,12 +58,15 @@
             <strong>{{ $personnelOnDutyCount }}</strong>
             <footer><small>{{ $onDuty->isEmpty() ? 'Nobody on shift now' : $onDuty->map(fn ($shift) => str(($shift->substitute ?? $shift->user)?->full_name ?? '?')->before(' '))->join(', ') }}</small></footer>
         </article>
-        {{-- The one coloured tile: is every room safe, with one square for each room. --}}
-        <article class="mc-kpi mc-status is-{{ $firstAlert ? 'danger' : 'safe' }}" aria-live="polite">
-            <header><span class="mc-kpi__icon"><i data-lucide="{{ $firstAlert ? 'siren' : 'shield-check' }}"></i></span><p>All rooms</p></header>
-            <strong>{{ $firstAlert ? $alarmWord : 'Safe' }}.</strong>
+        {{-- The one coloured tile: is every room safe, with one square for each room. A room whose sensor is offline or
+             has never reported cannot be called safe, so the tile says Unknown instead of Safe. --}}
+        @php($blindRooms = $rooms->where('state', 'warning')->count())
+        @php($tile = $firstAlert ? 'danger' : ($blindRooms > 0 || $watchedRooms === 0 ? 'unknown' : 'safe'))
+        <article class="mc-kpi mc-status is-{{ $tile }}" aria-live="polite">
+            <header><span class="mc-kpi__icon"><i data-lucide="{{ ['danger' => 'siren', 'unknown' => 'wifi-off', 'safe' => 'shield-check'][$tile] }}"></i></span><p>All rooms</p></header>
+            <strong @if($tile === 'unknown') title="A sensor is offline or has never reported, so no alarm does not mean safe."@endif>{{ ['danger' => $alarmWord, 'unknown' => 'Unknown', 'safe' => 'Safe'][$tile] }}.</strong>
             <footer>
-                <small>{{ $firstAlert ? $openAlertCount.' open '.str('alert')->plural($openAlertCount) : 'All clear' }}</small>
+                <small>{{ match ($tile) { 'danger' => $openAlertCount.' open '.str('alert')->plural($openAlertCount), 'unknown' => $watchedRooms === 0 ? 'No room has a working sensor' : $blindRooms.' '.str('room')->plural($blindRooms).' not reporting', default => 'All clear' } }}</small>
                 <span class="mc-roomdots" role="img" aria-label="{{ $rooms->count() }} rooms: {{ $rooms->countBy('state')->map(fn ($count, $state) => $count.' '.['success' => 'clear', 'warning' => 'sensor offline', 'danger' => 'alarm', 'muted' => 'not watched'][$state])->join(', ') }}">@foreach($rooms as $tile)<i class="is-{{ $tile['state'] }}" title="{{ $tile['room']->name }}: {{ $tile['label'] }}"></i>@endforeach</span>
             </footer>
         </article>

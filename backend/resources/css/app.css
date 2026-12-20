@@ -1545,6 +1545,9 @@ a.home-room:hover { border-color: var(--ios-accent); transform: translateY(-1px)
 .fire-advice__hazard { display: grid; gap: 2px; padding-top: 10px; border-top: 1px solid var(--ios-separator-soft); }.fire-advice__hazard b { color: var(--ios-label); font-size: 13px; }.fire-advice__hazard small { color: var(--ios-label-3); font-size: 12px; }.fire-advice__hazard p { margin: 2px 0 0; color: var(--ios-label-2); font-size: 13px; line-height: 19px; }
 .fire-advice__nearest { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding-top: 10px; border-top: 1px solid var(--ios-separator-soft); color: var(--ios-label-2); font-size: 13px; line-height: 19px; }.fire-advice__nearest svg { width: 17px; flex: 0 0 auto; color: var(--ios-danger-text); }.fire-advice__nearest b { color: var(--ios-label); }.fire-advice__nearest a { color: var(--ios-accent-text); font-weight: 600; }
 .fire-advice__leave { margin: 0; color: var(--ios-label-2); font-size: 12px; font-weight: 600; line-height: 18px; }
+.fire-advice__unknown { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 10px; color: var(--ios-label); background: color-mix(in srgb, var(--ios-warning) 18%, transparent); font-size: 13px; line-height: 1.45; }
+.fire-advice__unknown svg { flex: none; width: 16px; margin-top: 2px; color: var(--ios-warning-text); }
+.fire-advice__review { margin: 0; color: var(--ios-label-3); font-size: 11px; font-style: italic; line-height: 16px; }
 .room-hub__fire-heading { margin: 22px 0 10px; }
 .apple-alert-detail > section.fire-advice { margin: 20px 30px 0; padding: 16px; border: 1px solid var(--ios-separator-soft); }.apple-alert-detail > section.fire-advice.is-danger { border-color: color-mix(in srgb, var(--ios-danger) 40%, transparent); }
 @media (max-width: 768px) { .apple-alert-detail > section.fire-advice { margin-right: 22px; margin-left: 22px; } }
@@ -1705,6 +1708,8 @@ a.home-room:hover { border-color: var(--ios-accent); transform: translateY(-1px)
 .sensor-forecast__battery small { position: relative; display: block; color: var(--ios-label); font-size: 12px; font-weight: 700; line-height: 22px; text-align: center; }
 .sensor-forecast__ok { display: flex; align-items: center; gap: 10px; margin: 0; padding: 18px 30px; color: var(--ios-label-2); font-size: 14px; }
 .sensor-forecast__ok svg { width: 18px; color: var(--ios-success-text); }
+.sensor-forecast__unknown { display: flex; align-items: flex-start; gap: 10px; margin: 0 22px 18px; padding: 14px 16px; border-radius: 12px; color: var(--ios-label); background: color-mix(in srgb, var(--ios-warning) 16%, transparent); font-size: 14px; line-height: 1.45; }
+.sensor-forecast__unknown svg { flex: none; width: 18px; margin-top: 1px; color: var(--ios-warning-text); }
 @media (max-width: 768px) {
     .sensor-forecast__row { grid-template-columns: 1fr; gap: 10px; padding: 16px 20px; }
     .sensor-forecast__ok { padding: 16px 20px; }
@@ -2632,6 +2637,10 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .mc-status.is-danger .mc-roomdots i.is-muted { background: rgb(255 255 255 / 25%); }
 .mc-status.is-danger .mc-roomdots i.is-warning { background: transparent; box-shadow: inset 0 0 0 2px #ffffff; }
 .mc-status.is-danger .mc-roomdots i.is-danger { background: #ffffff; box-shadow: 0 0 0 2px rgb(255 255 255 / 40%); }
+.apple-admin-body .mc-status.is-unknown { color: #2b1d00; background: #f5b83d; }
+.mc-status.is-unknown header p, .mc-status.is-unknown footer small { color: rgb(43 29 0 / 78%); }
+.mc-status.is-unknown .mc-kpi__icon { color: #2b1d00; background: rgb(43 29 0 / 12%); }
+.mc-status.is-unknown .mc-roomdots i.is-warning { background: transparent; box-shadow: inset 0 0 0 2px #2b1d00; }
 
 .mc-row { display: grid; gap: 12px; align-items: start; }
 .mc-row--charts { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
@@ -3222,3 +3231,4 @@ ol.my-safety__tips li { margin: 6px 0; line-height: 1.4; font-weight: 600; }
 .my-safety__notice-card button { width: 100%; min-height: 58px; padding: 10px 16px; line-height: 1.25; border: 0; border-radius: 16px; background: #1a1300; color: #ffc53d; font-size: 19px; font-weight: 800; }
 @keyframes my-safety-flash { 0% { border-color: #1a1300; } 100% { border-color: #b91c1c; } }
 @media (prefers-reduced-motion: reduce) { .my-safety__notice-card { animation: none; } }
+.node-sensors__item.is-stale { opacity: .62; }
