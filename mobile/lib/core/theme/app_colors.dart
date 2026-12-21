@@ -66,7 +66,7 @@ class AppPalette {
   /// Opaque surface for sheets, dialogs and menus, which sit over other content.
   final Color surfaceSolid;
 
-  /// Text and icons on a mint [accentFill].
+  /// Text and icons on a blue [accentFill].
   final Color onAccent;
 
   /// The two soft lights behind every page, and the bright edge of a glass card.
@@ -76,73 +76,73 @@ class AppPalette {
 }
 
 class AppColors {
-  /// Light version of the console look: a pale green-grey page with soft mint
-  /// light behind frosted white cards. Mint marks what you can press; red means
-  /// fire or danger, nothing else.
+  /// Light version, matching the web's deep navy: a pale blue-grey page with
+  /// soft blue light behind frosted white cards. Blue marks what you can press;
+  /// red means fire or danger, green means safe.
   static const light = AppPalette(
     brightness: Brightness.light,
-    background: Color(0xFFEEF2F0),
+    background: Color(0xFFEDF2FA),
     surface: Color(0xB8FFFFFF),
     surfaceLow: Color(0x99FFFFFF),
-    surfaceContainer: Color(0x140B0F0E),
-    surfaceContainerHigh: Color(0x260B0F0E),
-    outline: Color(0xFF7D8884),
-    outlineVariant: Color(0x1F0B0F0E),
-    text: Color(0xFF0E1513),
-    textMuted: Color(0xFF4F5B57),
-    primary: Color(0xFF0E1513),
+    surfaceContainer: Color(0x140B1730),
+    surfaceContainerHigh: Color(0x260B1730),
+    outline: Color(0xFF7A869C),
+    outlineVariant: Color(0x1F0B1730),
+    text: Color(0xFF0B1730),
+    textMuted: Color(0xFF44526E),
+    primary: Color(0xFF0B1730),
     onPrimary: Color(0xFFFFFFFF),
-    primaryContainer: Color(0xFF1C2522),
-    accent: Color(0xFF0B7A44),
-    accentSoft: Color(0x2457D695),
-    accentFill: Color(0xFF57D695),
+    primaryContainer: Color(0xFF16233F),
+    accent: Color(0xFF1D4ED8),
+    accentSoft: Color(0x1F1D4ED8),
+    accentFill: Color(0xFF1D4ED8),
     live: Color(0xFF2FBF78),
     danger: Color(0xFFD70015),
     dangerSoft: Color(0xFFFCE5E7),
     dangerTint: Color(0xFFFFF3F3),
     warning: Color(0xFF8A5200),
     success: Color(0xFF0B7A44),
-    secondary: Color(0xFF4F5B57),
-    secondarySoft: Color(0x140B0F0E),
+    secondary: Color(0xFF44526E),
+    secondarySoft: Color(0x140B1730),
     surfaceSolid: Color(0xFFFFFFFF),
-    onAccent: Color(0xFF05130B),
-    glowA: Color(0x8C57D695),
-    glowB: Color(0x6B40C4D2),
+    onAccent: Color(0xFFFFFFFF),
+    glowA: Color(0x803B82F6),
+    glowB: Color(0x5938BDF8),
     glassEdge: Color(0xD9FFFFFF),
   );
 
-  /// The web admin's console: near-black page, mint and teal light behind
-  /// liquid-glass cards, one mint accent. Fire stays red.
+  /// The web admin's deep navy console: navy page, blue light behind
+  /// liquid-glass cards, one blue accent. Fire stays red, safe stays green.
   static const dark = AppPalette(
     brightness: Brightness.dark,
-    background: Color(0xFF0B0F0E),
-    surface: Color(0x1AFFFFFF),
-    surfaceLow: Color(0x12FFFFFF),
-    surfaceContainer: Color(0x17FFFFFF),
-    surfaceContainerHigh: Color(0x29FFFFFF),
-    outline: Color(0xFF75807C),
-    outlineVariant: Color(0x24FFFFFF),
-    text: Color(0xFFEDF3F0),
-    textMuted: Color(0xFFA7B2AE),
-    primary: Color(0xFFEDF3F0),
-    onPrimary: Color(0xFF0B0F0E),
-    primaryContainer: Color(0xFFDDE6E2),
-    accent: Color(0xFF7CEAB0),
-    accentSoft: Color(0x246FE3A5),
-    accentFill: Color(0xFF6FE3A5),
+    background: Color(0xFF060C1A),
+    surface: Color(0x1AA0BEFF),
+    surfaceLow: Color(0x12A0BEFF),
+    surfaceContainer: Color(0x17A0BEFF),
+    surfaceContainerHigh: Color(0x29A0BEFF),
+    outline: Color(0xFF6F7F9F),
+    outlineVariant: Color(0x24A0BEFF),
+    text: Color(0xFFEAF0FB),
+    textMuted: Color(0xFFA3B1CC),
+    primary: Color(0xFFEAF0FB),
+    onPrimary: Color(0xFF060C1A),
+    primaryContainer: Color(0xFFDCE5F5),
+    accent: Color(0xFF7FB0FF),
+    accentSoft: Color(0x293B82F6),
+    accentFill: Color(0xFF3B82F6),
     live: Color(0xFF6FE3A5),
     danger: Color(0xFFFF5A5F),
     dangerSoft: Color(0xFF3B0B0E),
     dangerTint: Color(0xFF1F0A0B),
     warning: Color(0xFFF5C76B),
-    success: Color(0xFF7CEAB0),
-    secondary: Color(0xFFA7B2AE),
-    secondarySoft: Color(0x17FFFFFF),
-    surfaceSolid: Color(0xFF151C1A),
-    onAccent: Color(0xFF05130B),
-    glowA: Color(0x616FE3A5),
-    glowB: Color(0x4D40C4D2),
-    glassEdge: Color(0x29FFFFFF),
+    success: Color(0xFF6FE3A5),
+    secondary: Color(0xFFA3B1CC),
+    secondarySoft: Color(0x17A0BEFF),
+    surfaceSolid: Color(0xFF0D1628),
+    onAccent: Color(0xFFFFFFFF),
+    glowA: Color(0x6B2563EB),
+    glowB: Color(0x591E40AF),
+    glassEdge: Color(0x29A0BEFF),
   );
 
   static AppPalette _current = light;

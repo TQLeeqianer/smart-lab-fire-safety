@@ -28,7 +28,7 @@
             </div>
             <div class="lobby__step">
                 <span>Go to &middot; Pergi ke &middot; 前往</span>
-                <b>{{ $point?->name ?? 'The fire assembly point' }}</b>
+                <b>{{ $point?->currentName() ?? 'The fire assembly point' }}</b>
                 <small>Do not use the lift. Do not go back in.</small>
             </div>
             <div class="lobby__step is-call">
@@ -43,10 +43,19 @@
             <p>Staff are checking it. There is no need to leave. If the fire alarm sounds, leave by the nearest emergency exit.</p>
         </section>
     @else
+        @php($silent = $rooms->where('label', 'Sensor offline')->count())
+        @if($silent > 0)
+        {{-- No alarm is not the same as safe: a room whose sensor is silent is not being watched. --}}
+        <section class="lobby__clear is-unknown" role="status">
+            <span class="lobby__tick" aria-hidden="true">?</span>
+            <div><h2>No fire alarm</h2><p>{{ $silent }} {{ str('room')->plural($silent) }} with a sensor that is not reporting, so {{ $silent === 1 ? 'it' : 'they' }} cannot be confirmed safe &middot; checked {{ $now->format('H:i:s') }}</p></div>
+        </section>
+        @else
         <section class="lobby__clear" role="status">
             <span class="lobby__tick" aria-hidden="true">&#10003;</span>
             <div><h2>All clear</h2><p>{{ $rooms->where('state', 'clear')->count() }} of {{ $rooms->count() }} {{ str('room')->plural($rooms->count()) }} watched by live sensors &middot; checked {{ $now->format('H:i:s') }}</p></div>
         </section>
+        @endif
     @endif
 
     <div class="lobby__body">
@@ -74,7 +83,7 @@
         <aside class="lobby__side">
             @if($state === 'fire')
                 <section class="lobby__panel">
-                    <h3>Roll call at {{ $point?->name ?? 'the assembly point' }}</h3>
+                    <h3>Roll call at {{ $point?->currentName() ?? 'the assembly point' }}</h3>
                     @if($rollCall)
                         <div class="lobby__counts">
                             <div class="is-ok"><b>{{ $rollCall['safe'] }}</b><span>safe</span></div>
@@ -98,7 +107,7 @@
             @if($state !== 'fire')
                 <section class="lobby__panel lobby__panel--plain">
                     <p><b>{{ $inside }}</b> {{ $inside === 1 ? 'person is' : 'people are' }} signed in to a lab now.</p>
-                    <p>If there is a fire: leave by the nearest emergency exit, do not use the lift and go to <b>{{ $point?->name ?? 'the fire assembly point' }}</b>. Emergency: <b>999</b>.</p>
+                    <p>If there is a fire: leave by the nearest emergency exit, do not use the lift and go to <b>{{ $point?->currentName() ?? 'the fire assembly point' }}</b>. Emergency: <b>999</b>.</p>
                 </section>
             @endif
         </aside>

@@ -1,5 +1,5 @@
 <div class="apple-alert-workspace">
-    <header class="apple-page-header"><div><h1>Alerts</h1><p>Real-time monitoring and incident response.</p></div></header>
+    <header class="apple-page-header"><div><h1>Alerts</h1><p>Live alerts and response.</p></div></header>
     <x-admin.section-tabs label="Response sections" :tabs="\App\Support\AdminNavigation::tabs('Response', auth()->user(), request())" />
     <div class="apple-alert-filters admin-toolbar"><label>Status<select wire:model.live="status"><option value="Open">Open</option><option>New</option><option>Acknowledged</option><option>Resolved</option><option>All</option></select></label><label>Severity<select wire:model.live="severity"><option>All</option><option>Critical</option><option>High</option><option>Warning</option><option>Low</option></select></label><label>Sensor<select wire:model.live="nodeId"><option value="">All sensors</option>@foreach($nodes as $node)<option value="{{ $node->id }}">{{ $node->node_code }}</option>@endforeach</select></label></div>
     <div class="apple-alert-layout">
@@ -23,6 +23,10 @@
                 @php($hotWork = app(\App\Services\HotWorkService::class)->forAlert($selectedAlert))
                 @if($hotWork)
                     <p class="alert-hot-work" role="note"><i data-lucide="flame" aria-hidden="true"></i><span><b>Hot work {{ $selectedAlert->triggered_at->lt($hotWork->ends_at) ? 'was going on' : 'had just finished' }} in this room</b>{{ $hotWork->work }} by {{ $hotWork->done_by }}, {{ $hotWork->starts_at->local()->format('H:i') }} to {{ $hotWork->ends_at->local()->format('H:i') }} (permit issued by {{ $hotWork->issuer?->full_name ?? 'someone' }}). It may explain the heat or smoke, but check the room before closing this as a false alarm.</span></p>
+                @endif
+
+                @if($settledSince)
+                    <p class="alert-settled" role="status" data-alert-settled><i data-lucide="circle-check" aria-hidden="true"></i><span><b>Readings back to normal since {{ $settledSince->copy()->timezone(config('app.operational_timezone'))->format('H:i') }}</b>Every reading has been below its alarm level for {{ $settledSince->diffForHumans(now(), \Carbon\CarbonInterface::DIFF_ABSOLUTE) }}. Check the room, then close this alert as Resolved or False Alarm. It stays open until someone does.</span></p>
                 @endif
 
                 @if($confidence)
@@ -57,6 +61,33 @@
 
                 @if(in_array($selectedAlert->alert_status, ['New', 'Acknowledged'], true) && $selectedAlert->alert_type !== 'Sensor Offline')
                     <x-admin.fire-advice :advice="$briefing['advice']" :add-url="auth()->user()?->hasPermission('asset.manage') ? route('admin.assets') : null" data-help="fire-advice" />
+                @endif
+
+                @if($alertOpen && $selectedAlert->alert_type !== 'Sensor Offline')
+                    <section class="alert-call" data-help="alert-call" aria-label="AI call">
+                        <div class="alert-call__text">
+                            <h3><i data-lucide="phone-call" aria-hidden="true"></i>AI call</h3>
+                            <p>Ask SafeLab AI about this alert by voice, or have it call the fire brigade and report where the fire is, who may be inside and what is in the room.</p>
+                            @if($brigadeCalledAt)<p class="alert-call__done"><i data-lucide="phone-outgoing" aria-hidden="true"></i>Fire brigade called at {{ $brigadeCalledAt->local()->format('H:i') }}.</p>@endif
+                        </div>
+                        <div class="alert-call__actions">
+                            <a class="apple-secondary-link" href="{{ $staffCallUrl }}" target="_blank" rel="noopener"><i data-lucide="phone"></i>Talk to SafeLab AI</a>
+                            @if(auth()->user()?->hasPermission('alert.acknowledge'))
+                                <button class="alert-call__brigade" type="button" wire:click="callBrigade({{ $selectedAlert->id }})" wire:loading.attr="disabled" wire:target="callBrigade"
+                                    @if($brigadeContact) wire:confirm="Call {{ $brigadeContact }}? SafeLab AI will report this fire to them." @endif>
+                                    <i data-lucide="siren"></i><span wire:loading.remove wire:target="callBrigade">Call Bomba (AI)</span><span wire:loading wire:target="callBrigade">Calling...</span>
+                                </button>
+                                {{-- The real emergency line. The phone's dialler opens; nothing is called until the person presses call. --}}
+                                <a class="alert-call__999" href="tel:999"><i data-lucide="phone-call"></i>Call 999</a>
+                            @endif
+                        </div>
+                        @if($brigadeCall)
+                            <div class="alert-call__result {{ $brigadeCall['ok'] ? 'is-ok' : 'is-warning' }}" role="status">
+                                <p>{{ $brigadeCall['message'] }}</p>
+                                <div class="alert-call__qr">{!! \App\Support\QrCode::svg($brigadeCall['url']) !!}<span>Or scan to answer the fire brigade call on another phone. <a href="{{ $brigadeCall['url'] }}" target="_blank" rel="noopener">Open it here</a>.</span></div>
+                            </div>
+                        @endif
+                    </section>
                 @endif
 
                 <div class="apple-alert-actions alert-respond" data-help="alert-respond">

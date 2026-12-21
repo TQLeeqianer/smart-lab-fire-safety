@@ -567,6 +567,44 @@ const buildEquipment = (group, color) => {
     box(group, -0.2, 0.27, -0.15, 0.1, 0.4, 0.12, mat(0xf2f2ef, { roughness: 0.6 }));
 };
 
+/** A cat sitting on the floor, for a lab animal: body, head, ears, tail and green eyes. */
+const buildAnimal = (parent, color) => {
+    // Drawn a little larger than life so it can be picked out in a room drawn 10 m across.
+    const group = new THREE.Group();
+    group.scale.setScalar(1.7);
+    parent.add(group);
+    const fur = mat(color, { roughness: 0.95 });
+    const dark = mat(new THREE.Color(color).multiplyScalar(0.55), { roughness: 0.95 });
+    const ball = (radius, material, x, y, z, sx = 1, sy = 1, sz = 1) => {
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 24, 16), material);
+        mesh.position.set(x, y, z);
+        mesh.scale.set(sx, sy, sz);
+        mesh.castShadow = true;
+        group.add(mesh);
+        return mesh;
+    };
+    ball(0.16, fur, 0, 0.17, -0.03, 0.85, 1.05, 1.1); // body
+    ball(0.07, fur, -0.07, 0.05, 0.13, 1, 0.7, 1.2); // front paws
+    ball(0.07, fur, 0.07, 0.05, 0.13, 1, 0.7, 1.2);
+    ball(0.11, fur, 0, 0.4, 0.05, 1.05, 0.95, 1); // head
+    ball(0.045, mat(0xf3e6d8, { roughness: 0.9 }), 0, 0.37, 0.14, 1.2, 0.8, 0.7); // muzzle
+    ball(0.012, mat(0xe58a9a, { roughness: 0.6 }), 0, 0.39, 0.165); // nose
+    [-1, 1].forEach((side) => {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.08, 4), dark);
+        ear.position.set(side * 0.06, 0.51, 0.04);
+        ear.rotation.z = -side * 0.25;
+        ear.castShadow = true;
+        group.add(ear);
+        ball(0.016, glow(0x7bdc5a, 0.6), side * 0.04, 0.42, 0.145, 1, 1.2, 0.6); // eye
+    });
+    // Tail curls round the side on the floor.
+    const tail = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.025, 10, 24, Math.PI * 1.2), dark);
+    tail.rotation.x = Math.PI / 2;
+    tail.position.set(0.02, 0.03, -0.02);
+    tail.castShadow = true;
+    group.add(tail);
+};
+
 export const ASSET_SHAPE_BUILDERS = {
     drum: buildDrums,
     rack: buildRack,
@@ -577,6 +615,7 @@ export const ASSET_SHAPE_BUILDERS = {
     fume_hood: buildFumeHood,
     bin: buildBin,
     box: buildEquipment,
+    animal: buildAnimal,
 };
 
 /** The SafeLab sensor node: a white enclosure with a smoke chamber and status light, on a slim stand. */

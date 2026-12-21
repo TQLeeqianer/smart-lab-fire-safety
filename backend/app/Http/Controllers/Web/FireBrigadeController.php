@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Building;
 use App\Services\FireBrigadeInfo;
+use App\Support\PublicAddress;
 use App\Support\QrCode;
 use Dompdf\Dompdf;
 use Illuminate\Http\Request;
@@ -26,13 +27,12 @@ class FireBrigadeController extends Controller
 
     public function poster(Request $request, Building $building): View
     {
-        $url = self::link($building, $request->getSchemeAndHttpHost());
+        $url = self::link($building, PublicAddress::for($request));
 
         return view('fire-brigade.poster', [
             'building' => $building,
             'url' => $url,
             'qr' => QrCode::svg($url),
-            'localOnly' => in_array($request->getHost(), ['127.0.0.1', 'localhost', '::1'], true),
         ]);
     }
 

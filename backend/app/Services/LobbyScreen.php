@@ -75,6 +75,15 @@ class LobbyScreen
                 'inside' => $board['inside']->count(),
                 'missing' => $board['missing']->count(),
                 'startedAt' => $call->started_at,
+                // Who pressed "I need help" and where, for the fire brigade page.
+                'calls' => $board['help']->map(fn ($checkIn) => [
+                    'name' => $checkIn->user?->full_name ?? $checkIn->name,
+                    'room' => $checkIn->area?->name ?? $checkIn->room,
+                    'floor' => $checkIn->area?->floor,
+                    'answers' => $checkIn->answers ?? [],
+                    'gps' => $checkIn->latitude !== null ? $checkIn->latitude.','.$checkIn->longitude : null,
+                    'phone' => $checkIn->user?->phone_number,
+                ])->values()->all(),
             ] : null,
             'inside' => $this->signIns->insideBuilding($building->id)->count(),
         ];

@@ -30,8 +30,22 @@ class SessionController extends ChangeNotifier {
   bool _initialized = false;
   bool _isAuthenticated = false;
 
+  Set<String>? _permissions;
+
   bool get initialized => _initialized;
   bool get isAuthenticated => _isAuthenticated;
+
+  /// A student: may only answer the fire alarm, so the app opens on the alarm page instead of Home.
+  bool get answersAlarmOnly =>
+      _isAuthenticated &&
+      _permissions != null &&
+      _permissions!.contains('safety.respond') &&
+      !_permissions!.contains('dashboard.view');
+
+  void setPermissions(Set<String>? permissions) {
+    _permissions = permissions;
+    notifyListeners();
+  }
 
   Future<void> initialize() async {
     _isAuthenticated = (await _store.readToken())?.isNotEmpty ?? false;
@@ -47,6 +61,7 @@ class SessionController extends ChangeNotifier {
 
   Future<void> expire() async {
     await _store.clear();
+    _permissions = null;
     _initialized = true;
     _isAuthenticated = false;
     notifyListeners();

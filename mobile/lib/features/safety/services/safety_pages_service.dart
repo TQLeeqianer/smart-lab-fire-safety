@@ -15,6 +15,12 @@ abstract class SafetyPagesService {
   Future<RollCallBoard> fetchRollCalls();
   Future<RollCallBoard> startRollCall(int pointId);
   Future<RollCallBoard> endRollCall(int rollCallId);
+
+  /// A lecturer saw (or un-sees) this person at the assembly point.
+  Future<RollCallBoard> tickPerson(int rollCallId, int userId, {required bool seen});
+
+  /// "Whole class here".
+  Future<RollCallBoard> tickClass(int rollCallId, int classId);
   Future<FireSafetyOverview> fetchFireSafety();
 
   /// Saves a monthly check and returns the message to show with the updated list.
@@ -58,6 +64,33 @@ class LaravelSafetyPagesService implements SafetyPagesService {
           '/roll-calls/$rollCallId/end',
           null,
           'Could not end the roll call.',
+        ),
+      );
+
+  @override
+  Future<RollCallBoard> tickPerson(
+    int rollCallId,
+    int userId, {
+    required bool seen,
+  }) async {
+    final path = '/roll-calls/$rollCallId/people/$userId/confirm';
+    try {
+      final response = seen
+          ? await _dio.post<Map<String, dynamic>>(path, options: await _options())
+          : await _dio.delete<Map<String, dynamic>>(path, options: await _options());
+      return RollCallBoard.fromJson(response.data ?? const {});
+    } on DioException catch (_) {
+      throw const SafetyPagesException('Could not save the tick.');
+    }
+  }
+
+  @override
+  Future<RollCallBoard> tickClass(int rollCallId, int classId) async =>
+      RollCallBoard.fromJson(
+        await _post(
+          '/roll-calls/$rollCallId/classes/$classId/confirm',
+          null,
+          'Could not tick the class.',
         ),
       );
 

@@ -248,7 +248,7 @@ class SensorNodes extends Component
     {
         $sensorHealth = app(SensorHealthService::class);
         $nodes = SensorNode::withTrashed()
-            ->with(['area:id,name', 'readings' => fn ($query) => $query->latest('recorded_at')])
+            ->with(['area:id,name', 'latestReading'])
             ->when(! $this->showDeleted, fn ($query) => $query->whereNull('deleted_at'))
             ->when($this->search !== '', fn ($query) => $query->where(fn ($nodes) => $nodes
                 ->where('node_code', 'like', "%{$this->search}%")
@@ -265,6 +265,10 @@ class SensorNodes extends Component
             'nodes' => $nodes,
             'forecast' => app(SensorFailureForecast::class)->atRisk(),
             'readingProblems' => app(SensorReadingCheck::class)->problems(),
+            'uncheckedNodes' => app(SensorReadingCheck::class)->unchecked(),
+            // Offline or never reported: the health forecast only covers sensors that are online.
+            'silentNodes' => SensorNode::query()->where('node_status', '!=', 'Inactive')->with('latestReading')->orderBy('node_code')->get()
+                ->filter(fn (SensorNode $node) => $sensorHealth->status($node) !== 'Online')->values(),
             'globalThresholds' => $this->globalThresholds(),
             'canEditGlobal' => auth()->user()?->hasPermission('settings.manage') ?? false,
             'ownLevelNodes' => $nodes->filter(fn (SensorNode $node) => ! $node->trashed() && ! $node->use_global_thresholds && $node->node_status !== 'Inactive')->values(),

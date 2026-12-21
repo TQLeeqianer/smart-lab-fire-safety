@@ -24,6 +24,7 @@ final class AssetAppearanceService
         'fume_hood' => 'Fume hood',
         'bin' => 'Round bin / container',
         'box' => 'Generic box',
+        'animal' => 'Animal (cat)',
     ];
 
     public const SHAPE_COLORS = [
@@ -36,6 +37,7 @@ final class AssetAppearanceService
         'fume_hood' => '#B8C2CC',
         'bin' => '#5B6168',
         'box' => '#8F9AA0',
+        'animal' => '#D9893F',
     ];
 
     private const CATEGORY_SHAPES = [
@@ -69,6 +71,11 @@ final class AssetAppearanceService
                 'photoPath' => $saved['photo_path'] ?? null,
                 'custom' => true,
             ];
+        }
+
+        // A kind named after an animal looks like one, not like a box of equipment.
+        if ($type && preg_match('/\b(animal|cat|kitten|dog|mouse|mice|rat|rabbit|pet)s?\b/i', $type->name)) {
+            return ['shape' => 'animal', 'color' => self::SHAPE_COLORS['animal'], 'photoPath' => is_array($saved) ? ($saved['photo_path'] ?? null) : null, 'custom' => false];
         }
 
         return $this->defaultFor($type?->category ?? $legacyCategory) + ['photoPath' => is_array($saved) ? ($saved['photo_path'] ?? null) : null, 'custom' => false];

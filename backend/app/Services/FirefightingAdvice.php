@@ -14,6 +14,9 @@ class FirefightingAdvice
 {
     public const SAFETY_CATEGORY = 'Safety Equipment';
 
+    /** Shown with every piece of advice: it is worked out by the system, not signed off by a fire officer. */
+    public const REVIEW_NOTE = 'General guidance worked out from the fire classes printed on extinguishers. It has not been checked by a fire safety officer for this room; if in doubt, leave and call 999.';
+
     private const LEAVE = 'If the fire is bigger than a waste bin, is spreading or the room is filling with smoke, do not fight it: leave, close the door, sound the alarm and call 999.';
 
     /** Most dangerous first: the first group found sets the headline and the extinguisher to take. */
@@ -42,7 +45,7 @@ class FirefightingAdvice
 
     /**
      * @param  iterable<array{name: string, type: ?string, category: ?string, metres?: ?float}>  $items
-     * @return array{headline: string, extinguisher: string, water: bool, hazards: list<array{key: string, label: string, advice: string, items: list<string>}>, equipment: list<array{name: string, metres: ?float}>, leave: string}
+     * @return array{headline: string, extinguisher: string, water: bool, hazards: list<array{key: string, label: string, advice: string, items: list<string>}>, equipment: list<array{name: string, metres: ?float}>, leave: string, unrecorded: list<string>, review: string}
      */
     public function for(iterable $items): array
     {
@@ -58,9 +61,22 @@ class FirefightingAdvice
                 'key' => $key,
                 ...$group,
                 ...($key === 'chemical' ? self::chemicalWording($grouped[$key]) : []),
-                'items' => $grouped[$key]->map(fn (array $item): string => $item['name'].(isset($item['metres']) ? ' ('.$item['metres'].' m from the sensor)' : ''))->values()->all(),
+                // What is inside (chemical names and amounts) comes after a colon, so it survives where the
+                // distance in brackets is cut for speech. Chemicals with nothing recorded are listed in 'unrecorded'.
+                'items' => $grouped[$key]->map(fn (array $item): string => $item['name'].(($item['contents'] ?? null) ? ': '.$item['contents'] : '').(isset($item['metres']) ? ' ('.$item['metres'].' m from the sensor)' : ''))->values()->all(),
             ])->values();
         $worst = $hazards->first()['key'] ?? null;
+        if ($worst !== null && $worst !== 'ordinary' && $hazards->contains('key', 'ordinary')) {
+            // The ordinary-materials line on its own says water is fine, which contradicts the headline in a mixed
+            // room. Say plainly that the other hazards win.
+            $others = $hazards->reject(fn (array $hazard) => $hazard['key'] === 'ordinary')->pluck('label')->map(fn (string $label) => strtolower($label))->join(', ', ' and ');
+            $hazards = $hazards->map(fn (array $hazard) => $hazard['key'] !== 'ordinary' ? $hazard : [
+                ...$hazard,
+                'advice' => "On their own, paper, wood, cloth and plastic could take water. But this room also has {$others}, so do not use water here unless you are sure nothing else is burning.",
+            ]);
+        }
+        // Chemicals whose contents nobody recorded: unknown is treated as flammable, never as harmless.
+        $unrecorded = ($grouped['chemical'] ?? collect())->filter(fn (array $item) => ! ($item['contents'] ?? null))->pluck('name')->values()->all();
         if ($worst === null) {
             // Nothing recorded in the room, so there is no telling what is burning.
             return [
@@ -70,6 +86,8 @@ class FirefightingAdvice
                 'hazards' => [],
                 'equipment' => $equipment->all(),
                 'leave' => self::LEAVE,
+                'unrecorded' => [],
+                'review' => self::REVIEW_NOTE,
             ];
         }
 
@@ -86,9 +104,11 @@ class FirefightingAdvice
                 default => 'Water, foam or dry powder',
             },
             'water' => $worst === 'ordinary',
-            'hazards' => $hazards->all(),
+            'hazards' => $hazards->values()->all(),
             'equipment' => $equipment->all(),
             'leave' => self::LEAVE,
+            'unrecorded' => $unrecorded,
+            'review' => self::REVIEW_NOTE,
         ];
     }
 
@@ -105,6 +125,7 @@ class FirefightingAdvice
             'name' => $asset->asset_name,
             'type' => $asset->assetType?->name ?? $asset->asset_type,
             'category' => $asset->assetType?->category,
+            'contents' => trim((string) $asset->contents) ?: null,
             'metres' => $metres[$asset->id] ?? null,
         ]);
     }
@@ -137,7 +158,8 @@ class FirefightingAdvice
     /** @param  array{name: string, type: ?string, category: ?string}  $item */
     private static function group(array $item): string
     {
-        $words = strtolower($item['name'].' '.$item['type']);
+        // What a cabinet holds decides how to fight it: "Cabinet" holding sodium is a metal fire.
+        $words = strtolower($item['name'].' '.$item['type'].' '.($item['contents'] ?? ''));
 
         return match (true) {
             // Sodium hydroxide or potassium nitrate are salts, not burning metal.

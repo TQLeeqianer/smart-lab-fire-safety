@@ -11,6 +11,7 @@ import 'package:mobile/features/sensors/models/sensor_node.dart';
 
 void main() {
   setUpAll(() async {
+    greetingClock = () => DateTime(2026, 12, 20, 15);
     Future<void> loadFont(String family, String path) async {
       final bytes = await File(path).readAsBytes();
       final data = ByteData.view(

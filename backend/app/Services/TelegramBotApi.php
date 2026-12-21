@@ -2,7 +2,10 @@
 
 namespace App\Services;
 
+use App\Models\NotificationRecipient;
 use App\Models\TelegramBotSetting;
+use App\Services\VoiceCall\BrigadeCaller;
+use App\Services\VoiceCall\CallToken;
 use Illuminate\Support\Facades\Http;
 
 /** The few Telegram Bot API calls the webhook needs. */
@@ -14,7 +17,7 @@ class TelegramBotApi
         Http::timeout(5)->post($this->url($setting, 'sendMessage'), array_filter([
             'chat_id' => $chatId,
             'text' => $text,
-            'reply_markup' => $markup,
+            'reply_markup' => self::withCallButton($setting, $chatId, $markup),
         ], fn ($value) => $value !== null))->throw();
     }
 
@@ -41,6 +44,39 @@ class TelegramBotApi
             'message_id' => $messageId,
             'reply_markup' => ['inline_keyboard' => $rows],
         ]), report: false);
+    }
+
+    /**
+     * Like BossBuddy: every message to a SafeLab chat ends with "Call SafeLab AI", which opens the voice call (inside
+     * Telegram in a private chat, as a link in a group). Left out for chats SafeLab does not know (the link reads
+     * SafeLab data), when a message already has a call button, and when there is no public https address.
+     *
+     * @param  array<string, mixed>|null  $markup
+     * @return array<string, mixed>|null
+     */
+    public static function withCallButton(TelegramBotSetting $setting, string $chatId, ?array $markup): ?array
+    {
+        if (($markup !== null && ! isset($markup['inline_keyboard'])) || ! BrigadeCaller::canLink()) {
+            return $markup;
+        }
+        $rows = $markup['inline_keyboard'] ?? [];
+        foreach ($rows as $row) {
+            foreach ($row as $button) {
+                if (isset($button['web_app']) || str_contains((string) ($button['url'] ?? ''), '/call?t=')) {
+                    return $markup;
+                }
+            }
+        }
+        $known = ($setting->default_chat_id && hash_equals((string) $setting->default_chat_id, $chatId))
+            || NotificationRecipient::query()->where('telegram_chat_id', $chatId)->where('is_active', true)->exists();
+        if (! $known) {
+            return $markup;
+        }
+        $private = (int) $chatId > 0;
+        $url = CallToken::staff(null, $private ? TelegramAlertButtons::userFor($chatId)?->id : null)->url();
+        $rows[] = [$private ? ['text' => "\u{1F4DE} Call SafeLab AI", 'web_app' => ['url' => $url]] : ['text' => "\u{1F4DE} Call SafeLab AI", 'url' => $url]];
+
+        return ['inline_keyboard' => $rows];
     }
 
     private function url(TelegramBotSetting $setting, string $method): string

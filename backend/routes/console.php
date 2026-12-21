@@ -2,6 +2,9 @@
 
 use App\Services\AlertEscalationService;
 use App\Services\DutyAttendanceService;
+use App\Services\EmergencyResponseService;
+use App\Services\ClassCoverService;
+use App\Services\RoomSignInService;
 use App\Services\ShiftHandoverService;
 use App\Support\SchedulerStatus;
 use Illuminate\Foundation\Inspiring;
@@ -21,6 +24,22 @@ Schedule::call(fn () => SchedulerStatus::markRun())->name('scheduler:heartbeat')
 Schedule::command('safety:detect-stale-nodes')->everyMinute()->withoutOverlapping();
 Schedule::call(fn () => app(AlertEscalationService::class)->escalateOutstandingAlerts())
     ->name('safety:escalate-alerts')
+    ->everyMinute()
+    ->withoutOverlapping();
+// A call for help nobody has followed up goes out again after a minute (phones checking in also trigger this).
+Schedule::call(fn () => app(EmergencyResponseService::class)->escalateDue())
+    ->name('safety:escalate-help')
+    ->everyMinute()
+    ->withoutOverlapping();
+// Students and lecturers who scanned in to a class are signed out when it ends, but never during a fire alarm.
+Schedule::call(fn () => app(RoomSignInService::class)->endFinishedClasses())
+    ->name('safety:end-finished-classes')
+    ->everyMinute()
+    ->withoutOverlapping();
+
+// A lecturer not scanned in 15 minutes into class is asked once; no answer in 10 more, the lab managers are told.
+Schedule::call(fn () => app(ClassCoverService::class)->checkTeachers())
+    ->name('safety:check-class-teachers')
     ->everyMinute()
     ->withoutOverlapping();
 Schedule::command('safety:prune-readings')->dailyAt('02:00')->withoutOverlapping();

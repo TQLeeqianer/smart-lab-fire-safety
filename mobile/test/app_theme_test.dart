@@ -12,33 +12,33 @@ void main() {
 
   test('publishes the light console palette', () {
     const colors = AppColors.light;
-    expect(colors.background, const Color(0xFFEEF2F0));
+    expect(colors.background, const Color(0xFFEDF2FA));
     expect(colors.surfaceSolid, const Color(0xFFFFFFFF));
-    expect(colors.primary, const Color(0xFF0E1513));
-    expect(colors.accent, const Color(0xFF0B7A44));
-    expect(colors.accentFill, const Color(0xFF57D695));
-    expect(colors.onAccent, const Color(0xFF05130B));
+    expect(colors.primary, const Color(0xFF0B1730));
+    expect(colors.accent, const Color(0xFF1D4ED8));
+    expect(colors.accentFill, const Color(0xFF1D4ED8));
+    expect(colors.onAccent, const Color(0xFFFFFFFF));
 
     expect(colors.danger, const Color(0xFFD70015));
     expect(colors.warning, const Color(0xFF8A5200));
     expect(colors.success, const Color(0xFF0B7A44));
   });
 
-  test('publishes the dark console palette: near-black, mint, glass cards', () {
+  test('publishes the dark console palette: deep navy, blue, glass cards', () {
     const colors = AppColors.dark;
-    expect(colors.background, const Color(0xFF0B0F0E));
+    expect(colors.background, const Color(0xFF060C1A));
     expect(colors.surface.a, lessThan(0.2)); // see-through glass
-    expect(colors.surfaceSolid, const Color(0xFF151C1A));
-    expect(colors.primary, const Color(0xFFEDF3F0));
-    expect(colors.accentFill, const Color(0xFF6FE3A5));
-    expect(colors.onAccent, const Color(0xFF05130B));
+    expect(colors.surfaceSolid, const Color(0xFF0D1628));
+    expect(colors.primary, const Color(0xFFEAF0FB));
+    expect(colors.accentFill, const Color(0xFF3B82F6));
+    expect(colors.onAccent, const Color(0xFFFFFFFF));
 
     expect(colors.danger, const Color(0xFFFF5A5F));
     expect(colors.warning, const Color(0xFFF5C76B));
-    expect(colors.success, const Color(0xFF7CEAB0));
+    expect(colors.success, const Color(0xFF6FE3A5));
   });
 
-  test('uses Glass corners, mint buttons and a mint focus ring', () {
+  test('uses Glass corners, blue buttons and a blue focus ring', () {
     final theme = AppTheme.lightTheme();
     final cardShape = theme.cardTheme.shape! as RoundedRectangleBorder;
     final cardRadius = cardShape.borderRadius.resolve(TextDirection.ltr);

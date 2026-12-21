@@ -42,6 +42,13 @@ abstract class ResolvableAlertService {
   });
 }
 
+/// The AI call: a voice call with SafeLab AI about an alert, and "Call Bomba"
+/// (SafeLab AI rings the fire brigade contact and reports the fire).
+abstract class AlertCallService {
+  Future<String> callLink(int alertId);
+  Future<String> callBrigade(int alertId);
+}
+
 abstract class PaginatedAlertService {
   Future<AlertPage> fetchAlertPage({int page = 1, int perPage = 50});
 }
@@ -53,6 +60,7 @@ abstract class CursorPaginatedAlertService {
 class LaravelAlertService
     implements
         AlertService,
+        AlertCallService,
         ResolvableAlertService,
         PaginatedAlertService,
         CursorPaginatedAlertService {
@@ -199,6 +207,37 @@ class LaravelAlertService
       return AlertEvent.fromJson(data);
     } on DioException catch (error) {
       throw AlertException(_firstError(error) ?? 'Unable to close this alert.');
+    }
+  }
+
+  @override
+  Future<String> callLink(int alertId) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/alerts/$alertId/call-link',
+        options: await _authenticatedOptions(),
+      );
+      final url = response.data?['url'];
+      if (url is! String) throw const AlertException('Invalid call response.');
+      return url;
+    } on DioException catch (error) {
+      throw AlertException(_firstError(error) ?? 'Unable to start the call.');
+    }
+  }
+
+  @override
+  Future<String> callBrigade(int alertId) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/alerts/$alertId/brigade-call',
+        options: await _authenticatedOptions(),
+      );
+      return (response.data?['message'] as String?) ??
+          'Calling the fire brigade contact.';
+    } on DioException catch (error) {
+      throw AlertException(
+        _firstError(error) ?? 'Unable to call the fire brigade.',
+      );
     }
   }
 

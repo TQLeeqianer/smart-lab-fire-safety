@@ -9,6 +9,8 @@ import { announceAlerts, initializeVoiceAlerts, syncVoiceToggles } from './voice
 import { initializeConnectionWatch } from './connection-watch';
 import { initializeGlobalSearch } from './global-search';
 import { initializePageMotion, swapAlertDetail } from './page-motion.js';
+import { initializeSaveToasts } from './save-toast.js';
+import { initializeMySafetyLocation } from './my-safety-location.js';
 import {
     Activity, ArrowRight, Badge, BadgeCheck, Bell, BellRing, Box, Building2, CalendarDays, CalendarRange, CalendarX,
     ChartNoAxesColumn, ChevronLeft, ChevronRight, CircleCheck, CircleCheckBig, CircleDashed, CircleX,
@@ -18,7 +20,7 @@ import {
     Network, PanelsTopLeft, Pause, Pencil, Play, PlugZap, Plus, Power, Radio, RadioTower, RefreshCw, RotateCcw, RotateCw, Save, Search,
     Send, Settings, Settings2, Sheet, ShieldCheck, Signal, Siren, SlidersHorizontal, Smartphone, Sun,
     ScanLine, SkipBack, SkipForward, Table2, Tags, Thermometer, Timer, Trash2, TriangleAlert, Upload, UserCheck, UsersRound, Webhook,
-    Users, Waypoints, WifiOff, X, House, Wrench, Shapes, SquarePlus, Phone, CircleAlert, ClipboardList, Ruler, Hourglass, Check, CircleHelp, FireExtinguisher, DropletOff, Droplet, Volume2, VolumeX, FileText, Gauge, ClipboardCheck, QrCode, UserRoundCheck, BatteryLow, Wifi, Printer, LogIn, Sparkles, Mic, Crosshair, createIcons,
+    Users, Waypoints, WifiOff, X, House, Wrench, Shapes, SquarePlus, Phone, CircleAlert, ClipboardList, Ruler, Hourglass, Check, CircleHelp, FireExtinguisher, DropletOff, Droplet, Volume2, VolumeX, FileText, Gauge, ClipboardCheck, QrCode, UserRoundCheck, BatteryLow, Wifi, Printer, LogIn, Sparkles, Mic, Crosshair, PhoneCall, PhoneOutgoing, MousePointerClick, MapPinOff, CheckCheck, ClipboardPlus, Image, Receipt, ShieldAlert, createIcons,
 } from 'lucide';
 
 const icons = {
@@ -31,7 +33,7 @@ const icons = {
     Radio, RotateCcw, RotateCw, Save, Search,
     Send, Settings, Settings2, Sheet, ShieldCheck, Signal, Siren, SlidersHorizontal, Smartphone, Sun,
     ScanLine, SkipBack, SkipForward, Table2, Tags, Thermometer, Timer, Trash2, TriangleAlert, Upload, UserCheck, UsersRound, Webhook,
-    Users, Waypoints, WifiOff, X, House, Wrench, Shapes, SquarePlus, Phone, CircleAlert, ClipboardList, Ruler, Hourglass, Check, CircleHelp, FireExtinguisher, DropletOff, Droplet, Volume2, VolumeX, FileText, Gauge, ClipboardCheck, QrCode, UserRoundCheck, BatteryLow, Wifi, Printer, LogIn, Sparkles, Mic, Crosshair,
+    Users, Waypoints, WifiOff, X, House, Wrench, Shapes, SquarePlus, Phone, CircleAlert, ClipboardList, Ruler, Hourglass, Check, CircleHelp, FireExtinguisher, DropletOff, Droplet, Volume2, VolumeX, FileText, Gauge, ClipboardCheck, QrCode, UserRoundCheck, BatteryLow, Wifi, Printer, LogIn, Sparkles, Mic, Crosshair, PhoneCall, PhoneOutgoing, MousePointerClick, MapPinOff, CheckCheck, ClipboardPlus, Image, Receipt, ShieldAlert,
 };
 
 window.SafeLabPlanFile = { toImage: planFileToImage };
@@ -248,7 +250,11 @@ const initializeTwinBuilderReveal = (scope = document) => {
     });
 };
 
+// Livewire starts Alpine after this module runs, so components registered here are ready for the first page.
+document.addEventListener('alpine:init', () => initializeMySafetyLocation(window.Alpine));
+
 document.addEventListener('DOMContentLoaded', () => {
+    initializeSaveToasts();
     refreshIcons();
     applyStoredTheme();
     initializeSidebarToggle();

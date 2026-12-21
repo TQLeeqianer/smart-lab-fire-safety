@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\SensorNode;
+use App\Models\TelegramBotSetting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
@@ -32,7 +33,23 @@ class Esp32FirmwarePayloadTest extends TestCase
             ->assertJsonPath('flame_threshold', true)
             ->assertJsonPath('cadence.heartbeat_seconds', 10)
             ->assertJsonPath('cadence.normal_reading_seconds', 30)
-            ->assertJsonPath('cadence.incident_reading_seconds', 2);
+            ->assertJsonPath('cadence.incident_reading_seconds', 2)
+            // No Telegram set up: the node has nothing to fall back on.
+            ->assertJsonPath('telegram_fallback', null);
+    }
+
+    public function test_the_node_gets_the_safety_group_so_it_can_raise_the_alarm_when_the_server_is_down(): void
+    {
+        $this->node();
+        TelegramBotSetting::query()->create(['name' => 'SafeLab', 'bot_token' => '123:abc', 'default_chat_id' => '-100group', 'is_active' => true]);
+
+        $this->withHeader('X-Device-Key', 'device-secret')
+            ->getJson('/api/device/configuration?node_code=NODE-ESP32')
+            ->assertOk()
+            ->assertJsonPath('telegram_fallback.bot_token', '123:abc')
+            ->assertJsonPath('telegram_fallback.chat_id', '-100group');
+        // Without the node's own key, nothing.
+        $this->withHeader('X-Device-Key', 'wrong')->getJson('/api/device/configuration?node_code=NODE-ESP32')->assertUnauthorized();
     }
 
     public function test_heartbeats_and_readings_from_the_second_boot_are_accepted_with_signal_strength(): void

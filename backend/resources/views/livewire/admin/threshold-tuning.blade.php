@@ -1,7 +1,7 @@
 <div class="apple-collection-page threshold-page">
     @php($fmt = fn ($value) => rtrim(rtrim(number_format((float) $value, 1), '0'), '.'))
     @php($seconds = fn (int $value) => $value >= 7200 ? round($value / 3600).' hours' : ($value >= 120 ? round($value / 60).' min' : $value.' s'))
-    <header class="apple-page-header"><div><h1>Try thresholds</h1><p>Before changing when a sensor alerts, try new temperature and smoke levels against its past readings. You see how often it would have alerted, which false alarms it would have avoided and whether any real fire would have been missed or caught later. The flame sensor and early warnings are not affected.</p></div></header>
+    <header class="apple-page-header"><div><h1>Try thresholds</h1><p>Test new alert levels against past readings before saving them.</p></div></header>
 
     @if($applied)<div class="apple-action-success"><i data-lucide="circle-check"></i>{{ $applied }} The change is in the Activity log.</div>@endif
 

@@ -60,6 +60,11 @@ class RoomThreeDTwin extends Component
 
     public string $newTypeColor = '#8F9AA0';
 
+    /** Category and fire risk for a new type; filled in from a recognised photo, otherwise taken from the shape. */
+    public string $newTypeCategory = '';
+
+    public string $newTypeRisk = '';
+
     /** What was said or typed to the room assistant. */
     public string $command = '';
 
@@ -99,7 +104,7 @@ class RoomThreeDTwin extends Component
 
     public function closeAddItem(): void
     {
-        $this->reset('adding', 'placing', 'placingAssetId', 'itemName', 'itemValue', 'itemTypeChoice', 'itemPhoto', 'itemRecognition', 'newTypeName');
+        $this->reset('adding', 'placing', 'placingAssetId', 'itemName', 'itemValue', 'itemTypeChoice', 'itemPhoto', 'itemRecognition', 'newTypeName', 'newTypeCategory', 'newTypeRisk');
         $this->newTypeShape = 'box';
         $this->newTypeColor = AssetAppearanceService::SHAPE_COLORS['box'];
         $this->resetValidation();
@@ -122,17 +127,21 @@ class RoomThreeDTwin extends Component
             return;
         }
         $name = Str::title($result['object']);
-        $existing = AssetType::query()->where('is_active', true)->whereRaw('lower(name) = ?', [Str::lower($name)])->first();
+        $existing = $result['existing']
+            ? AssetType::query()->where('is_active', true)->where('name', $result['existing'])->first()
+            : AssetType::query()->where('is_active', true)->whereRaw('lower(name) = ?', [Str::lower($name)])->first();
         $this->itemTypeChoice = $existing ? (string) $existing->id : 'new';
         $this->newTypeName = $existing ? '' : $name;
         $this->newTypeShape = $result['shape'];
         $this->newTypeColor = $result['color'];
+        $this->newTypeCategory = $result['category'];
+        $this->newTypeRisk = $result['risk'];
         if ($this->itemName === '') {
             $this->itemName = $name;
         }
         $this->itemRecognition = $existing
-            ? "Recognised as {$name}. Using the existing {$existing->name} type."
-            : "Recognised as {$name}. A new type will be created as ".AssetAppearanceService::SHAPES[$result['shape']].'.';
+            ? "Recognised as {$name}. It belongs to your {$existing->name} kind."
+            : "Recognised as {$name}. A new kind will be created: {$result['category']}, {$result['risk']} risk, shown as ".Str::lower(AssetAppearanceService::SHAPES[$result['shape']]).'.'.($result['reason'] !== '' ? ' '.$result['reason'] : '');
     }
 
     public function updatedNewTypeShape(): void
@@ -161,6 +170,18 @@ class RoomThreeDTwin extends Component
         $this->adding = true;
         $this->placingAssetId = $assetId;
         $this->placing = true;
+    }
+
+    public function removeItem(int $assetId, ActivityLogger $logger): void
+    {
+        $this->authorizeItems();
+        $asset = $this->room->assets()->findOrFail($assetId);
+        $logger->record('asset.deleted', $asset, ['area_id' => $this->room->id, 'source' => '3d_room', 'before' => $asset->only(['area_id', 'asset_type_id', 'node_id', 'floor_plan_zone_id', 'map_x', 'map_y', 'asset_name', 'estimated_value', 'asset_status'])]);
+        $asset->delete();
+        session()->flash('room3dNotice', "{$asset->asset_name} removed from {$this->room->name}. Bring it back from Equipment with Show removed.");
+
+        // Reload so the 3D scene drops the item.
+        $this->redirectRoute('admin.buildings.rooms.twin-3d', [$this->building, $this->room], navigate: true);
     }
 
     public function cancelPlacing(): void
@@ -395,8 +416,8 @@ class RoomThreeDTwin extends Component
         $classification = $appearances->categoryForShape($this->newTypeShape);
         $type = AssetType::query()->create([
             'name' => trim($this->newTypeName),
-            'category' => $classification['category'],
-            'default_risk_level' => $classification['risk'],
+            'category' => in_array($this->newTypeCategory, AssetPhotoRecognitionService::CATEGORIES, true) ? $this->newTypeCategory : $classification['category'],
+            'default_risk_level' => in_array($this->newTypeRisk, AssetPhotoRecognitionService::RISKS, true) ? $this->newTypeRisk : $classification['risk'],
             'is_active' => true,
         ]);
         $photoPath = $this->itemPhoto?->store('asset-type-photos', 'public');

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-palette="navy">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,7 +24,7 @@
     @media (prefers-color-scheme: dark) { .fb__alarm { background: #c1121f; } }
     .fb__alarm h2 { margin: 0; font-size: 26px; line-height: 1.15; }
     .fb__alarm p { margin: 6px 0 0; color: #fff; }
-    .fb__practice { display: inline-block; margin: 0 0 8px; padding: 2px 10px; border-radius: 6px; color: #c1121f; background: #fff; font-size: 13px; font-weight: 800; letter-spacing: .05em; }
+    .fb__alarm .fb__practice { display: inline-block; margin: 0 0 8px; padding: 2px 10px; border-radius: 6px; color: #c1121f; background: #fff; font-size: 13px; font-weight: 800; letter-spacing: .05em; }
     .fb__calm { display: flex; gap: 12px; align-items: flex-start; background: var(--ok-soft); border-color: transparent; }
     .fb__calm b { color: var(--ok); }
     .fb__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
@@ -33,6 +33,11 @@
     .fb__people li:first-child, .fb__contacts li:first-child { border-top: 0; }
     .fb__people small, .fb__contacts small { color: var(--muted); }
     .fb__contacts a { font-weight: 700; font-size: 18px; text-decoration: none; }
+    .fb__sos { grid-column: 1 / -1; border: 2px solid #ff5a4f; }
+    .fb__sos ul { margin: 0; padding: 0; list-style: none; }
+    .fb__sos li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; padding: 10px 0; border-top: 1px solid var(--line); }
+    .fb__sos li:first-child { border-top: 0; }
+    .fb__sos a { font-weight: 700; font-size: 18px; text-decoration: none; }
     .fb__counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 12px; }
     .fb__counts div { padding: 10px; border-radius: 12px; background: var(--bg); }
     .fb__counts dt { color: var(--muted); font-size: 13px; }

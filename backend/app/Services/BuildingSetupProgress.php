@@ -53,6 +53,15 @@ class BuildingSetupProgress
             'assembly' => ['label' => 'Assembly point', 'done' => $assemblyPoint !== null, 'detail' => $assemblyPoint ?? 'Not set: roll call has nowhere to gather'],
             'publish' => ['label' => 'Visible to staff', 'done' => $published, 'detail' => $published ? 'Published' : 'Still a draft'],
         ];
+        // Every step, done or not, opens the place where it is changed.
+        if ($canManage) {
+            $import = route('admin.buildings.floor-plans.import', $building);
+            $twin = route('admin.buildings.twin', $building);
+            $urls = ['plan' => $import, 'rooms' => $import, 'sensors' => $twin.'#building-map', 'equipment' => $twin.'#building-map', 'assembly' => $twin.'#assembly', 'publish' => $import];
+            foreach ($urls as $key => $url) {
+                $steps[$key]['url'] = $url;
+            }
+        }
         $done = collect($steps)->where('done', true)->count();
 
         return [

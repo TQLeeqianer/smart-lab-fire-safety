@@ -75,7 +75,7 @@ class LobbyScreenTest extends TestCase
         [$building, , $node] = $this->building();
         AlertEvent::query()->create(['node_id' => $node->id, 'alert_type' => 'High Temperature', 'severity_level' => 'Critical', 'alert_status' => 'Acknowledged', 'triggered_at' => now(), 'source' => 'simulation']);
 
-        $this->get(URL::signedRoute('lobby.show', $building, absolute: false))->assertSee('PRACTICE DRILL')->assertSee('The fire assembly point')->assertSee('No roll call is running');
+        $this->get(URL::signedRoute('lobby.show', $building, absolute: false))->assertSee('PRACTICE DRILL')->assertSee('Fire assembly point');
     }
 
     /** @return array{0: Building, 1: Area, 2: SensorNode} */

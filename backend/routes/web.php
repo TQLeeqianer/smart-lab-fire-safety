@@ -9,6 +9,7 @@ use App\Http\Controllers\Web\DoorController;
 use App\Http\Controllers\Web\FireBrigadeController;
 use App\Http\Controllers\Web\FireSafetyReportController;
 use App\Http\Controllers\Web\HotWorkPermitController;
+use App\Http\Controllers\Web\LossClaimController;
 use App\Http\Controllers\Web\IncidentReportController;
 use App\Http\Controllers\Web\InvitationController;
 use App\Http\Controllers\Web\LobbyController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\Web\MobileRoomThreeDController;
 use App\Http\Controllers\Web\MusterController;
 use App\Http\Controllers\Web\PasswordResetController;
 use App\Http\Controllers\Web\ShiftHandoverReportController;
+use App\Http\Controllers\Web\VoiceCallController;
 use App\Models\Area;
 use App\Models\Building;
 use App\Models\SafetyDrill;
@@ -46,8 +48,12 @@ Route::post('/reset-password', [PasswordResetController::class, 'update'])->midd
 // The assembly point's QR code opens this page; people answer without signing in.
 Route::get('/muster/{token}', [MusterController::class, 'show'])->middleware('throttle:60,1,muster-view')->name('muster.show');
 Route::post('/muster/{token}', [MusterController::class, 'store'])->middleware('throttle:20,1,muster-answer')->name('muster.store');
+// The AI call (like BossBuddy's /call): a signed link from Telegram, the alert page or the app; no login.
+Route::get('/call', [VoiceCallController::class, 'show'])->middleware('throttle:60,1,call-view')->name('call.show');
 Route::get('/door/{token}', [DoorController::class, 'show'])->middleware('throttle:60,1,door-view')->name('door.show');
 Route::post('/door/{token}', [DoorController::class, 'signIn'])->middleware('throttle:20,1,door-answer')->name('door.sign-in');
+Route::get('/door/{token}/login', [DoorController::class, 'login'])->middleware('throttle:60,1,door-view')->name('door.login');
+Route::post('/door/{token}/switch', [DoorController::class, 'switchUser'])->middleware('throttle:20,1,door-answer')->name('door.switch');
 Route::post('/door/{token}/out', [DoorController::class, 'signOut'])->middleware('throttle:20,1,door-answer')->name('door.sign-out');
 Route::get('/lobby/{building}', [LobbyController::class, 'show'])->middleware(['signed:relative', 'throttle:120,1,lobby'])->name('lobby.show');
 Route::get('/m/rooms/{room}/3d', [MobileRoomThreeDController::class, 'show'])->middleware(['signed:relative', 'throttle:120,1,mobile-3d'])->name('mobile.room-3d');
@@ -112,6 +118,13 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::get('/roll-call/{point}/poster', [MusterController::class, 'poster'])->middleware('permission:alert.view')->name('roll-call.poster');
         Route::get('/roll-call/{building}/door-codes', [DoorController::class, 'posters'])->middleware('permission:alert.view')->name('roll-call.door-codes');
         Route::get('/roll-call/{building}/safety-signs', [DoorController::class, 'safetySigns'])->middleware('permission:alert.view')->name('roll-call.safety-signs');
+        Route::get('/my-safety', fn () => view('admin.my-safety'))->middleware('permission:safety.respond')->name('my-safety');
+        Route::get('/my-classes', fn () => view('admin.my-classes'))->middleware('permission:admin.access')->name('my-classes');
+        Route::get('/classes', fn () => view('admin.classes'))->middleware('permission:class.manage')->name('classes');
+        Route::get('/claims', fn () => view('admin.loss-claims'))->middleware('permission:claim.manage')->name('claims');
+        Route::get('/claims/{claim}/purchase-list.xlsx', [LossClaimController::class, 'purchaseList'])->middleware('permission:claim.manage')->name('claims.purchase-list');
+        Route::get('/claims/{claim}/claim.pdf', [LossClaimController::class, 'pdf'])->middleware('permission:claim.manage')->name('claims.pdf');
+        Route::get('/claims/{claim}/claim-pack.zip', [LossClaimController::class, 'pack'])->middleware('permission:claim.manage')->name('claims.pack');
         Route::get('/fire-safety', fn () => view('admin.fire-safety'))->middleware('permission:asset.manage')->name('fire-safety');
         Route::get('/fire-safety/checklist', FireSafetyReportController::class)->middleware('permission:asset.manage')->name('fire-safety.pdf');
         Route::get('/drills', fn () => view('admin.drills'))->middleware('permission:drill.view')->name('drills');

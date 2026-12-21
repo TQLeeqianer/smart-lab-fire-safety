@@ -26,8 +26,8 @@ class DatabaseSeeder extends Seeder
         $now = now();
 
         $superAdminRoleId = DB::table('roles')->insertGetId([
-            'role_name' => 'Super Admin',
-            'description' => 'Owns the platform and always has full access.',
+            'role_name' => 'Lab Manager',
+            'description' => 'Runs the lab: sets up rooms, sensors and equipment, adds lecturers and students, closes alerts and files insurance claims.',
             'is_super_admin' => true,
             'is_system_role' => true,
             'created_at' => $now,
@@ -35,15 +35,23 @@ class DatabaseSeeder extends Seeder
         ]);
         $administratorRoleId = DB::table('roles')->insertGetId([
             'role_name' => 'Admin',
-            'description' => 'Manages the modules granted by a Super Admin role profile.',
+            'description' => 'Manages the modules granted by a Lab Manager role profile.',
             'is_super_admin' => false,
             'is_system_role' => true,
             'created_at' => $now,
             'updated_at' => $now,
         ]);
         $dutyRoleId = DB::table('roles')->insertGetId([
-            'role_name' => 'Duty Personnel',
-            'description' => 'Monitors alerts, acknowledges them and closes them with a remark.',
+            'role_name' => 'Lecturer',
+            'description' => 'Teaches in the lab. Answers alerts, leads the class out and confirms every student reached the assembly point.',
+            'is_super_admin' => false,
+            'is_system_role' => true,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $studentRoleId = DB::table('roles')->insertGetId([
+            'role_name' => 'Student',
+            'description' => 'Uses the app. When the alarm rings, leaves the lab and presses I am safe, or I need help.',
             'is_super_admin' => false,
             'is_system_role' => true,
             'created_at' => $now,
@@ -56,12 +64,14 @@ class DatabaseSeeder extends Seeder
                 'role_id' => $administratorRoleId,
             ]);
         }
-        foreach (['dashboard.view', 'alert.view', 'alert.acknowledge', 'alert.resolve'] as $permissionName) {
-            if ($permissionId = $permissionIds->get($permissionName)) {
-                DB::table('permission_role')->insertOrIgnore([
-                    'permission_id' => $permissionId,
-                    'role_id' => $dutyRoleId,
-                ]);
+        foreach ([$dutyRoleId => ['admin.access', 'dashboard.view', 'alert.view', 'alert.acknowledge', 'safety.respond', 'drill.view', 'drill.respond'], $studentRoleId => ['admin.access', 'safety.respond']] as $roleId => $names) {
+            foreach ($names as $permissionName) {
+                if ($permissionId = $permissionIds->get($permissionName)) {
+                    DB::table('permission_role')->insertOrIgnore([
+                        'permission_id' => $permissionId,
+                        'role_id' => $roleId,
+                    ]);
+                }
             }
         }
 
@@ -82,17 +92,30 @@ class DatabaseSeeder extends Seeder
             'updated_at' => $now,
         ]);
         $dutyPersonnelId = DB::table('users')->insertGetId([
-            'name' => 'Duty Personnel',
-            'full_name' => 'Duty Personnel',
+            'name' => 'Duty Lecturer',
+            'full_name' => 'Duty Lecturer',
             'email' => 'duty@smartlab.test',
             'password' => Hash::make('password'),
             'role_id' => $dutyRoleId,
             'phone_number' => '+60129876543',
             'staff_id' => 'SL-DUTY-0001',
             'department' => 'Laboratory Safety',
-            'job_title' => 'Duty Safety Officer',
+            'job_title' => 'Lecturer',
             'emergency_contact_name' => 'Campus Emergency Desk',
             'emergency_contact_phone' => '+6071234567',
+            'user_status' => 'Active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        DB::table('users')->insert([
+            'name' => 'Demo Student',
+            'full_name' => 'Demo Student',
+            'email' => 'student@smartlab.test',
+            'password' => Hash::make('password'),
+            'role_id' => $studentRoleId,
+            'staff_id' => 'SL-STU-0001',
+            'department' => 'Faculty of Science',
+            'job_title' => 'Student',
             'user_status' => 'Active',
             'created_at' => $now,
             'updated_at' => $now,

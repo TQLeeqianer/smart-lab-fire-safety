@@ -2,11 +2,14 @@
 
 namespace App\Livewire\Admin;
 
+use App\Http\Controllers\Web\MobileRoomThreeDController;
 use App\Models\AccessRequest;
 use App\Models\AlertEvent;
 use App\Models\Area;
 use App\Models\Building;
 use App\Models\DutyRoster;
+use App\Models\FloorPlan;
+use App\Models\FloorPlanZone;
 use App\Models\MaintenanceTicket;
 use App\Models\NotificationRecipient;
 use App\Models\SensorNode;
@@ -39,6 +42,34 @@ class Dashboard extends Component
     #[On('alerts-updated')]
     public function refreshAlerts(): void {}
 
+    /** The room shown in 3D on the dashboard, once someone picks one. Until then: a room on fire, else the first. */
+    public ?int $threeDRoomId = null;
+
+    public function showRoomIn3d(int $roomId): void
+    {
+        $this->threeDRoomId = $roomId;
+    }
+
+    /**
+     * Rooms on a published floor plan, which the 3D view can draw, with the one to show.
+     *
+     * @param  Collection<int, AlertEvent>  $openAlerts
+     * @return array{rooms: Collection<int, Area>, buildings: Collection<int, string>, room: ?Area, url: ?string, burning: Collection<int, int>}
+     */
+    private function threeD(Collection $openAlerts): array
+    {
+        $roomIds = FloorPlanZone::query()->where('geometry_role', FloorPlanZone::ROLE_ROOM_BOUNDARY)->whereNotNull('area_id')
+            ->whereHas('floorPlan', fn ($plan) => $plan->whereNull('area_id')->where('status', FloorPlan::STATUS_PUBLISHED))
+            ->pluck('area_id')->unique();
+        $rooms = Area::query()->whereIn('id', $roomIds)->orderBy('building_id')->orderBy('name')->get();
+        $burning = $openAlerts->map(fn (AlertEvent $alert) => $alert->sensorNode?->area_id)->filter()->unique()->values();
+        $room = $rooms->firstWhere('id', $this->threeDRoomId)
+            ?? $rooms->first(fn (Area $room) => $burning->contains($room->id))
+            ?? $rooms->first();
+
+        return ['rooms' => $rooms, 'buildings' => Building::query()->whereIn('id', $rooms->pluck('building_id'))->pluck('name', 'id'), 'room' => $room, 'url' => $room ? MobileRoomThreeDController::link($room, embed: true) : null, 'burning' => $burning];
+    }
+
     public function render(AssetStatusService $assetStatus, SensorHealthService $health, BuildingSetupProgress $setup, EarlyWarningImpact $earlyWarning): View
     {
         $user = auth()->user();
@@ -62,6 +93,7 @@ class Dashboard extends Component
         ];
 
         return view('livewire.admin.dashboard', [
+            'threeD' => $this->threeD($openAlerts),
             'openAlertCount' => AlertEvent::query()->fromDevices()->whereIn('alert_status', ['New', 'Acknowledged'])->count(),
             'criticalAlertCount' => AlertEvent::query()->fromDevices()
                 ->whereIn('alert_status', ['New', 'Acknowledged'])

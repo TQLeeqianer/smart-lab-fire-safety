@@ -121,7 +121,7 @@ class ShiftHandoverService
             ->where(fn ($query) => $query->whereNull('ended_at')->orWhere('ended_at', '>=', $start))
             ->orderBy('started_at')->get()
             ->map(fn (RollCall $call) => [
-                'point' => $call->musterPoint?->name,
+                'point' => $call->assemblyName(),
                 'started' => $call->started_at->toIso8601String(),
                 'ended' => $call->ended_at?->toIso8601String(),
                 'safe' => $call->checkIns->where('needs_help', false)->count(),

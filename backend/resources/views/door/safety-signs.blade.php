@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-palette="navy">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -64,11 +64,10 @@
 </head>
 <body>
 @php($point = $point?->name)
+@include('partials.print-bar', ['title' => 'Door safety signs · '.$building->name, 'label' => 'Print signs'])
 <div class="tools">
     <h1>Door safety signs &middot; {{ $building->name }}</h1>
     <p>One A4 sign for each lab door: what to do in a fire, where the nearest exits are, how to deal with a small fire in that room and the room's sign-in code. Print and stick at eye level next to the door.</p>
-    <button type="button" onclick="window.print()">Print</button>
-    @if($localOnly)<p class="warning">The sign-in codes point to this computer's own address, which phones cannot open. Start the server with <code>php artisan serve --host=0.0.0.0</code>, open this page using your computer's network address (for example http://192.168.1.20:8000) and print it from there.</p>@endif
     @unless($plan)<p class="warning">{{ $building->name }} has no published floor plan, so the signs have no "you are here" map. Publish one in New building setup.</p>@endunless
 </div>
 
@@ -121,7 +120,7 @@
             @else
                 <p class="none">Nothing is recorded in this room yet, so this sign cannot say what may burn. Dry powder (ABC) works on most fires.</p>
             @endif
-            <p class="leave">{{ $advice['leave'] }}</p>
+            <p class="leave">{{ $advice['leave'] }}</p>@if($advice['unrecorded'] ?? [])<p class="leave"><b>Not recorded:</b> what is inside {{ implode(', ', $advice['unrecorded']) }}. Treat as flammable.</p>@endif
         </section>
 
         @if($sign['clashes'] !== [])

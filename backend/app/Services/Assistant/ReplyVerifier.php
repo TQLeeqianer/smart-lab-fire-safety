@@ -12,6 +12,9 @@ final class ReplyVerifier
 {
     private const MONTHS = 'jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec';
 
+    /** "6 Dec", "6 December" or "6 Sept", but not "6 marks": the word must be a month. */
+    private const DAY_MONTH = '/\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)(?:uary|ruary|ch|il|e|y|ust|t|tember|ober|ember)?\b/i';
+
     /** A number followed by one of these is a measured value and is always checked, however small. */
     private const UNIT_AFTER = '/^\s*(°\s*c|c\b|%|ppm|s\b|sec|second|min|minute|hour|hr|h\b|alert|sensor|node|people|person|time|day|week|秒|分钟|分|小时|次|个|台|度|人|天|saat|minit|jam|kali|orang|hari)/iu';
 
@@ -35,14 +38,7 @@ final class ReplyVerifier
         }
         $rest = preg_replace('/(?<![\d.])\d{1,2}:\d{2}(?![\d])/', ' ', $rest);
 
-        preg_match_all('/\b(\d{1,2})\s+('.self::MONTHS.')[a-z]*/i', $rest, $dates, PREG_SET_ORDER);
-        foreach ($dates as $m) {
-            $checked++;
-            if (! isset($ev['dates'][((int) $m[1]).' '.strtolower($m[2])])) {
-                $ungrounded[] = $m[0];
-            }
-        }
-        $rest = preg_replace('/\b\d{1,2}\s+('.self::MONTHS.')[a-z]*/i', ' ', $rest);
+        // ISO dates first, so the "06" of 2026-12-06 is never read as a day before the next word.
         preg_match_all('/\b(\d{4})-(\d{2})-(\d{2})\b/', $rest, $isoDates, PREG_SET_ORDER);
         foreach ($isoDates as $m) {
             $checked++;
@@ -52,6 +48,14 @@ final class ReplyVerifier
             }
         }
         $rest = preg_replace('/\b\d{4}-\d{2}-\d{2}\b/', ' ', $rest);
+        preg_match_all(self::DAY_MONTH, $rest, $dates, PREG_SET_ORDER);
+        foreach ($dates as $m) {
+            $checked++;
+            if (! isset($ev['dates'][((int) $m[1]).' '.strtolower($m[2])])) {
+                $ungrounded[] = $m[0];
+            }
+        }
+        $rest = preg_replace(self::DAY_MONTH, ' ', $rest);
         // Names such as NODE-001, SCI-101 or alert #12 are labels, not amounts; they are checked as words below.
         preg_match_all('/#(\d+)|\b[A-Z][A-Z0-9]*-\d+[A-Z0-9-]*\b/u', $rest, $labels, PREG_SET_ORDER);
         foreach ($labels as $m) {

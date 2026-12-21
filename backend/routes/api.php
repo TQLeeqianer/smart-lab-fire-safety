@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AuthenticationController;
 use App\Http\Controllers\Api\DeviceIngestionController;
 use App\Http\Controllers\Api\DigitalTwinController;
 use App\Http\Controllers\Api\DutyRosterController;
+use App\Http\Controllers\Api\EmergencyController;
 use App\Http\Controllers\Api\FireSafetyController;
 use App\Http\Controllers\Api\FloorPlanController;
 use App\Http\Controllers\Api\FloorPlanZoneController;
@@ -26,6 +27,7 @@ use App\Http\Controllers\Api\SensorHistoryController;
 use App\Http\Controllers\Api\SensorNodeController;
 use App\Http\Controllers\Api\ShiftHandoverController;
 use App\Http\Controllers\TelegramWebhookController;
+use App\Http\Controllers\Web\VoiceCallController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthenticationController::class, 'login'])->middleware('throttle:5,1');
@@ -36,6 +38,8 @@ Route::middleware('throttle:240,1,device')->group(function (): void {
     Route::get('/device/configuration', [DeviceIngestionController::class, 'configuration']);
 });
 Route::post('/telegram/webhook/{setting}', TelegramWebhookController::class);
+// One turn of the AI call. The signed call token in the form is the login; each turn may run the AI.
+Route::post('/call/turn', [VoiceCallController::class, 'turn'])->middleware('throttle:30,1,call-turn')->name('call.turn');
 
 Route::middleware(['auth:sanctum', 'active.api'])->group(function (): void {
     Route::get('/user', [AuthenticationController::class, 'user']);
@@ -95,6 +99,9 @@ Route::middleware(['auth:sanctum', 'active.api'])->group(function (): void {
     Route::get('/alerts/{alertEvent}', [AlertController::class, 'show'])->middleware('permission:alert.view');
     Route::get('/alerts/{alertEvent}/replay', [IncidentReplayController::class, 'show'])->middleware('permission:alert.view');
     Route::post('/alerts/{alertEvent}/acknowledgements', [AlertController::class, 'acknowledge'])->middleware('permission:alert.acknowledge');
+    // The AI call: a voice call link about this alert, and "Call Bomba" (SafeLab AI reports the fire to the brigade contact).
+    Route::get('/alerts/{alertEvent}/call-link', [AlertController::class, 'callLink'])->middleware('permission:alert.view');
+    Route::post('/alerts/{alertEvent}/brigade-call', [AlertController::class, 'callBrigade'])->middleware(['permission:alert.acknowledge', 'throttle:6,1,brigade-call']);
     Route::patch('/alerts/{alertEvent}/remarks', [AlertController::class, 'updateRemarks'])->middleware('permission:alert.acknowledge');
     // Duty staff close alerts from the phone too, so this sits outside the admin-only group.
     Route::post('/alerts/{alertEvent}/resolve', [AlertController::class, 'resolve'])->middleware('permission:alert.resolve');
@@ -106,6 +113,19 @@ Route::middleware(['auth:sanctum', 'active.api'])->group(function (): void {
     Route::get('/roll-calls', [RollCallController::class, 'index'])->middleware('permission:alert.view');
     Route::post('/muster-points/{point}/roll-calls', [RollCallController::class, 'start'])->middleware('permission:alert.acknowledge');
     Route::post('/roll-calls/{rollCall}/end', [RollCallController::class, 'end'])->middleware('permission:alert.acknowledge');
+    // Lecturers tick off people they see at the assembly point; their tick counts more than the person's own word.
+    Route::post('/roll-calls/{rollCall}/people/{person}/confirm', [RollCallController::class, 'confirm'])->middleware('permission:alert.acknowledge');
+    Route::delete('/roll-calls/{rollCall}/people/{person}/confirm', [RollCallController::class, 'unconfirm'])->middleware('permission:alert.acknowledge');
+    Route::post('/roll-calls/{rollCall}/classes/{labClass}/confirm', [RollCallController::class, 'confirmClass'])->middleware('permission:alert.acknowledge');
+    // Everyone's own alarm: it rings until they say they are safe or ask for help.
+    Route::middleware('permission:safety.respond')->group(function (): void {
+        Route::get('/emergency/alarm', [EmergencyController::class, 'alarm']);
+        Route::post('/emergency/safe', [EmergencyController::class, 'safe']);
+        Route::post('/emergency/help', [EmergencyController::class, 'help'])->middleware('throttle:10,1,emergency-help');
+        Route::post('/emergency/help/cancel', [EmergencyController::class, 'cancelHelp']);
+        Route::post('/emergency/help/answers', [EmergencyController::class, 'answer']);
+        Route::post('/emergency/language', [EmergencyController::class, 'language']);
+    });
     Route::get('/fire-safety', [FireSafetyController::class, 'index'])->middleware('permission:asset.manage');
     Route::post('/fire-safety/{asset}/checks', [FireSafetyController::class, 'check'])->middleware('permission:asset.manage');
     Route::get('/room-risk', [RoomRiskController::class, 'index'])->middleware('permission:asset.manage');

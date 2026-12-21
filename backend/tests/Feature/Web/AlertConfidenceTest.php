@@ -100,6 +100,42 @@ class AlertConfidenceTest extends TestCase
         Http::assertSent(fn ($request) => str_contains($request['text'], 'How Sure: Likely real (The flame sensor saw a flame.'));
     }
 
+    public function test_an_open_alert_whose_readings_stay_normal_for_five_minutes_asks_someone_to_close_it(): void
+    {
+        $readings = [[30, 500, false]];
+        for ($i = 0; $i < 14; $i++) {
+            $readings[] = [30, 200, false];
+        }
+        $alert = $this->alertWith('High Smoke Level', $readings, triggerIndex: 0);
+        $settled = app(\App\Services\AlertSettled::class);
+
+        Carbon::setTestNow(now()->addMinutes(3));
+        $this->assertNull($settled->since($alert), 'Only 2.5 minutes normal so far.');
+
+        Carbon::setTestNow(now()->addMinutes(4));
+        $this->assertSame('10:00:30', $settled->since($alert)?->format('H:i:s'));
+
+        Livewire::actingAs($this->admin())
+            ->test('admin.alerts')
+            ->call('selectAlert', $alert->id)
+            ->assertSee('Readings back to normal since')
+            ->assertSee('It stays open until someone does.');
+
+        $alert->update(['alert_status' => 'Resolved', 'resolved_at' => now()]);
+        $this->assertNull($settled->since($alert->fresh()), 'A closed alert needs no reminder.');
+    }
+
+    public function test_no_reminder_while_readings_are_still_high_or_the_sensor_went_quiet(): void
+    {
+        $alert = $this->alertWith('High Smoke Level', [[30, 500, false], [30, 200, false], [30, 200, false], [30, 520, false]], triggerIndex: 0);
+        Carbon::setTestNow(now()->addSeconds(100));
+        $this->assertNull(app(\App\Services\AlertSettled::class)->since($alert), 'The latest reading is high again.');
+
+        $quiet = $this->alertWith('High Smoke Level', [[30, 500, false], [30, 200, false], [30, 200, false]], triggerIndex: 0);
+        Carbon::setTestNow(now()->addMinutes(20));
+        $this->assertNull(app(\App\Services\AlertSettled::class)->since($quiet), 'No reading for 20 minutes says nothing about the room.');
+    }
+
     private function sensor(string $code): SensorNode
     {
         return SensorNode::query()->create(['area_id' => $this->room->id, 'node_code' => $code, 'location' => 'Bench', 'smoke_threshold' => 450, 'temperature_threshold' => 45, 'flame_threshold' => true, 'node_status' => 'Active']);

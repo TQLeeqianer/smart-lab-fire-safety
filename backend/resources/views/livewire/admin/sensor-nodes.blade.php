@@ -16,8 +16,14 @@
                 @if($item['battery'] !== null)<div class="sensor-forecast__battery" aria-label="Battery {{ $item['battery'] }} percent"><span style="width: {{ max(2, $item['battery']) }}%"></span><small>{{ $item['battery'] }}%</small></div>@endif
             </article>
         @empty
-            <p class="sensor-forecast__ok"><i data-lucide="circle-check"></i>Every sensor that is online looks healthy: batteries, Wi-Fi and check-ins are fine.</p>
+            @if($silentNodes->isEmpty())
+                <p class="sensor-forecast__ok"><i data-lucide="circle-check"></i>Every sensor is online and looks healthy: batteries, Wi-Fi and check-ins are fine.</p>
+            @endif
         @endforelse
+        @if($silentNodes->isNotEmpty())
+            {{-- Offline sensors cannot be checked, so never say "all healthy" while one is silent. --}}
+            <p class="sensor-forecast__unknown"><i data-lucide="circle-help"></i><span><b>Cannot check {{ $silentNodes->count() }} {{ str('sensor')->plural($silentNodes->count()) }}: {{ $silentNodes->pluck('node_code')->join(', ') }}.</b> {{ $silentNodes->count() === 1 ? 'It is' : 'They are' }} offline or {{ $silentNodes->count() === 1 ? 'has' : 'have' }} never sent a reading, so {{ $silentNodes->count() === 1 ? 'its' : 'their' }} health and {{ $silentNodes->count() === 1 ? 'its room are' : 'their rooms are' }} unknown. Check the power and Wi-Fi first.</span></p>
+        @endif
     </section>
     <section class="apple-data-card sensor-forecast sensor-reading-check" data-help="sensor-reading-check">
         <header class="apple-inventory-heading"><div><h2>Readings that look wrong</h2><p>Each sensor's last {{ \App\Services\SensorReadingCheck::WINDOW_HOURS }} hours of readings, checked for a value that never changes, values a lab cannot have, sudden jumps and a flame sensor that never turns off.</p></div></header>
@@ -28,8 +34,13 @@
                 <a class="sensor-reading-check__link" href="{{ route('admin.sensor-nodes.history', $item['node']) }}" wire:navigate>See readings<i data-lucide="chevron-right"></i></a>
             </article>
         @empty
-            <p class="sensor-forecast__ok"><i data-lucide="circle-check"></i>All readings look like a working sensor: nothing stuck, out of range or jumping.</p>
+            @if($uncheckedNodes->isEmpty())
+                <p class="sensor-forecast__ok"><i data-lucide="circle-check"></i>All readings look like a working sensor: nothing stuck, out of range or jumping.</p>
+            @endif
         @endforelse
+        @if($uncheckedNodes->isNotEmpty())
+            <p class="sensor-forecast__unknown"><i data-lucide="circle-help"></i><span><b>Not checked: {{ $uncheckedNodes->pluck('node_code')->join(', ') }}.</b> Too few readings in the last {{ \App\Services\SensorReadingCheck::WINDOW_HOURS }} hours to tell whether {{ $uncheckedNodes->count() === 1 ? 'it works' : 'they work' }}. No readings is not the same as normal readings.</span></p>
+        @endif
     </section>
     <section class="apple-data-card sensor-levels" id="alarm-levels" data-help="sensor-policy">
         <header class="apple-inventory-heading"><div><h2>Alarm levels</h2><p>When a sensor raises a fire alert. Every sensor uses the system-wide levels unless it has its own.</p></div></header>
@@ -59,20 +70,20 @@
     </div>
     <section class="apple-node-grid">
         @forelse($nodes as $node)
-            @php($reading = $node->readings->first())
+            @php($reading = $node->latestReading)
             <article wire:key="sensor-node-{{ $node->id }}" class="{{ $node->node_status === 'Warning' ? 'is-maintenance' : '' }}">
                 @php($inactive = $node->trashed() || $node->node_status === 'Inactive')
                 @php($state = $node->trashed() ? ['Removed', 'is-maintenance'] : ($node->node_status === 'Inactive' ? ['Deactivated', 'is-maintenance'] : ($node->node_status === 'Warning' ? ['In maintenance', 'is-maintenance'] : match ($node->connectivity_status) { 'Online' => ['Online', 'is-online'], 'Offline' => ['Offline', 'is-offline'], default => ['No data yet', 'is-maintenance'] })))
                 <header>@if($node->trashed())<span class="apple-status-pill is-maintenance">Removed</span>@else<span class="apple-status-pill {{ $state[1] }}">{{ $state[0] }}</span><button wire:click="edit({{ $node->id }})" aria-label="Edit {{ $node->node_code }}"><i data-lucide="ellipsis-vertical"></i></button>@endif</header>
                 <h2>{{ $node->node_code }}</h2><small>@if(isset($roomLinks[$node->area_id]))<a wire:navigate class="apple-room-link" href="{{ $roomLinks[$node->area_id] }}">{{ $node->area?->name }}</a> &middot; @elseif($node->area)<b>{{ $node->area->name }}</b> &middot; @endif{{ $node->location }}</small>
                 {{-- A deactivated sensor shows no numbers: its last reading could look like a fire that is not happening. --}}
-                <div class="apple-node-reading"><span><i data-lucide="thermometer"></i>Temp <b>{{ $reading && ! $inactive ? $reading->temperature.' C' : '--' }}</b></span><span><i data-lucide="cloud"></i>Smoke <b>{{ $reading && ! $inactive ? $reading->smoke_level : '--' }}</b></span></div>
+                <x-admin.node-sensors :reading="$reading" :levels="$node->alarm_levels" :inactive="$inactive" :stale="$node->connectivity_status === 'Offline'" />
                 @unless($inactive)<p class="sensor-alarm-levels" data-alarm-levels="{{ $node->id }}">Alarms at <b>{{ rtrim(rtrim(number_format((float) $node->alarm_levels['temperature_threshold'], 1), '0'), '.') }} °C</b> or smoke <b>{{ $node->alarm_levels['smoke_threshold'] }}</b> · {{ $node->use_global_thresholds ? 'system-wide levels' : 'its own levels' }} <a wire:navigate href="{{ route('admin.threshold-trial', ['sensor' => $node->id]) }}">Change</a></p>@endunless
                 <footer><span><i data-lucide="signal"></i>{{ $node->last_seen_at ? 'Last seen '.$node->last_seen_at->diffForHumans() : 'No reading' }}</span><div>@if($node->trashed())<button wire:click="restore({{ $node->id }})">Restore</button>@else<a wire:navigate href="{{ route('admin.sensor-nodes.history', $node) }}" data-help="sensor-history">History</a><button wire:click="edit({{ $node->id }})">Details</button><button wire:click="rotateDeviceKey({{ $node->id }})" wire:confirm="Rotate this device key? The old key will stop working." data-help="rotate-key">Rotate key</button>@if($node->node_status !== 'Inactive')<button class="apple-delete-button" wire:click="deactivate({{ $node->id }})" wire:confirm="Deactivate this sensor node?">Deactivate</button>@else<button class="apple-delete-button" wire:click="delete({{ $node->id }})" wire:confirm="Remove {{ $node->node_code }} from this list? Its readings and alerts are kept, and you can bring it back with Show removed.">Remove</button>@endif @endif</div></footer>
             </article>
         @empty <p class="apple-empty-state">No sensors found.</p>@endforelse
     </section>
-    @if($generatedDeviceKey)<section class="apple-panel sensor-commissioning-result"><strong>Device key generated</strong><p>Copy this key into the matching ESP32 configuration now. It will not be shown again.</p><code>{{ $generatedDeviceKey }}</code><h3>Commissioning checklist</h3><ul><li>Flash firmware and insert the device key</li><li>Connect DHT22, MQ-2 and Flame Sensor</li><li>Send the first heartbeat and verify Live status</li><li>Run a supervised alarm test before deployment</li></ul></section>@endif
+    @if($generatedDeviceKey)<section class="apple-panel sensor-commissioning-result"><strong>Device key generated</strong><p>Copy this key into the matching ESP32 configuration now. It will not be shown again.</p><code>{{ $generatedDeviceKey }}</code><h3>Commissioning checklist</h3><ul><li>Flash firmware and insert the device key</li><li>Connect DHT22, MQ-2 and Flame Sensor</li><li>Send the first heartbeat and verify Live status</li><li>Run a supervised alarm test before deployment</li></ul><button type="button" class="apple-filter-button" wire:click="$set('generatedDeviceKey', null)">I have copied it</button></section>@endif
     @if($showForm)
         <div class="stitch-drawer-backdrop"><aside class="stitch-node-drawer apple-action-drawer">
             <header><div><h2>{{ $editingId ? 'Edit Sensor Node' : 'Add Sensor Node' }}</h2><p>Register the physical device, room, credentials, and commissioning details.</p></div><button wire:click="$set('showForm', false)" aria-label="Close sensor form"><i data-lucide="x"></i></button></header>

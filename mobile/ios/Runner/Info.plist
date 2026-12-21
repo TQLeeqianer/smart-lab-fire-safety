@@ -49,6 +49,10 @@
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>During a fire alarm, SafeLab sends your location with "I need help" so rescuers can find you.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>During a fire alarm, SafeLab listens for the lab's sensor so it knows which room you are in.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

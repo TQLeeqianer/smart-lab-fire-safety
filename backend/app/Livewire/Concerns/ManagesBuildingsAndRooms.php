@@ -175,6 +175,8 @@ trait ManagesBuildingsAndRooms
         $this->areaFloor = $area->floor ?? '';
         $this->areaRoomCode = $area->room_code ?? '';
         $this->areaStatus = $area->status;
+        // The form sits beside the table; this brings it into view and puts the cursor in it.
+        $this->dispatch('room-edit-started');
     }
 
     public function cancelAreaEdit(): void

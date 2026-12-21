@@ -22,7 +22,7 @@ class FireDemo
         'normal' => ['title' => 'All normal', 'say' => 'It is night and nobody is in the lab. The sensor node in the room reports temperature, smoke and flame every few seconds, and everything is in the normal range.'],
         'warning' => ['title' => 'Early warning', 'say' => 'The heat is climbing fast but is still under the alarm level. Instead of waiting for the alarm, the system warns now: this is the rate-of-rise early warning, so someone can check the room sooner.'],
         'fire' => ['title' => 'Fire detected', 'say' => 'The flame sensor goes off and the warning becomes a critical alert for this room. In a real alert, the person on duty right now gets it within seconds on Telegram and the phone app, with where the sensor is and its readings. The demo sends no messages.'],
-        'respond' => ['title' => 'Someone responds', 'say' => 'The person on duty presses I\'m responding, so everyone can see someone is on the way, and the alert is not escalated after 5 minutes.'],
+        'respond' => ['title' => 'Someone responds', 'say' => 'The person on duty presses I\'m responding, so everyone can see someone is on the way, and the alert is not escalated after 2 minutes.'],
         'gather' => ['title' => 'People check in', 'say' => 'If the building has an assembly point, a roll call starts by itself: people scan the QR code at the assembly point to say they are safe or need help.'],
         'close' => ['title' => 'Fire out, alert closed', 'say' => 'The room is checked and safe, so the alert is closed with a closing note. Every step was timed: for real alerts, How fast the system responds in Reports lists the seconds from the reading to the notice, the response and the close. Practice alerts like this one are left out.'],
     ];
@@ -58,14 +58,18 @@ class FireDemo
     {
         $this->activity->record('demo.started', $node, ['sensor' => $node->node_code], $by);
 
-        return $this->reading($node, ['temperature' => 27.0, 'humidity' => 55, 'smoke_level' => 120, 'flame_detected' => false], now()->subSeconds(45));
+        // Well under this sensor's own alarm level, even when it has been set low for a test.
+        $temperature = min(27.0, round((float) $this->policy->thresholds($node)['temperature_threshold'] - 8, 1));
+
+        return $this->reading($node, ['temperature' => $temperature, 'humidity' => 55, 'smoke_level' => 120, 'flame_detected' => false], now()->subSeconds(45));
     }
 
     /** Step 2: a fast climb that is still under the alarm level. */
     public function warning(SensorNode $node, SensorReading $before): AlertEvent
     {
         $thresholds = $this->policy->thresholds($node);
-        $temperature = round(max((float) $before->temperature + 6, (float) $thresholds['temperature_threshold'] - 8), 1);
+        // Climbing fast but always at least a degree under the alarm level, so "still under the alarm level" is true.
+        $temperature = round(min(max((float) $before->temperature + 6, (float) $thresholds['temperature_threshold'] - 8), (float) $thresholds['temperature_threshold'] - 1), 1);
         $reading = $this->reading($node, ['temperature' => $temperature, 'humidity' => 52, 'smoke_level' => (int) round($thresholds['smoke_threshold'] * 0.5), 'flame_detected' => false]);
         $seconds = max(1, (int) round(abs($before->recorded_at->diffInSeconds($reading->recorded_at))));
 
@@ -115,7 +119,7 @@ class FireDemo
     /** Step 6: readings back to normal, the alert closed and the roll call ended. Returns the normal reading. */
     public function close(SensorNode $node, AlertEvent $alert, ?RollCall $call, User $by): SensorReading
     {
-        $reading = $this->reading($node, ['temperature' => 29.0, 'humidity' => 50, 'smoke_level' => 130, 'flame_detected' => false]);
+        $reading = $this->reading($node, ['temperature' => min(29.0, round((float) $this->policy->thresholds($node)['temperature_threshold'] - 6, 1)), 'humidity' => 50, 'smoke_level' => 130, 'flame_detected' => false]);
         $this->lifecycle->resolve($alert->fresh(), $by, 'Resolved', 'Practice: small fire put out with the CO2 extinguisher. Room checked and aired.');
         if ($call) {
             $this->rollCalls->end($call, $by);

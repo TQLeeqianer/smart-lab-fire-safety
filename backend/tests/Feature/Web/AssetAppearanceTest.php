@@ -71,7 +71,7 @@ class AssetAppearanceTest extends TestCase
             ->assertHasNoErrors()
             ->assertSet('assetTypeShape', 'bin')
             ->assertSet('assetTypeColor', '#2E7D32')
-            ->assertSee('Recognised as Rubbish bin: Round bin / container.')
+            ->assertSee('Recognised as Rubbish bin: General, Low risk, shown as round bin / container.')
             ->call('saveAssetType')->assertHasNoErrors();
 
         Http::assertSent(fn (Request $request) => str_contains($request->url(), 'models/gemini-test:generateContent')

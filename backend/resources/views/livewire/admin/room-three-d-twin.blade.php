@@ -4,7 +4,7 @@
         <div><x-admin.breadcrumb :items="[['Places', route('admin.places')], [$building->name, route('admin.buildings.twin', $building)], [$room->name, null]]" /><p>Interactive 3D Room</p><h1>{{ $room->name }} @if($openAlerts->isNotEmpty())<span class="room-hub__status is-danger">{{ $openAlerts->first()->alert_type }}</span>@else<span class="room-hub__status is-success">All clear</span>@endif</h1><span>{{ $room->room_code ?: $room->code }} &middot; {{ $room->floor ?: 'Floor not set' }} &middot; {{ $room->area_type }}</span><x-admin.room-views :room="$room" active="3d" /></div>
         <div class="room-3d__actions">@if($plan->status !== 'Published')<span>Draft preview</span>@endif @if($canManageItems)<button type="button" class="apple-primary-button room-3d__add-button" wire:click="openAddItem"><i data-lucide="plus"></i>Add item</button>@endif @if($canManageSensors)<a wire:navigate href="{{ route('admin.buildings.twin', ['building' => $building, 'room' => $room->id]) }}"><i data-lucide="radio-tower"></i>Add sensor</a>@endif <button type="button" data-room-three-d-roof aria-pressed="false" wire:ignore><i data-lucide="panels-top-left"></i><span>Show roof</span></button><button type="button" data-room-three-d-reset wire:ignore><i data-lucide="rotate-ccw"></i><span>Reset view</span></button></div>
     </header>
-    @if(session('room3dNotice'))<p class="room-3d__notice" role="status"><i data-lucide="check-circle-2"></i>{{ session('room3dNotice') }}</p>@endif
+    @if(session('room3dNotice'))<p class="room-3d__notice" role="status"><i data-lucide="circle-check"></i>{{ session('room3dNotice') }}</p>@endif
     @if($canManageItems && $unplacedAssets->isNotEmpty() && ! $adding)<button type="button" class="room-3d__unplaced-pill" wire:click="openAddItem"><i data-lucide="map-pin-off"></i>{{ $unplacedAssets->count() }} {{ Str::plural('item', $unplacedAssets->count()) }} in this room not placed yet</button>@endif
     <nav class="room-3d__modes" role="tablist" aria-label="3D room mode" wire:ignore><button type="button" role="tab" aria-selected="true" data-room-three-d-mode="live">Live</button><button type="button" role="tab" aria-selected="false" data-room-three-d-mode="assets">Assets</button><button type="button" role="tab" aria-selected="false" data-room-three-d-mode="risk">Risk</button><button type="button" role="tab" aria-selected="false" data-room-three-d-mode="coverage">Coverage</button></nav>
     <div class="room-3d__workspace">
@@ -25,6 +25,7 @@
                             <div class="room-3d__new-type">
                                 <label>New type name<input wire:model="newTypeName" placeholder="Waste Bin">@error('newTypeName')<small class="room-3d__error">{{ $message }}</small>@enderror</label>
                                 <div><label>Shape<select wire:model.live="newTypeShape">@foreach($assetShapes as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select></label><label>Colour<input type="color" wire:model.live.debounce.250ms="newTypeColor"></label></div>
+                                <div><label>Category<select wire:model="newTypeCategory"><option value="">From the shape</option>@foreach(\App\Services\AssetPhotoRecognitionService::CATEGORIES as $option)<option>{{ $option }}</option>@endforeach</select></label><label>Fire risk<select wire:model="newTypeRisk"><option value="">From the shape</option>@foreach(\App\Services\AssetPhotoRecognitionService::RISKS as $option)<option>{{ $option }}</option>@endforeach</select></label></div>
                             </div>
                         @endif
                         @error('placement')<small class="room-3d__error">{{ $message }}</small>@enderror
@@ -103,12 +104,12 @@
 
             @if($detailTab === 'equipment')
                 <div class="room-hub__table"><table>
-                    <thead><tr><th>Item</th><th>Kind</th><th>Value</th><th>Watched by</th><th>Status</th></tr></thead>
+                    <thead><tr><th>Item</th><th>Kind</th><th>Value</th><th>Watched by</th><th>Status</th>@if($canManageItems)<th>Actions</th>@endif</tr></thead>
                     <tbody>
                         @forelse($assets as $asset)
-                            <tr><td><b>{{ $asset->asset_name }}</b>@if($asset->map_x === null)<small>Not placed yet</small>@endif</td><td>{{ $asset->assetType?->name ?? $asset->asset_type }}</td><td>RM {{ number_format((float) $asset->estimated_value, 0) }}</td><td>{{ $asset->sensorNode?->node_code ?? 'No sensor' }}</td><td>@if($atRiskNodeIds->contains($asset->node_id))<span class="room-hub__pill is-danger">At risk</span>@else<span class="room-hub__pill is-success">Safe</span>@endif</td></tr>
+                            <tr><td><b>{{ $asset->asset_name }}</b>@if($asset->map_x === null)<small>Not placed yet</small>@endif</td><td>{{ $asset->assetType?->name ?? $asset->asset_type }}</td><td>RM {{ number_format((float) $asset->estimated_value, 0) }}</td><td>{{ $asset->sensorNode?->node_code ?? 'No sensor' }}</td><td>@if($atRiskNodeIds->contains($asset->node_id))<span class="room-hub__pill is-danger">At risk</span>@else<span class="room-hub__pill is-success">Safe</span>@endif</td>@if($canManageItems)<td class="room-hub__actions"><button type="button" wire:click="startPlacing({{ $asset->id }})" aria-label="Move {{ $asset->asset_name }}" title="Move on the floor"><i data-lucide="crosshair"></i>{{ $asset->map_x === null ? 'Place' : 'Move' }}</button><button type="button" class="is-danger" wire:click="removeItem({{ $asset->id }})" wire:confirm="Remove {{ $asset->asset_name }} from {{ $room->name }}? You can bring it back from Equipment with Show removed." aria-label="Remove {{ $asset->asset_name }}" title="Remove from room"><i data-lucide="trash-2"></i>Remove</button></td>@endif</tr>
                         @empty
-                            <tr><td colspan="5" class="room-hub__empty">No equipment yet.@if($canManageItems) <button type="button" wire:click="openAddItem">Add the first item</button>@endif</td></tr>
+                            <tr><td colspan="{{ $canManageItems ? 6 : 5 }}" class="room-hub__empty">No equipment yet.@if($canManageItems) <button type="button" wire:click="openAddItem">Add the first item</button>@endif</td></tr>
                         @endforelse
                     </tbody>
                 </table></div>

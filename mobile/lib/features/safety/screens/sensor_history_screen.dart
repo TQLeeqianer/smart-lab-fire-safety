@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../sensors/widgets/node_sensors_panel.dart';
 import '../models/safety_pages.dart';
 import '../services/safety_pages_service.dart';
 
@@ -79,17 +80,43 @@ class _SensorHistoryScreenState extends State<SensorHistoryScreen> {
                       ),
                     ),
                   const SizedBox(height: 12),
-                  SegmentedButton<String>(
-                    showSelectedIcon: false,
-                    segments: [
-                      for (final option in history.ranges)
-                        ButtonSegment(value: option.$1, label: Text(option.$2)),
-                    ],
-                    selected: {history.range},
-                    onSelectionChanged: (value) {
-                      setState(() => _range = value.first);
-                      _load();
-                    },
+                  // Six periods do not fit across a phone, so they scroll sideways.
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: SegmentedButton<String>(
+                      showSelectedIcon: false,
+                      segments: [
+                        for (final option in history.ranges)
+                          ButtonSegment(value: option.$1, label: Text(option.$2)),
+                      ],
+                      selected: {history.range},
+                      onSelectionChanged: (value) {
+                        setState(() => _range = value.first);
+                        _load();
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text('What it sees now', style: text.titleMedium),
+                  Text(
+                    history.latest == null
+                        ? 'No reading yet.'
+                        : 'Latest reading ${DateFormat('d MMM, HH:mm:ss').format(history.latest!.at.toLocal())}.',
+                    style: text.bodySmall?.copyWith(color: AppColors.textMuted),
+                  ),
+                  const SizedBox(height: 8),
+                  NodeSensorsPanel(
+                    temperature: history.latest?.temperature,
+                    humidity: history.latest?.humidity,
+                    smoke: history.latest?.smoke,
+                    flame: history.latest?.flame,
+                    temperatureLimit: history.temperatureLimit,
+                    smokeLimit: history.smokeLimit.round(),
+                    flameAlarm: history.flameAlarm,
+                    stale:
+                        history.latest != null &&
+                        DateTime.now().difference(history.latest!.at) >
+                            const Duration(minutes: 2),
                   ),
                   const SizedBox(height: 16),
                   Row(
@@ -102,7 +129,7 @@ class _SensorHistoryScreenState extends State<SensorHistoryScreen> {
                             : '${history.peakTemperature!.toStringAsFixed(1)} °C',
                       ),
                       _Stat(
-                        'Highest smoke',
+                        'Highest smoke or gas',
                         history.peakSmoke == null
                             ? '-'
                             : '${history.peakSmoke}',
@@ -134,7 +161,7 @@ class _SensorHistoryScreenState extends State<SensorHistoryScreen> {
                     const SizedBox(height: 20),
                     _HistoryChart(
                       key: const Key('smoke-chart'),
-                      title: 'Smoke',
+                      title: 'Smoke or gas',
                       unit: '',
                       history: history,
                       value: (point) => point.smoke,

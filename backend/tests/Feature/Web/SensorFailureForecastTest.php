@@ -64,7 +64,7 @@ class SensorFailureForecastTest extends TestCase
         $node = $this->node('NODE-CHEM');
         $admin = User::factory()->create(['role_id' => Role::query()->create(['role_name' => 'System Administrator'])->id, 'user_status' => 'Active']);
 
-        Livewire::actingAs($admin)->test('admin.sensor-nodes')->assertSee('May go offline soon')->assertSee('Every sensor that is online looks healthy');
+        Livewire::actingAs($admin)->test('admin.sensor-nodes')->assertSee('May go offline soon')->assertSee('Every sensor is online and looks healthy');
 
         $this->beats($node, 31, fn () => ['battery_percentage' => 8]);
         Livewire::actingAs($admin)->test('admin.sensor-nodes')

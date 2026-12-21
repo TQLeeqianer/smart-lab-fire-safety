@@ -1,7 +1,7 @@
 <div class="apple-collection-page room-risk-page">
     @php($labels = \App\Livewire\Admin\RoomRiskRanking::LABELS)
     @php($levels = ['high' => 'High', 'medium' => 'Medium', 'low' => 'Low'])
-    <header class="apple-page-header"><div><h1>Room risk</h1><p>Every room scored from 0 to 100 for fire risk, from what is in it, its alerts in the last {{ \App\Services\RoomRisk::DAYS }} days, whether its sensors can be trusted, its fire equipment and recent hot work. Each point says why and what would bring it down.</p></div></header>
+    <header class="apple-page-header"><div><h1>Room risk</h1><p>Each room scored 0 to 100 for fire risk. Fix the top ones first.</p></div></header>
 
     <section class="room-risk__summary" aria-label="Rooms by risk">
         @foreach($levels as $key => $label)

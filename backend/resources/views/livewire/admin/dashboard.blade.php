@@ -58,12 +58,15 @@
             <strong>{{ $personnelOnDutyCount }}</strong>
             <footer><small>{{ $onDuty->isEmpty() ? 'Nobody on shift now' : $onDuty->map(fn ($shift) => str(($shift->substitute ?? $shift->user)?->full_name ?? '?')->before(' '))->join(', ') }}</small></footer>
         </article>
-        {{-- The one coloured tile: is every room safe, with one square for each room. --}}
-        <article class="mc-kpi mc-status is-{{ $firstAlert ? 'danger' : 'safe' }}" aria-live="polite">
-            <header><span class="mc-kpi__icon"><i data-lucide="{{ $firstAlert ? 'siren' : 'shield-check' }}"></i></span><p>All rooms</p></header>
-            <strong>{{ $firstAlert ? $alarmWord : 'Safe' }}.</strong>
+        {{-- The one coloured tile: is every room safe, with one square for each room. A room whose sensor is offline or
+             has never reported cannot be called safe, so the tile says Unknown instead of Safe. --}}
+        @php($blindRooms = $rooms->where('state', 'warning')->count())
+        @php($tile = $firstAlert ? 'danger' : ($blindRooms > 0 || $watchedRooms === 0 ? 'unknown' : 'safe'))
+        <article class="mc-kpi mc-status is-{{ $tile }}" aria-live="polite">
+            <header><span class="mc-kpi__icon"><i data-lucide="{{ ['danger' => 'siren', 'unknown' => 'wifi-off', 'safe' => 'shield-check'][$tile] }}"></i></span><p>All rooms</p></header>
+            <strong @if($tile === 'unknown') title="A sensor is offline or has never reported, so no alarm does not mean safe."@endif>{{ ['danger' => $alarmWord, 'unknown' => 'Unknown', 'safe' => 'Safe'][$tile] }}.</strong>
             <footer>
-                <small>{{ $firstAlert ? $openAlertCount.' open '.str('alert')->plural($openAlertCount) : 'All clear' }}</small>
+                <small>{{ match ($tile) { 'danger' => $openAlertCount.' open '.str('alert')->plural($openAlertCount), 'unknown' => $watchedRooms === 0 ? 'No room has a working sensor' : $blindRooms.' '.str('room')->plural($blindRooms).' not reporting', default => 'All clear' } }}</small>
                 <span class="mc-roomdots" role="img" aria-label="{{ $rooms->count() }} rooms: {{ $rooms->countBy('state')->map(fn ($count, $state) => $count.' '.['success' => 'clear', 'warning' => 'sensor offline', 'danger' => 'alarm', 'muted' => 'not watched'][$state])->join(', ') }}">@foreach($rooms as $tile)<i class="is-{{ $tile['state'] }}" title="{{ $tile['room']->name }}: {{ $tile['label'] }}"></i>@endforeach</span>
             </footer>
         </article>
@@ -76,6 +79,27 @@
             </footer>
         </article>
     </section>
+
+    @if($threeD['room'])
+        @php($r3 = $threeD['room'])
+        <section class="apple-panel mc-card home-3d {{ $threeD['burning']->contains($r3->id) ? 'is-danger' : '' }}" aria-labelledby="home-3d-heading" data-help="home-3d">
+            <header class="home-3d__head">
+                <div><h2 id="home-3d-heading">{{ $r3->name }} in 3D</h2><p>{{ $threeD['buildings'][$r3->building_id] ?? '' }}@if($threeD['burning']->contains($r3->id)) &middot; <b>open alert in this room</b>@endif</p></div>
+                <a wire:navigate class="mc-pill" href="{{ route('admin.buildings.rooms.twin-3d', ['building' => $r3->building_id, 'room' => $r3->id]) }}"><i data-lucide="maximize-2"></i>Full screen</a>
+            </header>
+            @if($threeD['rooms']->count() > 1)
+                <nav class="home-3d__rooms" aria-label="Choose a room to show in 3D">
+                    @foreach($threeD['rooms'] as $choice)
+                        <button type="button" wire:key="r3d-{{ $choice->id }}" wire:click="showRoomIn3d({{ $choice->id }})" aria-pressed="{{ $choice->id === $r3->id ? 'true' : 'false' }}" class="{{ $threeD['burning']->contains($choice->id) ? 'is-danger' : '' }}">@if($threeD['burning']->contains($choice->id))<i data-lucide="flame"></i>@endif{{ $choice->name }}@if($threeD['buildings']->count() > 1)<small>{{ $threeD['buildings'][$choice->building_id] ?? '' }}</small>@endif</button>
+                    @endforeach
+                </nav>
+            @endif
+            {{-- Reloads only when the room or its alarm changes, not on every dashboard refresh. --}}
+            <div class="home-3d__frame" wire:ignore wire:key="home-3d-{{ $r3->id }}-{{ $threeD['burning']->contains($r3->id) ? 'fire' : 'calm' }}">
+                <iframe src="{{ $threeD['url'] }}" title="{{ $r3->name }} in 3D" loading="lazy"></iframe>
+            </div>
+        </section>
+    @endif
 
     <div class="mc-row mc-row--charts">
         @php($readingPeak = max(1, $activity->max('readings')))

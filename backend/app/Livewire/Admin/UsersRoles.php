@@ -83,7 +83,7 @@ class UsersRoles extends Component
             'invitationRoleId' => ['required', 'exists:roles,id'],
         ]);
         if (Role::query()->whereKey($data['invitationRoleId'])->value('is_super_admin') && ! auth()->user()?->isSuperAdmin()) {
-            throw ValidationException::withMessages(['invitationRoleId' => 'Only a Super Admin can invite another Super Admin.']);
+            throw ValidationException::withMessages(['invitationRoleId' => 'Only a Lab Manager can invite another Lab Manager.']);
         }
         $existing = UserInvitation::query()->where('email', $data['invitationEmail'])->first();
         if ($existing && $existing->accepted_at === null && $existing->expires_at->isFuture()) {
@@ -151,7 +151,7 @@ class UsersRoles extends Component
             throw ValidationException::withMessages(['passwordReset' => 'This account is inactive. Set it to Active and save first.']);
         }
         if ($user->isSuperAdmin() && ! auth()->user()?->isSuperAdmin()) {
-            throw ValidationException::withMessages(['passwordReset' => 'Only a Super Admin can send a password link to a Super Admin.']);
+            throw ValidationException::withMessages(['passwordReset' => 'Only a Lab Manager can send a password link to a Lab Manager.']);
         }
 
         $url = $passwordReset->link($user);
@@ -173,7 +173,7 @@ class UsersRoles extends Component
         abort_unless(auth()->user()?->isSuperAdmin(), 403);
 
         $role = Role::query()->with('permissions')->findOrFail($id);
-        abort_if($role->is_super_admin, 422, 'Super Admin permissions cannot be restricted.');
+        abort_if($role->is_super_admin, 422, 'Lab Manager permissions cannot be restricted.');
 
         $this->editingRoleId = $role->id;
         $this->selectedPermissions = $role->permissions->modelKeys();
@@ -190,7 +190,7 @@ class UsersRoles extends Component
             'selectedPermissions.*' => ['integer', 'exists:permissions,id'],
         ]);
         $role = Role::query()->findOrFail($data['editingRoleId']);
-        abort_if($role->is_super_admin, 422, 'Super Admin permissions cannot be restricted.');
+        abort_if($role->is_super_admin, 422, 'Lab Manager permissions cannot be restricted.');
 
         $role->permissions()->sync($data['selectedPermissions']);
         $activityLogger->record('role.permissions_updated', $role, [
@@ -260,7 +260,7 @@ class UsersRoles extends Component
         $roleChanged = (int) $user->role_id !== (int) $newRole->id;
 
         if (($newRole->is_super_admin || $user->isSuperAdmin()) && ($roleChanged || $newStatus !== $user->user_status) && ! $actor?->isSuperAdmin()) {
-            throw ValidationException::withMessages(['roleId' => 'Only a Super Admin can change Super Admin access.']);
+            throw ValidationException::withMessages(['roleId' => 'Only a Lab Manager can change Lab Manager access.']);
         }
 
         if ($user->is($actor) && ($roleChanged || $newStatus !== 'Active')) {
@@ -271,7 +271,7 @@ class UsersRoles extends Component
         $otherActiveSuperAdmins = User::query()->whereKeyNot($user->id)->where('user_status', 'Active')
             ->whereHas('role', fn ($roles) => $roles->where('is_super_admin', true))->exists();
         if ($losesSuperAdmin && ! $otherActiveSuperAdmins) {
-            throw ValidationException::withMessages(['roleId' => 'At least one active Super Admin must remain.']);
+            throw ValidationException::withMessages(['roleId' => 'At least one active Lab Manager must remain.']);
         }
     }
 

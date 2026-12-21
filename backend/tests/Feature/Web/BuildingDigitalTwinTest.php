@@ -31,7 +31,7 @@ class BuildingDigitalTwinTest extends TestCase
         $otherNode = $this->node('NODE-OTHER', $otherRoom);
         Asset::query()->create(['node_id' => $otherNode->id, 'area_id' => $otherRoom->id, 'asset_name' => 'Other Building Asset', 'asset_type' => 'Equipment', 'location' => $otherRoom->name, 'asset_status' => 'Active']);
 
-        $this->get(route('admin.buildings.twin', $science))->assertOk()->assertSee('Click a room on the plan');
+        $this->get(route('admin.buildings.twin', $science))->assertOk()->assertSee('Click a room');
 
         Livewire::test('admin.building-digital-twin', ['building' => $science])
             ->call('selectRoom', $chemicalRoom->id)
@@ -97,7 +97,7 @@ class BuildingDigitalTwinTest extends TestCase
         $unmapped = Area::query()->create(['building_id' => $building->id, 'code' => 'ROOM-U01', 'name' => 'Unmapped Store', 'area_type' => 'Storage', 'room_code' => 'U01']);
 
         Livewire::test('admin.building-digital-twin', ['building' => $building])
-            ->assertSee('Not mapped')
+            ->assertSee('Not on the plan yet')
             ->assertSee($unmapped->name);
 
         $this->deleteJson("/api/floor-plan-zones/{$zone->id}")->assertNoContent();
@@ -133,6 +133,22 @@ class BuildingDigitalTwinTest extends TestCase
     }
 
     /** @return array{Building, Area, Asset, FloorPlan, FloorPlanZone} */
+    public function test_each_map_view_changes_what_the_rooms_show_and_setup_steps_link_to_their_page(): void
+    {
+        $this->actingAs($this->manager());
+        [$science, $chemicalRoom] = $this->buildingWithMappedRoom();
+
+        Livewire::test('admin.building-digital-twin', ['building' => $science])
+            ->assertSee('Red room = open alert')
+            ->call('setMode', 'assets')
+            ->assertSee(' · 1 item')
+            ->assertSeeHtml('has-equipment')
+            ->call('setMode', 'risk')
+            ->assertSee('/100')
+            ->assertSeeHtml('is-risk-')
+            ->assertSeeHtml('href="'.route('admin.buildings.twin', $science).'#assembly"');
+    }
+
     private function buildingWithMappedRoom(): array
     {
         $building = Building::query()->create(['code' => 'BLD-SCI', 'name' => 'Science Block']);

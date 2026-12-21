@@ -96,6 +96,34 @@ class SensorHistoryTest extends TestCase
         $this->assertSame([34.0, 100, true], [$points[0]['temperature'], $points[0]['smoke'], $points[0]['flame']]);
     }
 
+    public function test_the_node_shows_its_three_sensors_each_with_its_own_state(): void
+    {
+        $node = $this->node();
+        // Gas from an unlit lighter: the MQ-2 sees it, the flame sensor does not.
+        $node->readings()->create(['temperature' => 29.6, 'humidity' => 64, 'smoke_level' => 1594, 'flame_detected' => false, 'recorded_at' => now()->subSeconds(10), 'received_at' => now()]);
+        $user = $this->user(['dashboard.view', 'sensor.manage']);
+
+        $this->actingAs($user)->get(route('admin.sensor-nodes.history', $node))->assertOk()
+            ->assertSeeInOrder(['Smoke or gas but no flame', 'Temperature', '29.6 °C', 'Normal', 'humidity 64%', 'DHT22 sensor', 'Smoke or gas', 'Detected', 'Above alarm level', 'Reading 1,594', 'MQ-2 sensor', 'Flame', 'No flame']);
+        Livewire::actingAs($user)->test('admin.sensor-nodes')->assertSeeInOrder(['NODE-HIST', 'Smoke or gas but no flame', 'Temperature', 'Smoke or gas', 'Detected', 'Flame']);
+    }
+
+    public function test_a_fire_older_than_a_week_shows_on_the_30_and_90_day_views(): void
+    {
+        $node = $this->node();
+        $this->reading($node, 20 * 86400, 52, 900);
+        $this->reading($node, 20 * 86400 - 30, 40, 300);
+        $this->reading($node, 60 * 86400, 33, 1500);
+        $this->reading($node, 3600, 25, 100);
+        AlertEvent::query()->create(['node_id' => $node->id, 'alert_type' => 'High Temperature', 'severity_level' => 'High', 'alert_status' => 'Resolved', 'triggered_at' => now()->subDays(20)]);
+
+        $page = Livewire::actingAs($this->user(['dashboard.view']))->test('admin.sensor-history', ['sensorNode' => $node])
+            ->call('setRange', '7d')->assertSee('25 °C')->assertDontSee('52 °C');
+        // Twenty days ago: the peak of its slice, and its alert, are on the 30-day view.
+        $page->call('setRange', '30d')->assertSee('52 °C')->assertSee('3 readings')->assertDontSee('1,500');
+        $page->call('setRange', '90d')->assertSee('1,500')->assertSee('4 readings');
+    }
+
     private function node(): SensorNode
     {
         return SensorNode::query()->create([

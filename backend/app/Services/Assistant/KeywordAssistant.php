@@ -75,9 +75,9 @@ final class KeywordAssistant
 
     private const TEXT = [
         'help' => [
-            'en' => "I can answer questions about SafeLab: open alerts, sensor readings, who is on duty, and alert numbers for a period.\nTry: \"any alerts now?\", \"temperature in Lab 2\", \"who is on duty tonight?\", \"how many alerts this week?\" or /status.",
-            'zh' => "我可以回答 SafeLab 的问题：现在的警报、传感器读数、谁在值班、某段时间的警报数字。\n试试：「现在有警报吗？」「Lab 2 温度多少？」「今晚谁值班？」「这周几次警报？」或 /status。",
-            'ms' => "Saya boleh jawab soalan SafeLab: amaran terbuka, bacaan sensor, siapa bertugas, dan jumlah amaran.\nCuba: \"ada amaran sekarang?\", \"suhu Lab 2\", \"siapa bertugas malam ini?\", \"berapa amaran minggu ini?\" atau /status.",
+            'en' => "I can answer questions about SafeLab: open alerts, sensor readings, who is on duty, and alert numbers for a period.\nTry: \"any alerts now?\", \"temperature in Lab 2\", \"who is on duty tonight?\", \"how many alerts this week?\" or /status. Send /call to ask by voice.",
+            'zh' => "我可以回答 SafeLab 的问题：现在的警报、传感器读数、谁在值班、某段时间的警报数字。\n试试：「现在有警报吗？」「Lab 2 温度多少？」「今晚谁值班？」「这周几次警报？」或 /status。发 /call 可以用讲的问。",
+            'ms' => "Saya boleh jawab soalan SafeLab: amaran terbuka, bacaan sensor, siapa bertugas, dan jumlah amaran.\nCuba: \"ada amaran sekarang?\", \"suhu Lab 2\", \"siapa bertugas malam ini?\", \"berapa amaran minggu ini?\" atau /status. Hantar /call untuk bertanya dengan suara.",
         ],
         'not_safe_call' => [
             'en' => 'I cannot tell you a room is safe. Only a person who checks the room can decide that.',

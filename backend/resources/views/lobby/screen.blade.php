@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-palette="navy">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,6 +20,7 @@
     .lobby__clear { display: flex; align-items: center; gap: 1.4vw; padding: 2.2vh 2vw; border-radius: 22px; background: var(--ok-soft); }
     .lobby__tick { display: grid; place-items: center; width: 2.4em; height: 2.4em; border-radius: 50%; color: #04210c; background: var(--ok); font-size: 1.6em; font-weight: 800; }
     .lobby__clear h2 { margin: 0; color: var(--ok); font-size: 2.6em; line-height: 1.05; }
+    .lobby__clear.is-unknown { background: #fff1d1; } .lobby__clear.is-unknown h2 { color: #8a5a00; } .lobby__clear.is-unknown .lobby__tick { background: #d48a00; }
     .lobby__clear p, .lobby__notice p { margin: .2em 0 0; color: var(--muted); }
     .lobby__notice { padding: 2.2vh 2vw; border-radius: 22px; background: var(--warn-soft); }
     .lobby__notice h2 { margin: 0; color: var(--warn); font-size: 2em; }

@@ -220,6 +220,73 @@ class LogicFixesTest extends TestCase
         $this->assertSame(0.3, (float) $asset->refresh()->map_x);
     }
 
+    public function test_a_new_kind_of_equipment_is_named_on_the_building_page_and_an_animal_looks_like_a_cat(): void
+    {
+        $room = $this->room();
+        $building = Building::query()->findOrFail($room->building_id);
+        $plan = FloorPlan::query()->create(['building_id' => $building->id, 'name' => 'Ground', 'floor_label' => 'Ground', 'location' => $building->name, 'image_path' => 'floor-plans/x.png', 'scan_source' => 'contour-import', 'status' => 'Published']);
+        $plan->zones()->create(['area_id' => $room->id, 'name' => $room->name, 'zone_type' => 'Operational', 'geometry_role' => 'RoomBoundary', 'polygon' => [[0.1, 0.1], [0.5, 0.1], [0.5, 0.5], [0.1, 0.5]]]);
+
+        // No kinds exist yet: the form still shows, with "New kind".
+        Livewire::actingAs($this->user(['admin.access', 'settings.manage', 'asset.manage']))
+            ->test(BuildingDigitalTwin::class, ['building' => $building])
+            ->assertSee('Add / edit')
+            ->call('selectRoom', $room->id)
+            ->assertSee('+ New kind')
+            ->set('newAssetName', 'Lab cat')
+            ->call('addEquipment')
+            ->assertHasErrors(['newAssetName'])
+            ->tap(fn () => $this->node($room, 'NODE-001'))
+            ->set('newAssetTypeId', 'new')
+            ->assertSee('New kind')
+            ->call('addEquipment')
+            ->assertHasErrors(['newKindName'])
+            ->set('newKindName', 'Animal')
+            ->set('newAssetValue', 0)
+            ->call('addEquipment')
+            ->assertHasNoErrors()
+            ->assertSee('Lab cat added to '.$room->name);
+
+        $type = AssetType::query()->where('name', 'Animal')->sole();
+        $this->assertSame($type->id, Asset::query()->where('asset_name', 'Lab cat')->value('asset_type_id'));
+        $this->assertSame('animal', app(\App\Services\AssetAppearanceService::class)->forType($type)['shape']);
+        $this->assertSame('box', app(\App\Services\AssetAppearanceService::class)->forType(new AssetType(['name' => 'Catalyst oven', 'category' => 'General']))['shape']);
+    }
+
+    public function test_equipment_and_sensors_can_be_removed_from_the_room_panel_and_come_back(): void
+    {
+        $room = $this->room();
+        $building = Building::query()->findOrFail($room->building_id);
+        $node = $this->node($room, 'NODE-001');
+        $busy = $this->node($room, 'NODE-002');
+        $type = AssetType::query()->create(['name' => 'Solvent cabinet', 'category' => 'Chemical', 'risk_level' => 'High']);
+        $asset = Asset::query()->create(['node_id' => $node->id, 'area_id' => $room->id, 'asset_type_id' => $type->id, 'asset_name' => 'Old cabinet', 'asset_type' => $type->name, 'location' => $room->name, 'estimated_value' => 10, 'asset_status' => 'Active']);
+        AlertEvent::query()->create(['node_id' => $busy->id, 'alert_type' => 'High Smoke Level', 'severity_level' => 'High', 'alert_status' => 'New', 'triggered_at' => now()]);
+
+        Livewire::actingAs($this->user(['admin.access', 'settings.manage', 'asset.manage']))
+            ->test(BuildingDigitalTwin::class, ['building' => $building])
+            ->call('selectRoom', $room->id)
+            ->assertSee('Remove Old cabinet')
+            ->assertSee('Remove NODE-001')
+            ->call('removeAsset', $asset->id)
+            ->assertSee('Old cabinet removed')
+            ->call('removeSensor', $node->id)
+            ->assertSee('NODE-001 removed from this room')
+            ->call('removeSensor', $busy->id)
+            ->assertHasErrors('removeSensor')
+            ->assertSee('NODE-002 has an open alert');
+
+        $this->assertSoftDeleted($asset);
+        $this->assertSoftDeleted($node);
+        $this->assertNotSoftDeleted($busy);
+
+        Livewire::actingAs($this->user(['admin.access', 'sensor.manage']))
+            ->test(SensorNodes::class)
+            ->set('showDeleted', true)
+            ->call('restore', $node->id);
+        $this->assertNotSoftDeleted($node);
+    }
+
     public function test_choosing_a_room_on_all_equipment_fills_in_its_sensor(): void
     {
         $room = $this->room();

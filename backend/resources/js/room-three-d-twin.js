@@ -159,6 +159,7 @@ const SHAPE_COLORS = {
     fume_hood: '#B8C2CC',
     bin: '#5B6168',
     box: '#8F9AA0',
+    animal: '#D9893F',
 };
 
 const CATEGORY_SHAPES = {

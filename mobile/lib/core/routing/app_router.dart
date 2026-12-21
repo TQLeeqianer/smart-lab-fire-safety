@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import '../auth/session_controller.dart';
 
 import '../../features/auth/screens/login_screen.dart';
+import '../../features/emergency/screens/emergency_alarm_screen.dart';
+import '../../features/emergency/services/alarm_watcher.dart';
 import '../../features/alerts/screens/active_fire_alert_screen.dart';
 import '../../features/alerts/screens/alerts_list_screen.dart';
 import '../../features/assets/screens/asset_inventory_screen.dart';
@@ -35,6 +37,7 @@ GoRouter createAppRouter(
   String initialLocation = '/login',
   SafetyNotificationService? notificationService,
   FlutterSecureStorage storage = const FlutterSecureStorage(),
+  AlarmWatcher? watcher,
 }) {
   late final GoRouter router;
 
@@ -62,11 +65,20 @@ GoRouter createAppRouter(
       if (!session.initialized) return null;
       final atLogin = state.matchedLocation == '/login';
       if (!session.isAuthenticated && !atLogin) return '/login';
+      // A student's app is the alarm page: they have no Home or Alerts.
+      if (session.answersAlarmOnly &&
+          (atLogin || state.matchedLocation == '/dashboard')) {
+        return '/alarm';
+      }
       if (session.isAuthenticated && atLogin) return '/dashboard';
       return null;
     },
     routes: [
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
+      GoRoute(
+        path: '/alarm',
+        builder: (context, state) => EmergencyAlarmScreen(watcher: watcher),
+      ),
       GoRoute(
         path: '/active-alert',
         builder: (context, state) => const ActiveFireAlertScreen(),
@@ -161,6 +173,15 @@ GoRouter createAppRouter(
     ],
   );
 
+  // The alarm screen comes up by itself when the alarm starts ringing, or when its notification is tapped.
+  void openAlarm() {
+    if (!session.isAuthenticated) return;
+    if (router.routerDelegate.currentConfiguration.uri.path == '/alarm') return;
+    router.push('/alarm');
+  }
+
+  watcher?.onRing = openAlarm;
+  notificationService?.openedAlarm.listen((_) => openAlarm());
   notificationService?.openedDrills.listen(openPendingDrill);
   session.addListener(openPendingDrill);
   scheduleMicrotask(openPendingDrill);
@@ -170,4 +191,5 @@ GoRouter createAppRouter(
 final appRouter = createAppRouter(
   appSession,
   notificationService: safetyNotificationService,
+  watcher: alarmWatcher,
 );

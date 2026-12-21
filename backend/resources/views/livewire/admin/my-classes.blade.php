@@ -1,0 +1,53 @@
+<div class="apple-collection-page my-classes">
+    <header class="apple-page-header"><div><h1>My classes</h1><p>Your classes for the next two weeks. Away on a day? Say so here and pick who covers, so every class has someone holding its list in a fire.</p></div></header>
+    @if($successMessage)<div class="apple-action-success" role="status"><i data-lucide="circle-check"></i>{{ $successMessage }}</div>@endif
+
+    <section class="apple-data-card">
+        @if($dates->isEmpty())
+            <p class="apple-empty-state">No classes in the next two weeks. Classes come from the timetable the lab manager uploads.</p>
+        @else
+            <ul class="my-classes__list">
+                @foreach($dates as $row)
+                    @php($c = $row['class'])
+                    @php($key = $c->id.'-'.$row['date']->toDateString())
+                    <li class="my-classes__item {{ $row['asked'] ? 'is-asked' : '' }}" wire:key="mc-{{ $key }}">
+                        <div class="my-classes__when"><b>{{ $row['isToday'] ? 'Today' : $row['date']->format('D j M') }}</b><span>{{ substr((string) $c->starts_at, 0, 5) }}–{{ substr((string) $c->ends_at, 0, 5) }}</span></div>
+                        <div class="my-classes__what">
+                            <strong>{{ $c->name }}</strong>
+                            <span>{{ $c->room?->name ?? 'No lab' }}
+                                @if(! $row['mine']) &middot; you cover for {{ $c->lecturer?->full_name }}
+                                @elseif($row['day']?->status === 'covered') &middot; {{ $row['day']->substitute?->full_name }} covers for you
+                                @elseif($row['day']?->status === 'leave') &middot; you are away, no cover: the lab manager holds the list
+                                @elseif($row['scanned']) &middot; you scanned in
+                                @elseif($row['day']?->status === 'here') &middot; you said you are here
+                                @endif
+                            </span>
+                            @if($row['asked'])<p class="my-classes__ask" role="alert">You have not scanned in to this class. Are you there today?</p>@endif
+                        </div>
+                        <div class="my-classes__actions">
+                            @if($row['asked'])
+                                <button type="button" class="apple-primary-button" wire:click="here({{ $c->id }})">I am here, I forgot to scan</button>
+                            @endif
+                            @if($row['mine'] && in_array($row['day']?->status, ['leave', 'covered'], true))
+                                @unless($row['ended'])<button type="button" class="apple-filter-button" wire:click="cancelLeave({{ $c->id }}, '{{ $row['date']->toDateString() }}')">I will teach it after all</button>@endunless
+                            @elseif($row['mine'] && ! $row['scanned'] && ! $row['ended'])
+                                <button type="button" class="apple-filter-button" wire:click="startLeave({{ $c->id }}, '{{ $row['date']->toDateString() }}')">{{ $row['isToday'] ? 'Not coming today' : 'Away this day' }}</button>
+                            @endif
+                        </div>
+                        @if($leaveClassId === $c->id && $leaveDate === $row['date']->toDateString())
+                            <form class="my-classes__leave" wire:submit="saveLeave">
+                                <label><span>Who covers {{ $c->name }} on {{ $row['date']->format('D j M') }}?</span>
+                                    <select wire:model="substituteId">
+                                        <option value="">Nobody: the lab manager holds the list</option>
+                                        @foreach($colleagues as $person)<option value="{{ $person->id }}">{{ $person->full_name }}</option>@endforeach
+                                    </select></label>
+                                <div><button type="submit" class="apple-primary-button">Save</button><button type="button" class="apple-filter-button" wire:click="closeLeave">Cancel</button></div>
+                            </form>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+    </section>
+    <p class="my-classes__note">A colleague can also take over at the lab door: if you have not scanned in, they scan and press "I am covering". You and the lab manager are told on Telegram.</p>
+</div>

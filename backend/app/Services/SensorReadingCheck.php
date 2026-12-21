@@ -45,6 +45,19 @@ class SensorReadingCheck
             ->values();
     }
 
+    /**
+     * Sensors with too few readings in the window to check at all. They are not "fine": nothing can be said about them.
+     *
+     * @return Collection<int, SensorNode>
+     */
+    public function unchecked(): Collection
+    {
+        return SensorNode::query()->where('node_status', '!=', 'Inactive')->orderBy('node_code')->get()
+            ->filter(fn (SensorNode $node) => SensorReading::query()->fromDevices()->where('node_id', $node->id)
+                ->where('recorded_at', '>=', now()->subHours(self::WINDOW_HOURS))->count() < self::MIN_READINGS)
+            ->values();
+    }
+
     /** @return list<array{risk: string, text: string, advice: string}> */
     public function forNode(SensorNode $node): array
     {

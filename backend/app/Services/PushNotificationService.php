@@ -68,4 +68,39 @@ class PushNotificationService
 
         return $delivered;
     }
+
+    /**
+     * A message to every phone with the app, whoever it belongs to: a call for help reaches every person in the
+     * building, not only staff on duty. Android shows it as a full-screen alarm that keeps ringing.
+     *
+     * @param  array<string, string>  $data
+     */
+    public function broadcast(string $title, string $body, array $data): int
+    {
+        $projectId = config('services.firebase.project_id');
+        if (! is_string($projectId) || $projectId === '') {
+            return 0;
+        }
+        $accessToken = $this->tokens->token();
+        $delivered = 0;
+        PushDevice::query()->where('is_active', true)
+            ->whereHas('user', fn ($query) => $query->where('user_status', 'Active'))
+            ->each(function (PushDevice $device) use ($projectId, $accessToken, $title, $body, $data, &$delivered): void {
+                $response = Http::withToken($accessToken)->acceptJson()
+                    ->post("https://fcm.googleapis.com/v1/projects/{$projectId}/messages:send", ['message' => [
+                        'token' => $device->device_token,
+                        'notification' => ['title' => $title, 'body' => $body],
+                        'data' => $data,
+                        'android' => ['priority' => 'high', 'notification' => ['channel_id' => 'fire_alerts', 'sound' => 'fire_alarm']],
+                        'apns' => ['headers' => ['apns-priority' => '10'], 'payload' => ['aps' => ['sound' => 'fire_alarm.aiff', 'interruption-level' => 'time-sensitive']]],
+                    ]]);
+                if ($response->successful()) {
+                    $delivered++;
+                } elseif (in_array($response->status(), [400, 404], true)) {
+                    $device->update(['is_active' => false]);
+                }
+            });
+
+        return $delivered;
+    }
 }

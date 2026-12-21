@@ -20,6 +20,12 @@
             <p>Since {{ $fires->min('triggered_at')->local()->format($fires->min('triggered_at')->local()->isToday() ? 'H:i' : 'j M, H:i') }}. @foreach($fireRooms as $item){{ $item['room']->name }}: {{ $item['advice']['headline'] }}. @endforeach</p>
         </section>
         <div class="fb__grid">
+            @if($rollCall && ($rollCall['calls'] ?? []) !== [])
+            <section class="fb__box fb__sos" role="alert">
+                <h2>Needs rescue &middot; Perlu diselamatkan &middot; 需要救援</h2>
+                <ul>@foreach($rollCall['calls'] as $help)<li><span><b>{{ $help['name'] }}</b><br><small>{{ $help['room'] ?? 'Room not known' }}@if($help['floor']), floor {{ $help['floor'] }}@endif @foreach(['trapped' => 'TRAPPED', 'injured' => 'HURT', 'breathing' => 'HARD TO BREATHE'] as $key => $word)@if($help['answers'][$key] ?? false)<span class="fb__tag">{{ $word }}</span> @endif @endforeach</small></span>@if($help['gps'])<a href="https://maps.google.com/?q={{ $help['gps'] }}" target="_blank" rel="noopener">Map</a>@endif @if($help['phone'])<a href="tel:{{ preg_replace('/[^0-9+]/', '', $help['phone']) }}">{{ $help['phone'] }}</a>@endif</li>@endforeach</ul>
+            </section>
+            @endif
             <section class="fb__box fb__people">
                 <h2>Still signed in to a lab</h2>
                 @if($peopleInside->isEmpty())

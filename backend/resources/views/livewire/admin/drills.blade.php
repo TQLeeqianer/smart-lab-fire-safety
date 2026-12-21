@@ -1,5 +1,5 @@
 <div class="apple-collection-page drills-page">
-    <header class="apple-page-header"><div><h1>Drills</h1><p>Every fire drill, how it went and its scorecard. Plan and start a drill here or in the app; responders take part in the app and a running drill can be watched live here.</p></div>@if($canManage)<button type="button" class="apple-primary-button" wire:click="$toggle('planning')"><i data-lucide="plus"></i>Plan a drill</button>@endif</header>
+    <header class="apple-page-header"><div><h1>Drills</h1><p>Plan, run and score fire drills.</p></div>@if($canManage)<button type="button" class="apple-primary-button" wire:click="$toggle('planning')"><i data-lucide="plus"></i>Plan a drill</button>@endif</header>
     <x-admin.section-tabs label="Response sections" :tabs="\App\Support\AdminNavigation::tabs('Response', auth()->user(), request())" />
     <section class="apple-summary-grid drills-summary">
         <article><span><i data-lucide="list-checks"></i></span><p>Drills</p><strong>{{ $drills->count() }}</strong></article>

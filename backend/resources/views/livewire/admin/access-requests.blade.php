@@ -1,5 +1,5 @@
 <div class="apple-directory-page">
-    <header class="apple-page-header"><div><h1>Access requests</h1><p>Approve verified staff or reject requests that cannot be confirmed.</p></div></header>
+    <header class="apple-page-header"><div><h1>Access requests</h1><p>Approve or reject new staff.</p></div></header>
     <x-admin.section-tabs label="People & access sections" :tabs="\App\Support\AdminNavigation::subTabs('People & access', auth()->user(), request())" />
     @if($successMessage)<div class="apple-action-success">{{ $successMessage }}</div>@endif
     @if($invitationLinks)

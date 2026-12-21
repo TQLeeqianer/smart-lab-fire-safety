@@ -1,7 +1,7 @@
 <div class="apple-collection-page hot-work-page" @if($current->isNotEmpty()) wire:poll.30s @endif>
     @php($canIssue = auth()->user()->hasPermission('alert.acknowledge'))
     @php($labels = ['scheduled' => 'Starts later', 'active' => 'Work going on', 'fire watch' => 'Fire watch', 'sign off' => 'Waiting for sign-off', 'done' => 'Closed', 'cancelled' => 'Cancelled'])
-    <header class="apple-page-header"><div><h1>Hot work permits</h1><p>Welding, cutting, soldering or anything with a flame or strong heat needs a permit first. Alerts in that room still go out as normal; they say hot work is going on, so whoever answers knows what they may find. After the work, someone watches the area for fire before signing off.</p></div></header>
+    <header class="apple-page-header"><div><h1>Hot work permits</h1><p>Flame or heat work needs a permit. Watch for fire after, then sign off.</p></div></header>
     <x-admin.section-tabs label="Response sections" :tabs="\App\Support\AdminNavigation::tabs('Response', auth()->user(), request())" />
     @if($successMessage)<div class="apple-action-success"><i data-lucide="circle-check"></i>{{ $successMessage }}</div>@endif
 

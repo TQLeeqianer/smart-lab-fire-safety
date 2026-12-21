@@ -13,6 +13,7 @@ use App\Models\RollCall;
 use App\Models\SensorNode;
 use App\Models\User;
 use App\Services\IncidentReport;
+use App\Support\PublicAddress;
 use App\Support\QrCode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -85,7 +86,7 @@ class RollCallTest extends TestCase
             ->assertSee('ravi kumar')
             ->assertSee('Hafiz Rahman')
             ->assertSee('012-3456789')
-            ->assertSeeInOrder(['On duty, not checked in', 'Hafiz Rahman']);
+            ->assertSeeInOrder(['On duty or in class, no answer', 'Hafiz Rahman']);
 
         $page->call('end', $point->activeRollCall->id)->assertSee('Roll call ended.')->assertSee('Past roll calls')->assertSee('1 safe');
         $this->get(route('muster.show', $point->token))->assertSee('No roll call is running right now.');
@@ -101,9 +102,10 @@ class RollCallTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.roll-call.poster', $point))->assertOk()
             ->assertSee('FIRE ASSEMBLY POINT')
-            ->assertSee($point->checkInUrl())
+            // Opened as localhost, the code points to this computer's Wi-Fi address, which phones can open.
+            ->assertSee($point->checkInUrl(($ip = PublicAddress::lanIp()) ? 'http://'.$ip : 'http://localhost'))
             ->assertSee('<svg', false)
-            ->assertSee('phones cannot open');
+            ->assertDontSee('phones cannot open');
         $this->assertCount(33, QrCode::matrix($point->checkInUrl('http://192.168.1.20:8000')), 'a link this long fits a version 4 code');
 
         $viewer = Role::query()->create(['role_name' => 'Viewer']);

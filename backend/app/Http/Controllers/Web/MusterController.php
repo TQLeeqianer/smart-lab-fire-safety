@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MusterPoint;
 use App\Services\RollCallService;
 use App\Services\RoomSignInService;
+use App\Support\PublicAddress;
 use App\Support\QrCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -62,13 +63,12 @@ class MusterController extends Controller
     /** A printable poster for the assembly point, with the QR code people scan. */
     public function poster(Request $request, MusterPoint $point): View
     {
-        $url = $point->checkInUrl($request->getSchemeAndHttpHost());
+        $url = $point->checkInUrl(PublicAddress::for($request));
 
         return view('muster.poster', [
             'point' => $point->load('building'),
             'url' => $url,
             'qr' => QrCode::svg($url),
-            'localOnly' => in_array($request->getHost(), ['127.0.0.1', 'localhost', '::1'], true),
         ]);
     }
 }

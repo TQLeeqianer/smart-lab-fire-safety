@@ -13,8 +13,10 @@ use App\Models\MusterPoint;
 use App\Models\SensorNode;
 use App\Models\SystemSetting;
 use App\Services\ActivityLogger;
+use App\Services\AssetPhotoRecognitionService;
 use App\Services\BuildingSetupProgress;
 use App\Services\RollCallService;
+use App\Services\RoomRisk;
 use App\Support\PlanGeometry;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -54,14 +56,30 @@ class BuildingDigitalTwin extends Component
 
     public string $assemblyPointName = '';
 
+    /** Where the assembly point is, as "latitude, longitude" (copied from Google Maps). "I am safe" there is accepted. */
+    public string $assemblyPointLocation = '';
+
+    /** A second place for a day the main one is closed. Roll call can switch everyone to it with one button. */
+    public string $backupPointName = '';
+
+    public string $backupPointLocation = '';
+
     /** The equipment item waiting for a click on the plan to say where it stands. */
     public ?int $placingAssetId = null;
 
     public string $newAssetName = '';
 
-    public ?int $newAssetTypeId = null;
+    /** An existing kind's id, or "new" to name a kind right here instead of going to Equipment kinds first. */
+    public int|string|null $newAssetTypeId = null;
+
+    public string $newKindName = '';
+
+    public string $newKindCategory = 'General';
 
     public int|float|string $newAssetValue = 0;
+
+    /** Chemicals and amounts inside, read to the fire brigade. */
+    public string $newAssetContents = '';
 
     public string $newSensorLocation = '';
 
@@ -77,7 +95,11 @@ class BuildingDigitalTwin extends Component
 
         $this->building = $building;
         $this->selectedFloorPlanId = $building->floorPlans()->visibleTo($user)->latest()->value('id');
-        $this->assemblyPointName = MusterPoint::query()->where('building_id', $building->id)->value('name') ?? '';
+        $point = MusterPoint::query()->where('building_id', $building->id)->first();
+        $this->assemblyPointName = $point?->name ?? '';
+        $this->assemblyPointLocation = $point?->latitude !== null && $point?->longitude !== null ? $point->latitude.', '.$point->longitude : '';
+        $this->backupPointName = $point?->backup_name ?? '';
+        $this->backupPointLocation = $point?->backup_latitude !== null && $point?->backup_longitude !== null ? $point->backup_latitude.', '.$point->backup_longitude : '';
         $this->areaFloor = $building->floorPlans()->whereNull('area_id')->orderBy('floor_label')->value('floor_label') ?? 'Ground';
     }
 
@@ -121,9 +143,15 @@ class BuildingDigitalTwin extends Component
 
     public function selectRoom(int $id): void
     {
-        $this->selectedRoomId = $this->building->rooms()->findOrFail($id)->id;
+        $room = $this->building->rooms()->findOrFail($id);
+        $this->selectedRoomId = $room->id;
         $this->selectedAssetId = null;
         $this->placingSensorId = null;
+        // From the rooms list: show that room's floor, so its equipment panel opens beside the plan.
+        $planId = $this->building->floorPlans()->visibleTo(auth()->user())->whereHas('zones', fn ($query) => $query->where('area_id', $room->id))->value('id');
+        if ($planId) {
+            $this->selectedFloorPlanId = $planId;
+        }
     }
 
     /** Publishing a floor plan is what lets the staff app show its rooms. */
@@ -148,14 +176,34 @@ class BuildingDigitalTwin extends Component
     {
         abort_unless(auth()->user()?->hasPermission('asset.manage') || auth()->user()?->hasPermission('settings.manage'), 403);
         $room = $this->building->rooms()->findOrFail((int) $this->selectedRoomId);
+        // Every item is watched by a sensor in its room, so a room without one cannot take equipment yet.
+        $nodeId = $room->sensorNodes()->where('node_status', '!=', 'Inactive')->orderBy('node_code')->value('id');
+        if (! $nodeId) {
+            $this->addError('newAssetName', 'Add a sensor to this room first (Sensors in this room, above). Its equipment is watched by that sensor.');
+
+            return;
+        }
+        $newKind = $this->newAssetTypeId === 'new';
         $data = $this->validate([
             'newAssetName' => ['required', 'string', 'max:255'],
-            'newAssetTypeId' => ['required', 'exists:asset_types,id'],
+            'newAssetTypeId' => $newKind ? ['required'] : ['required', 'exists:asset_types,id'],
+            'newKindName' => $newKind ? ['required', 'string', 'max:120'] : ['nullable'],
+            'newKindCategory' => $newKind ? ['required', Rule::in(AssetPhotoRecognitionService::CATEGORIES)] : ['nullable'],
             'newAssetValue' => ['required', 'numeric', 'min:0', 'max:999999999'],
-        ], [], ['newAssetName' => 'name', 'newAssetTypeId' => 'kind', 'newAssetValue' => 'value']);
-        $type = AssetType::query()->findOrFail($data['newAssetTypeId']);
+            'newAssetContents' => ['nullable', 'string', 'max:500'],
+        ], [], ['newAssetName' => 'name', 'newAssetTypeId' => 'kind', 'newKindName' => 'new kind', 'newKindCategory' => 'group', 'newAssetValue' => 'value', 'newAssetContents' => 'what is inside']);
+        if ($newKind) {
+            // A kind with the same name is reused, so typing "Fridge" twice does not make two kinds.
+            $type = AssetType::query()->whereRaw('lower(name) = ?', [Str::lower(trim($data['newKindName']))])->first()
+                ?? AssetType::query()->create(['name' => trim($data['newKindName']), 'category' => $data['newKindCategory'], 'default_risk_level' => $data['newKindCategory'] === 'Chemical' ? 'High' : 'Medium', 'is_active' => true]);
+            if ($type->wasRecentlyCreated) {
+                $logger->record('asset_type.created', $type, ['source' => 'building_page', 'after' => $type->only(['name', 'category', 'default_risk_level'])]);
+            }
+        } else {
+            $type = AssetType::query()->findOrFail($data['newAssetTypeId']);
+        }
         $asset = Asset::query()->create([
-            'node_id' => $room->sensorNodes()->where('node_status', '!=', 'Inactive')->orderBy('node_code')->value('id'),
+            'node_id' => $nodeId,
             'area_id' => $room->id,
             'asset_type_id' => $type->id,
             'asset_code' => Asset::nextCodeFor($type),
@@ -163,11 +211,13 @@ class BuildingDigitalTwin extends Component
             'asset_type' => $type->name,
             'location' => $room->name,
             'estimated_value' => $data['newAssetValue'],
+            'contents' => trim((string) $data['newAssetContents']) ?: null,
             'asset_status' => 'Active',
         ]);
         $logger->record('asset.created', $asset, ['area_id' => $room->id, 'after' => $asset->only(['area_id', 'asset_type_id', 'node_id', 'asset_name', 'estimated_value'])]);
-        $this->reset('newAssetName', 'newAssetTypeId');
+        $this->reset('newAssetName', 'newAssetTypeId', 'newAssetContents', 'newKindName', 'newKindCategory');
         $this->newAssetValue = 0;
+        $this->successMessage = $asset->asset_name.' added to '.$room->name.'. Click on the plan to place it.';
         $this->placingSensorId = null;
         $this->placingAssetId = $asset->id;
     }
@@ -184,9 +234,50 @@ class BuildingDigitalTwin extends Component
     public function saveAssemblyPoint(RollCallService $rollCalls): void
     {
         $this->authorizePlaceManagement();
-        $this->validate(['assemblyPointName' => ['required', 'string', 'max:120']], ['assemblyPointName.required' => 'Name the assembly point, for example Car park A.']);
-        $point = $rollCalls->setUp($this->building, trim($this->assemblyPointName));
-        $this->successMessage = 'Assembly point saved: '.$point->name.'. Print its QR poster in Roll call and put it up there.';
+        $place = ['nullable', 'string', 'max:80', 'regex:/^\s*-?\d{1,2}(\.\d+)?\s*,\s*-?\d{1,3}(\.\d+)?\s*$/'];
+        $this->validate([
+            'assemblyPointName' => ['required', 'string', 'max:120'],
+            'assemblyPointLocation' => $place,
+            'backupPointName' => ['nullable', 'string', 'max:120', 'different:assemblyPointName'],
+            'backupPointLocation' => $place,
+        ], [
+            'assemblyPointName.required' => 'Name the assembly point, for example Car park A.',
+            'assemblyPointLocation.regex' => 'Paste it as latitude, longitude, for example 1.533161, 103.679852.',
+            'backupPointLocation.regex' => 'Paste it as latitude, longitude, for example 1.533161, 103.679852.',
+            'backupPointName.different' => 'The backup must be a different place from the main assembly point.',
+        ]);
+        if (trim($this->backupPointName) === '' && trim($this->backupPointLocation) !== '') {
+            $this->addError('backupPointName', 'Name the backup point too, for example Field behind Block C.');
+
+            return;
+        }
+        $location = $this->mapPlace('assemblyPointLocation');
+        $backup = $this->mapPlace('backupPointLocation');
+        if ($location === false || $backup === false) {
+            return;
+        }
+        $point = $rollCalls->setUp($this->building, trim($this->assemblyPointName), $location);
+        $point->update(['backup_name' => trim($this->backupPointName) ?: null, 'backup_latitude' => $backup[0] ?? null, 'backup_longitude' => $backup[1] ?? null]);
+        $this->assemblyPointLocation = $location ? $location[0].', '.$location[1] : '';
+        $this->backupPointLocation = $backup ? $backup[0].', '.$backup[1] : '';
+        $this->successMessage = 'Assembly point saved: '.$point->name.($location ? ', with its place on the map' : '')
+            .($point->hasBackup() ? '. Backup: '.$point->backup_name : '').'. Print its QR poster in Roll call and put it up there.';
+    }
+
+    /** @return array{0: float, 1: float}|null|false A place typed as "latitude, longitude"; null when empty, false (with an error) when off the map. */
+    private function mapPlace(string $field): array|null|false
+    {
+        if (trim($this->{$field}) === '') {
+            return null;
+        }
+        [$lat, $lng] = array_map(fn ($part) => (float) trim($part), explode(',', $this->{$field}));
+        if (abs($lat) > 90 || abs($lng) > 180) {
+            $this->addError($field, 'That is not a place on the map.');
+
+            return false;
+        }
+
+        return [round($lat, 7), round($lng, 7)];
     }
 
     /** Adds a sensor to the selected room and goes straight on to placing it. */
@@ -224,6 +315,38 @@ class BuildingDigitalTwin extends Component
         $this->placingSensorId = $this->selectedRoomSensors()->findOrFail($id)->id;
         $this->placingAssetId = null;
         $this->resetErrorBag('placement');
+    }
+
+    /** Takes an item out of the room. It is only hidden, so Equipment > Show removed can bring it back. */
+    public function removeAsset(int $id, ActivityLogger $logger): void
+    {
+        abort_unless(auth()->user()?->hasPermission('asset.manage') || auth()->user()?->hasPermission('settings.manage'), 403);
+        $asset = Asset::query()->where('area_id', $this->selectedRoomId)->whereHas('area', fn ($query) => $query->where('building_id', $this->building->id))->findOrFail($id);
+        $logger->record('asset.deleted', $asset, ['area_id' => $asset->area_id, 'before' => $asset->only(['area_id', 'asset_type_id', 'node_id', 'floor_plan_zone_id', 'map_x', 'map_y', 'asset_name', 'estimated_value', 'asset_status'])]);
+        $asset->delete();
+        if ($this->placingAssetId === $id) {
+            $this->placingAssetId = null;
+        }
+        $this->successMessage = $asset->asset_name.' removed. Bring it back from Equipment with Show removed.';
+    }
+
+    /** Takes a sensor out of the room. Its readings and alerts are kept, and Sensor nodes > Show removed can bring it back. */
+    public function removeSensor(int $id, ActivityLogger $logger): void
+    {
+        $this->authorizePlaceManagement();
+        $node = $this->selectedRoomSensors()->findOrFail($id);
+        if ($node->alerts()->whereIn('alert_status', ['New', 'Acknowledged'])->exists()) {
+            $this->addError('removeSensor', $node->node_code.' has an open alert. Close the alert first, then remove the sensor.');
+
+            return;
+        }
+        $node->update(['node_status' => 'Inactive']);
+        $logger->record('sensor_node.deleted', $node, ['area_id' => $node->area_id, 'node_code' => $node->node_code]);
+        $node->delete();
+        if ($this->placingSensorId === $id) {
+            $this->placingSensorId = null;
+        }
+        $this->successMessage = $node->node_code.' removed from this room. Bring it back from Sensor nodes with Show removed.';
     }
 
     public function cancelPlacingSensor(): void
@@ -332,7 +455,7 @@ class BuildingDigitalTwin extends Component
     {
         $floorPlans = $this->building->floorPlans()->visibleTo(auth()->user())->with('zones')->orderBy('floor_label')->orderBy('name')->get();
         $plan = $floorPlans->firstWhere('id', $this->selectedFloorPlanId) ?? $floorPlans->first();
-        $rooms = $this->building->rooms()->withCount(['assets', 'sensorNodes'])->orderBy('floor')->orderBy('room_code')->get();
+        $rooms = $this->building->rooms()->withCount(['assets', 'sensorNodes'])->withSum('assets', 'estimated_value')->orderBy('floor')->orderBy('room_code')->get();
         $roomBoundaryZones = $plan?->zones->where('geometry_role', 'RoomBoundary') ?? collect();
         $displayZones = $roomBoundaryZones->isNotEmpty() ? $roomBoundaryZones : ($plan?->zones ?? collect());
         $mappedRoomIds = $displayZones->pluck('area_id')->filter()->unique();
@@ -359,11 +482,15 @@ class BuildingDigitalTwin extends Component
             ->pluck('area_id')->filter()->unique()->values();
         $placingSensor = $this->placingSensorId ? $nodes->firstWhere('id', $this->placingSensorId) : null;
         $placingAsset = $this->placingAssetId ? $assets->firstWhere('id', $this->placingAssetId) : null;
+        // Risk view: each room's score from the Room risk ranking, so the map shows which room needs attention first.
+        $roomRisk = $this->mode === 'risk'
+            ? app(RoomRisk::class)->rooms()->filter(fn (array $row) => $rooms->contains('id', $row['room']->id))->keyBy(fn (array $row) => $row['room']->id)
+            : collect();
         $assetTypes = $canManage || (auth()->user()?->hasPermission('asset.manage') ?? false) ? AssetType::query()->orderBy('name')->get(['id', 'name']) : collect();
 
         return view('livewire.admin.building-digital-twin', compact(
             'floorPlans', 'plan', 'rooms', 'mappedRoomIds', 'unmappedRooms', 'selectedRoom', 'assets', 'nodes',
-            'alerts', 'selectedAsset', 'categories', 'criticalRoomIds', 'threeDReadyRoomIds', 'canManage', 'displayZones', 'setup', 'setupMappedRoomIds', 'draftPlans', 'appRoomIds', 'placingSensor', 'placingAsset', 'assetTypes'
+            'alerts', 'selectedAsset', 'categories', 'criticalRoomIds', 'threeDReadyRoomIds', 'canManage', 'displayZones', 'setup', 'setupMappedRoomIds', 'draftPlans', 'appRoomIds', 'placingSensor', 'placingAsset', 'assetTypes', 'roomRisk'
         ));
     }
 }

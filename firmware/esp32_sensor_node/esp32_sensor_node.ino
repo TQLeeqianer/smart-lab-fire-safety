@@ -4,19 +4,25 @@
 #include <ArduinoJson.h>
 #include <Preferences.h>
 #include <time.h>
+#include <WiFiClientSecure.h>
+#include <BLEDevice.h>
+#include <BLEAdvertising.h>
 
 const char* wifiSsid = "YOUR_WIFI_SSID";
 const char* wifiPassword = "YOUR_WIFI_PASSWORD";
 const char* serverBaseUrl = "http://YOUR_SERVER_IP:8000";
 const char* deviceApiKey = "YOUR_DEVICE_API_KEY";
 const char* nodeCode = "NODE-001";
-const char* firmwareVersion = "safelab-node-1.1";
+const char* firmwareVersion = "safelab-node-1.2";
 
 constexpr int dhtPin = 4;
 constexpr int dhtType = DHT22;
 constexpr int smokePin = 34;
 constexpr int flamePin = 27;
 constexpr int buzzerPin = 26;
+// SFM-20B active buzzer: red + on GPIO 26, black - on GND, so it sounds when the pin is HIGH.
+// Set to true only for a 3-pin buzzer module that sounds when its I/O pin is LOW.
+constexpr bool buzzerActiveLow = false;
 constexpr int ledPin = 2;
 
 // The local alarm is checked every half second, so the buzzer never waits for the network.
@@ -63,6 +69,16 @@ unsigned long retryDelayMs = 1000;
 bool clockConfigured = false;
 bool configLoaded = false;
 
+// If the server cannot be reached during a fire, the node tells the Telegram safety group itself.
+// The bot token and group come from the server's configuration and are kept in flash for when it is down.
+constexpr unsigned long serverDownMs = 20000;
+constexpr unsigned long directAlarmRepeatMs = 300000;
+String telegramToken;
+String telegramChat;
+String roomName;
+unsigned long lastServerOkAt = 0;
+unsigned long lastDirectAlarmAt = 0;
+
 // Sequence numbers must never repeat, even after a restart. Each boot gets its own block of a million
 // numbers, so the flash is written once per boot instead of after every reading.
 uint64_t sequenceBase = 0;
@@ -102,7 +118,7 @@ bool smokeWarmedUp() {
 
 void setLocalAlarm(bool active) {
   digitalWrite(ledPin, active ? HIGH : LOW);
-  digitalWrite(buzzerPin, active ? HIGH : LOW);
+  digitalWrite(buzzerPin, active != buzzerActiveLow ? HIGH : LOW);
 }
 
 void beep(int times) {
@@ -177,6 +193,17 @@ void fetchConfiguration() {
       heartbeatMs = cadenceMs(response["cadence"]["heartbeat_seconds"], heartbeatMs);
       normalReadingMs = cadenceMs(response["cadence"]["normal_reading_seconds"], normalReadingMs);
       incidentReadingMs = cadenceMs(response["cadence"]["incident_reading_seconds"], incidentReadingMs);
+      const char* room = response["room"] | "";
+      roomName = room;
+      const char* token = response["telegram_fallback"]["bot_token"] | "";
+      const char* chat = response["telegram_fallback"]["chat_id"] | "";
+      if (telegramToken != token || telegramChat != chat) {
+        telegramToken = token;
+        telegramChat = chat;
+        preferences.putString("tg_token", telegramToken);
+        preferences.putString("tg_chat", telegramChat);
+        preferences.putString("room", roomName);
+      }
       configLoaded = true;
       Serial.printf("Config: temp >= %.1f C, smoke >= %d, flame %s; readings every %lus (%lus in a fire)\n",
         temperatureThreshold, smokeThreshold, flameThreshold ? "on" : "off",
@@ -200,7 +227,51 @@ int postJson(const char* path, JsonDocument& body) {
   http.addHeader("X-Device-Key", deviceApiKey);
   int status = http.POST(payload);
   http.end();
+  if (status >= 200 && status < 300) lastServerOkAt = millis();
   return status;
+}
+
+// Straight to Telegram, for when the SafeLab server is down. The certificate is not checked, to keep the
+// node simple; the message holds no secret.
+bool sendTelegramDirect(const String& text) {
+  if (telegramToken.length() == 0 || telegramChat.length() == 0 || !wifiReady()) return false;
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+  http.setConnectTimeout(5000);
+  http.setTimeout(5000);
+  http.begin(client, "https://api.telegram.org/bot" + telegramToken + "/sendMessage");
+  http.addHeader("Content-Type", "application/json");
+  JsonDocument body;
+  body["chat_id"] = telegramChat;
+  body["text"] = text;
+  String payload;
+  serializeJson(body, payload);
+  int status = http.POST(payload);
+  http.end();
+  Serial.printf("Direct Telegram alarm: HTTP %d\n", status);
+  return status == HTTP_CODE_OK;
+}
+
+String directAlarmText() {
+  String what;
+  if (flameThreshold && flameDetected) what += "Flame detected. ";
+  if (smokeWarmedUp() && smokeLevel >= smokeThreshold) what += "Smoke " + String(smokeLevel) + ". ";
+  if (dhtWorking() && temperature >= temperatureThreshold) what += "Temperature " + String(temperature, 1) + " C. ";
+  return String("FIRE ALARM from sensor ") + nodeCode + (roomName.length() ? " (" + roomName + ")" : "") + "\n" + what +
+    "\nThe SafeLab server cannot be reached, so this came straight from the sensor. Check the room and call 999 if there is a fire.";
+}
+
+// The phone app listens for this name to tell which lab it is in.
+void startBeacon() {
+  BLEDevice::init(nodeCode);
+  BLEAdvertising* advertising = BLEDevice::getAdvertising();
+  BLEAdvertisementData data;
+  data.setFlags(0x06);
+  data.setName(nodeCode);
+  advertising->setAdvertisementData(data);
+  advertising->start();
+  Serial.printf("Bluetooth beacon on: %s\n", nodeCode);
 }
 
 bool sendReading() {
@@ -264,6 +335,8 @@ void printStatus() {
 void setup() {
   Serial.begin(115200);
   pinMode(flamePin, INPUT_PULLUP);
+  // Quiet before the pin becomes an output, so the buzzer does not chirp at start-up.
+  digitalWrite(buzzerPin, buzzerActiveLow ? HIGH : LOW);
   pinMode(buzzerPin, OUTPUT);
   pinMode(ledPin, OUTPUT);
   setLocalAlarm(false);
@@ -273,6 +346,9 @@ void setup() {
   uint32_t bootCount = preferences.getUInt("boot", 0) + 1;
   preferences.putUInt("boot", bootCount);
   sequenceBase = (uint64_t) bootCount * 1000000ULL;
+  telegramToken = preferences.getString("tg_token", "");
+  telegramChat = preferences.getString("tg_chat", "");
+  roomName = preferences.getString("room", "");
   Serial.printf("\nSafeLab node %s, firmware %s, boot %lu\n", nodeCode, firmwareVersion, (unsigned long) bootCount);
 
   beep(1);
@@ -281,6 +357,8 @@ void setup() {
   WiFi.begin(wifiSsid, wifiPassword);
   lastWifiAttemptAt = millis();
   configTime(utcOffsetSeconds, 0, ntpServer);
+  startBeacon();
+  lastServerOkAt = millis();
 }
 
 void loop() {
@@ -297,6 +375,7 @@ void loop() {
       nextUploadAllowedAt = 0;
     }
     incidentMode = emergency;
+    if (!emergency) lastDirectAlarmAt = 0;
   }
 
   if (now - lastSerialPrintAt >= serialPrintMs) {
@@ -307,6 +386,13 @@ void loop() {
   if (WiFi.status() != WL_CONNECTED) {
     wifiReady();
     return;
+  }
+
+  // A fire, and the server has not answered for a while: tell the safety group directly, then every 5 minutes.
+  if (incidentMode && millis() - lastServerOkAt >= serverDownMs &&
+      (lastDirectAlarmAt == 0 || millis() - lastDirectAlarmAt >= directAlarmRepeatMs)) {
+    lastDirectAlarmAt = millis();
+    if (!sendTelegramDirect(directAlarmText())) lastDirectAlarmAt = millis() - directAlarmRepeatMs + 30000;
   }
 
   // Retry quickly until the first configuration arrives, then refresh every five minutes.
