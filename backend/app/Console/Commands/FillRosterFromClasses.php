@@ -23,7 +23,9 @@ class FillRosterFromClasses extends Command
         $days = max(1, min(31, (int) $this->option('days')));
         $today = now(config('app.operational_timezone'))->startOfDay();
         $classes = LabClass::query()->with('room')->where('is_active', true)->whereNotNull('lecturer_id')->get()
-            ->filter(fn (LabClass $class) => $class->room?->building_id !== null);
+            ->filter(fn (LabClass $class) => $class->room?->building_id !== null)
+            // Longest first: when one lecturer's classes overlap, the longer one becomes the shift.
+            ->sortByDesc(fn (LabClass $class) => strtotime((string) $class->ends_at) - strtotime((string) $class->starts_at));
         $added = 0;
 
         for ($offset = 0; $offset < $days; $offset++) {

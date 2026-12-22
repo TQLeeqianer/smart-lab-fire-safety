@@ -17,6 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(AssignRequestId::class);
+        // The https tunnel (cloudflared) runs on this machine and forwards to it. Trusting it makes links and assets
+        // https too: an iPhone blocks http assets on an https page and only shares its location over https.
+        $middleware->trustProxies(at: ['127.0.0.1', '::1']);
         $middleware->alias(['admin' => EnsureAdministrator::class, 'permission' => EnsurePermission::class, 'active.api' => EnsureActiveApiUser::class]);
         $middleware->redirectGuestsTo(fn () => route('admin.login'));
     })
