@@ -103,7 +103,8 @@ class VoiceCallTest extends TestCase
 
             return data_get($data, 'contents.0.parts.0.text') === 'Which floor is it?'
                 && data_get($data, 'contents.1.parts.0.text') === 'The ground floor.'
-                && data_get($data, 'contents.2.parts.0.text') === 'And who is inside?'
+                && str_starts_with((string) data_get($data, 'contents.2.parts.0.text'), "Spoken on a live call, transcribed:\n\"\"\"And who is inside?\"\"\"")
+                && str_contains((string) data_get($data, 'contents.2.parts.0.text'), 'one to three short spoken sentences')
                 && str_contains((string) data_get($data, 'systemInstruction.parts.0.text'), 'Voice call (these override')
                 && str_contains((string) data_get($data, 'systemInstruction.parts.0.text'), "answered SafeLab's automatic call about alert #{$alert->id}");
         });

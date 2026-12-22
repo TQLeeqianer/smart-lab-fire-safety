@@ -69,7 +69,7 @@ final class SafetyAssistant
     {
         $now = now(config('app.operational_timezone'))->format('Y-m-d H:i');
         $evidence = [self::FIXED_FACTS, "Current time: {$now}"];
-        $conversation = [...self::history($voice['history'] ?? []), ['role' => 'user', 'text' => $question]];
+        $conversation = [...self::history($voice['history'] ?? []), ['role' => 'user', 'text' => $voice ? self::spokenTurn($question, $voice['lang'] ?? null) : $question]];
         $used = [];
         $rewrites = 0;
         $last = ['ungrounded' => [], 'declared_safe' => false];
@@ -207,6 +207,19 @@ final class SafetyAssistant
             $callMode === null ? '10. If the person asks to call you or talk by voice, tell them to send /call: it opens a voice call with SafeLab AI.' : null,
             ...self::callRules($callMode, $aboutAlert, $callLang),
         ], fn ($line) => $line !== null));
+    }
+
+    /**
+     * The question on a live call, with the call's reminders next to it as BossBuddy does: the faster call model
+     * follows rules beside the message more reliably than rules at the end of a long system prompt.
+     */
+    private static function spokenTurn(string $question, ?string $lang): string
+    {
+        $name = ['en' => 'English', 'zh' => 'Simplified Chinese', 'ms' => 'Bahasa Melayu'][$lang ?? ''] ?? null;
+
+        return "Spoken on a live call, transcribed:\n\"\"\"{$question}\"\"\"\n"
+            .'This is a phone call: answer in one to three short spoken sentences, no list, no "#", no dates (times as HH:MM only).'
+            .($name ? " Reply language: {$name}." : '');
     }
 
     /** @return list<string> */
