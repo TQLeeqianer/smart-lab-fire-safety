@@ -29,12 +29,13 @@ final class SafetyAssistant
     ) {}
 
     /** The provider chosen in Settings (Claude by default); the other one is used only if the chosen one has no key. */
-    public static function modelFor(?TelegramBotSetting $setting): ?ChatModel
+    public static function modelFor(?TelegramBotSetting $setting, bool $call = false): ?ChatModel
     {
         if (! $setting) {
             return null;
         }
-        $claude = $setting->anthropic_api_key ? new ClaudeChatModel($setting->anthropic_api_key, $setting->claude_model ?: ClaudeChatModel::DEFAULT_MODEL) : null;
+        $claudeModel = $call ? ClaudeChatModel::CALL_MODEL : ($setting->claude_model ?: ClaudeChatModel::DEFAULT_MODEL);
+        $claude = $setting->anthropic_api_key ? new ClaudeChatModel($setting->anthropic_api_key, $claudeModel) : null;
         $gemini = $setting->gemini_api_key ? new GeminiChatModel($setting->gemini_api_key, $setting->gemini_model ?: 'gemini-3.1-pro-preview') : null;
 
         return ($setting->ai_provider ?? 'claude') === 'gemini' ? ($gemini ?? $claude) : ($claude ?? $gemini);
@@ -44,7 +45,7 @@ final class SafetyAssistant
      * @return array{text: string, brain: string, model: ?string, tools: list<string>, rewrites: int, ungrounded: list<string>, declared_safe: bool, error: ?string}
      */
     /**
-     * @param  array{mode: string, history: list<array{role: string, text: string}>}|null  $call  set for the AI call:
+     * @param  array{mode: string, history: list<array{role: string, text: string}>, lang?: ?string}|null  $call  set for the AI call:
      *                                                                                            "staff" or "brigade", and the turns said so far
      */
     public function answer(string $question, ?User $user, ?ChatModel $model, ?TelegramBotSetting $logTo = null, ?string $chatId = null, ?int $aboutAlert = null, ?array $call = null): array
@@ -75,7 +76,7 @@ final class SafetyAssistant
 
         try {
             for ($round = 0; $round < self::MAX_ROUNDS; $round++) {
-                $turn = $model->turn($this->system($user, $now, $aboutAlert, $voice['mode'] ?? null), $conversation, $this->tools->definitions());
+                $turn = $model->turn($this->system($user, $now, $aboutAlert, $voice['mode'] ?? null, $voice['lang'] ?? null), $conversation, $this->tools->definitions());
                 $conversation[] = ['role' => 'model', ...$turn];
                 if ($turn['calls'] !== []) {
                     $results = [];
@@ -181,7 +182,7 @@ final class SafetyAssistant
         return $turns;
     }
 
-    private function system(?User $user, string $now, ?int $aboutAlert = null, ?string $callMode = null): string
+    private function system(?User $user, string $now, ?int $aboutAlert = null, ?string $callMode = null, ?string $callLang = null): string
     {
         $who = $user ? "The person asking is {$user->full_name} (role: ".($user->role?->role_name ?? 'unknown').').' : 'The person asking is in a registered SafeLab safety chat.';
         $context = $aboutAlert
@@ -204,12 +205,12 @@ final class SafetyAssistant
             '8. Reply in the language the person used (English, Chinese or Malay; mixed is fine). Plain text, short: at most 6 lines, or 8 when giving the steps for an alert. Name alerts as #12. Write times as in the tool results (YYYY-MM-DD HH:MM or HH:MM).',
             '9. When asked what to do about an alert, give the steps from the firefighting part of get_alert_briefing (which extinguisher, whether water is safe, when to leave) and say they come from SafeLab firefighting guidance. Do not add firefighting advice of your own. Mention people still signed in to the room, and a fire equipment check that is overdue, when the briefing shows them.',
             $callMode === null ? '10. If the person asks to call you or talk by voice, tell them to send /call: it opens a voice call with SafeLab AI.' : null,
-            ...self::callRules($callMode, $aboutAlert),
+            ...self::callRules($callMode, $aboutAlert, $callLang),
         ], fn ($line) => $line !== null));
     }
 
     /** @return list<string> */
-    private static function callRules(?string $mode, ?int $aboutAlert): array
+    private static function callRules(?string $mode, ?int $aboutAlert, ?string $lang = null): array
     {
         if ($mode === null) {
             return [];
@@ -217,6 +218,10 @@ final class SafetyAssistant
         $rules = ['', 'Voice call (these override rules 8 and 9 where they differ):', 'A. This is a phone call: your reply is read out loud. Answer only what was asked, in one to three short spoken sentences, at most 60 words. Plain sentences only: no lists, bullets, bold, headings, emoji, symbols or links. Say "alert 12", not #12. Say times as HH:MM only, without the date, as in the tool results.'];
         if ($mode === 'brigade') {
             $rules[] = "B. The person on the call is the fire brigade (Bomba), who answered SafeLab's automatic call about alert #{$aboutAlert}. They have no SafeLab account. Use get_alert_briefing for alert #{$aboutAlert} and tell them where the fire is, who may still be inside or needs help, and the hazards in the room (gas cylinders, chemicals, powered equipment, whether water is safe). Do not tell the fire brigade how to fight the fire or ask them to call 999: they are the fire brigade. Answer only about this alert and its building.";
+        }
+        $name = ['en' => 'English', 'zh' => 'Simplified Chinese', 'ms' => 'Bahasa Melayu'][$lang ?? ''] ?? null;
+        if ($name) {
+            $rules[] = "C. The person chose to talk in {$name} on this call: always reply in {$name}, whatever language the question was in.";
         }
 
         return $rules;

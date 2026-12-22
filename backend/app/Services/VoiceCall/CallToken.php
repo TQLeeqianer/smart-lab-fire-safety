@@ -24,11 +24,13 @@ final class CallToken
         public readonly ?int $alertId,
         public readonly ?int $userId,
         public readonly int $expires,
+        /** The private Telegram chat the call was opened from: each answer is also kept there as the call record. */
+        public readonly ?string $chatId = null,
     ) {}
 
-    public static function staff(?int $alertId, ?int $userId, ?int $now = null): self
+    public static function staff(?int $alertId, ?int $userId, ?int $now = null, ?string $chatId = null): self
     {
-        return new self(self::STAFF, $alertId, $userId, ($now ?? time()) + self::STAFF_HOURS * 3600);
+        return new self(self::STAFF, $alertId, $userId, ($now ?? time()) + self::STAFF_HOURS * 3600, $chatId);
     }
 
     public static function brigade(int $alertId, ?int $now = null): self
@@ -38,7 +40,7 @@ final class CallToken
 
     public function sign(): string
     {
-        $body = self::b64(json_encode(['m' => $this->mode, 'a' => $this->alertId, 'u' => $this->userId, 'e' => $this->expires]));
+        $body = self::b64(json_encode(array_filter(['m' => $this->mode, 'a' => $this->alertId, 'u' => $this->userId, 'e' => $this->expires, 'c' => $this->chatId], fn ($value) => $value !== null)));
 
         return $body.'.'.self::signature($body);
     }
@@ -62,7 +64,7 @@ final class CallToken
             return null;
         }
 
-        return new self($data['m'], $alertId, isset($data['u']) ? (int) $data['u'] : null, (int) $data['e']);
+        return new self($data['m'], $alertId, isset($data['u']) ? (int) $data['u'] : null, (int) $data['e'], isset($data['c']) ? (string) $data['c'] : null);
     }
 
     /** The call page's address for this token, on the public address Telegram and phones can reach. */

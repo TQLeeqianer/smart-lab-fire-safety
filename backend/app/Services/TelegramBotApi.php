@@ -73,7 +73,7 @@ class TelegramBotApi
             return $markup;
         }
         $private = (int) $chatId > 0;
-        $url = CallToken::staff(null, $private ? TelegramAlertButtons::userFor($chatId)?->id : null)->url();
+        $url = CallToken::staff(null, $private ? TelegramAlertButtons::userFor($chatId)?->id : null, null, $private ? $chatId : null)->url();
         $rows[] = [$private ? ['text' => "\u{1F4DE} Call SafeLab AI", 'web_app' => ['url' => $url]] : ['text' => "\u{1F4DE} Call SafeLab AI", 'url' => $url]];
 
         return ['inline_keyboard' => $rows];

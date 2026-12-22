@@ -41,13 +41,14 @@ class VoiceCallController extends Controller
             'text' => ['nullable', 'string', 'max:500'],
             'audio' => ['nullable', 'file', 'max:'.self::MAX_AUDIO_KB],
             'history' => ['nullable', 'string', 'max:20000'],
+            'lang' => ['nullable', 'in:en,zh,ms'],
         ]);
         $token = CallToken::verify($request->input('t'));
         if (! $token) {
             return response()->json(['error' => 'This call link has expired. Open it again from SafeLab.'], 401);
         }
         $history = json_decode((string) $request->input('history', '[]'), true);
-        $result = $calls->turn($token, $request->boolean('start'), $request->input('text'), $request->file('audio'), is_array($history) ? array_values(array_filter($history, 'is_array')) : []);
+        $result = $calls->turn($token, $request->boolean('start'), $request->input('text'), $request->file('audio'), is_array($history) ? array_values(array_filter($history, 'is_array')) : [], $request->input('lang'));
         $status = $result['status'];
         unset($result['status']);
 

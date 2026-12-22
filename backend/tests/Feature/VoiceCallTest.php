@@ -9,7 +9,9 @@ use App\Models\Role;
 use App\Models\SensorNode;
 use App\Models\TelegramBotSetting;
 use App\Models\User;
+use App\Services\Assistant\ClaudeChatModel;
 use App\Services\Assistant\ReplyVerifier;
+use App\Services\Assistant\SafetyAssistant;
 use App\Services\TelegramAlertButtons;
 use App\Services\TelegramBotApi;
 use App\Services\VoiceCall\CallToken;
@@ -151,6 +153,50 @@ class VoiceCallTest extends TestCase
         $this->bot();
 
         $this->turn(CallToken::staff(null, null), ['audio' => UploadedFile::fake()->createWithContent('voice.webm', 'x')])->assertStatus(503);
+    }
+
+    public function test_asking_for_another_language_switches_the_call_and_answers_follow_it(): void
+    {
+        $this->assertSame('zh', VoiceCallService::languageRequest('可以讲中文吗'));
+        $this->assertSame('en', VoiceCallService::languageRequest('Can you speak English?'));
+        $this->assertSame('ms', VoiceCallService::languageRequest('cakap Melayu boleh?'));
+        $this->assertNull(VoiceCallService::languageRequest('Any fire in the Chinese medicine lab today?'));
+        Http::fake(['https://generativelanguage.googleapis.com/*' => Http::response(['candidates' => [['content' => ['role' => 'model', 'parts' => [['text' => '现在没有未处理的警报。']]], 'finishReason' => 'STOP']]])]);
+        $this->bot();
+
+        // The switch is code only: no AI, the call says so in the new language and the page asks again.
+        $this->turn(CallToken::staff(null, null), ['text' => '讲中文'])->assertOk()
+            ->assertJsonPath('langSwitched', true)->assertJsonPath('lang', 'zh')->assertJsonPath('reply', '好的，我现在开始讲中文。');
+        Http::assertNothingSent();
+
+        $this->turn(CallToken::staff(null, null), ['text' => 'Any alerts now?', 'lang' => 'zh'])->assertOk();
+        Http::assertSent(fn ($request) => str_contains(json_encode($request->data(), JSON_UNESCAPED_UNICODE), 'always reply in Simplified Chinese'));
+        $this->turn(CallToken::staff(null, null), ['text' => '好的，拜拜'])->assertJsonPath('hangUp', true)->assertJsonPath('reply', '好的，SafeLab 先挂电话了，再见。');
+    }
+
+    public function test_a_live_call_uses_the_faster_claude_model_like_bossbuddy(): void
+    {
+        $setting = $this->bot(['ai_provider' => 'claude', 'anthropic_api_key' => 'anthropic-secret-key', 'claude_model' => 'claude-opus-5-5']);
+
+        $this->assertSame('claude:claude-opus-5-5', SafetyAssistant::modelFor($setting)->name());
+        $this->assertSame('claude:'.ClaudeChatModel::CALL_MODEL, SafetyAssistant::modelFor($setting, call: true)->name());
+    }
+
+    public function test_each_answer_on_a_call_opened_from_telegram_is_kept_in_that_chat(): void
+    {
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::response(['candidates' => [['content' => ['role' => 'model', 'parts' => [['text' => 'There are no open alerts.']]], 'finishReason' => 'STOP']]]),
+            'https://api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['message_id' => 9]]),
+        ]);
+        $this->bot();
+        $token = CallToken::staff(null, null, null, '880373015');
+        $this->assertSame('880373015', CallToken::verify($token->sign())->chatId);
+
+        $this->turn($token, ['text' => 'Any alerts now?'])->assertOk()->assertJsonPath('reply', 'There are no open alerts.');
+
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/sendMessage')
+            && $request['chat_id'] === '880373015'
+            && $request['text'] === "\u{1F4DE} On the call you asked: \"Any alerts now?\"\n\nThere are no open alerts.");
     }
 
     public function test_an_expired_link_or_a_deleted_alert_ends_the_call(): void

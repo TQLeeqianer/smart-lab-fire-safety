@@ -75,7 +75,7 @@ class TelegramWebhookController extends Controller
             if (! BrigadeCaller::canLink()) {
                 $reply = 'The voice call needs SafeLab on a public https address. Ask an administrator to start it.';
             } else {
-                $url = CallToken::staff(null, TelegramAlertButtons::userFor($fromId)?->id)->url();
+                $url = CallToken::staff(null, TelegramAlertButtons::userFor($fromId)?->id, null, (int) $chatId > 0 ? (string) $chatId : null)->url();
                 $button = (int) $chatId > 0 ? ['text' => "\u{1F4DE} Call SafeLab AI", 'web_app' => ['url' => $url]] : ['text' => "\u{1F4DE} Call SafeLab AI", 'url' => $url];
                 $telegram->send($setting, $chatId, 'Busy? Call SafeLab AI and ask by voice: open alerts, readings, who is inside, who is on duty. The link works for '.CallToken::STAFF_HOURS.' hours.', ['inline_keyboard' => [[$button]]]);
                 $reply = '';

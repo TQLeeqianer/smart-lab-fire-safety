@@ -11,6 +11,9 @@ final class ClaudeChatModel implements ChatModel
 {
     public const DEFAULT_MODEL = 'claude-opus-5-5';
 
+    /** Live calls use the faster model so nobody waits on the line, as BossBuddy's /call does. Same tools and fact check. */
+    public const CALL_MODEL = 'claude-haiku-5-5';
+
     /** @param ClientInterface|null $transporter only for tests */
     public function __construct(
         private readonly string $apiKey,
@@ -36,8 +39,8 @@ final class ClaudeChatModel implements ChatModel
             'maxTokens' => 8000,
             'system' => $system,
             'messages' => array_map(fn (array $entry) => $this->message($entry), $conversation),
-            // Thinking is always on for this model; medium effort keeps chat replies quick.
-            'outputConfig' => ['effort' => 'medium'],
+            // Thinking is always on; medium effort keeps chat replies quick, and a live call uses low effort to answer at once.
+            'outputConfig' => ['effort' => $this->model === self::CALL_MODEL ? 'low' : 'medium'],
         ];
         // A call without tools (the closing-note writer) leaves the field out.
         if ($tools !== []) {

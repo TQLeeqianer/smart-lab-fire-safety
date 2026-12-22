@@ -32,7 +32,7 @@ class GroqSpeech
      *
      * @throws \Throwable when Groq cannot be reached
      */
-    public function transcribe(string $apiKey, string $audio, string $mime): array
+    public function transcribe(string $apiKey, string $audio, string $mime, ?string $language = null): array
     {
         $extension = match (true) {
             str_contains($mime, 'mp4'), str_contains($mime, 'm4a'), str_contains($mime, 'aac') => 'm4a',
@@ -47,6 +47,8 @@ class GroqSpeech
                 'response_format' => 'verbose_json',
                 'temperature' => '0',
                 'prompt' => self::HINT,
+                // A chosen Chinese or Malay is passed on (BossBuddy does the same); English is left to Whisper.
+                ...(in_array($language, ['zh', 'ms'], true) ? ['language' => $language] : []),
             ])->throw();
 
         return self::gate((array) $response->json());

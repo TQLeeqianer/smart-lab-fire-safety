@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#04110e">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <title>{{ $mode === 'brigade' ? 'SafeLab fire report call' : 'Call SafeLab AI' }} | SafeLab Sentinel</title>
 <style>
     :root { --bg: #04110e; --text: #eefaf5; --muted: #9fbab0; --glass: rgba(255,255,255,.07); --line: rgba(255,255,255,.12); --mint: #3ee0b0; --accept: #34c759; --end: #ff3b30; --accent: var(--mint); }
@@ -52,6 +53,11 @@
     .langs { display: flex; justify-content: center; gap: 6px; margin-top: 12px; }
     .langs button { padding: 4px 12px; border-radius: 999px; color: var(--muted); background: none; border: 1px solid var(--line); font: inherit; font-size: 13px; }
     .langs button[aria-pressed="true"] { color: var(--text); border-color: var(--accent); }
+    /* Like a phone call (BossBuddy): no text while talking, only what is happening; the notes show after hang-up or when typing. */
+    .live { display: none; margin: 6vh 0 0; text-align: center; font-size: 40px; }
+    .in-call:not(.typing) .live { display: block; }
+    .in-call:not(.typing) .bubble, .in-call:not(.typing) .notes-title { display: none; }
+    .notes-title { margin: 0; color: var(--muted); font-size: 14px; font-weight: 650; }
     [hidden] { display: none !important; }
 </style>
 </head>
@@ -71,6 +77,7 @@
         @if($room)<p class="about">Alert #{{ $alert->id }} · {{ $room }}</p>@endif
     </section>
 
+    <p class="live" id="live" aria-hidden="true"></p>
     <section class="log" id="log" aria-label="Call transcript">
         <p class="hint" id="hint">{{ $mode === 'brigade'
             ? 'Answer to hear where the fire is, who may be inside and what is in the room. Then ask by voice.'
@@ -106,7 +113,7 @@
 (() => {
     const TOKEN = @json($token), MODE = @json($mode), GROQ = @json($groq), TURN_URL = @json(url('/api/call/turn'));
     const $ = (id) => document.getElementById(id);
-    const els = { who: $('who'), avatar: $('avatar'), status: $('status'), log: $('log'), hint: $('hint'), error: $('error'), typeForm: $('typeForm'), typed: $('typed'), idle: $('idleControls'), call: $('callControls'), done: $('done'), start: $('start'), startLabel: $('startLabel'), langs: $('langs') };
+    const els = { live: $('live'), who: $('who'), avatar: $('avatar'), status: $('status'), log: $('log'), hint: $('hint'), error: $('error'), typeForm: $('typeForm'), typed: $('typed'), idle: $('idleControls'), call: $('callControls'), done: $('done'), start: $('start'), startLabel: $('startLabel'), langs: $('langs') };
     // Voice detection (from BossBuddy's call screen): speech starts above the room's noise and ends after a short quiet.
     const SILENCE_MS = 900, MAX_MS = 15000, MIN_SPEECH_MS = 300;
     const BARGE_MIN = 0.012, BARGE_X = 2.5, BARGE_MS = 300, BARGE_GRACE_MS = 700;
@@ -114,11 +121,21 @@
     let live = false, stream = null, ctx = null, recorder = null, recognition = null, player = null, stopTalking = null;
     let history = [], seconds = 0, timer = null, talkStarted = 0, interrupted = false, typing = false;
     let speechLang = 'en-MY', busy = false;
+    // The call's language once the person picks one or asks for one ("讲中文", "speak English"); null follows the speaker.
+    let callLang = null, lastQ = null;
+    const SPEECH = { en: 'en-MY', zh: 'zh-CN', ms: 'ms-MY' };
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg && tg.initData) { try { tg.ready(); tg.expand(); } catch (e) {} } // inside Telegram: open full height, like BossBuddy
     const canRecord = () => GROQ && stream && typeof MediaRecorder !== 'undefined';
     const canRecognise = () => !GROQ && Recognition;
 
     const mmss = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
     const setStatus = (text) => { els.status.textContent = text + (live ? ' · ' + mmss(seconds) : ''); els.status.dataset.text = text; };
+    const showLive = (icon) => { els.live.textContent = icon; };
+    function setLang(lang) {
+        callLang = lang; speechLang = SPEECH[lang] || speechLang;
+        els.langs.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.lang === speechLang)));
+    }
     const showError = (text) => { els.error.textContent = text; els.error.hidden = !text; };
     function addBubble(who, text, note) {
         els.hint.hidden = true;
@@ -145,7 +162,8 @@
         return '';
     }
     function voiceLang(text) {
-        if (/\p{Script=Han}/u.test(text)) return 'zh-CN';
+        if (callLang === 'zh' || /\p{Script=Han}/u.test(text)) return 'zh-CN';
+        if (callLang === 'ms') return 'ms-MY';
         if (/\b(anda|orang|bilik|tingkat|kebakaran|tidak|ada)\b/i.test(text)) return 'ms-MY';
         return 'en-GB';
     }
@@ -214,12 +232,15 @@
     async function send(payload) {
         busy = true;
         setStatus('Checking SafeLab…');
+        showLive('…');
         els.done.disabled = true;
+        let resume = null;
         const f = new FormData();
         f.append('t', TOKEN);
         if (payload.start) f.append('start', '1');
         if (payload.audio) f.append('audio', payload.audio, payload.audio.type.includes('mp4') ? 'voice.m4a' : 'voice.webm');
         if (payload.text) f.append('text', payload.text);
+        if (callLang) f.append('lang', callLang);
         f.append('history', JSON.stringify(history.slice(-6)));
         let d = {}, ok = false;
         try {
@@ -230,11 +251,13 @@
         } catch (e) { d = { error: 'Network problem. Please try again.' }; }
         if (!live) return;
         const you = d.heard || payload.text;
-        if (you) addBubble('you', you, d.unsure ? 'not sure I heard that right' : null);
+        if (you) addBubble('you', you, payload.resumed ? 'asked again' : d.unclear ? 'not clear' : d.unsure ? 'not sure I heard that right' : null);
         const reply = ok ? d.reply : d.error;
         if (reply) addBubble('ai', reply);
-        if (ok && you && d.reply) history.push({ role: 'user', text: you }, { role: 'assistant', text: d.speak || d.reply });
-        setStatus(MODE === 'brigade' ? 'SafeLab is reporting' : 'SafeLab is talking');
+        if (ok && you && d.reply && !d.unclear && !d.langSwitched) history.push({ role: 'user', text: you }, { role: 'assistant', text: d.speak || d.reply });
+        if (ok && d.lang) setLang(d.lang);
+        setStatus((MODE === 'brigade' ? 'SafeLab is reporting' : 'SafeLab is talking') + (canRecord() ? ' · talk to interrupt' : ''));
+        showLive('🔊');
         interrupted = false; talkStarted = 0;
         const unwatch = canRecord() ? watchBargeIn() : () => {};
         try {
@@ -243,13 +266,19 @@
         } finally { unwatch(); glow(0); }
         busy = false;
         if (d.hangUp) { hangUp(); return; }
+        // "讲中文" / "speak English": the last question is asked again so its answer comes in the new language
+        // (not when the person talked over "OK, English now": then they want to say something).
+        if (ok && d.langSwitched) resume = interrupted ? null : lastQ;
+        else if (ok && you && !d.unclear) lastQ = you;
+        if (live && resume) { send({ text: resume, resumed: true }); return; }
         if (live) listen();
     }
 
     function listen() {
         if (!live) return;
-        if (typing || (!canRecord() && !canRecognise())) { setStatus('Type your question'); els.typeForm.hidden = false; return; }
+        if (typing || (!canRecord() && !canRecognise())) { setStatus('Type your question'); els.typeForm.hidden = false; document.body.classList.add('typing'); showLive(''); return; }
         setStatus('Listening…');
+        showLive('🎙️');
         els.done.disabled = false;
         if (canRecord()) return record();
         // No Groq key: the phone's own speech recognition.
@@ -260,6 +289,7 @@
         recognition.onerror = (e) => {
             if (e.error === 'no-speech' || e.error === 'aborted') return; // nothing said yet: listen again
             typing = true;
+            document.body.classList.add('typing');
             showError(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'The microphone is blocked here, so type instead.' : 'Voice recognition is not available on this phone, so type instead.');
         };
         recognition.onend = () => { recognition = null; if (!live || busy) return; if (said) send({ text: said }); else setTimeout(listen, 250); };
@@ -295,13 +325,15 @@
     }
 
     async function start() {
-        showError(''); live = true; seconds = 0; history = [];
+        showError(''); live = true; seconds = 0; history = []; lastQ = null;
         document.body.classList.add('in-call');
-        els.log.querySelectorAll('.bubble').forEach((b) => b.remove());
+        document.body.classList.toggle('typing', typing);
+        els.log.querySelectorAll('.bubble, .notes-title').forEach((b) => b.remove());
         els.who.classList.remove('ringing');
         els.idle.hidden = true; els.call.hidden = false; els.hint.hidden = true;
         timer = setInterval(() => { seconds++; setStatus(els.status.dataset.text || ''); }, 1000);
-        setStatus('Connecting…');
+        setStatus('Calling…');
+        showLive('📞');
         // Phones only allow sound after a tap: unlock both the voice and the audio clips now.
         try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } catch (e) {}
         try { player = new Audio(); player.src = silentWavUrl(); player.play().catch(() => {}); } catch (e) {}
@@ -314,6 +346,7 @@
             stream = null;
             if (!canRecognise()) { typing = true; showError('No microphone here, so type your questions.'); }
         }
+        document.body.classList.toggle('typing', typing);
         send({ start: true });
     }
     function hangUp() {
@@ -327,6 +360,10 @@
         stream && stream.getTracks().forEach((t) => t.stop());
         ctx && ctx.close().catch(() => {});
         stream = null; ctx = null; glow(0);
+        document.body.classList.remove('in-call', 'typing');
+        // The call notes: what was said, shown after hang-up like BossBuddy.
+        const first = els.log.querySelector('.bubble');
+        if (first) { const h = document.createElement('p'); h.className = 'notes-title'; h.textContent = 'Call notes'; els.log.insertBefore(h, first); }
         els.call.hidden = true; els.typeForm.hidden = true; els.idle.hidden = false;
         els.startLabel.textContent = 'Call again';
         els.status.textContent = 'Call ended · ' + mmss(seconds);
@@ -343,6 +380,7 @@
     });
     $('keyboard').addEventListener('click', (e) => {
         typing = !typing;
+        document.body.classList.toggle('typing', typing);
         e.currentTarget.setAttribute('aria-pressed', String(typing));
         els.typeForm.hidden = !typing;
         if (typing) { try { recognition && recognition.abort(); } catch (x) {} els.typed.focus(); setStatus('Type your question'); }
@@ -358,8 +396,7 @@
         send({ text });
     });
     els.langs.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
-        speechLang = b.dataset.lang;
-        els.langs.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        setLang({ 'en-MY': 'en', 'zh-CN': 'zh', 'ms-MY': 'ms' }[b.dataset.lang]);
     }));
     window.speechSynthesis && window.speechSynthesis.getVoices();
 })();
