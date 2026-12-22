@@ -40,6 +40,10 @@ class AlarmWatcher extends ChangeNotifier {
   Timer? _timer;
   bool _busy = false;
   bool _ringing = false;
+
+  /// False until the first answer from the server. A looping alarm notification outlives the app: if the app
+  /// was closed and opened again while it rang, this new copy has never rung, yet the sound is still going.
+  bool _checkedLeftover = false;
   DateTime? _lastPosition;
   DateTime? _lastRing;
   Position? _position;
@@ -175,6 +179,7 @@ class AlarmWatcher extends ChangeNotifier {
     if (next.ringing && _silencedKey == _key(next)) {
       // Silenced by this person: keep quiet, but stay "ringing" so the alarm screen stays up.
       _ringing = true;
+      _checkedLeftover = true;
       return;
     }
     if (next.ringing) {
@@ -199,11 +204,13 @@ class AlarmWatcher extends ChangeNotifier {
         _ringing = true;
         onRing?.call();
       }
-    } else if (_ringing) {
+    } else if (_ringing || !_checkedLeftover) {
+      // Also on the first answer after the app starts, to stop a ring left over from before it was reopened.
       _ringing = false;
       _lastRing = null;
       notifications?.cancelAlarm();
     }
+    _checkedLeftover = true;
     if (!next.active) _silencedKey = null;
   }
 

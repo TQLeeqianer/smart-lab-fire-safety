@@ -107,6 +107,22 @@ void main() {
     },
   );
 
+  test(
+    'a ring left over from before the app was reopened stops once the server says it is over',
+    () async {
+      // A fresh app: it never rang, but the looping notification from before it was closed is still sounding.
+      service.now = {'active': false, 'ringing': false};
+      final w = watcher();
+      await w.check();
+      expect(bell.events, ['stop']);
+
+      // Only once: later quiet checks do not touch the notification again.
+      await w.check();
+      expect(bell.events, ['stop']);
+      w.dispose();
+    },
+  );
+
   test('silencing stops this alarm only; a new alarm rings again', () async {
     final w = watcher();
     await w.check();
