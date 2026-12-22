@@ -42,6 +42,8 @@ Schedule::call(fn () => app(ClassCoverService::class)->checkTeachers())
     ->name('safety:check-class-teachers')
     ->everyMinute()
     ->withoutOverlapping();
+// The roster follows the class timetable: every morning the coming week is filled, so it never runs out.
+Schedule::command('roster:fill-from-classes')->dailyAt('00:05')->timezone(config('app.operational_timezone'))->withoutOverlapping();
 Schedule::command('safety:prune-readings')->dailyAt('02:00')->withoutOverlapping();
 Schedule::command('reports:run-scheduled')->dailyAt('06:00')->timezone(config('app.operational_timezone'))->withoutOverlapping();
 Schedule::call(fn () => app(DutyAttendanceService::class)->markOverdueShiftsAbsent())

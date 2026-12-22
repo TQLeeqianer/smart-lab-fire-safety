@@ -3045,6 +3045,18 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .my-safety__tips { margin: 4px auto; padding-left: 20px; text-align: left; }
 .my-safety__stay { margin: 0; padding: 10px; border-radius: 12px; background: rgba(0,0,0,.25); font-weight: 650; }
 .my-safety__note { margin: 0; font-weight: 650; }
+/* Student's week under the calm state. Today's classes stand out; the one running now is marked. */
+.my-safety__week { display: grid; gap: 8px; margin: 0 auto 32px; padding: 0 4px; }
+.my-safety__week h2 { margin: 0 0 4px; font-size: 18px; }
+.my-safety__class { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--ios-separator, rgba(255,255,255,.12)); border-radius: 16px; background: var(--ios-surface, rgba(255,255,255,.04)); }
+.my-safety__class div { display: grid; gap: 2px; min-width: 0; }
+.my-safety__class strong { overflow-wrap: anywhere; }
+.my-safety__class small { color: var(--ios-secondary-label, #9aa8a3); }
+.my-safety__class-day { font-weight: 700; color: var(--ios-secondary-label, #9aa8a3); }
+.my-safety__class.is-today { border-color: color-mix(in srgb, #3ddc97 55%, transparent); }
+.my-safety__class.is-today .my-safety__class-day { color: #3ddc97; }
+.my-safety__class-now { padding: 4px 10px; border-radius: 999px; background: #3ddc97; color: #062016; font-size: 12px; }
+.my-safety__class-empty { margin: 0; color: var(--ios-secondary-label, #9aa8a3); }
 @media (max-width: 520px) { .my-safety__buttons { grid-template-columns: 1fr; } .my-safety__questions span { min-width: 0; text-align: center; width: 100%; } }
 
 /* Roll call: class lists */

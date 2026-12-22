@@ -12,8 +12,14 @@ use Illuminate\View\View;
 
 class AdminLoginController extends Controller
 {
-    public function create(): View
+    public function create(Request $request): View|RedirectResponse
     {
+        // The home-screen app opens here; someone still signed in goes straight to their own page.
+        $user = $request->user();
+        if ($user && $user->user_status === 'Active' && $user->hasPermission('admin.access')) {
+            return redirect()->route($user->adminHomeRoute());
+        }
+
         return view('auth.admin-login');
     }
 

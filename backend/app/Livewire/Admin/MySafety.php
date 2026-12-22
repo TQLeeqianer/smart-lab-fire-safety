@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Models\LabClass;
 use App\Services\EmergencyResponseService;
 use App\Support\SafetyLanguage;
 use Illuminate\Validation\ValidationException;
@@ -103,6 +104,20 @@ class MySafety extends Component
             $rooms = collect($alarm['beacons'])->unique('area_id')->map(fn (array $beacon) => ['id' => $beacon['area_id'], 'name' => $beacon['room']])->values()->all();
         }
 
-        return view('livewire.admin.my-safety', ['alarm' => $alarm, 'rooms' => $rooms]);
+        // The student's own week, so the phone shows where they should be and the roll call's class list matches it.
+        $now = now()->timezone(config('app.operational_timezone'));
+        $week = auth()->user()->labClasses()->with('room')->where('is_active', true)
+            ->orderBy('weekday')->orderBy('starts_at')->get()
+            ->map(fn (LabClass $class) => [
+                'name' => $class->name,
+                'day' => $class->weekday,
+                'time' => substr((string) $class->starts_at, 0, 5).'–'.substr((string) $class->ends_at, 0, 5),
+                'room' => $class->room?->name,
+                'building' => $class->room?->buildingName(),
+                'today' => $class->weekday === $now->isoWeekday(),
+                'now' => $class->weekday === $now->isoWeekday() && (string) $class->starts_at <= $now->format('H:i:s') && (string) $class->ends_at > $now->format('H:i:s'),
+            ]);
+
+        return view('livewire.admin.my-safety', ['alarm' => $alarm, 'rooms' => $rooms, 'week' => $week]);
     }
 }
