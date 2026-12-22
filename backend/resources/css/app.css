@@ -3055,6 +3055,10 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .my-safety__class-day { font-weight: 700; color: var(--ios-secondary-label, #9aa8a3); }
 .my-safety__class.is-today { border-color: color-mix(in srgb, #3ddc97 55%, transparent); }
 .my-safety__class.is-today .my-safety__class-day { color: #3ddc97; }
+.my-safety__class-day small { display: block; font-weight: 500; font-size: 12px; }
+.my-safety__class-moved { color: #ffb547; font-style: normal; font-weight: 650; font-size: 13px; }
+.my-safety__class.is-moved { opacity: .6; }
+.my-safety__class.is-moved div small { text-decoration: line-through; }
 .my-safety__class-now { padding: 4px 10px; border-radius: 999px; background: #3ddc97; color: #062016; font-size: 12px; }
 .my-safety__class-empty { margin: 0; color: var(--ios-secondary-label, #9aa8a3); }
 @media (max-width: 520px) { .my-safety__buttons { grid-template-columns: 1fr; } .my-safety__questions span { min-width: 0; text-align: center; width: 100%; } }
@@ -3129,6 +3133,11 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 @media (prefers-reduced-motion: reduce) { .fire-alarm-bar { animation: none; } }
 
 /* My classes: a lecturer's coming class dates, leave and cover. */
+.my-classes__item.is-moved .my-classes__when { opacity: .55; text-decoration: line-through; }
+.my-classes__moved { color: #ffb547; font-weight: 700; }
+.my-classes__move-fields { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; }
+.my-classes__move-fields label { display: grid; align-content: start; gap: 4px; flex: 0 1 200px; }
+.my-classes__leave.my-classes__move { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
 .my-classes__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .my-classes__item { display: grid; grid-template-columns: 110px 1fr auto; gap: 8px 16px; align-items: center; padding: 14px 16px; border: 1px solid var(--apple-line, rgba(255,255,255,.12)); border-radius: 16px; }
 .my-classes__item.is-asked { border-color: #f79009; box-shadow: 0 0 0 1px #f79009 inset; }

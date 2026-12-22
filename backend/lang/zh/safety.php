@@ -39,7 +39,9 @@ return [
         'taken_back' => '已取消，请重新回答。',
     ],
     'ui' => [
-        'my_week' => '我这周的课',
+        'my_week' => '我接下来 7 天的课',
+        'moved_to' => '改到 :date',
+        'moved_from' => '从 :date 改到这天',
         'class_now' => '正在上',
         'no_classes' => '你还没有加入任何课。请讲师把你加进去。',
         'day_1' => '周一',

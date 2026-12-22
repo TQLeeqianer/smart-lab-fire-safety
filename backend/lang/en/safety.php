@@ -39,7 +39,9 @@ return [
         'taken_back' => 'Taken back. Please answer again.',
     ],
     'ui' => [
-        'my_week' => 'My classes this week',
+        'my_week' => 'My classes, next 7 days',
+        'moved_to' => 'Moved to :date',
+        'moved_from' => 'Moved here from :date',
         'class_now' => 'Now',
         'no_classes' => 'You are not in any class yet. Ask your lecturer to add you.',
         'day_1' => 'Mon',

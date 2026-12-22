@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\ClassCoverService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Component;
 
@@ -27,6 +28,17 @@ class MyClasses extends Component
 
     public ?string $successMessage = null;
 
+    /** The class and date being moved, and where to. */
+    public ?int $moveClassId = null;
+
+    public ?string $moveFrom = null;
+
+    public ?string $moveTo = null;
+
+    public string $moveStart = '';
+
+    public string $moveEnd = '';
+
     public function mount(ClassCoverService $cover): void
     {
         abort_unless($cover->mayTeach(auth()->user()), 403);
@@ -41,6 +53,7 @@ class MyClasses extends Component
 
     public function startLeave(int $classId, string $date): void
     {
+        $this->closeMove();
         $this->leaveClassId = $classId;
         $this->leaveDate = Carbon::parse($date)->toDateString();
         $this->substituteId = null;
@@ -71,6 +84,53 @@ class MyClasses extends Component
         $this->successMessage = 'Back to normal: you teach '.$class->name.' on '.Carbon::parse($date)->format('D j M').'.';
     }
 
+    public function startMove(int $classId, string $date): void
+    {
+        $class = LabClass::query()->findOrFail($classId);
+        $this->closeLeave();
+        $this->moveClassId = $classId;
+        $this->moveFrom = Carbon::parse($date)->toDateString();
+        $this->moveTo = null;
+        $this->moveStart = substr((string) $class->starts_at, 0, 5);
+        $this->moveEnd = substr((string) $class->ends_at, 0, 5);
+        $this->successMessage = null;
+        $this->resetErrorBag();
+    }
+
+    public function closeMove(): void
+    {
+        $this->reset('moveClassId', 'moveFrom', 'moveTo', 'moveStart', 'moveEnd');
+        $this->resetErrorBag();
+    }
+
+    public function saveMove(ClassCoverService $cover): void
+    {
+        $this->validate([
+            'moveClassId' => ['required', 'integer'], 'moveFrom' => ['required', 'date'], 'moveTo' => ['required', 'date', 'after_or_equal:today'],
+            'moveStart' => ['required', 'date_format:H:i'], 'moveEnd' => ['required', 'date_format:H:i', 'after:moveStart'],
+        ], ['moveTo.required' => 'Pick the new date.', 'moveTo.after_or_equal' => 'Pick a date from today on.', 'moveEnd.after' => 'The class must end after it starts.']);
+        $class = LabClass::query()->findOrFail($this->moveClassId);
+        $from = Carbon::parse($this->moveFrom);
+        $to = Carbon::parse($this->moveTo);
+        try {
+            $cover->move($class, $from, $to, $this->moveStart, $this->moveEnd, auth()->user());
+        } catch (ValidationException $refused) {
+            $this->addError('moveTo', $refused->validator->errors()->first('move'));
+
+            return;
+        }
+        $this->successMessage = "Moved. {$class->name} is on {$to->format('D j M')} {$this->moveStart}–{$this->moveEnd} instead of {$from->format('D j M')}. "
+            .'In a fire, its class list counts on the new date; the duty roster follows.';
+        $this->closeMove();
+    }
+
+    public function undoMove(int $classId, string $date, ClassCoverService $cover): void
+    {
+        $class = LabClass::query()->findOrFail($classId);
+        $cover->undoMove($class, Carbon::parse($date), auth()->user());
+        $this->successMessage = 'Back to normal: '.$class->name.' is on '.Carbon::parse($date)->format('D j M').' as usual.';
+    }
+
     public function render(ClassCoverService $cover): View
     {
         $user = auth()->user();
@@ -94,8 +154,13 @@ class MyClasses extends Component
         $rows = collect();
         for ($offset = 0; $offset <= self::DAYS_AHEAD; $offset++) {
             $date = $today->copy()->addDays($offset);
-            foreach ($classes->where('weekday', $date->isoWeekday()) as $class) {
+            foreach ($classes as $class) {
                 $day = $days->get($class->id.'|'.$date->toDateString());
+                $session = $class->sessionOn($date, $day, true);
+                // A date the class was moved away from still shows, so the lecturer can see and undo it.
+                if (! $session && $day?->session !== 'moved') {
+                    continue;
+                }
                 $mine = (int) $class->lecturer_id === (int) $user->id;
                 // A class of a colleague only shows on the dates this person covers it.
                 if (! $mine && ! ($day?->status === 'covered' && (int) $day->substitute_id === (int) $user->id)) {
@@ -110,7 +175,8 @@ class MyClasses extends Component
                     'isToday' => $isToday,
                     'scanned' => $isToday && $cover->scannedIn($class, $user->id),
                     'asked' => $isToday && $day?->asked_at && ! in_array($day->status, ['here', 'leave', 'covered'], true),
-                    'ended' => $isToday && now()->timezone(config('app.operational_timezone'))->format('H:i:s') >= (string) $class->ends_at,
+                    'ended' => $isToday && now()->timezone(config('app.operational_timezone'))->format('H:i:s') >= ($session['ends_at'] ?? (string) $class->ends_at),
+                    'session' => $session,
                 ]);
             }
         }

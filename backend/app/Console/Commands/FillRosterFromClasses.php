@@ -30,14 +30,16 @@ class FillRosterFromClasses extends Command
 
         for ($offset = 0; $offset < $days; $offset++) {
             $date = $today->copy()->addDays($offset);
-            foreach ($classes->where('weekday', $date->isoWeekday()) as $class) {
+            foreach ($classes as $class) {
                 $day = ClassDay::query()->where('lab_class_id', $class->id)->whereDate('date', $date->toDateString())->first();
-                if ($day?->status === 'leave') {
+                // Its weekly times, or the new times when the class was moved onto this date; none if moved away.
+                $session = $class->sessionOn($date, $day, true);
+                if (! $session || $day?->status === 'leave') {
                     continue;
                 }
                 $teacherId = $day?->status === 'covered' && $day->substitute_id ? $day->substitute_id : $class->lecturer_id;
-                $start = substr((string) $class->starts_at, 0, 5);
-                $end = substr((string) $class->ends_at, 0, 5);
+                $start = substr($session['starts_at'], 0, 5);
+                $end = substr($session['ends_at'], 0, 5);
                 // A shift someone cancelled stays cancelled: it is not added again the next morning.
                 $made = DutyRoster::query()->where('user_id', $teacherId)->whereDate('shift_date', $date->toDateString())
                     ->whereTime('start_time', $start.':00')->exists();

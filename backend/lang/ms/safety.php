@@ -39,7 +39,9 @@ return [
         'taken_back' => 'Sudah ditarik balik. Sila jawab semula.',
     ],
     'ui' => [
-        'my_week' => 'Kelas saya minggu ini',
+        'my_week' => 'Kelas saya, 7 hari akan datang',
+        'moved_to' => 'Dipindahkan ke :date',
+        'moved_from' => 'Dipindahkan dari :date',
         'class_now' => 'Sekarang',
         'no_classes' => 'Anda belum dalam mana-mana kelas. Minta pensyarah anda menambah anda.',
         'day_1' => 'Isn',

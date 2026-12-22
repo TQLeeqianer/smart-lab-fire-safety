@@ -88,8 +88,59 @@ class ClassCoverService
     public function cancelLeave(LabClass $class, CarbonInterface $date, User $by): void
     {
         $this->assertMayChange($class, $by);
-        ClassDay::query()->where('lab_class_id', $class->id)->whereDate('date', $date->toDateString())->delete();
+        $day = $this->dayOf($class, $date);
+        // A moved class keeps its new date; only who teaches goes back to normal.
+        $day?->session ? $day->update(['status' => null, 'substitute_id' => null, 'changed_by' => $by->id]) : $day?->delete();
         $this->activity->record('class.leave_cancelled', $class, ['date' => $date->toDateString()], $by);
+    }
+
+    /**
+     * One week's class moves to another date and time ("Tuesday's class is on next Thursday instead"). On the old date
+     * nobody is expected in the lab for it; on the new date the class list counts in a fire, and the roster follows.
+     */
+    public function move(LabClass $class, CarbonInterface $from, CarbonInterface $to, string $start, string $end, User $by): void
+    {
+        $this->assertMayChange($class, $by);
+        $today = self::today();
+        $fail = fn (string $why) => throw ValidationException::withMessages(['move' => $why]);
+        $fromDay = $this->dayOf($class, $from);
+        if ($from->lt($today) || $to->lt($today)) {
+            $fail('Pick dates from today on.');
+        }
+        if ($from->isSameDay($to)) {
+            $fail('Pick a different date to move the class to.');
+        }
+        if ($class->weekday !== $from->isoWeekday() || $fromDay?->session !== null) {
+            $fail($class->name.' does not run on '.$from->format('D j M').' as usual, so it cannot be moved from there.');
+        }
+        if ($class->weekday === $to->isoWeekday() || $this->dayOf($class, $to)?->session !== null) {
+            $fail($class->name.' already runs on '.$to->format('D j M').'. Pick another date.');
+        }
+        if (! preg_match('/^\d{2}:\d{2}$/', $start) || ! preg_match('/^\d{2}:\d{2}$/', $end) || $start >= $end) {
+            $fail('The new class must end after it starts, on the same day.');
+        }
+        $this->saveDay($class, $from, ['session' => 'moved', 'moved_to' => $to->toDateString(), 'changed_by' => $by->id]);
+        $this->saveDay($class, $to, ['session' => 'extra', 'starts_at' => $start.':00', 'ends_at' => $end.':00', 'moved_from' => $from->toDateString(), 'changed_by' => $by->id]);
+        $this->activity->record('class.moved', $class, ['from' => $from->toDateString(), 'to' => $to->toDateString(), 'starts_at' => $start, 'ends_at' => $end], $by);
+    }
+
+    /** Puts a moved class back on its usual date. */
+    public function undoMove(LabClass $class, CarbonInterface $from, User $by): void
+    {
+        $this->assertMayChange($class, $by);
+        $fromDay = $this->dayOf($class, $from);
+        if ($fromDay?->session !== 'moved') {
+            return;
+        }
+        $toDay = $fromDay->moved_to ? $this->dayOf($class, $fromDay->moved_to) : null;
+        foreach ([$fromDay, $toDay] as $day) {
+            if (! $day) {
+                continue;
+            }
+            // Keep the row only while it still says something about who teaches that day.
+            $day->status || $day->asked_at ? $day->update(['session' => null, 'starts_at' => null, 'ends_at' => null, 'moved_to' => null, 'moved_from' => null]) : $day->delete();
+        }
+        $this->activity->record('class.move_undone', $class, ['from' => $from->toDateString()], $by);
     }
 
     /** The lecturer answered "I am here, I forgot to scan". */
@@ -152,7 +203,7 @@ class ClassCoverService
             if (! $teacher || $day?->status === 'here' || $this->scannedIn($class, $teacher->id)) {
                 continue;
             }
-            $start = self::today()->setTimeFromTimeString((string) $class->starts_at);
+            $start = self::today()->setTimeFromTimeString($class->sessionOn(self::today(), $day, true)['starts_at'] ?? (string) $class->starts_at);
             if ($now->lt($start->copy()->addMinutes(self::ASK_AFTER_MINUTES)) || $day?->escalated_at) {
                 continue;
             }

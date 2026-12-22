@@ -17,11 +17,13 @@
         <section class="my-safety__week" lang="{{ $alarm['language'] }}" aria-labelledby="my-week-title">
             <h2 id="my-week-title">{{ $t['my_week'] }}</h2>
             @forelse($week as $class)
-                <article @class(['my-safety__class', 'is-today' => $class['today'], 'is-now' => $class['now']])>
-                    <span class="my-safety__class-day">{{ $t['day_'.$class['day']] }}</span>
+                <article @class(['my-safety__class', 'is-today' => $class['today'], 'is-now' => $class['now'], 'is-moved' => $class['moved_to']])>
+                    <span class="my-safety__class-day">{{ $t['day_'.$class['day']] }}<small>{{ $class['date'] }}</small></span>
                     <div>
                         <strong>{{ $class['name'] }}</strong>
                         <small>{{ $class['time'] }} &middot; {{ $class['room'] }}@if($class['building']), {{ $class['building'] }}@endif</small>
+                        @if($class['moved_to'])<em class="my-safety__class-moved">{{ str_replace(':date', $class['moved_to'], $t['moved_to']) }}</em>
+                        @elseif($class['moved_from'])<em class="my-safety__class-moved">{{ str_replace(':date', $class['moved_from'], $t['moved_from']) }}</em>@endif
                     </div>
                     @if($class['now'])<b class="my-safety__class-now">{{ $t['class_now'] }}</b>@endif
                 </article>

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Admin\MyClasses;
 use App\Livewire\Admin\MySafety;
 use App\Models\Area;
 use App\Models\Building;
@@ -10,7 +11,9 @@ use App\Models\DutyRoster;
 use App\Models\LabClass;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\RollCall;
 use App\Models\User;
+use App\Services\RollCallService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -40,7 +43,7 @@ class StudentWebAppTest extends TestCase
         $this->lesson('Someone else\'s class', $room, $lecturer, 2, '13:00', '15:00');
 
         Livewire::actingAs($student)->test(MySafety::class)
-            ->assertSee('My classes this week')
+            ->assertSee('My classes, next 7 days')
             ->assertSeeInOrder(['Tue', 'BTIS3204 Final Year Project II', '13:00–15:00', 'Chemistry Lab', 'Science Block', 'Now', 'Wed', 'BTSE2153 Software Evolution'])
             ->assertDontSee('Someone else')
             ->assertSeeHtml('my-safety__class is-today is-now');
@@ -96,6 +99,52 @@ class StudentWebAppTest extends TestCase
         // A week on: Tuesday afternoon, Wednesday (the lecturer is back from leave) and Thursday.
         $this->travel(7)->days();
         $this->artisan('roster:fill-from-classes', ['--days' => 3])->expectsOutputToContain('Added 3 duty shift(s)')->assertSuccessful();
+    }
+
+    public function test_a_lecturer_moves_one_week_of_a_class_and_the_fire_list_roster_and_student_page_follow(): void
+    {
+        $room = $this->room();
+        $lecturer = $this->person('Lecturer', ['admin.access', 'safety.respond'], 'Dr Tan');
+        $student = $this->person('Student', ['admin.access', 'safety.respond'], 'Lee Tong Qing');
+        $class = $this->lesson('BTIS3204 Final Year Project II', $room, $lecturer, 2, '13:00', '15:00');
+        $class->students()->attach($student);
+        $today = now(config('app.operational_timezone'))->toDateString();
+        $thursday = now(config('app.operational_timezone'))->addDays(2)->toDateString();
+        $this->assertSame([$class->id], LabClass::query()->inSession()->pluck('id')->all());
+
+        // Wrong moves are refused with a reason.
+        Livewire::actingAs($lecturer)->test(MyClasses::class)
+            ->call('startMove', $class->id, $today)->assertSet('moveStart', '13:00')
+            ->set('moveTo', now(config('app.operational_timezone'))->addDays(7)->toDateString())->call('saveMove')
+            ->assertSee('already runs on')
+            ->set('moveTo', $thursday)->set('moveStart', '12:00')->set('moveEnd', '10:00')->call('saveMove')
+            ->assertSee('The class must end after it starts');
+
+        // Today's class goes to Thursday 10:00 to 12:00.
+        Livewire::actingAs($lecturer)->test(MyClasses::class)
+            ->call('startMove', $class->id, $today)->set('moveTo', $thursday)->set('moveStart', '10:00')->set('moveEnd', '12:00')->call('saveMove')
+            ->assertHasNoErrors()->assertSee('Moved. BTIS3204 Final Year Project II is on')
+            ->assertSee('moved to')->assertSee('moved here from')->assertSee('Undo move');
+        $this->assertSame([], LabClass::query()->inSession()->pluck('id')->all());
+        Livewire::actingAs($student)->test(MySafety::class)
+            ->assertSee('Moved to '.now(config('app.operational_timezone'))->addDays(2)->format('j/n'))
+            ->assertSeeInOrder(['Thu', 'BTIS3204 Final Year Project II', '10:00–12:00', 'Moved here from'])
+            ->assertDontSeeHtml('is-now');
+        $this->artisan('roster:fill-from-classes')->expectsOutputToContain('Added 1 duty shift(s)');
+        $this->assertSame([$thursday, '10:00'], [DutyRoster::query()->first()->shift_date->toDateString(), substr((string) DutyRoster::query()->first()->start_time, 0, 5)]);
+
+        // On Thursday at 11:00 the class is in session, so a fire's roll call lists its students.
+        $this->travelTo(now(config('app.operational_timezone'))->addDays(2)->setTime(11, 0));
+        $this->assertSame([$class->id], LabClass::query()->inSession()->pluck('id')->all());
+        $point = app(RollCallService::class)->setUp($room->building()->first(), 'Car Park A');
+        $call = app(RollCallService::class)->start($point, $lecturer);
+        $this->assertSame(['Lee Tong Qing'], collect(app(RollCallService::class)->board($call)['classes'][0]['students'])->pluck('user.full_name')->all());
+        app(RollCallService::class)->end($call, $lecturer);
+
+        // Undo puts it back on Tuesday.
+        $this->travel(-2)->days();
+        Livewire::actingAs($lecturer)->test(MyClasses::class)->call('undoMove', $class->id, $today)->assertSee('Back to normal');
+        $this->assertSame(0, ClassDay::query()->count());
     }
 
     private function room(): Area

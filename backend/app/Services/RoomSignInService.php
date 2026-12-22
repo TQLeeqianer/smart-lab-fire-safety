@@ -107,7 +107,9 @@ class RoomSignInService
                 if (! $class || in_array($presence->room?->building_id, $busy, true)) {
                     return;
                 }
-                $end = $presence->signed_in_at->copy()->timezone(config('app.operational_timezone'))->setTimeFromTimeString((string) $class->ends_at);
+                $day = $presence->signed_in_at->copy()->timezone(config('app.operational_timezone'));
+                // A class moved onto this date ends at its new time.
+                $end = $day->copy()->setTimeFromTimeString($class->sessionOn($day)['ends_at'] ?? (string) $class->ends_at);
                 if ($end->lte(now())) {
                     $presence->update(['signed_out_at' => now(), 'signed_out_by' => 'class_ended']);
                     $count++;
