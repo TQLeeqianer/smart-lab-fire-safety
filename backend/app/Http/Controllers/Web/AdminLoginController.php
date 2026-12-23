@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnsurePermission;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\View;
+use Throwable;
 
 class AdminLoginController extends Controller
 {
@@ -51,7 +54,38 @@ class AdminLoginController extends Controller
         $user->update(['last_login_at' => now()]);
         $activityLogger->record('auth.admin_login', $user, [], $user);
 
-        return redirect()->intended(route($user->adminHomeRoute()));
+        return redirect()->to($this->pageAfterLogin($request, $user));
+    }
+
+    /**
+     * Back to the page that asked for the login, but only if this person may open it. Otherwise their own first page:
+     * a student who first tapped a dashboard or alert link would land on a 403 page, and the home-screen app has no
+     * back button to leave it.
+     */
+    private function pageAfterLogin(Request $request, User $user): string
+    {
+        $home = route($user->adminHomeRoute());
+        $wanted = $request->session()->pull('url.intended');
+        if (! is_string($wanted) || $wanted === '' || parse_url($wanted, PHP_URL_HOST) !== $request->getHost()) {
+            return $home;
+        }
+
+        try {
+            $route = Route::getRoutes()->match(Request::create($wanted));
+        } catch (Throwable) {
+            return $home;
+        }
+
+        foreach (Route::gatherRouteMiddleware($route) as $middleware) {
+            if (! is_string($middleware) || ! str_starts_with($middleware, EnsurePermission::class.':')) {
+                continue;
+            }
+            if (! $user->hasPermission(substr($middleware, strlen(EnsurePermission::class) + 1))) {
+                return $home;
+            }
+        }
+
+        return $wanted;
     }
 
     public function destroy(Request $request, ActivityLogger $activityLogger): RedirectResponse
