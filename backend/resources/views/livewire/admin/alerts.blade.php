@@ -197,7 +197,7 @@
                     @php($replayArea = $selectedAlert->sensorNode?->area)
                     @if($replayArea && (auth()->user()?->hasPermission('settings.manage') || $replayArea->floorPlans->contains('status', 'Published')))
                         @if(in_array($selectedAlert->alert_status, ['New', 'Acknowledged'], true))<a class="apple-secondary-link" href="{{ route('admin.areas.twin', $replayArea).'?presentation=1' }}"><i data-lucide="monitor"></i>Live room map</a>@endif
-                        <a class="apple-secondary-link" href="{{ route('admin.areas.twin', $replayArea).'?presentation=1&replay='.$selectedAlert->id }}"><i data-lucide="history"></i>Replay alert</a>
+                        @if(config('app.show_replay_links'))<a class="apple-secondary-link" href="{{ route('admin.areas.twin', $replayArea).'?presentation=1&replay='.$selectedAlert->id }}"><i data-lucide="history"></i>Replay alert</a>@endif
                     @endif
                     @if(auth()->user()?->hasPermission('asset.manage'))<a wire:navigate class="apple-secondary-link" href="{{ route('admin.assets') }}"><i data-lucide="package-search"></i>All equipment</a>@endif
                 </footer>

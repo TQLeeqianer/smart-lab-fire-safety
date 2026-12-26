@@ -69,6 +69,9 @@ return [
 
     'operational_timezone' => env('APP_OPERATIONAL_TIMEZONE', 'Asia/Kuala_Lumpur'),
 
+    // Links to the animated alert replay. Off: the PDF alert report covers looking back. The page itself still works.
+    'show_replay_links' => env('APP_SHOW_REPLAY_LINKS', false),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

@@ -308,7 +308,7 @@ class LogicFixesTest extends TestCase
         foreach ([route('admin.buildings.rooms.twin-3d', [$building, $room]), route('admin.areas.twin', $room), route('admin.areas.twin.builder', $room)] as $url) {
             $this->actingAs($manager)->get($url)->assertOk()
                 ->assertSee('data-room-views', false)
-                ->assertSeeInOrder(['3D room', 'Floor map &amp; replays', 'Edit layout'], false);
+                ->assertSeeInOrder(['3D room', 'Floor map', 'Edit layout'], false);
         }
     }
 

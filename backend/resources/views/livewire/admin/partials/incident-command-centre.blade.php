@@ -180,7 +180,7 @@
                     </section>
 
                     <div class="cc-response-command">
-                        <a href="{{ route('admin.areas.twin', $area).'?presentation=1&replay='.$presentationAlert->id }}"><i data-lucide="history"></i>Replay alert</a>
+                        @if(config('app.show_replay_links'))<a href="{{ route('admin.areas.twin', $area).'?presentation=1&replay='.$presentationAlert->id }}"><i data-lucide="history"></i>Replay alert</a>@endif
                         @if($canAcknowledge && $presentationAlert->alert_status === 'New')
                             <button type="button" data-online-mutation wire:click="acknowledgeIncident({{ $presentationAlert->id }})" wire:loading.attr="disabled" wire:target="acknowledgeIncident"><i data-lucide="siren"></i>I'm responding</button>
                         @elseif($presentationAlert->alert_status === 'Acknowledged')
