@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Admin;
 
-use App\Models\ClassDay;
 use App\Services\EmergencyResponseService;
 use App\Support\SafetyLanguage;
 use Illuminate\Validation\ValidationException;
@@ -104,39 +103,6 @@ class MySafety extends Component
             $rooms = collect($alarm['beacons'])->unique('area_id')->map(fn (array $beacon) => ['id' => $beacon['area_id'], 'name' => $beacon['room']])->values()->all();
         }
 
-        // The student's next seven days, with moved classes on their new date, so the phone shows where they should
-        // be and the roll call's class list matches it.
-        $now = now()->timezone(config('app.operational_timezone'));
-        $classes = auth()->user()->labClasses()->with('room')->where('is_active', true)->orderBy('starts_at')->get();
-        $days = ClassDay::query()->whereIn('lab_class_id', $classes->pluck('id'))
-            ->whereBetween('date', [$now->toDateString(), $now->copy()->addDays(6)->toDateString()])->get()
-            ->keyBy(fn (ClassDay $day) => $day->lab_class_id.'|'.$day->date->toDateString());
-        $week = collect();
-        for ($offset = 0; $offset < 7; $offset++) {
-            $date = $now->copy()->startOfDay()->addDays($offset);
-            foreach ($classes as $class) {
-                $day = $days->get($class->id.'|'.$date->toDateString());
-                $session = $class->sessionOn($date, $day, true);
-                if (! $session && $day?->session !== 'moved') {
-                    continue;
-                }
-                $times = $session ?? ['starts_at' => (string) $class->starts_at, 'ends_at' => (string) $class->ends_at];
-                $week->push([
-                    'name' => $class->name,
-                    'day' => $date->isoWeekday(),
-                    'date' => $date->format('j/n'),
-                    'time' => substr($times['starts_at'], 0, 5).'–'.substr($times['ends_at'], 0, 5),
-                    'start' => $times['starts_at'],
-                    'room' => $class->room?->name,
-                    'building' => $class->room?->buildingName(),
-                    'moved_to' => $session ? null : $day->moved_to?->format('j/n'),
-                    'moved_from' => $day?->session === 'extra' ? $day->moved_from?->format('j/n') : null,
-                    'today' => $offset === 0,
-                    'now' => $offset === 0 && $session && $session['starts_at'] <= $now->format('H:i:s') && $session['ends_at'] > $now->format('H:i:s'),
-                ]);
-            }
-        }
-
-        return view('livewire.admin.my-safety', ['alarm' => $alarm, 'rooms' => $rooms, 'week' => $week]);
+        return view('livewire.admin.my-safety', ['alarm' => $alarm, 'rooms' => $rooms]);
     }
 }

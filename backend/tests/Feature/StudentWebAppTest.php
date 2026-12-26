@@ -4,16 +4,20 @@ namespace Tests\Feature;
 
 use App\Livewire\Admin\MyClasses;
 use App\Livewire\Admin\MySafety;
+use App\Livewire\Admin\MyWeek;
 use App\Models\Area;
+use App\Models\Asset;
+use App\Models\AssetType;
 use App\Models\Building;
 use App\Models\ClassDay;
 use App\Models\DutyRoster;
 use App\Models\LabClass;
 use App\Models\Permission;
 use App\Models\Role;
-use App\Models\RollCall;
+use App\Models\SensorNode;
 use App\Models\User;
 use App\Services\RollCallService;
+use App\Services\WeekSchedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -50,6 +54,52 @@ class StudentWebAppTest extends TestCase
 
         $newcomer = $this->person('Student', ['admin.access', 'safety.respond'], 'New Student');
         Livewire::actingAs($newcomer)->test(MySafety::class)->assertSee('You are not in any class yet');
+    }
+
+    public function test_a_lecturer_sees_their_teaching_week_on_home_and_leave_and_cover_show_in_it(): void
+    {
+        $room = $this->room();
+        $lecturer = $this->person('Lecturer', ['admin.access', 'dashboard.view', 'safety.respond'], 'Dr Tan');
+        $colleague = $this->person('Lecturer', ['admin.access', 'dashboard.view', 'safety.respond'], 'Dr Lim');
+        $student = $this->person('Student', ['admin.access', 'safety.respond'], 'Lee Tong Qing');
+        $class = $this->lesson('BTIS3204 Final Year Project II', $room, $lecturer, 2, '13:00', '15:00');
+        $class->students()->attach($student);
+        $covered = $this->lesson('BTSE2153 Software Evolution', $room, $lecturer, 3, '09:00', '12:00');
+        ClassDay::query()->create(['lab_class_id' => $covered->id, 'date' => now()->timezone(config('app.operational_timezone'))->addDay()->toDateString(), 'status' => 'covered', 'substitute_id' => $colleague->id]);
+
+        $this->actingAs($lecturer)->get(route('admin.dashboard'))->assertOk()->assertSee('My teaching week');
+        Livewire::actingAs($lecturer)->test(MyWeek::class)
+            ->assertSeeInOrder(['Now, until 15:00', 'BTIS3204 Final Year Project II', 'Students: 1', 'BTSE2153 Software Evolution', 'You are away this day']);
+        Livewire::actingAs($colleague)->test(MyWeek::class)
+            ->assertSeeInOrder(['Next class', 'BTSE2153 Software Evolution', 'Wed', '09:00–12:00', 'You cover this class'])->assertDontSee('BTIS3204');
+        $this->assertSame([], app(WeekSchedule::class)->for($this->person('Student', ['admin.access'], 'Newcomer'))['classes']->all());
+    }
+
+    public function test_the_week_shows_what_to_know_about_the_next_lab_and_a_question_in_every_language(): void
+    {
+        $room = $this->room();
+        $student = $this->person('Student', ['admin.access', 'safety.respond'], 'Lee Tong Qing');
+        $this->lesson('BTIS3204 Final Year Project II', $room, $this->person('Lecturer', [], 'Dr Tan'), 2, '15:00', '16:00')->students()->attach($student);
+        // Nothing on record about the room: no card, rather than an empty or guessed one.
+        Livewire::actingAs($student)->test(MyWeek::class)->assertSee('Next class')->assertDontSee('Know before you go in');
+
+        app(RollCallService::class)->setUp($room->building()->first(), 'Car Park A');
+        $kind = AssetType::query()->create(['name' => 'Solvent', 'category' => 'Chemical', 'code' => 'solvent']);
+        $node = SensorNode::query()->create(['node_code' => 'NODE-1', 'area_id' => $room->id, 'location' => 'Bench', 'smoke_threshold' => 400, 'temperature_threshold' => 45, 'flame_threshold' => true, 'node_status' => 'Active']);
+        Asset::query()->create(['node_id' => $node->id, 'location' => 'Bench', 'asset_name' => 'Acetone Stock', 'asset_code' => 'AC-1', 'asset_type' => 'Solvent', 'asset_type_id' => $kind->id, 'area_id' => $room->id, 'asset_status' => 'Safe']);
+        Livewire::actingAs($student)->test(MyWeek::class)
+            ->assertSeeInOrder(['Know before you go in: Chemistry Lab', 'Car Park A', 'Do not use water', 'Fire question of the day']);
+
+        foreach (['en', 'zh', 'ms'] as $language) {
+            $this->assertSame(array_keys(__('safety.week', [], 'en')), array_keys(__('safety.week', [], $language)));
+            $this->assertCount(5, __('safety.quiz', [], $language));
+            foreach (__('safety.quiz', [], $language) as $index => $question) {
+                $this->assertCount(3, $question['answers']);
+                $this->assertSame(__('safety.quiz', [], 'en')[$index]['right'], $question['right']);
+            }
+        }
+        $student->update(['language' => 'zh']);
+        Livewire::actingAs($student->fresh())->test(MyWeek::class)->assertSee('下一堂课')->assertSee('不要用水');
     }
 
     public function test_the_page_can_go_on_a_home_screen_and_opens_straight_to_the_signed_in_page(): void

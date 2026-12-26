@@ -13,25 +13,9 @@
             <p>{{ $t['no_alarm_hint'] }}</p>
             @if($message)<p class="my-safety__note" role="status">{{ $message }}</p>@endif
         </section>
-        <livewire:admin.door-check-in key="door-check-in" />
+        <livewire:admin.door-check-in :key="'door-check-in-'.$alarm['language']" />
         {{-- The student's week: where they should be, so they know which room the alarm means for them. --}}
-        <section class="my-safety__week" lang="{{ $alarm['language'] }}" aria-labelledby="my-week-title">
-            <h2 id="my-week-title">{{ $t['my_week'] }}</h2>
-            @forelse($week as $class)
-                <article @class(['my-safety__class', 'is-today' => $class['today'], 'is-now' => $class['now'], 'is-moved' => $class['moved_to']])>
-                    <span class="my-safety__class-day">{{ $t['day_'.$class['day']] }}<small>{{ $class['date'] }}</small></span>
-                    <div>
-                        <strong>{{ $class['name'] }}</strong>
-                        <small>{{ $class['time'] }} &middot; {{ $class['room'] }}@if($class['building']), {{ $class['building'] }}@endif</small>
-                        @if($class['moved_to'])<em class="my-safety__class-moved">{{ str_replace(':date', $class['moved_to'], $t['moved_to']) }}</em>
-                        @elseif($class['moved_from'])<em class="my-safety__class-moved">{{ str_replace(':date', $class['moved_from'], $t['moved_from']) }}</em>@endif
-                    </div>
-                    @if($class['now'])<b class="my-safety__class-now">{{ $t['class_now'] }}</b>@endif
-                </article>
-            @empty
-                <p class="my-safety__class-empty">{{ $t['no_classes'] }}</p>
-            @endforelse
-        </section>
+        <livewire:admin.my-week :key="'my-week-'.$alarm['language']" />
     @else
         @php($s = $alarm['situation'])
         @php($notice = $s['muster_notice'] ?? null)

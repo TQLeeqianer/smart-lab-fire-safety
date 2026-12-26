@@ -20,7 +20,7 @@ import {
     LockKeyhole, LogOut, Mail, Map, MapPin, Maximize2, Menu, Milestone, Monitor, Moon, Package, PackageSearch, Presentation,
     Network, PanelsTopLeft, Pause, Pencil, Play, PlugZap, Plus, Power, Radio, RadioTower, RefreshCw, RotateCcw, RotateCw, Save, Search,
     MapPinCheck, Send, Settings, Settings2, Sheet, ShieldCheck, Signal, Siren, SlidersHorizontal, Smartphone, Sun,
-    ScanLine, SkipBack, SkipForward, Table2, Tags, Thermometer, Timer, Trash2, TriangleAlert, Upload, UserCheck, UsersRound, Webhook,
+    ScanLine, Signpost, SkipBack, SkipForward, Table2, Tags, Thermometer, Timer, Trash2, TriangleAlert, Upload, UserCheck, UsersRound, Webhook,
     Users, Waypoints, WifiOff, X, House, Wrench, Shapes, SquarePlus, Phone, CircleAlert, ClipboardList, Ruler, Hourglass, Check, CircleHelp, FireExtinguisher, DropletOff, Droplet, Volume2, VolumeX, FileText, Gauge, ClipboardCheck, QrCode, UserRoundCheck, BatteryLow, Wifi, Printer, LogIn, Sparkles, Mic, Crosshair, PhoneCall, PhoneOutgoing, MousePointerClick, MapPinOff, CheckCheck, ClipboardPlus, Image, Receipt, ShieldAlert, createIcons,
 } from 'lucide';
 
@@ -33,7 +33,7 @@ const icons = {
     Network, PanelsTopLeft, Password: KeyRound, Pause, Pencil, Play, PlugZap, Plus, Power, RadioTower, RefreshCw,
     Radio, RotateCcw, RotateCw, Save, Search,
     MapPinCheck, Send, Settings, Settings2, Sheet, ShieldCheck, Signal, Siren, SlidersHorizontal, Smartphone, Sun,
-    ScanLine, SkipBack, SkipForward, Table2, Tags, Thermometer, Timer, Trash2, TriangleAlert, Upload, UserCheck, UsersRound, Webhook,
+    ScanLine, Signpost, SkipBack, SkipForward, Table2, Tags, Thermometer, Timer, Trash2, TriangleAlert, Upload, UserCheck, UsersRound, Webhook,
     Users, Waypoints, WifiOff, X, House, Wrench, Shapes, SquarePlus, Phone, CircleAlert, ClipboardList, Ruler, Hourglass, Check, CircleHelp, FireExtinguisher, DropletOff, Droplet, Volume2, VolumeX, FileText, Gauge, ClipboardCheck, QrCode, UserRoundCheck, BatteryLow, Wifi, Printer, LogIn, Sparkles, Mic, Crosshair, PhoneCall, PhoneOutgoing, MousePointerClick, MapPinOff, CheckCheck, ClipboardPlus, Image, Receipt, ShieldAlert,
 };
 

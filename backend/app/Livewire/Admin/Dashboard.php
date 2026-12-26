@@ -10,6 +10,7 @@ use App\Models\Building;
 use App\Models\DutyRoster;
 use App\Models\FloorPlan;
 use App\Models\FloorPlanZone;
+use App\Models\LabClass;
 use App\Models\MaintenanceTicket;
 use App\Models\NotificationRecipient;
 use App\Models\SensorNode;
@@ -93,6 +94,7 @@ class Dashboard extends Component
         ];
 
         return view('livewire.admin.dashboard', [
+            'teaches' => $user->role?->role_name === 'Lecturer' || LabClass::query()->where('is_active', true)->where('lecturer_id', $user->id)->exists(),
             'threeD' => $this->threeD($openAlerts),
             'openAlertCount' => AlertEvent::query()->fromDevices()->whereIn('alert_status', ['New', 'Acknowledged'])->count(),
             'criticalAlertCount' => AlertEvent::query()->fromDevices()

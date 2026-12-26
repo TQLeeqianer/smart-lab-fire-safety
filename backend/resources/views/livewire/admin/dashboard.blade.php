@@ -31,6 +31,9 @@
         </section>
     @endif
 
+    {{-- A lecturer opens the app to their own week first; the building overview follows. --}}
+    @if($teaches)<livewire:admin.my-week key="my-week" />@endif
+
     @php($week = $activity->slice(-7)->values())
     @php($weekPeak = max(1, $week->max(fn (array $day) => $day['fire'] + $day['warning'] + $day['offline'])))
     @php($watchedRooms = $rooms->where('watched', true)->count())
