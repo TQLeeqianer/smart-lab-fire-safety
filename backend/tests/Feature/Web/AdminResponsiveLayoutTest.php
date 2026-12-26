@@ -37,6 +37,16 @@ class AdminResponsiveLayoutTest extends TestCase
         $this->assertStringContainsString('.apple-data-table td::before', $css);
     }
 
+    public function test_the_phone_menu_can_be_closed_once_it_covers_its_toggle(): void
+    {
+        $layout = file_get_contents(resource_path('views/layouts/admin.blade.php'));
+
+        $this->assertStringContainsString('class="apple-sidebar-close" type="button" data-sidebar-close', $layout);
+        $this->assertMatchesRegularExpression('/<\/aside>\s*(\{\{--.*?--\}\}\s*)?<button class="apple-sidebar-backdrop" type="button" data-sidebar-close/', $layout);
+        $this->assertStringContainsString("querySelectorAll('[data-sidebar-close]')", file_get_contents(resource_path('js/app.js')));
+        $this->assertStringContainsString('.apple-sidebar.is-open + .apple-sidebar-backdrop {', file_get_contents(resource_path('css/app.css')));
+    }
+
     public function test_primary_page_titles_share_the_compact_scale(): void
     {
         $css = file_get_contents(resource_path('css/app.css'));
