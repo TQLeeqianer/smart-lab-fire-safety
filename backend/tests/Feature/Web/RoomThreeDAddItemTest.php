@@ -145,7 +145,10 @@ class RoomThreeDAddItemTest extends TestCase
             ->assertSee('Remove Old Bin')
             ->call('startPlacing', $asset->id)
             ->assertSee('Click the floor where Old Bin goes')
+            // Cancelling a move goes back to the room, not to an empty Add item form.
             ->call('cancelPlacing')
+            ->assertSet('adding', false)
+            ->assertSet('placingAssetId', null)
             ->call('removeItem', $asset->id)
             ->assertRedirect();
 

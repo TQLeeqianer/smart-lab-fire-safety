@@ -1092,8 +1092,12 @@ export const initializeRoomThreeDTwins = (scope = document) => {
             if (local) placingCursor.position.set(local.x, 0.12, local.z);
         });
         canvas.addEventListener('pointerleave', () => { placingCursor.visible = false; });
+        // Letting go after turning the view also fires a click; that must not drop the item there.
+        let pressedAt = null;
+        canvas.addEventListener('pointerdown', (event) => { pressedAt = [event.clientX, event.clientY]; });
         canvas.addEventListener('click', (event) => {
             if (isPlacing()) {
+                if (pressedAt && Math.hypot(event.clientX - pressedAt[0], event.clientY - pressedAt[1]) > 6) return;
                 const local = floorPoint(event);
                 const component = window.Livewire?.find(root.getAttribute('wire:id'));
                 if (local && component) component.placeAt(Number((local.x / ROOM_SCALE).toFixed(4)), Number((local.z / ROOM_SCALE).toFixed(4)));

@@ -90,6 +90,30 @@ class LossClaimsTest extends TestCase
         $this->assertSame('Paid', $claim->fresh()->status);
     }
 
+    public function test_a_fire_alert_leads_to_its_claim_and_unchecked_items_explain_the_zero(): void
+    {
+        [$room, $node] = $this->lab();
+        $type = AssetType::query()->create(['type_code' => 'EQ', 'name' => 'Lab equipment', 'category' => 'Laboratory Equipment']);
+        Asset::query()->create(['node_id' => $node->id, 'area_id' => $room->id, 'asset_type_id' => $type->id, 'asset_name' => 'Fume hood', 'asset_type' => 'Lab equipment', 'location' => 'Chemistry Lab', 'estimated_value' => 25000, 'asset_status' => 'Active']);
+        // A fire played in the demo works the same as a real one.
+        $fire = AlertEvent::query()->create(['node_id' => $node->id, 'alert_type' => 'Flame Detected', 'severity_level' => 'Critical', 'alert_status' => 'Resolved', 'source' => 'simulation', 'triggered_at' => now()]);
+        $offline = AlertEvent::query()->create(['node_id' => $node->id, 'alert_type' => 'Sensor Offline', 'severity_level' => 'Warning', 'alert_status' => 'New', 'triggered_at' => now()]);
+        $manager = $this->manager();
+        $url = route('admin.claims', ['alert' => $fire->id]);
+
+        Livewire::actingAs($manager)->test('admin.alerts')
+            ->call('selectAlert', $fire->id)->assertSee($url)
+            ->call('selectAlert', $offline->id)->assertDontSee('Loss & claim');
+
+        Livewire::withQueryParams(['alert' => $fire->id])->test('admin.loss-claims')->assertSet('alertId', $fire->id)
+            ->call('start')->assertSee('1 of 1 items not checked yet.')
+            ->call('markRest', 'destroyed')->assertDontSee('not checked yet.')->assertSee('RM 25,000.00');
+
+        // Opened again later, the alert shows the claim it already has.
+        Livewire::withQueryParams(['alert' => $fire->id])->test('admin.loss-claims')->assertSet('alertId', null)
+            ->assertSet('claimId', LossClaim::query()->sole()->id);
+    }
+
     public function test_the_claim_pack_has_what_a_malaysian_fire_insurer_asks_for(): void
     {
         Storage::fake('local');

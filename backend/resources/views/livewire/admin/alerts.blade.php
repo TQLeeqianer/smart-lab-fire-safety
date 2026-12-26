@@ -199,6 +199,7 @@
                         @if(in_array($selectedAlert->alert_status, ['New', 'Acknowledged'], true))<a class="apple-secondary-link" href="{{ route('admin.areas.twin', $replayArea).'?presentation=1' }}"><i data-lucide="monitor"></i>Live room map</a>@endif
                         @if(config('app.show_replay_links'))<a class="apple-secondary-link" href="{{ route('admin.areas.twin', $replayArea).'?presentation=1&replay='.$selectedAlert->id }}"><i data-lucide="history"></i>Replay alert</a>@endif
                     @endif
+                    @if($selectedAlert->sensorNode?->area_id && in_array($selectedAlert->alert_type, \App\Services\RollCallService::EVACUATION_TYPES, true) && auth()->user()?->hasPermission('claim.manage'))<a wire:navigate class="apple-secondary-link" href="{{ route('admin.claims', ['alert' => $selectedAlert->id]) }}"><i data-lucide="receipt"></i>Loss &amp; claim</a>@endif
                     @if(auth()->user()?->hasPermission('asset.manage'))<a wire:navigate class="apple-secondary-link" href="{{ route('admin.assets') }}"><i data-lucide="package-search"></i>All equipment</a>@endif
                 </footer>
             @else <p class="apple-empty-state">Select an alert to inspect its details.</p>@endif

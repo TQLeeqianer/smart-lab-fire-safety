@@ -3,11 +3,8 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
-use App\Models\Area;
 use App\Models\Building;
 use App\Models\DoorCode;
-use App\Models\LabClass;
-use App\Models\User;
 use App\Services\ClassCoverService;
 use App\Services\DoorSafetySign;
 use App\Services\RoomSignInService;
@@ -47,7 +44,7 @@ class DoorController extends Controller
             'nextClass' => $nextClass = $request->user() ? $signIns->classFor($code->room, $request->user()) : null,
             'teacher' => $nextClass ? $cover->teacherFor($nextClass) : null,
             // A lecturer scanning a lab whose class has nobody teaching yet can take it over for today.
-            'coverable' => $request->user() && ! $nextClass ? $this->coverable($code->room, $request->user(), $cover) : null,
+            'coverable' => $request->user() && ! $nextClass ? $cover->coverableIn($code->room, $request->user()) : null,
             'loginUrl' => route('door.login', $token),
             'name' => $request->user()?->full_name ?? $request->cookie(self::NAME_COOKIE, ''),
             'point' => $point,
@@ -59,7 +56,7 @@ class DoorController extends Controller
     {
         $code = DoorCode::query()->with('room')->where('token', $token)->firstOrFail();
         if ($request->filled('cover') && $request->user()) {
-            $class = $this->coverable($code->room, $request->user(), $cover);
+            $class = $cover->coverableIn($code->room, $request->user());
             abort_unless($class && (int) $class->id === $request->integer('cover'), 422);
             $cover->cover($class, $request->user());
         }
@@ -100,13 +97,6 @@ class DoorController extends Controller
         $request->session()->regenerateToken();
 
         return $this->login($request, $token);
-    }
-
-    private function coverable(Area $room, User $user, ClassCoverService $cover): ?LabClass
-    {
-        return LabClass::query()->with('lecturer')->where('area_id', $room->id)
-            ->where(fn ($query) => $query->inSession()->orWhere(fn ($soon) => $soon->inSession(now()->addMinutes(RoomSignInService::EARLY_CHECK_IN_MINUTES))))
-            ->orderBy('starts_at')->get()->first(fn (LabClass $class) => $cover->coverable($class, $user));
     }
 
     public function signOut(Request $request, string $token, RoomSignInService $signIns): RedirectResponse

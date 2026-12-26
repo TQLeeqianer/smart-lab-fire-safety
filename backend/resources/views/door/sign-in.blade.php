@@ -96,6 +96,7 @@
             <p class="privacy">Your phone will ask to share its location. It is kept with this sign-in so that, in a fire, "I am safe" can be checked against where you were. Only the safety team sees it. You can say no and still sign in.</p>
         </form>
     @endif
+    @if($user)<p class="or"><a href="{{ route($user->adminHomeRoute()) }}" style="color:var(--accent)">Back to SafeLab</a></p>@endif
     @if($user)<form id="door-switch" method="post" action="{{ route('door.switch', $code->token) }}" hidden>@csrf</form>@endif
 </main>
 <script>
