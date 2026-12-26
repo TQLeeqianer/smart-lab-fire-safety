@@ -3253,3 +3253,11 @@ ol.my-safety__tips li { margin: 6px 0; line-height: 1.4; font-weight: 600; }
 @keyframes my-safety-flash { 0% { border-color: #1a1300; } 100% { border-color: #b91c1c; } }
 @media (prefers-reduced-motion: reduce) { .my-safety__notice-card { animation: none; } }
 .node-sensors__item.is-stale { opacity: .62; }
+
+/* Phone: the open menu covers the button that opened it, so it has its own close button and closes on a tap beside it */
+.apple-sidebar-close, .apple-sidebar-backdrop { display: none; }
+@media (max-width: 768px) {
+    .apple-sidebar-close { position: absolute; top: 12px; right: 8px; z-index: 2; display: grid; width: 44px; height: 44px; place-items: center; padding: 0; border: 0; border-radius: 50%; color: var(--ios-label-2); background: transparent; cursor: pointer; }
+    .apple-sidebar-close svg { width: 22px; height: 22px; }
+    .apple-sidebar.is-open + .apple-sidebar-backdrop { position: fixed; inset: 0; z-index: 29; display: block; margin: 0; padding: 0; border: 0; border-radius: 0; background: rgb(0 0 0 / 45%); cursor: pointer; }
+}

@@ -16,6 +16,7 @@
             <span class="apple-brand-mark">S</span>
             <span><strong>SafeLab Sentinel</strong><small>Safety Operations Portal</small></span>
         </a>
+        <button class="apple-sidebar-close" type="button" data-sidebar-close aria-label="Close navigation"><i data-lucide="x"></i></button>
 
         <nav class="apple-sidebar-nav" aria-label="Admin navigation">
             @php($navGroups = \App\Support\AdminNavigation::for(auth()->user(), request()))
@@ -50,6 +51,8 @@
             </form>
         </div>
     </aside>
+    {{-- Phone only: the open menu covers the button that opened it, so a tap beside the menu closes it. --}}
+    <button class="apple-sidebar-backdrop" type="button" data-sidebar-close aria-label="Close navigation" tabindex="-1"></button>
 
     <div class="apple-admin-main">
         <header class="apple-topbar">

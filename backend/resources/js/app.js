@@ -63,9 +63,28 @@ const initializeSidebarToggle = () => {
 
     toggle.dataset.initialized = 'true';
 
-    toggle.addEventListener('click', () => {
-        const isOpen = sidebar.classList.toggle('is-open');
+    const setOpen = (isOpen) => {
+        sidebar.classList.toggle('is-open', isOpen);
         toggle.setAttribute('aria-expanded', String(isOpen));
+    };
+
+    toggle.addEventListener('click', () => setOpen(!sidebar.classList.contains('is-open')));
+
+    // On a phone the open menu covers the toggle, so it needs its own ways to close.
+    document.querySelectorAll('[data-sidebar-close]').forEach((button) => {
+        button.addEventListener('click', () => {
+            setOpen(false);
+            toggle.focus({ preventScroll: true });
+        });
+    });
+    sidebar.addEventListener('click', (event) => {
+        if (event.target.closest('a[href]')) setOpen(false);
+    });
+    sidebar.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && sidebar.classList.contains('is-open')) {
+            setOpen(false);
+            toggle.focus({ preventScroll: true });
+        }
     });
 };
 
