@@ -163,6 +163,15 @@ class AreaDigitalTwinViewerTest extends TestCase
         ]);
         $replayUrl = route('admin.areas.twin', $area).'?presentation=1&replay='.$alert->id;
 
+        // Hidden by default: the PDF alert report is the way to look back.
+        Livewire::actingAs($admin)
+            ->test('admin.alerts')
+            ->call('selectAlert', $alert->id)
+            ->assertDontSee('Replay alert')
+            ->assertSee('Alert report (PDF)');
+        $this->actingAs($admin)->get(route('admin.areas.twin', $area).'?presentation=1')->assertOk()->assertDontSee('Replay alert');
+
+        config(['app.show_replay_links' => true]);
         Livewire::actingAs($admin)
             ->test('admin.alerts')
             ->call('selectAlert', $alert->id)

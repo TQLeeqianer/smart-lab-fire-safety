@@ -108,7 +108,7 @@ class Drills extends Component
             'drills' => $drills,
             'statuses' => [SafetyDrill::STATUS_DRAFT, SafetyDrill::STATUS_READY, SafetyDrill::STATUS_RUNNING, SafetyDrill::STATUS_COMPLETED, SafetyDrill::STATUS_CANCELLED],
             'twinAreas' => $twinAreas,
-            'canReplay' => $user->hasPermission('alert.view'),
+            'canReplay' => config('app.show_replay_links') && $user->hasPermission('alert.view'),
             'roomLinks' => RoomLinks::for($user),
             'canManage' => $user->hasPermission('drill.manage'),
             'canSetTargets' => $user->hasPermission('settings.manage'),

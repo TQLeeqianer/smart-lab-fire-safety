@@ -160,7 +160,7 @@ class HelpGuide
                     ['text' => 'When the room is safe, write Resolution remarks (required: what you found and how it was closed) and click Resolve. If nothing was actually wrong, write why and click False Alarm instead.', 'route' => 'admin.alerts', 'link' => 'Open Alerts', 'spot' => 'alert-respond', 'permission' => 'alert.resolve'],
                     ['text' => 'The progress bar on each alert shows how far it has got: detected, team notified, someone responding and closed. If someone else acknowledges or closes the alert first, the page tells you who and when.'],
                     ['text' => 'To see where the fire could go next, click Open room in 3D at the top of the alert and press play on Fire spread at the bottom. It shows the next 3 minutes: which items catch fire, which exits get cut off and the way out that stays open. The spread is an estimate.'],
-                    ['text' => 'To see the room on its floor plan or play back what happened, use Live room map or Replay alert at the bottom of the alert.'],
+                    ['text' => 'While the alert is open, Live room map at the bottom shows the room on its floor plan. To look back at what happened, open Alert report (PDF).'],
                     ['text' => 'For your records or a BOMBA visit, click Alert report (PDF) at the bottom of the alert. It puts the readings, who did what and when, the equipment in the room and the fire advice on one printable report with space to sign.', 'route' => 'admin.alerts', 'link' => 'Open Alerts', 'spot' => 'incident-report'],
                 ],
             ],
@@ -282,7 +282,7 @@ class HelpGuide
                 'steps' => [
                     ['text' => 'Drills are planned and started from the mobile app.'],
                     ['text' => 'While a drill is running, Watch live in Drills opens the room so you can follow it.', 'route' => 'admin.drills', 'link' => 'Open Drills', 'spot' => 'drill-list'],
-                    ['text' => 'When it ends, Scorecard shows the score out of 100 and where the team missed a target. Replay plays the drill back on the floor plan.', 'route' => 'admin.drills', 'link' => 'Open Drills', 'spot' => 'drill-list'],
+                    ['text' => 'When it ends, Scorecard shows the score out of 100 and where the team missed a target.', 'route' => 'admin.drills', 'link' => 'Open Drills', 'spot' => 'drill-list'],
                     ['text' => 'The time targets the score is measured against are set under Safety Drill Training Targets in Settings.', 'route' => 'admin.settings', 'link' => 'Open Settings', 'spot' => 'drill-targets', 'routePermission' => 'settings.manage', 'permission' => 'settings.manage'],
                 ],
             ],
