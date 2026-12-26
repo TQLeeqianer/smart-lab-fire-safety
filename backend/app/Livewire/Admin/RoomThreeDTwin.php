@@ -186,8 +186,19 @@ class RoomThreeDTwin extends Component
 
     public function cancelPlacing(): void
     {
+        // Move starts from the equipment list, so cancelling goes back to the room, not to the Add item form.
+        if ($this->movingPlacedItem()) {
+            $this->closeAddItem();
+
+            return;
+        }
         $this->placing = false;
         $this->placingAssetId = null;
+    }
+
+    private function movingPlacedItem(): bool
+    {
+        return $this->placingAssetId !== null && $this->room->assets()->whereKey($this->placingAssetId)->whereNotNull('map_x')->exists();
     }
 
     /** Called by the 3D view with the clicked floor point in room-normalised coordinates. */
@@ -386,6 +397,7 @@ class RoomThreeDTwin extends Component
                 : collect(),
             'assetTypes' => $this->adding ? AssetType::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'category']) : collect(),
             'assetShapes' => AssetAppearanceService::SHAPES,
+            'movingItem' => $this->movingPlacedItem(),
             'placingName' => $this->placingAssetId ? $this->room->assets()->whereKey($this->placingAssetId)->value('asset_name') : $this->itemName,
         ]);
     }

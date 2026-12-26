@@ -2967,7 +2967,9 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .claims-totals dd { margin: 2px 0 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .claims-totals .is-claim { background: color-mix(in srgb, #3ddc97 16%, transparent); }
 .claims-totals small { color: var(--muted, #9aa8a3); font-size: 11px; }
-.claims-rest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.claims-rest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, #ffb547 14%, transparent); }
+.claims-rest p { flex: 1 1 260px; margin: 0; }
+.claims-items { scroll-margin-top: 84px; }
 .claims-items { margin: 0; padding: 0; list-style: none; }
 .claims-items > li { display: grid; grid-template-columns: minmax(180px, 1.2fr) auto; gap: 8px 16px; padding: 14px 0; border-top: 1px solid rgba(255,255,255,.08); }
 .claims-items > li.is-unchecked .claims-item__name b::after { content: " \2022"; color: #ffb547; }
@@ -3016,6 +3018,29 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .classes-student-list label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; font-weight: 500; }
 .classes-student-list label:hover { background: rgba(255,255,255,.05); }
 .classes-student-list small { color: var(--muted, #9aa8a3); }
+
+/* Scan a lab door inside the app */
+.door-check-in { display: grid; gap: 12px; width: 100%; max-width: 720px; margin: 0 auto 28px; padding: 18px; border: 1px solid var(--ios-separator); border-radius: 18px; background: var(--ios-surface); }
+.my-classes .door-check-in { margin: 0 0 20px; }
+.door-check-in h2, .door-check-in h3, .door-check-in p { margin: 0; }
+.door-check-in h2 { font-size: 18px; }
+.door-check-in h3 { margin-top: 6px; font-size: 15px; }
+.door-check-in small { display: block; color: var(--ios-label-3); }
+.door-check-in__now { display: flex; align-items: center; gap: 10px; }
+.door-check-in__now svg { width: 26px; height: 26px; flex: none; color: var(--ios-success); }
+.door-check-in__notice { color: var(--ios-success-text); font-weight: 650; }
+.door-check-in__problem { color: var(--ios-danger-text); font-weight: 650; }
+.door-check-in__actions, .door-check-in__leave, .door-check-in__scanner { display: grid; gap: 10px; }
+.door-check-in__actions button, .door-check-in__leave button, .door-check-in__scanner button, .door-check-in__scanner label { display: flex; width: 100%; min-height: 50px; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.door-check-in__scanner input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.door-check-in__scanner label { position: relative; }
+.door-check-in__scanner label:focus-within { outline: 2px solid var(--ios-accent); outline-offset: 2px; }
+.door-check-in__camera { position: relative; overflow: hidden; aspect-ratio: 1; max-height: 60vh; border-radius: 14px; background: #000; }
+.door-check-in__camera video { width: 100%; height: 100%; object-fit: cover; }
+.door-check-in__camera span { position: absolute; inset: 18%; border: 3px solid #fff; border-radius: 16px; }
+.door-check-in__record { display: flex; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid var(--ios-separator); }
+.door-check-in__record span:last-child { text-align: right; }
+.door-check-in__empty { color: var(--ios-label-3); }
 
 /* My safety (student) */
 .my-safety { max-width: 720px; margin: 0 auto; }

@@ -13,6 +13,7 @@
             <p>{{ $t['no_alarm_hint'] }}</p>
             @if($message)<p class="my-safety__note" role="status">{{ $message }}</p>@endif
         </section>
+        <livewire:admin.door-check-in key="door-check-in" />
         {{-- The student's week: where they should be, so they know which room the alarm means for them. --}}
         <section class="my-safety__week" lang="{{ $alarm['language'] }}" aria-labelledby="my-week-title">
             <h2 id="my-week-title">{{ $t['my_week'] }}</h2>

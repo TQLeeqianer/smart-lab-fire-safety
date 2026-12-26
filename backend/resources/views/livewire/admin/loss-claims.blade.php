@@ -61,6 +61,14 @@
                     <div class="is-claim"><dt>Insurance pays</dt><dd>{{ $rm($totals['claim']) }}</dd><small>@if($claim->policy)@if($totals['average'] < 1)under-insured: {{ round($totals['average'] * 100) }}% share, @endif after {{ $rm($totals['excess']) }} excess{{ $totals['capped'] ? ', capped at sum insured' : '' }}@else No policy set @endif</small></div>
                 </dl>
 
+                @if($claim->status === 'Checking' && $totals['checked'] < $totals['items'])
+                    <div class="claims-rest" role="status"><p><b>{{ $totals['items'] - $totals['checked'] }} of {{ $totals['items'] }} items not checked yet.</b> The amounts count only items you mark below as destroyed, used up or can repair.</p>
+                        <a class="apple-primary-button" href="#claim-items">Check the items</a>
+                        <button type="button" class="apple-filter-button" wire:click="markRest('destroyed')" wire:confirm="Mark every item not checked yet as destroyed?">All destroyed</button>
+                        <button type="button" class="apple-filter-button" wire:click="markRest('fine')" wire:confirm="Mark every item not checked yet as fine?">All fine</button>
+                    </div>
+                @endif
+
                 @php($ready = collect($readiness)->where('done', true)->count())
                 <section class="claims-ready" aria-labelledby="claims-ready-title">
                     <h3 id="claims-ready-title">What the insurer needs <small>{{ $ready }} of {{ count($readiness) }} ready</small></h3>
@@ -106,14 +114,7 @@
                     @endunless
                 </details>
 
-                @if($claim->status === 'Checking' && $totals['checked'] < $totals['items'])
-                    <div class="claims-rest"><span>Not checked yet: {{ $totals['items'] - $totals['checked'] }}</span>
-                        <button type="button" class="apple-filter-button" wire:click="markRest('destroyed')" wire:confirm="Mark every item not checked yet as destroyed?">All destroyed</button>
-                        <button type="button" class="apple-filter-button" wire:click="markRest('fine')" wire:confirm="Mark every item not checked yet as fine?">All fine</button>
-                    </div>
-                @endif
-
-                <ul class="claims-items">
+                <ul class="claims-items" id="claim-items">
                     @forelse($claim->items as $item)
                         <li wire:key="item-{{ $item->id }}" class="is-{{ $item->condition }}">
                             <div class="claims-item__name"><b>{{ $item->name }}</b><small>{{ $item->kind }} &middot; {{ $rm($item->value) }}@if($item->purchase_date) &middot; bought {{ $item->purchase_date->format('M Y') }}@endif</small>@if($item->contents)<small>{{ $item->contents }}</small>@endif</div>

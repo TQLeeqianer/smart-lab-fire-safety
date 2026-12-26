@@ -1,6 +1,7 @@
 <div class="apple-collection-page my-classes">
     <header class="apple-page-header"><div><h1>My classes</h1><p>Your classes for the next two weeks. Away on a day? Say so here and pick who covers, so every class has someone holding its list in a fire. Moving one week's class to another day? Use Move to another day.</p></div></header>
     @if($successMessage)<div class="apple-action-success" role="status"><i data-lucide="circle-check"></i>{{ $successMessage }}</div>@endif
+    <livewire:admin.door-check-in key="door-check-in" />
 
     <section class="apple-data-card">
         @if($dates->isEmpty())

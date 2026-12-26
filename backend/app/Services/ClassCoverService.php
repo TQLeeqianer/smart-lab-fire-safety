@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Area;
 use App\Models\ClassDay;
 use App\Models\LabClass;
 use App\Models\NotificationRecipient;
@@ -172,6 +173,14 @@ class ClassCoverService
         $this->tellManagers($text);
 
         return $day;
+    }
+
+    /** The class in this room, now or about to start, that this person may take over today. */
+    public function coverableIn(Area $room, User $user): ?LabClass
+    {
+        return LabClass::query()->with('lecturer')->where('area_id', $room->id)
+            ->where(fn ($query) => $query->inSession()->orWhere(fn ($soon) => $soon->inSession(now()->addMinutes(RoomSignInService::EARLY_CHECK_IN_MINUTES))))
+            ->orderBy('starts_at')->get()->first(fn (LabClass $class) => $this->coverable($class, $user));
     }
 
     /** May this person take over today's class at the door? Only when its lecturer is not in and nobody else covers. */

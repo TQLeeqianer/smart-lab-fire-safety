@@ -1,6 +1,6 @@
 // The web "My safety" page reads the browser's location for "I am safe", so the server can check the person is
 // out of the building, and sends it every half minute while the alarm runs.
-const readPosition = () => new Promise((resolve) => {
+export const readPosition = () => new Promise((resolve) => {
     if (!('geolocation' in navigator)) {
         resolve(null);
         return;

@@ -149,7 +149,7 @@
 .controlled-type-list>div { grid-template-columns:32px minmax(0,1fr) 38px 38px; }
 .asset-type-thumb { display:block; width:32px; height:32px; border-radius:7px; object-fit:cover; border:1px solid var(--ios-separator-soft); }
 .room-3d__stage aside[data-alert=true]{border-color:color-mix(in srgb, var(--ios-danger) 45%, transparent);background:color-mix(in srgb, var(--ios-danger-soft) 92%, transparent)}.room-3d__stage aside[data-alert=true] strong{color:var(--ios-danger-text)}.room-3d__stage aside img{display:block;width:100%;max-height:150px;margin-bottom:10px;border-radius:6px;object-fit:cover}
-.room-3d__workspace{position:relative}
+.room-3d__workspace{position:relative;scroll-margin-top:72px}
 .room-3d__notice{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:10px 14px;border-radius:8px;background:var(--ios-success-soft, #e8f5ec);color:var(--ios-success-text, #248a3d);font-weight:700}.room-3d__notice svg{width:18px;height:18px}
 .room-3d__unplaced-pill{display:inline-flex;align-items:center;gap:7px;margin:0 0 10px;padding:8px 12px;border:1px solid color-mix(in srgb, var(--ios-warning-text) 35%, transparent);border-radius:999px;background:var(--ios-warning-soft);color:var(--ios-warning-text);font-weight:700;cursor:pointer}.room-3d__unplaced-pill svg{width:16px;height:16px}
 .room-3d__add{position:absolute;left:18px;top:18px;z-index:2;display:grid;gap:12px;width:min(330px,calc(100% - 36px));max-height:calc(100% - 36px);overflow:auto;padding:16px;border:1px solid var(--ios-separator);border-radius:10px;background:color-mix(in srgb, var(--ios-surface) 96%, transparent);backdrop-filter:blur(12px);box-shadow:0 16px 36px rgba(35,45,48,.16)}

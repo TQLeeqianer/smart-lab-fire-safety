@@ -77,6 +77,11 @@ class LossClaims extends Component
             $this->endsOn = $policy->ends_on?->toDateString();
         }
         $this->claimId = (int) request()->query('claim') ?: LossClaim::query()->latest('id')->value('id');
+        // Opened from a fire alert: show its claim, or have that fire ready to start.
+        if ($alert = AlertEvent::query()->whereIn('alert_type', RollCallService::EVACUATION_TYPES)->find((int) request()->query('alert'))) {
+            $this->claimId = LossClaim::query()->where('alert_event_id', $alert->id)->value('id');
+            $this->alertId = $this->claimId ? null : $alert->id;
+        }
         $this->loadClaim();
     }
 
@@ -124,6 +129,7 @@ class LossClaims extends Component
 
     public function mark(int $itemId, string $condition, LossClaimService $claims): void
     {
+        $this->successMessage = null;
         $item = $this->item($itemId);
         if ($condition === 'repairable') {
             $this->validate(["repairCosts.$itemId" => ['nullable', 'numeric', 'min:0', 'max:999999999']], [], ["repairCosts.$itemId" => 'repair cost']);

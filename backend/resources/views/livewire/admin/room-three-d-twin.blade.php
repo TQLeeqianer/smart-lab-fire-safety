@@ -12,7 +12,8 @@
         @if($adding)
             <aside class="room-3d__add" aria-label="Add item to this room">
                 @if($placing)
-                    <div class="room-3d__placing"><i data-lucide="mouse-pointer-click"></i><strong>Click the floor where {{ $placingName ?: 'the item' }} goes</strong><p>A ring follows your pointer inside the room.</p>@error('placement')<small class="room-3d__error">{{ $message }}</small>@enderror<button type="button" class="apple-secondary-button" wire:click="cancelPlacing">Back</button></div>
+                    {{-- Move sits in the list far below the 3D room, so bring the room into view: that is where the next click goes. --}}
+                    <div class="room-3d__placing" role="status" wire:key="placing-{{ $placingAssetId ?? 'new' }}" x-data x-init="$nextTick(() => $el.closest('.room-3d__workspace').scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }))"><i data-lucide="mouse-pointer-click"></i><strong>Click the floor where {{ $placingName ?: 'the item' }} goes</strong><p>Click or tap once in the 3D room. Dragging only turns the view.</p>@error('placement')<small class="room-3d__error">{{ $message }}</small>@enderror<button type="button" class="apple-secondary-button" wire:click="cancelPlacing">{{ $movingItem ? 'Cancel' : 'Back' }}</button></div>
                 @else
                     <header><h2>Add item</h2><button type="button" wire:click="closeAddItem" aria-label="Close"><i data-lucide="x"></i></button></header>
                     <form wire:submit="choosePosition">
