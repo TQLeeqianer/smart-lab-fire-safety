@@ -88,6 +88,12 @@ cat > /etc/caddy/Caddyfile <<CADDY
 $domain {
     root * $app/public
     encode gzip
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options nosniff
+        X-Frame-Options SAMEORIGIN
+    }
+    header /manifest.webmanifest Content-Type application/manifest+json
     php_fastcgi unix//run/php/php8.3-fpm.sock
     file_server
 }
