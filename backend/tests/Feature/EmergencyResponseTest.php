@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Livewire\Admin\BuildingDigitalTwin;
 use App\Livewire\Admin\MySafety;
+use App\Livewire\Admin\MySettings;
 use App\Livewire\Admin\RollCallBoard;
 use App\Models\AlertEvent;
 use App\Models\Area;
@@ -137,7 +138,8 @@ class EmergencyResponseTest extends TestCase
         $this->postJson('/api/emergency/language', ['language' => 'fr'])->assertUnprocessable();
 
         // The web page switches too.
-        Livewire::actingAs($student)->test(MySafety::class)->call('setLanguage', 'zh')
+        Livewire::actingAs($student)->test(MySettings::class)->call('setLanguage', 'zh')->assertSee('我的资料');
+        Livewire::actingAs($student->refresh())->test(MySafety::class)
             ->assertSee('现在要做什么')->assertSee('趴下，用手和膝盖爬行');
     }
 

@@ -189,6 +189,7 @@ class AdminNavigation
                 ['label' => 'Reports', 'icon' => 'chart-no-axes-column', 'targets' => [['admin.reports', 'report.export'], ['admin.reports.scheduled', 'settings.manage'], ['admin.reports.sensor-health', 'audit.view']], 'active' => ['admin.reports', 'admin.reports.scheduled', 'admin.reports.sensor-health'], 'activeQuery' => [['admin.operations', 'tab', ['scheduled-reports']], ['admin.notification-logs', 'logView', ['sensor-health']]]],
                 ['label' => 'Activity log', 'more' => true, 'icon' => 'history', 'route' => 'admin.activity-log', 'permission' => 'audit.view', 'active' => ['admin.activity-log'], 'activeQuery' => [['admin.notification-logs', 'logView', ['audit']]]],
                 ['label' => 'System check', 'more' => true, 'icon' => 'shield-check', 'route' => 'admin.system-check', 'permission' => 'settings.manage', 'active' => ['admin.system-check'], 'badge' => fn () => Cache::remember('system-check.fails', 60, fn () => rescue(fn () => SystemReadiness::counts(app(SystemReadiness::class)->checks())['fail'], 0))],
+                ['label' => 'Settings', 'main' => 8, 'icon' => 'settings', 'route' => 'admin.my-settings', 'permission' => 'safety.respond', 'unless' => ['settings.manage', 'sensor.manage'], 'active' => ['admin.my-settings']],
                 ['label' => 'Settings', 'main' => 9, 'icon' => 'settings', 'targets' => [['admin.settings', 'settings.manage'], ['admin.device-simulator', 'sensor.manage']], 'active' => ['admin.settings', 'admin.device-simulator']],
             ]],
         ];

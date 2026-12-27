@@ -4,8 +4,10 @@ namespace App\Livewire\Admin;
 
 use App\Services\ActivityLogger;
 use App\Services\SignInSecurity;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Component;
@@ -163,6 +165,14 @@ class Profile extends Component
 
     private function deleteOtherWebSessions(): void
     {
+        // Other devices that chose "Keep me signed in" hold the old token; this one gets the new token.
+        $user = auth()->user();
+        $user->setRememberToken(Str::random(60));
+        $user->save();
+        if (request()->cookies->has(Auth::guard('web')->getRecallerName())) {
+            Auth::guard('web')->login($user, true);
+        }
+
         if (config('session.driver') !== 'database') {
             return;
         }

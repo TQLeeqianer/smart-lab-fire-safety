@@ -3289,9 +3289,40 @@ ol.my-safety__tips li { margin: 6px 0; line-height: 1.4; font-weight: 600; }
 .roll-call__moved span { color: var(--ios-label-2); font-size: 13px; }
 .my-safety__moved { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0; padding: 12px 14px; border-radius: 12px; background: #ffc53d; color: #1a1300; font-weight: 700; text-align: left; }
 .my-safety__moved svg { flex: none; width: 20px; height: 20px; }
-.my-safety__langs { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
-.my-safety__langs button { padding: 6px 14px; border: 1px solid var(--ios-separator); border-radius: 999px; background: var(--ios-surface-2); color: var(--ios-label-2); font-weight: 650; font-size: 14px; }
-.my-safety__langs button[aria-pressed="true"] { background: var(--ios-accent); border-color: var(--ios-accent); color: #fff; }
+.my-safety__settings { display: inline-flex; justify-self: end; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--ios-separator); border-radius: 999px; background: var(--ios-surface-2); color: var(--ios-label); font-size: 15px; font-weight: 650; text-decoration: none; }
+.my-safety__settings svg { width: 18px; height: 18px; }
+.my-settings { display: grid; gap: 16px; width: 100%; max-width: 640px; margin: 0 auto 32px; }
+.my-settings__back { display: inline-flex; justify-self: start; align-items: center; gap: 4px; min-height: 44px; color: var(--ios-accent-text); font-size: 16px; font-weight: 600; text-decoration: none; }
+.my-settings__back svg { width: 20px; height: 20px; }
+.my-settings h1 { margin: 0; color: var(--ios-label); font-size: 30px; }
+.my-settings__card { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--ios-separator); border-radius: 18px; background: var(--ios-surface); }
+.my-settings__card h2 { margin: 0; color: var(--ios-label); font-size: 18px; }
+.my-settings__hint { margin: 0; color: var(--ios-label-2); font-size: 14px; }
+.my-settings__person { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.my-settings__person > span { display: grid; flex: none; width: 52px; height: 52px; place-items: center; border-radius: 50%; background: var(--ios-accent); color: var(--ios-on-accent); font-size: 22px; font-weight: 700; }
+.my-settings__person > div { display: grid; min-width: 0; }
+.my-settings__person b { overflow-wrap: anywhere; color: var(--ios-label); font-size: 18px; }
+.my-settings__person small { color: var(--ios-label-2); font-size: 14px; }
+.my-settings dl { display: grid; margin: 0; }
+.my-settings dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid var(--ios-separator); }
+.my-settings dt { flex: none; max-width: 48%; color: var(--ios-label-2); font-size: 14px; }
+.my-settings dd { min-width: 0; margin: 0; overflow-wrap: anywhere; color: var(--ios-label); font-size: 15px; font-weight: 600; text-align: right; }
+.my-settings dd.is-empty { color: var(--ios-label-3); font-weight: 500; }
+.my-settings form { display: grid; gap: 14px; margin: 0; }
+.my-settings label { display: grid; gap: 6px; color: var(--ios-label-2); font-size: 14px; font-weight: 600; }
+.my-settings input { width: 100%; height: 46px; box-sizing: border-box; padding: 0 13px; border: 1px solid var(--ios-separator); border-radius: 12px; background: var(--ios-surface-2); color: var(--ios-label); font: inherit; font-size: 16px; }
+.my-settings label small { color: var(--ios-danger-text); }
+.my-settings__row { display: flex; width: 100%; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; border: 1px solid var(--ios-separator); border-radius: 12px; background: var(--ios-surface-2); color: var(--ios-label); font: inherit; font-size: 16px; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
+.my-settings__row > span { display: grid; flex: 1; min-width: 0; }
+.my-settings__row small { color: var(--ios-label-2); font-size: 13px; font-weight: 500; }
+.my-settings__row svg { flex: none; width: 20px; height: 20px; }
+.my-settings__row[aria-checked="true"] { border-color: var(--ios-accent-text); box-shadow: inset 0 0 0 1px var(--ios-accent-text); }
+.my-settings__row.is-main { justify-content: center; border-color: transparent; background: var(--ios-accent); color: var(--ios-on-accent); }
+.my-settings__row.is-out { color: var(--ios-danger-text); }
+.my-settings__languages { display: grid; gap: 8px; }
+.my-settings__saved { margin: 0; color: var(--ios-success-text); font-weight: 600; }
+.apple-login-remember { display: flex !important; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; cursor: pointer; }
+.apple-login-remember input { width: 20px; height: 20px; margin: 0; accent-color: #1d4ed8; }
 .my-safety__go { margin: 10px 0 0; font-size: 17px; }
 .my-safety__steps { display: grid; gap: 10px; margin: 6px 0 14px; padding: 0; list-style: none; counter-reset: step; text-align: left; }
 .my-safety__steps li { display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: center; padding: 8px; border-radius: 14px; background: rgb(0 0 0 / 18%); counter-increment: step; }

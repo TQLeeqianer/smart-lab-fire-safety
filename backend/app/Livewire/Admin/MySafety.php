@@ -82,14 +82,6 @@ class MySafety extends Component
         $emergency->answer(auth()->user(), null, [$question => $yes]);
     }
 
-    /** The language switch at the top of the page. It is remembered for the app too. */
-    public function setLanguage(string $language): void
-    {
-        abort_unless(isset(SafetyLanguage::SUPPORTED[$language]), 422);
-        auth()->user()->update(['language' => $language]);
-        $this->message = null;
-    }
-
     private function say(string $key): string
     {
         return SafetyLanguage::line($key, SafetyLanguage::for(auth()->user(), request()->header('Accept-Language')));

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Mail\PasswordResetMail;
 use App\Models\User;
+use App\Support\PublicAddress;
 use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -54,7 +55,8 @@ class PasswordResetService
     {
         $token = $this->broker()->createToken($user);
 
-        return route('password.reset', ['token' => $token, 'email' => $user->email]);
+        // Asked for on the server computer, the page is at 127.0.0.1, which no phone can open.
+        return PublicAddress::for(request()).route('password.reset', ['token' => $token, 'email' => $user->email], false);
     }
 
     public function send(User $user, string $url): string

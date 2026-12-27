@@ -1,11 +1,7 @@
 @php($t = $alarm['labels'])
 <div class="apple-collection-page my-safety" wire:poll.5s x-data="mySafetyLocation($wire, {{ ($alarm['active'] ?? false) ? 'true' : 'false' }})">
-    {{-- Each student reads the alarm in their own language. The choice is remembered for the app too. --}}
-    <nav class="my-safety__langs" aria-label="{{ $t['language'] }}">
-        @foreach($alarm['languages'] as $code => $name)
-            <button type="button" wire:click="setLanguage('{{ $code }}')" aria-pressed="{{ $alarm['language'] === $code ? 'true' : 'false' }}" lang="{{ $code }}">{{ $name }}</button>
-        @endforeach
-    </nav>
+    {{-- Language and personal details live in Settings, so this page keeps to the alarm and the classes. --}}
+    <a wire:navigate class="my-safety__settings" href="{{ route('admin.my-settings') }}" lang="{{ $alarm['language'] }}" data-my-settings><i data-lucide="settings" aria-hidden="true"></i>{{ __('safety.settings.open', [], $alarm['language']) }}</a>
     @if(! $alarm['active'])
         <section class="my-safety__calm" lang="{{ $alarm['language'] }}">
             <i data-lucide="shield-check" aria-hidden="true"></i>
