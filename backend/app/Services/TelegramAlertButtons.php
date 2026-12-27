@@ -75,6 +75,12 @@ class TelegramAlertButtons
         }
     }
 
+    /** Whether this person pressed Close and still has to write the closing note. */
+    public function awaitsNote(TelegramBotSetting $setting, string $chatId, string $fromId): bool
+    {
+        return Cache::has($this->noteKey($setting, $chatId, $fromId));
+    }
+
     /** Takes the closing note when this person pressed Close and has not written it yet; null when no note is awaited. */
     public function takeNote(TelegramBotSetting $setting, string $chatId, string $fromId, string $text): ?string
     {
