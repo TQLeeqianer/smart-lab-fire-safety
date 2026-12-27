@@ -109,6 +109,21 @@ final class AssistantTools
         };
     }
 
+    /**
+     * The sensors whose readings a tool result shows, so the reply can come with a picture of them.
+     *
+     * @param  array<string, mixed>  $result
+     * @return list<string>
+     */
+    public static function sensorsIn(string $name, array $result): array
+    {
+        return match ($name) {
+            'get_room_readings' => array_column($result['sensors'] ?? [], 'sensor'),
+            'get_alert_briefing' => isset($result['trend'], $result['sensor']) ? [$result['sensor']] : [],
+            default => [],
+        };
+    }
+
     /** @return array<string, mixed> */
     private function status(): array
     {

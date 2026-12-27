@@ -21,6 +21,12 @@ class TelegramBotApi
         ], fn ($value) => $value !== null))->throw();
     }
 
+    public function sendPhoto(TelegramBotSetting $setting, string $chatId, string $png, string $caption): void
+    {
+        Http::timeout(20)->attach('photo', $png, 'readings.png', ['Content-Type' => 'image/png'])
+            ->post($this->url($setting, 'sendPhoto'), ['chat_id' => $chatId, 'caption' => mb_substr($caption, 0, 1000)])->throw();
+    }
+
     /** The bytes of a file a person sent to the bot, such as a voice message. */
     public function download(TelegramBotSetting $setting, string $fileId): string
     {

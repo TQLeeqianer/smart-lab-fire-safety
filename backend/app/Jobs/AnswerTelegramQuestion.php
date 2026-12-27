@@ -6,6 +6,7 @@ use App\Models\TelegramBotSetting;
 use App\Services\Assistant\SafetyAssistant;
 use App\Services\TelegramAlertButtons;
 use App\Services\TelegramBotApi;
+use App\Services\TelegramReplySender;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
@@ -29,7 +30,7 @@ class AnswerTelegramQuestion implements ShouldQueue
         public readonly ?int $aboutAlert = null,
     ) {}
 
-    public function handle(SafetyAssistant $assistant, TelegramBotApi $telegram): void
+    public function handle(SafetyAssistant $assistant, TelegramBotApi $telegram, TelegramReplySender $replies): void
     {
         $setting = TelegramBotSetting::query()->active()->find($this->settingId);
         if (! $setting) {
@@ -37,6 +38,6 @@ class AnswerTelegramQuestion implements ShouldQueue
         }
         $telegram->typing($setting, $this->chatId);
         $answer = $assistant->answer($this->question, TelegramAlertButtons::userFor($this->fromId), SafetyAssistant::modelFor($setting), $setting, $this->chatId, $this->aboutAlert);
-        $telegram->send($setting, $this->chatId, $answer['text']);
+        $replies->send($setting, $this->chatId, $this->question, $answer);
     }
 }

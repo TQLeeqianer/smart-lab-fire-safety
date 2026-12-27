@@ -19,7 +19,7 @@ class DutyRosterViewsTest extends TestCase
         $user = User::factory()->create(['role_id' => $role->id, 'full_name' => 'Alicia Tan', 'user_status' => 'Active']);
         DutyRoster::query()->create([
             'user_id' => $user->id,
-            'shift_date' => today(),
+            'shift_date' => now(config('app.operational_timezone'))->toDateString(),
             'start_time' => '08:00',
             'end_time' => '16:00',
             'roster_status' => 'Scheduled',

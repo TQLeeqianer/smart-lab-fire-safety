@@ -42,7 +42,7 @@ final class SafetyAssistant
     }
 
     /**
-     * @return array{text: string, brain: string, model: ?string, tools: list<string>, rewrites: int, ungrounded: list<string>, declared_safe: bool, error: ?string}
+     * @return array{text: string, brain: string, model: ?string, tools: list<string>, sensors: list<string>, rewrites: int, ungrounded: list<string>, declared_safe: bool, error: ?string}
      */
     /**
      * @param  array{mode: string, history: list<array{role: string, text: string}>, lang?: ?string}|null  $call  set for the AI call:
@@ -71,6 +71,7 @@ final class SafetyAssistant
         $evidence = [self::FIXED_FACTS, "Current time: {$now}"];
         $conversation = [...self::history($voice['history'] ?? []), ['role' => 'user', 'text' => $voice ? self::spokenTurn($question, $voice['lang'] ?? null) : $question]];
         $used = [];
+        $sensors = [];
         $rewrites = 0;
         $last = ['ungrounded' => [], 'declared_safe' => false];
 
@@ -83,6 +84,7 @@ final class SafetyAssistant
                     foreach ($turn['calls'] as $call) {
                         $output = $this->tools->run($call['name'], $call['args'], $user);
                         $used[] = $call['name'];
+                        $sensors = [...$sensors, ...AssistantTools::sensorsIn($call['name'], $output)];
                         $evidence[] = json_encode($output, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                         $results[] = ['id' => $call['id'], 'name' => $call['name'], 'result' => $output];
                     }
@@ -98,7 +100,7 @@ final class SafetyAssistant
                 $declaredSafe = self::declaresSafe($reply);
                 $last = ['ungrounded' => $check['ungrounded'], 'declared_safe' => $declaredSafe];
                 if ($check['ok'] && ! $declaredSafe) {
-                    return ['text' => $reply, 'brain' => 'ai', 'model' => $model->name(), 'tools' => $used, 'rewrites' => $rewrites, 'ungrounded' => [], 'declared_safe' => false, 'error' => null];
+                    return ['text' => $reply, 'brain' => 'ai', 'model' => $model->name(), 'tools' => $used, 'sensors' => array_values(array_unique($sensors)), 'rewrites' => $rewrites, 'ungrounded' => [], 'declared_safe' => false, 'error' => null];
                 }
                 if ($rewrites >= 1) {
                     break;
@@ -150,6 +152,7 @@ final class SafetyAssistant
             'brain' => $brain,
             'model' => $model,
             'tools' => [...$used, ...$answer['tools']],
+            'sensors' => $answer['sensors'],
             'rewrites' => $rewrites,
             'ungrounded' => $last['ungrounded'] ?? [],
             'declared_safe' => $last['declared_safe'] ?? false,
@@ -205,6 +208,7 @@ final class SafetyAssistant
             '8. Reply in the language the person used (English, Chinese or Malay; mixed is fine). Plain text, short: at most 6 lines, or 8 when giving the steps for an alert. Name alerts as #12. Write times as in the tool results (YYYY-MM-DD HH:MM or HH:MM).',
             '9. When asked what to do about an alert, give the steps from the firefighting part of get_alert_briefing (which extinguisher, whether water is safe, when to leave) and say they come from SafeLab firefighting guidance. Do not add firefighting advice of your own. Mention people still signed in to the room, and a fire equipment check that is overdue, when the briefing shows them.',
             $callMode === null ? '10. If the person asks to call you or talk by voice, tell them to send /call: it opens a voice call with SafeLab AI.' : null,
+            $callMode === null ? '11. SafeLab itself adds a chart picture of the last hour under every reply that used get_room_readings. When the person asks for a picture, photo, chart or graph of readings, call get_room_readings and answer with the readings. Never say you can only send text, and never describe the picture.' : null,
             ...self::callRules($callMode, $aboutAlert, $callLang),
         ], fn ($line) => $line !== null));
     }
