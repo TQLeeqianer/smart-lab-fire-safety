@@ -7,7 +7,8 @@ out=${1:-$root/safelab-release.tar.gz}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-git -C "$root" archive HEAD backend deploy | tar -x -C "$work"
+# Windows git may otherwise pack CRLF line endings, which break the server scripts.
+git -C "$root" -c core.autocrlf=false archive HEAD backend deploy | tar -x -C "$work"
 (cd "$work/backend" && npm ci --no-audit --no-fund && npm run build)
 rm -rf "$work/backend/node_modules"
 git -C "$root" rev-parse HEAD > "$work/backend/RELEASE"
