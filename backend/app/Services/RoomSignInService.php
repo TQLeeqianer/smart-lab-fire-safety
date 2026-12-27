@@ -142,6 +142,30 @@ class RoomSignInService
             ->whereNotNull('user_id')->pluck('user_id')->unique()->values();
     }
 
+    /**
+     * The class list against today's door scans: who is in, who has left the room again and who never scanned.
+     *
+     * @return array{total: int, came: int, missing: list<string>, left: list<string>}
+     */
+    public function register(LabClass $class): array
+    {
+        $day = now()->timezone(config('app.operational_timezone'));
+        $scans = RoomPresence::query()->where('lab_class_id', $class->id)->whereNotNull('user_id')
+            ->whereBetween('signed_in_at', [$day->copy()->startOfDay()->utc(), $day->copy()->endOfDay()->utc()])
+            ->get(['user_id', 'signed_out_at', 'signed_out_by'])->groupBy('user_id');
+        $students = $class->students->sortBy('full_name');
+        $came = $students->filter(fn (User $student) => $scans->has($student->id));
+        // Signed out when the class ended is not leaving early.
+        $left = $came->filter(fn (User $student) => $scans[$student->id]->every(fn (RoomPresence $scan) => $scan->signed_out_at !== null && $scan->signed_out_by !== 'class_ended'));
+
+        return [
+            'total' => $students->count(),
+            'came' => $came->count(),
+            'missing' => $students->reject(fn (User $student) => $scans->has($student->id))->pluck('full_name')->values()->all(),
+            'left' => $left->pluck('full_name')->values()->all(),
+        ];
+    }
+
     /** The last door sign-in today with a GPS fix: where this person was when they went in. */
     public function lastCheckIn(User $user, ?Carbon $before = null): ?RoomPresence
     {

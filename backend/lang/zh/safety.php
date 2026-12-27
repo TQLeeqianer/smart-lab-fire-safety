@@ -62,6 +62,16 @@ return [
         'not_a_door' => '这不是 SafeLab 的门口 QR 码。',
         'alarm_running' => '这栋楼正在响火警。不要进去。',
     ],
+    'bar' => [
+        'fire_in' => ':building 发生火警。',
+        'fire' => '发生火警。',
+        'drill_in' => ':building 正在演习。',
+        'drill' => '正在演习。',
+        'leave_to' => '马上离开，前往 :place。',
+        'leave' => '马上离开。',
+        'recheck' => '系统无法确认你已经离开。',
+        'open' => '打开我的安全页面',
+    ],
     'settings' => [
         'open' => '设置',
         'title' => '设置',

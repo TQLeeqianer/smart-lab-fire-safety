@@ -8,10 +8,12 @@ use App\Models\User;
 use App\Services\SystemReadiness;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
- * The admin sidebar: five main entries (Home, Alerts, Labs, Loss & claims, People) and Settings, and every other
- * page folded under "Advanced". Students see only their own safety page. Every entry keeps the permission of the
+ * The admin sidebar: eight main entries (Home, Alerts, Duty roster, Roll call, Labs, All sensors, Loss & claims,
+ * People) and Settings, and every other page folded under "Advanced". Students see only their own safety page. Every entry keeps the permission of the
  * page it opens.
  *
  * Pages still belong to four groups (Overview, Places, Response, Admin), which give each page its section tabs:
@@ -107,6 +109,7 @@ class AdminNavigation
             return [];
         }
 
+        $request = self::pageRequest($request);
         foreach (self::visible($user, $request) as $visible) {
             if ($visible['label'] === $group) {
                 $items = array_filter($visible['items'], fn (array $item) => ! $item['more'] || $item['active']);
@@ -129,6 +132,7 @@ class AdminNavigation
             return [];
         }
 
+        $request = self::pageRequest($request);
         $pages = match ($item) {
             'People', 'People & access' => [
                 ['People', 'admin.users', 'user.manage', 0],
@@ -163,9 +167,9 @@ class AdminNavigation
                 ['label' => 'Demo mode', 'more' => true, 'icon' => 'presentation', 'route' => 'admin.demo', 'permission' => 'sensor.manage', 'active' => ['admin.demo']],
             ]],
             ['label' => 'Places', 'items' => [
-                ['label' => 'Labs', 'main' => 3, 'icon' => 'building-2', 'route' => 'admin.places', 'permission' => ['dashboard.view', 'settings.manage'], 'active' => ['admin.places', 'admin.areas.*', 'admin.buildings.twin', 'admin.buildings.rooms.*', 'admin.buildings.floor-plans.*'], 'activeQuery' => [['admin.operations', 'tab', ['floor-plans', null]]]],
+                ['label' => 'Labs', 'main' => 5, 'icon' => 'building-2', 'route' => 'admin.places', 'permission' => ['dashboard.view', 'settings.manage'], 'active' => ['admin.places', 'admin.areas.*', 'admin.buildings.twin', 'admin.buildings.rooms.*', 'admin.buildings.floor-plans.*'], 'activeQuery' => [['admin.operations', 'tab', ['floor-plans', null]]]],
                 ['label' => 'All equipment', 'icon' => 'package', 'route' => 'admin.assets', 'permission' => 'asset.manage', 'active' => ['admin.assets']],
-                ['label' => 'All sensors', 'icon' => 'radio-tower', 'route' => 'admin.sensor-nodes', 'permission' => 'sensor.manage', 'active' => ['admin.sensor-nodes']],
+                ['label' => 'All sensors', 'main' => 6, 'icon' => 'radio-tower', 'route' => 'admin.sensor-nodes', 'permission' => 'sensor.manage', 'active' => ['admin.sensor-nodes', 'admin.sensor-nodes.history']],
                 ['label' => 'Try thresholds', 'more' => true, 'icon' => 'sliders-horizontal', 'route' => 'admin.threshold-trial', 'permission' => 'sensor.manage', 'active' => ['admin.threshold-trial']],
                 ['label' => 'Room risk', 'more' => true, 'icon' => 'gauge', 'route' => 'admin.room-risk', 'permission' => 'asset.manage', 'active' => ['admin.room-risk']],
                 ['label' => 'Equipment kinds', 'more' => true, 'icon' => 'shapes', 'route' => 'admin.equipment-kinds', 'permission' => 'settings.manage', 'active' => ['admin.equipment-kinds'], 'activeQuery' => [['admin.operations', 'tab', ['asset-types']]]],
@@ -175,24 +179,47 @@ class AdminNavigation
             ]],
             ['label' => 'Response', 'items' => [
                 ['label' => 'Alerts', 'main' => 2, 'icon' => 'bell-ring', 'route' => 'admin.alerts', 'permission' => 'alert.view', 'active' => ['admin.alerts'], 'badge' => fn () => AlertEvent::query()->fromDevices()->whereIn('alert_status', ['New', 'Acknowledged'])->count()],
-                ['label' => 'Duty roster', 'icon' => 'contact-round', 'route' => 'admin.duty-roster', 'permission' => 'roster.manage', 'active' => ['admin.duty-roster']],
+                ['label' => 'Duty roster', 'main' => 3, 'icon' => 'contact-round', 'route' => 'admin.duty-roster', 'permission' => 'roster.manage', 'active' => ['admin.duty-roster']],
                 ['label' => 'Drills', 'icon' => 'list-checks', 'route' => 'admin.drills', 'permission' => 'drill.view', 'active' => ['admin.drills', 'admin.safety-drills.*']],
-                ['label' => 'My classes', 'main' => 6, 'icon' => 'calendar-days', 'route' => 'admin.my-classes', 'permission' => 'admin.access', 'when' => fn (User $user) => $user->role?->role_name === 'Lecturer', 'active' => ['admin.my-classes']],
-                ['label' => 'Roll call', 'icon' => 'user-round-check', 'route' => 'admin.roll-call', 'permission' => 'alert.view', 'active' => ['admin.roll-call']],
-                ['label' => 'Loss & claims', 'main' => 4, 'more' => true, 'icon' => 'receipt', 'route' => 'admin.claims', 'permission' => 'claim.manage', 'active' => ['admin.claims']],
+                ['label' => 'My classes', 'main' => 9, 'icon' => 'calendar-days', 'route' => 'admin.my-classes', 'permission' => 'admin.access', 'when' => fn (User $user) => $user->role?->role_name === 'Lecturer', 'active' => ['admin.my-classes']],
+                ['label' => 'Roll call', 'main' => 4, 'icon' => 'user-round-check', 'route' => 'admin.roll-call', 'permission' => 'alert.view', 'active' => ['admin.roll-call']],
+                ['label' => 'Loss & claims', 'main' => 7, 'more' => true, 'icon' => 'receipt', 'route' => 'admin.claims', 'permission' => 'claim.manage', 'active' => ['admin.claims']],
                 ['label' => 'Hot work permits', 'more' => true, 'icon' => 'flame', 'route' => 'admin.hot-work', 'permission' => 'alert.view', 'active' => ['admin.hot-work']],
                 ['label' => 'Shift handover', 'more' => true, 'icon' => 'clipboard-list', 'route' => 'admin.shift-handovers', 'permission' => 'alert.view', 'active' => ['admin.shift-handovers']],
             ]],
             ['label' => 'Admin', 'items' => [
-                ['label' => 'People', 'main' => 5, 'icon' => 'users-round', 'targets' => [['admin.users', 'user.manage'], ['admin.classes', 'class.manage']], 'active' => ['admin.users', 'admin.access-requests', 'admin.classes'], 'badge' => fn () => AccessRequest::query()->where('status', 'Pending')->count()],
+                ['label' => 'People', 'main' => 8, 'icon' => 'users-round', 'targets' => [['admin.users', 'user.manage'], ['admin.classes', 'class.manage']], 'active' => ['admin.users', 'admin.access-requests', 'admin.classes'], 'badge' => fn () => AccessRequest::query()->where('status', 'Pending')->count()],
                 ['label' => 'Notifications', 'icon' => 'send', 'targets' => [['admin.notifications', 'settings.manage'], ['admin.notifications.sent', 'audit.view']], 'active' => ['admin.notifications', 'admin.notifications.sent'], 'activeQuery' => [['admin.operations', 'tab', ['recipients']], ['admin.notification-logs', 'logView', ['notifications', null]]]],
                 ['label' => 'Reports', 'icon' => 'chart-no-axes-column', 'targets' => [['admin.reports', 'report.export'], ['admin.reports.scheduled', 'settings.manage'], ['admin.reports.sensor-health', 'audit.view']], 'active' => ['admin.reports', 'admin.reports.scheduled', 'admin.reports.sensor-health'], 'activeQuery' => [['admin.operations', 'tab', ['scheduled-reports']], ['admin.notification-logs', 'logView', ['sensor-health']]]],
                 ['label' => 'Activity log', 'more' => true, 'icon' => 'history', 'route' => 'admin.activity-log', 'permission' => 'audit.view', 'active' => ['admin.activity-log'], 'activeQuery' => [['admin.notification-logs', 'logView', ['audit']]]],
                 ['label' => 'System check', 'more' => true, 'icon' => 'shield-check', 'route' => 'admin.system-check', 'permission' => 'settings.manage', 'active' => ['admin.system-check'], 'badge' => fn () => Cache::remember('system-check.fails', 60, fn () => rescue(fn () => SystemReadiness::counts(app(SystemReadiness::class)->checks())['fail'], 0))],
-                ['label' => 'Settings', 'main' => 8, 'icon' => 'settings', 'route' => 'admin.my-settings', 'permission' => 'safety.respond', 'unless' => ['settings.manage', 'sensor.manage'], 'active' => ['admin.my-settings']],
-                ['label' => 'Settings', 'main' => 9, 'icon' => 'settings', 'targets' => [['admin.settings', 'settings.manage'], ['admin.device-simulator', 'sensor.manage']], 'active' => ['admin.settings', 'admin.device-simulator']],
+                ['label' => 'Settings', 'main' => 10, 'icon' => 'settings', 'route' => 'admin.my-settings', 'permission' => 'safety.respond', 'unless' => ['settings.manage', 'sensor.manage'], 'active' => ['admin.my-settings']],
+                ['label' => 'Settings', 'main' => 11, 'icon' => 'settings', 'targets' => [['admin.settings', 'settings.manage'], ['admin.device-simulator', 'sensor.manage']], 'active' => ['admin.settings', 'admin.device-simulator']],
             ]],
         ];
+    }
+
+    /**
+     * The page on screen. When a button on it is pressed, the request goes to Livewire's own address, so the open
+     * page is looked up again; otherwise the marked tab would lose its mark after every press.
+     */
+    private static function pageRequest(Request $request): Request
+    {
+        if (! Livewire::isLivewireRequest()) {
+            return $request;
+        }
+        $url = Livewire::originalUrl();
+        $referer = (string) $request->headers->get('referer');
+        $query = parse_url($referer, PHP_URL_PATH) === parse_url($url, PHP_URL_PATH) ? parse_url($referer, PHP_URL_QUERY) : null;
+        $page = Request::create($url.($query ? '?'.$query : ''));
+
+        try {
+            $route = app('router')->getRoutes()->match($page);
+        } catch (HttpExceptionInterface) {
+            return $request;
+        }
+
+        return $page->setRouteResolver(fn () => $route);
     }
 
     private static function allowed(User $user, string|array $permission): bool

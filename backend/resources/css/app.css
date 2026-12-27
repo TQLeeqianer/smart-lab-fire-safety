@@ -3347,3 +3347,30 @@ ol.my-safety__tips li { margin: 6px 0; line-height: 1.4; font-weight: 600; }
     .apple-sidebar-close svg { width: 22px; height: 22px; }
     .apple-sidebar.is-open + .apple-sidebar-backdrop { position: fixed; inset: 0; z-index: 29; display: block; margin: 0; padding: 0; border: 0; border-radius: 0; background: rgb(0 0 0 / 45%); cursor: pointer; }
 }
+
+/* Pick a day: sensor history and duty roster. */
+.sensor-history__dates { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+:is(.sensor-history__dates, .apple-header-actions) .admin-date-field { gap: 4px; color: var(--ios-label-3); font-size: 12px; }
+:is(.sensor-history__dates, .apple-header-actions) .admin-date-field input { height: 40px; padding: 0 12px; border: 1px solid var(--ios-separator-soft); border-radius: 10px; color: var(--ios-label); background: var(--ios-surface); font-size: 14px; }
+.sensor-history__dates.is-active .admin-date-field input { border-color: var(--ios-accent); }
+.sensor-history__dates small { color: var(--ios-danger-text); white-space: normal; }
+.sensor-history__dates .apple-secondary-button { height: 40px; min-height: 40px; }
+.apple-roster-page .apple-header-actions { align-items: flex-end; }
+.apple-roster-days > article.is-picked, .apple-roster-month > article.is-picked { box-shadow: inset 0 0 0 2px var(--ios-accent); border-radius: 10px; }
+
+/* Shift cards are narrow: the two buttons keep a readable icon and drop under the status when there is no room. */
+.apple-shift-card__header { flex-wrap: wrap; }
+.apple-admin-content .apple-shift-card .apple-shift-actions .apple-shift-action:not(.cc-root *) { width: 28px; height: 28px; min-height: 28px; flex: 0 0 28px; padding: 0; }
+.apple-admin-content .apple-shift-card .apple-shift-action svg { width: 15px; height: 15px; flex: 0 0 15px; }
+
+/* On a phone these pages stay as wide as the screen; wide parts scroll inside themselves. */
+.sensor-history, .floor-importer__workspace { grid-template-columns: minmax(0, 1fr); }
+.roll-call > .apple-empty-state { padding: 18px 20px 22px; }
+
+/* Who has come to today's class, from the door scans. */
+.my-classes__register { display: grid; gap: 4px; margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--ios-fill); font-size: 14px; }
+.my-classes__register b { color: var(--ios-label); }
+.my-classes__register.is-full b { color: var(--ios-success-text, var(--ios-success)); }
+.my-classes__register p { margin: 0; color: var(--ios-label-2); }
+.my-classes__register summary { color: var(--ios-warning-text); font-weight: 600; cursor: pointer; }
+@media (max-width: 700px) { .floor-importer__feature-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

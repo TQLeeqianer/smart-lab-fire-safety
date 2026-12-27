@@ -6,6 +6,7 @@ use App\Models\ClassDay;
 use App\Models\LabClass;
 use App\Models\User;
 use App\Services\ClassCoverService;
+use App\Services\RoomSignInService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
@@ -14,7 +15,7 @@ use Livewire\Component;
 
 /**
  * A lecturer's own classes for the next two weeks: say they are away on a date and who covers, answer "are you there?"
- * when they forgot to scan in, and see the classes they cover for colleagues.
+ * when they forgot to scan in, see who has come to today's class, and see the classes they cover for colleagues.
  */
 class MyClasses extends Component
 {
@@ -131,13 +132,16 @@ class MyClasses extends Component
         $this->successMessage = 'Back to normal: '.$class->name.' is on '.Carbon::parse($date)->format('D j M').' as usual.';
     }
 
-    public function render(ClassCoverService $cover): View
+    public function render(ClassCoverService $cover, RoomSignInService $signIns): View
     {
         $user = auth()->user();
         $today = ClassCoverService::today();
 
+        $dates = $this->dates($cover, $signIns, $user, $today);
+
         return view('livewire.admin.my-classes', [
-            'dates' => $this->dates($cover, $user, $today),
+            'dates' => $dates,
+            'live' => $dates->contains(fn (array $row) => $row['register'] !== null && ! $row['ended']),
             'today' => $today,
             'colleagues' => User::query()->with('role')->where('user_status', 'Active')->where('id', '!=', $user->id)->orderBy('full_name')->get()
                 ->filter(fn (User $person) => $cover->mayTeach($person))->values(),
@@ -145,7 +149,7 @@ class MyClasses extends Component
     }
 
     /** Every date in the next two weeks with a class this person teaches or covers, and what is planned for it. */
-    private function dates(ClassCoverService $cover, User $user, Carbon $today): Collection
+    private function dates(ClassCoverService $cover, RoomSignInService $signIns, User $user, Carbon $today): Collection
     {
         $classes = $cover->classesFor($user);
         $days = ClassDay::query()->with('substitute')->whereIn('lab_class_id', $classes->pluck('id'))
@@ -167,6 +171,9 @@ class MyClasses extends Component
                     continue;
                 }
                 $isToday = $offset === 0;
+                $clock = fn (int $minutes = 0) => now()->addMinutes($minutes)->timezone(config('app.operational_timezone'))->format('H:i:s');
+                // Students can scan in a little before the class starts, so the count shows from then on.
+                $open = $isToday && $session && $clock(RoomSignInService::EARLY_CHECK_IN_MINUTES) >= $session['starts_at'];
                 $rows->push([
                     'class' => $class,
                     'date' => $date,
@@ -175,8 +182,9 @@ class MyClasses extends Component
                     'isToday' => $isToday,
                     'scanned' => $isToday && $cover->scannedIn($class, $user->id),
                     'asked' => $isToday && $day?->asked_at && ! in_array($day->status, ['here', 'leave', 'covered'], true),
-                    'ended' => $isToday && now()->timezone(config('app.operational_timezone'))->format('H:i:s') >= ($session['ends_at'] ?? (string) $class->ends_at),
+                    'ended' => $isToday && $clock() >= ($session['ends_at'] ?? (string) $class->ends_at),
                     'session' => $session,
+                    'register' => $open ? $signIns->register($class) : null,
                 ]);
             }
         }

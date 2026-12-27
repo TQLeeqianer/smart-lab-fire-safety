@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin;
 
 use App\Services\EmergencyResponseService;
+use App\Support\SafetyLanguage;
 use Illuminate\View\View;
 use Livewire\Component;
 
@@ -26,6 +27,7 @@ class FireAlarmBar extends Component
         return view('livewire.admin.fire-alarm-bar', [
             'show' => ! $this->onMySafety && ($alarm['ringing'] ?? false),
             'alarm' => $alarm,
+            't' => __('safety.bar', [], SafetyLanguage::for(auth()->user(), request()->header('Accept-Language'))),
         ]);
     }
 }
