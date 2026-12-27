@@ -1,10 +1,11 @@
 # Putting SafeLab on a server
 
-One Ubuntu 24.04 server (2 GB memory is comfortable) runs everything: the website with https (Caddy), PHP, MariaDB,
+One Ubuntu 24.04 server (2 GB memory is comfortable; with 1 GB the installer adds swap) runs everything: the website with https (Caddy), PHP, MariaDB,
 the queue that sends Telegram messages, and the checks that run every minute. The address then never changes.
 
 | File | What it does |
 | --- | --- |
+| `azure-create.sh` | Makes a free-size server in an Azure for Students subscription, from Azure Cloud Shell |
 | `make-release.sh` | Packs the committed code and built page styles into `safelab-release.tar.gz` |
 | `install.sh` | Installs or updates SafeLab on the server; keeps its settings, uploads and data |
 | `import-data.sh` | Replaces the server's data with a copy from the lab computer |

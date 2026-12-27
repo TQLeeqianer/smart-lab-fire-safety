@@ -15,6 +15,12 @@ apt-get install -y -qq caddy mariadb-server composer rsync cron unzip php8.3-{fp
 command -v systemctl >/dev/null && [[ -d /run/systemd/system ]] && live=1 || live=0
 [[ $live = 1 ]] && systemctl enable --now mariadb php8.3-fpm caddy cron >/dev/null
 
+# Free servers have 1 GB of memory: without swap, installing packages or a big PDF can stop the database.
+if [[ $live = 1 && $(awk '/MemTotal/{print $2}' /proc/meminfo) -lt 2000000 && -z $(swapon --noheadings) ]]; then
+    fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
+    grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
 echo "== Code"
 mkdir -p "$app"
 # .env, uploads and logs belong to this server and are never replaced by a release.
