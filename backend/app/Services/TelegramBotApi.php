@@ -21,6 +21,15 @@ class TelegramBotApi
         ], fn ($value) => $value !== null))->throw();
     }
 
+    /** The bytes of a file a person sent to the bot, such as a voice message. */
+    public function download(TelegramBotSetting $setting, string $fileId): string
+    {
+        $path = (string) Http::timeout(10)->get($this->url($setting, 'getFile'), ['file_id' => $fileId])->throw()->json('result.file_path');
+        throw_if($path === '', \RuntimeException::class, 'Telegram gave no file path.');
+
+        return Http::timeout(20)->get("https://api.telegram.org/file/bot{$setting->bot_token}/{$path}")->throw()->body();
+    }
+
     /** Shows "typing..." while the assistant works. */
     public function typing(TelegramBotSetting $setting, string $chatId): void
     {

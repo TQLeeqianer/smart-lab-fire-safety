@@ -6,6 +6,7 @@ use App\Models\TelegramBotSetting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use Tests\TestCase;
 
 /** start-safelab.bat: the tunnel's new address becomes APP_URL and the Telegram webhook. */
@@ -44,6 +45,21 @@ class ConnectTelegramTunnelTest extends TestCase
             && $request['url'] === "https://new-name-here.trycloudflare.com/api/telegram/webhook/{$setting->id}"
             && $request['secret_token'] === 'secret');
         $this->assertDatabaseHas('activity_logs', ['action' => 'settings.telegram_webhook_registered']);
+    }
+
+    public function test_it_keeps_trying_while_telegram_cannot_find_the_new_address_yet(): void
+    {
+        Sleep::fake();
+        $answers = Http::sequence();
+        for ($i = 0; $i < 12; $i++) {
+            $answers->push(['ok' => false, 'description' => 'Bad Request: bad webhook: Failed to resolve host'], 400);
+        }
+        Http::fake(['https://api.telegram.org/*' => $answers->push(['ok' => true])]);
+        TelegramBotSetting::query()->create(['name' => 'Ason', 'bot_token' => 'token-123456', 'webhook_secret' => 'secret', 'default_chat_id' => '-1', 'is_active' => true]);
+
+        $this->artisan('telegram:connect-tunnel', ['--url' => 'https://slow-name.trycloudflare.com'])->assertSuccessful();
+
+        Http::assertSentCount(13);
     }
 
     public function test_without_a_tunnel_address_nothing_changes(): void

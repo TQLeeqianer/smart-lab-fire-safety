@@ -6,6 +6,7 @@ use App\Models\TelegramBotSetting;
 use App\Services\ActivityLogger;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 
 /**
  * Run by start-safelab.bat after it opens a Cloudflare quick tunnel: the tunnel gets a new https address every time,
@@ -14,6 +15,8 @@ use Illuminate\Support\Facades\Http;
  */
 class ConnectTelegramTunnel extends Command
 {
+    private const TRIES = 24;
+
     protected $signature = 'telegram:connect-tunnel {--log= : cloudflared log file to read the tunnel address from} {--url= : the tunnel address, instead of --log} {--wait=60 : seconds to wait for the address}';
 
     protected $description = 'Save the Cloudflare tunnel address as APP_URL and register the Telegram webhook on it';
@@ -36,8 +39,8 @@ class ConnectTelegramTunnel extends Command
 
             return self::SUCCESS;
         }
-        // The tunnel's new name can take a few seconds to reach Telegram's servers, so try a few times.
-        for ($try = 1; $try <= 5; $try++) {
+        // The tunnel's new name can take a minute or more to reach Telegram's servers, so keep trying for about two minutes.
+        for ($try = 1; $try <= self::TRIES; $try++) {
             $response = rescue(fn () => Http::timeout(10)->post("https://api.telegram.org/bot{$setting->bot_token}/setWebhook", [
                 'url' => "{$url}/api/telegram/webhook/{$setting->id}",
                 'secret_token' => $setting->webhook_secret,
@@ -50,7 +53,7 @@ class ConnectTelegramTunnel extends Command
                 return self::SUCCESS;
             }
             $this->line('Telegram not ready yet ('.($response?->json('description') ?? 'no answer').'), trying again...');
-            sleep(5);
+            Sleep::for(5)->seconds();
         }
         $this->error('Telegram did not accept the webhook. Open Settings and press Register Webhook.');
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Jobs\AnswerTelegramQuestion;
+use App\Jobs\AnswerTelegramVoice;
 use App\Models\AlertEvent;
 use App\Models\NotificationRecipient;
 use App\Models\SensorNode;
@@ -48,14 +49,18 @@ class TelegramWebhookController extends Controller
         $chatId = (string) $request->input('message.chat.id', '');
         $fromId = (string) $request->input('message.from.id', $chatId);
         $text = trim((string) $request->input('message.text', ''));
-        if ($chatId === '' || $text === '') {
+        $voice = $request->input('message.voice') ?? $request->input('message.audio');
+        $voice = is_array($voice) && is_string($voice['file_id'] ?? null) ? $voice : null;
+        if ($chatId === '' || ($text === '' && ! $voice)) {
             return response()->json(['ok' => true]);
         }
-        $command = strtolower((string) preg_replace('/@\w+$/', '', strtok($text, ' ')));
+        $command = strtolower((string) preg_replace('/@\w+$/', '', (string) strtok($text, ' ')));
 
         if (! $this->isKnownChat($setting, $chatId)) {
             // Anyone can find a bot, so only chats added in SafeLab hear about alerts.
             $reply = "This chat is not registered with SafeLab. Ask an administrator to add this chat ID: {$chatId}";
+        } elseif ($text === '' && $buttons->awaitsNote($setting, $chatId, $fromId)) {
+            $reply = 'Please type the closing note, so the record is exact. Send /cancel to stop.';
         } elseif (($note = $buttons->takeNote($setting, $chatId, $fromId, $text)) !== null) {
             $reply = $note;
         } elseif (preg_match('/^CONFIRM\s+([A-Z0-9]{8})$/i', $text, $matches)) {
@@ -86,6 +91,11 @@ class TelegramWebhookController extends Controller
             $reply = 'This chat has asked '.self::QUESTIONS_PER_HOUR.' questions in the last hour. Please wait a while, or use /status. Alerts and buttons still work.';
         } else {
             RateLimiter::hit($this->limitKey($setting, $chatId), 3600);
+            if ($text === '') {
+                AnswerTelegramVoice::dispatch($setting->id, $chatId, $fromId, $voice['file_id'], (int) ($voice['duration'] ?? 0), (string) ($voice['mime_type'] ?? 'audio/ogg'), self::repliedAlert($request));
+
+                return response()->json(['ok' => true]);
+            }
             AnswerTelegramQuestion::dispatch($setting->id, $chatId, $fromId, mb_substr($text, 0, 2000), self::repliedAlert($request));
             $reply = '';
         }
