@@ -36,6 +36,6 @@ These copies are on the same server; keep one somewhere else too.
 
 ## Checked, and not yet
 
-Checked in an Ubuntu 24.04 container: a clean install, running it again, importing a MariaDB copy as a trial, signing in
-and opening pages through Caddy, the scheduler and the nightly backup. Not yet checked: a real cloud server, the https
-certificate, starting again after a reboot, `--live`, and the ESP32 sending over https.
+Checked on an Azure server in Malaysia West (2 CPUs, 1 GB memory, Ubuntu 24.04) on 27 December 2026: install, https
+certificate, importing the lab computer's data as a trial, photos, the scheduler and queue, and everything coming back
+after a reboot. Not yet checked: `--live`, and the ESP32 sending over https.

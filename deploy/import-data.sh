@@ -26,7 +26,8 @@ for table in sessions jobs cache cache_locks; do mysql safelab -e "DELETE FROM $
 if [[ $mode = --trial ]]; then
     mysql safelab -e 'UPDATE telegram_bot_settings SET is_active = 0; UPDATE notification_recipients SET is_active = 0; UPDATE push_devices SET is_active = 0;'
 fi
-[[ -d $data/files ]] && rsync -a "$data/files/" storage/app/
+# The website must be able to read the photos whatever permissions the copied folder came with.
+[[ -d $data/files ]] && rsync -a --chmod=D755,F644 "$data/files/" storage/app/
 sed -i "s#^APP_KEY=.*#APP_KEY=$key#" .env
 php artisan migrate --force
 php artisan optimize --quiet
