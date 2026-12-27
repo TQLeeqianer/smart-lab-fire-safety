@@ -9,10 +9,10 @@ use App\Http\Controllers\Web\DoorController;
 use App\Http\Controllers\Web\FireBrigadeController;
 use App\Http\Controllers\Web\FireSafetyReportController;
 use App\Http\Controllers\Web\HotWorkPermitController;
-use App\Http\Controllers\Web\LossClaimController;
 use App\Http\Controllers\Web\IncidentReportController;
 use App\Http\Controllers\Web\InvitationController;
 use App\Http\Controllers\Web\LobbyController;
+use App\Http\Controllers\Web\LossClaimController;
 use App\Http\Controllers\Web\MobileRoomThreeDController;
 use App\Http\Controllers\Web\MusterController;
 use App\Http\Controllers\Web\PasswordResetController;
@@ -144,6 +144,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::get('/device-simulator', fn () => view('admin.device-simulator'))->middleware('permission:sensor.manage')->name('device-simulator');
         Route::redirect('/demo-simulator', '/admin/device-simulator');
         Route::get('/profile', fn () => view('admin.profile'))->name('profile');
+        // Language and personal details, for anyone signed in. /settings is the lab manager's system settings.
+        Route::get('/my-settings', fn () => view('admin.my-settings'))->name('my-settings');
         Route::get('/search', fn (Request $request, GlobalSearch $search) => response()->json(['groups' => $search->search($request->user(), (string) $request->query('q', ''), $request)]))->middleware('throttle:120,1')->name('search');
         Route::get('/help', function (Request $request) {
             // The chosen language is remembered for a year so the ? button opens the guide in it too.

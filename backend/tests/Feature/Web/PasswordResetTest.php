@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\SignInSecurity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -58,6 +59,17 @@ class PasswordResetTest extends TestCase
             && str_contains($mail->resetUrl, '/reset-password/')
             && $mail->minutes === 60);
         $this->assertDatabaseHas('activity_logs', ['action' => 'auth.password_reset_requested', 'subject_id' => $staff->id]);
+    }
+
+    public function test_a_link_asked_for_on_the_server_computer_opens_on_a_phone(): void
+    {
+        config(['app.url' => 'https://lab.example.test']);
+        Http::fake(['lab.example.test/up' => Http::response('ok')]);
+        $this->user([], 'Active', 'lim@example.test');
+
+        $this->post('http://127.0.0.1:8000/forgot-password', ['email' => 'lim@example.test'])->assertSessionHas('status');
+
+        Mail::assertSent(PasswordResetMail::class, fn (PasswordResetMail $mail) => str_starts_with($mail->resetUrl, 'https://lab.example.test/reset-password/'));
     }
 
     public function test_asking_twice_within_a_minute_sends_one_email(): void

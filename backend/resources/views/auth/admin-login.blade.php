@@ -32,6 +32,7 @@
                 </label>
                 @error('email')<p class="apple-login-error">{{ $message }}</p>@enderror
                 <a class="apple-forgot-password" href="{{ route('password.request') }}" data-forgot-password>Forgot your password?</a>
+                <label class="apple-login-remember"><input id="remember" name="remember" type="checkbox" value="1" @checked(old('remember'))><span>Keep me signed in on this device</span></label>
                 <button type="submit" class="apple-login-submit">Log In <i data-lucide="arrow-right"></i></button>
             </form>
             <a class="apple-login-link" href="{{ route('access-request.create') }}" data-request-access>No account yet? Request access</a>
@@ -42,6 +43,8 @@
     <script>
         const togglePassword = document.querySelector('#togglePassword');
         const password = document.querySelector('#password');
+        // A phone belongs to one person, so it starts ticked there; a lab computer may be shared.
+        if (window.matchMedia('(pointer: coarse)').matches) document.querySelector('#remember').checked = true;
 
         togglePassword.addEventListener('click', () => {
             const isHidden = password.type === 'password';

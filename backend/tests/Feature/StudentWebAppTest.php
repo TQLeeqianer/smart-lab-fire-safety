@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Livewire\Admin\MyClasses;
 use App\Livewire\Admin\MySafety;
+use App\Livewire\Admin\MySettings;
 use App\Livewire\Admin\MyWeek;
 use App\Models\Area;
 use App\Models\Asset;
@@ -18,6 +19,7 @@ use App\Models\SensorNode;
 use App\Models\User;
 use App\Services\RollCallService;
 use App\Services\WeekSchedule;
+use App\Support\AdminNavigation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -195,6 +197,40 @@ class StudentWebAppTest extends TestCase
         $this->travel(-2)->days();
         Livewire::actingAs($lecturer)->test(MyClasses::class)->call('undoMove', $class->id, $today)->assertSee('Back to normal');
         $this->assertSame(0, ClassDay::query()->count());
+    }
+
+    public function test_settings_hold_the_profile_and_the_language_and_the_safety_page_only_links_there(): void
+    {
+        $student = $this->person('Student', ['admin.access', 'safety.respond'], 'Lee Tong Qing');
+        $student->update(['language' => 'en', 'staff_id' => 'B250058A']);
+
+        $this->actingAs($student)->get(route('admin.my-safety'))->assertOk()
+            ->assertSee('data-my-settings', false)->assertSee(route('admin.my-settings'), false)
+            ->assertDontSee('Bahasa Melayu');
+        $this->get(route('admin.my-settings'))->assertOk()
+            ->assertSee(['My profile', 'Lee Tong Qing', 'B250058A', $student->email, 'Bahasa Melayu', 'Change password', 'Sign out']);
+
+        Livewire::actingAs($student)->test(MySettings::class)
+            ->call('setLanguage', 'zh')->assertSee('我的资料')
+            ->call('edit')->set('phoneNumber', ' +60 12-345 6789 ')->set('emergencyContactName', 'Mum')->call('save')
+            ->assertHasNoErrors()->assertSee('已保存。')->assertSee('+60 12-345 6789')
+            ->call('edit')->set('phoneNumber', str_repeat('1', 31))->call('save')->assertHasErrors('phoneNumber')
+            ->call('cancel')->assertSet('phoneNumber', '+60 12-345 6789')
+            ->call('setLanguage', 'fr')->assertStatus(422);
+        $student->refresh();
+        $this->assertSame(['zh', 'Mum', 'B250058A'], [$student->language, $student->emergency_contact_name, $student->staff_id]);
+    }
+
+    public function test_the_menu_shows_one_settings_entry_to_each_role(): void
+    {
+        $student = $this->person('Student', ['admin.access', 'safety.respond'], 'Student');
+        $lecturer = $this->person('Lecturer', ['admin.access', 'safety.respond', 'dashboard.view'], 'Lecturer');
+        $manager = $this->person('Manager', ['admin.access', 'safety.respond', 'settings.manage', 'sensor.manage'], 'Manager');
+
+        foreach ([[$student, 'admin.my-settings'], [$lecturer, 'admin.my-settings'], [$manager, 'admin.settings']] as [$user, $route]) {
+            $settings = collect(AdminNavigation::for($user, request()))->flatMap(fn (array $group) => $group['items'])->where('label', 'Settings');
+            $this->assertSame([route($route)], $settings->pluck('url')->all());
+        }
     }
 
     private function room(): Area

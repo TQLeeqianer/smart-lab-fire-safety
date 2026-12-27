@@ -2,14 +2,17 @@
 
 namespace Tests\Feature\Web;
 
+use App\Livewire\Admin\Profile;
 use App\Mail\AccountActivatedMail;
 use App\Mail\UserInvitationMail;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\UserInvitation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class AdminAuthenticationTest extends TestCase
@@ -46,6 +49,33 @@ class AdminAuthenticationTest extends TestCase
             ->assertSee('Request access')
             ->assertSee(route('access-request.create'), false);
         $this->get(route('access-request.create'))->assertOk()->assertSee('Return to sign in');
+    }
+
+    public function test_keep_me_signed_in_outlives_the_session_until_the_password_changes(): void
+    {
+        $user = $this->makeUser('System Administrator', 'Active');
+        $user->update(['password' => 'first-secret-1']);
+        $cookie = Auth::guard('web')->getRecallerName();
+
+        $this->post('/admin/login', ['email' => $user->email, 'password' => 'first-secret-1'])->assertCookieMissing($cookie);
+        $kept = $this->post('/admin/login', ['email' => $user->email, 'password' => 'first-secret-1', 'remember' => '1'])->assertCookie($cookie)->getCookie($cookie)->getValue();
+
+        // Hours later the session is gone, but the phone still has the cookie.
+        $this->newVisit();
+        $this->withCookie($cookie, $kept)->get('/admin/dashboard')->assertOk();
+
+        // Changing the password signs out every other device that was kept signed in.
+        Livewire::actingAs($user->refresh())->test(Profile::class)
+            ->set('currentPassword', 'first-secret-1')->set('newPassword', 'second-secret-2')->set('newPasswordConfirmation', 'second-secret-2')
+            ->call('changePassword')->assertHasNoErrors();
+        $this->newVisit();
+        $this->withCookie($cookie, $kept)->get('/admin/dashboard')->assertRedirect('/admin/login');
+    }
+
+    private function newVisit(): void
+    {
+        $this->flushSession();
+        Auth::forgetGuards();
     }
 
     public function test_an_active_administrator_can_open_the_dashboard(): void

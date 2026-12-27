@@ -58,7 +58,7 @@ class AdminNavigationPermissionTest extends TestCase
         $response->assertDontSee('<span>My safety</span>', false);
     }
 
-    public function test_a_student_sees_only_their_own_safety_page(): void
+    public function test_a_student_sees_only_their_own_safety_page_and_settings(): void
     {
         $role = Role::query()->create(['role_name' => 'Student']);
         $role->permissions()->attach(Permission::query()->whereIn('name', ['admin.access', 'safety.respond'])->get());
@@ -66,7 +66,7 @@ class AdminNavigationPermissionTest extends TestCase
 
         $this->assertSame('admin.my-safety', $student->adminHomeRoute());
         $groups = AdminNavigation::for($student, Request::create(route('admin.my-safety')));
-        $this->assertSame([['My safety'], ['Help']], array_map(fn (array $group) => array_column($group['items'], 'label'), $groups));
+        $this->assertSame([['My safety', 'Settings'], ['Help']], array_map(fn (array $group) => array_column($group['items'], 'label'), $groups));
         $this->actingAs($student)->get(route('admin.my-safety'))->assertOk()->assertSee('No fire alarm now');
         foreach (['admin.dashboard', 'admin.alerts', 'admin.claims', 'admin.classes', 'admin.users'] as $route) {
             $this->actingAs($student)->get(route($route))->assertForbidden();

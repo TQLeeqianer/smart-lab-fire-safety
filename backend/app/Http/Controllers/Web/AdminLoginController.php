@@ -33,7 +33,8 @@ class AdminLoginController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        if (! Auth::attempt($credentials)) {
+        // "Keep me signed in" outlives the session, so a phone does not ask for the password again every two hours.
+        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
             // Wrong passwords on a real account are kept so its owner and the administrators can see someone guessing.
             if ($account = User::query()->where('email', $credentials['email'])->first()) {
                 $activityLogger->record('auth.login_failed', $account, ['email' => $credentials['email']]);
