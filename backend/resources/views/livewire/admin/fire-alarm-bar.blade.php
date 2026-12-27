@@ -1,9 +1,12 @@
 <div wire:poll.5s>
     @if($show)
+        @php($building = $alarm['situation']['building'] ?? null)
+        @php($place = $alarm['situation']['muster_point'] ?? null)
+        @php($kind = $alarm['practice'] ? 'drill' : 'fire')
         <a class="fire-alarm-bar" role="alert" href="{{ route('admin.my-safety') }}">
-            <strong>{{ $alarm['practice'] ? 'Fire drill' : 'Fire alarm' }}{{ ($alarm['situation']['building'] ?? null) ? ' in '.$alarm['situation']['building'] : '' }}.</strong>
-            <span>{{ $alarm['recheck'] ? 'We could not confirm you are out.' : 'Leave now'.(($alarm['situation']['muster_point'] ?? null) ? ' and go to '.$alarm['situation']['muster_point'] : '').'.' }}</span>
-            <b>Open My safety</b>
+            <strong>{{ $building ? str_replace(':building', $building, $t[$kind.'_in']) : $t[$kind] }}</strong>
+            <span>{{ $alarm['recheck'] ? $t['recheck'] : ($place ? str_replace(':place', $place, $t['leave_to']) : $t['leave']) }}</span>
+            <b>{{ $t['open'] }}</b>
         </a>
     @endif
 </div>

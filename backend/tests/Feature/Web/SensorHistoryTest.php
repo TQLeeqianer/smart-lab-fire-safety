@@ -73,6 +73,44 @@ class SensorHistoryTest extends TestCase
         $this->actingAs($this->user(['audit.view']))->get(route('admin.sensor-nodes.history', $node))->assertForbidden();
     }
 
+    public function test_a_picked_day_shows_only_that_day_in_local_time(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-27 09:00:00', 'UTC'));
+        $node = $this->node();
+        // 22 Dec 16:51 and 23 Dec 00:30 in Malaysia fall on the same UTC day.
+        foreach ([['2026-12-22 08:51:00', 24, 96], ['2026-12-22 16:30:00', 38, 210]] as [$at, $temperature, $smoke]) {
+            $node->readings()->create(['temperature' => $temperature, 'humidity' => 50, 'smoke_level' => $smoke, 'flame_detected' => false, 'recorded_at' => Carbon::parse($at, 'UTC'), 'received_at' => now()]);
+        }
+        AlertEvent::query()->create(['node_id' => $node->id, 'alert_type' => 'High Smoke Level', 'severity_level' => 'High', 'alert_status' => 'Resolved', 'triggered_at' => Carbon::parse('2026-12-22 08:10:00', 'UTC')]);
+        $user = $this->user(['dashboard.view']);
+
+        $page = Livewire::actingAs($user)->test('admin.sensor-history', ['sensorNode' => $node])
+            ->call('setRange', '6h')->assertSee('No readings in the last 6 hours.')->assertSee('The last reading was on 23 Dec 2026.')
+            ->set('from', '2026-12-22')->call('showDates')->assertHasNoErrors()
+            ->assertSee('22 Dec, 16:51:00')->assertDontSee('38.0 °C')->assertSee('High Smoke Level')
+            ->set('to', '2026-12-23')->call('showDates')->assertSee('2 readings')->assertSee('38.0 °C')
+            ->set('from', '2026-12-25')->set('to', '')->call('showDates')->assertSee('No readings on 25 Dec 2026.')
+            ->call('showLastDay')->assertSet('from', '2026-12-23')->assertSee('38.0 °C')->assertDontSee('High Smoke Level');
+        $page->call('setRange', '7d')->assertSet('from', '')->assertSee('2 readings');
+
+        // A link to a day opens on that day, and a broken one falls back to a normal period.
+        $history = fn (array $query) => $this->actingAs($user)->get(route('admin.sensor-nodes.history', ['sensorNode' => $node, ...$query]))->assertOk();
+        $history(['range' => 'dates', 'from' => '2026-12-22'])->assertSee('22 Dec, 16:51:00')->assertDontSee('38.0 °C');
+        $history(['range' => 'dates', 'from' => 'nonsense'])->assertSee('2 readings');
+    }
+
+    public function test_dates_that_make_no_sense_are_refused(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-27 09:00:00', 'UTC'));
+
+        Livewire::actingAs($this->user(['dashboard.view']))->test('admin.sensor-history', ['sensorNode' => $this->node()])
+            ->call('showDates')->assertHasErrors('from')->assertSee('Pick a date first.')
+            ->set('from', '2026-12-28')->call('showDates')->assertHasErrors('from')
+            ->set('from', '2026-12-20')->set('to', '2026-12-19')->call('showDates')->assertHasErrors('to')
+            ->set('from', '2026-01-01')->set('to', '2026-12-19')->call('showDates')->assertHasErrors('to')
+            ->assertSee('Pick 90 days or fewer.');
+    }
+
     public function test_the_line_breaks_where_the_sensor_went_quiet(): void
     {
         $from = Carbon::parse('2026-10-20 08:00:00');

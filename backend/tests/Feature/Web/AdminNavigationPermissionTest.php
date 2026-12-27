@@ -37,7 +37,7 @@ class AdminNavigationPermissionTest extends TestCase
         $response->assertDontSee(route('admin.settings'), false);
     }
 
-    public function test_sidebar_has_five_main_entries_and_settings_with_the_rest_under_advanced(): void
+    public function test_sidebar_has_eight_main_entries_and_settings_with_the_rest_under_advanced(): void
     {
         $role = Role::query()->create(['role_name' => 'System Administrator', 'description' => 'System Administrator']);
         $administrator = User::factory()->create(['role_id' => $role->id, 'user_status' => 'Active']);
@@ -48,8 +48,8 @@ class AdminNavigationPermissionTest extends TestCase
 
         $response = $this->actingAs($administrator)->get(route('admin.repairs'))->assertOk();
 
-        // Home, Alerts, Labs, Loss & claims, People, then Settings; every other page is folded under Advanced.
-        $response->assertSeeInOrder(['<span class="apple-sidebar-nav-label">Menu</span>', '<span>Home</span>', '<span>Alerts</span>', '<span>Labs</span>', '<span>Loss &amp; claims</span>', '<span>People</span>', '<span>Settings</span>', 'Advanced · 19', '<span>Help</span>', '<span>All equipment</span>', '<span>Repairs</span>', '<span>Duty roster</span>', '<span>Roll call</span>', '<span>Notifications</span>', '<span>Reports</span>', '<span>System check</span>'], false);
+        // Home, Alerts, Duty roster, Roll call, Labs, All sensors, Loss & claims, People, then Settings; every other page is folded under Advanced.
+        $response->assertSeeInOrder(['<span class="apple-sidebar-nav-label">Menu</span>', '<span>Home</span>', '<span>Alerts</span>', '<span>Duty roster</span>', '<span>Roll call</span>', '<span>Labs</span>', '<span>All sensors</span>', '<span>Loss &amp; claims</span>', '<span>People</span>', '<span>Settings</span>', 'Advanced · 16', '<span>Help</span>', '<span>All equipment</span>', '<span>Repairs</span>', '<span>Notifications</span>', '<span>Reports</span>', '<span>System check</span>'], false);
         $response->assertDontSee('<span class="apple-sidebar-nav-label">Places</span>', false);
         // Repairs is under Advanced, so Advanced is open while it is on screen.
         $response->assertSee('<details  open >', false);

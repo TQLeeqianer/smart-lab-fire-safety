@@ -62,6 +62,16 @@ return [
         'not_a_door' => 'This is not a SafeLab door QR code.',
         'alarm_running' => 'There is a fire alarm in this building. Do not go in.',
     ],
+    'bar' => [
+        'fire_in' => 'Fire alarm in :building.',
+        'fire' => 'Fire alarm.',
+        'drill_in' => 'Fire drill in :building.',
+        'drill' => 'Fire drill.',
+        'leave_to' => 'Leave now and go to :place.',
+        'leave' => 'Leave now.',
+        'recheck' => 'We could not confirm you are out.',
+        'open' => 'Open My safety',
+    ],
     'settings' => [
         'open' => 'Settings',
         'title' => 'Settings',

@@ -1,5 +1,5 @@
 <div class="apple-roster-page" wire:poll.60s>
-    <header class="apple-page-header"><div><h1>Duty roster</h1><p>{{ $viewMode === 'week' ? $weekStart->format('F j').' - '.$weekStart->copy()->addDays(6)->format('j, Y') : $month->format('F Y') }} <span class="apple-roster-today">Today: {{ $today->format('D, j M Y') }}</span></p></div><div class="apple-header-actions"><button class="apple-filter-button" wire:click="previousPeriod" type="button"><i data-lucide="chevron-left"></i>Previous</button><button class="apple-filter-button" wire:click="goToCurrentPeriod" type="button">Today</button><button class="apple-filter-button" wire:click="nextPeriod" type="button">Next<i data-lucide="chevron-right"></i></button><button class="apple-primary-button" wire:click="openForm" type="button" data-help="assign-personnel"><i data-lucide="plus"></i>Assign Personnel</button></div></header>
+    <header class="apple-page-header"><div><h1>Duty roster</h1><p>{{ $viewMode === 'week' ? $weekStart->format('F j').' - '.$weekStart->copy()->addDays(6)->format($weekStart->isSameMonth($weekStart->copy()->addDays(6)) ? 'j, Y' : 'F j, Y') : ($viewMode === 'list' && $pickedDate !== '' ? $periodStart->format('D, j M Y') : $month->format('F Y')) }} <span class="apple-roster-today">Today: {{ $today->format('D, j M Y') }}</span></p></div><div class="apple-header-actions"><label class="admin-date-field apple-roster-date">Go to date<input type="date" value="{{ $pickedDate }}" wire:change="goToDate($event.target.value)"></label><button class="apple-filter-button" wire:click="previousPeriod" type="button"><i data-lucide="chevron-left"></i>Previous</button><button class="apple-filter-button" wire:click="goToCurrentPeriod" type="button">Today</button><button class="apple-filter-button" wire:click="nextPeriod" type="button">Next<i data-lucide="chevron-right"></i></button><button class="apple-primary-button" wire:click="openForm" type="button" data-help="assign-personnel"><i data-lucide="plus"></i>Assign Personnel</button></div></header>
     <x-admin.section-tabs label="Response sections" :tabs="\App\Support\AdminNavigation::tabs('Response', auth()->user(), request())" />
     @php($withoutTelegram = collect($rosters instanceof \Illuminate\Pagination\AbstractPaginator ? $rosters->items() : $rosters)->pluck('user')->filter()->unique('id')->reject(fn ($person) => $telegramUserIds->contains($person->id)))
     @if($withoutTelegram->isNotEmpty())
@@ -15,7 +15,7 @@
         <div class="apple-roster-days">
             @for($offset = 0; $offset < 7; $offset++)
                 @php($day = $weekStart->copy()->addDays($offset))
-                <article class="{{ $day->isToday() ? 'is-today' : '' }}"><header>{{ $day->format('D j') }}</header><div class="apple-roster-day">
+                <article class="{{ $day->isToday() ? 'is-today' : '' }} {{ $day->toDateString() === $pickedDate ? 'is-picked' : '' }}"><header>{{ $day->format('D j') }}</header><div class="apple-roster-day">
                     @foreach($rosters->filter(fn ($roster) => $roster->shift_date->isSameDay($day)) as $roster)
                         @php($personnelName = $roster->user?->full_name ?? 'Unknown personnel')
                         <div class="apple-shift-card is-{{ strtolower($roster->display_status) }}">
@@ -47,7 +47,7 @@
             @foreach(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $weekday)<strong>{{ $weekday }}</strong>@endforeach
             @for($offset = 0; $offset < 42; $offset++)
                 @php($day = $gridStart->copy()->addDays($offset))
-                <article class="{{ $day->month !== $month->month ? 'is-outside' : '' }} {{ $day->isToday() ? 'is-today' : '' }}">
+                <article class="{{ $day->month !== $month->month ? 'is-outside' : '' }} {{ $day->isToday() ? 'is-today' : '' }} {{ $day->toDateString() === $pickedDate ? 'is-picked' : '' }}">
                     <header>{{ $day->day }}</header>
                     @foreach($rosters->filter(fn ($roster) => $roster->shift_date->isSameDay($day)) as $roster)
                         @php($personnelName = $roster->user?->full_name ?? 'Unknown personnel')
@@ -63,7 +63,7 @@
                     @php($personnelName = $roster->user?->full_name ?? 'Unknown personnel')
                     <tr><td data-label="Date">{{ $roster->shift_date->format('d M Y') }}</td><td data-label="Personnel"><b>{{ $personnelName }}</b></td><td data-label="Shift">{{ $roster->timeLabel() }}</td><td data-label="Building">{{ $roster->building?->name ?? 'All buildings' }}</td><td data-label="Status"><span class="apple-table-status {{ $roster->roster_status === 'Scheduled' ? 'is-ok' : 'is-risk' }}">{{ $roster->display_status }}</span></td><td data-label="Actions"><div class="admin-actions"><button class="admin-icon-button" wire:click="edit({{ $roster->id }})" type="button" aria-label="Edit shift for {{ $personnelName }}" title="Edit shift"><i data-lucide="pencil"></i></button>@if($roster->roster_status !== 'Inactive')<button class="admin-icon-button is-danger" wire:click="cancel({{ $roster->id }})" wire:confirm="Cancel this shift?" type="button" aria-label="Cancel shift for {{ $personnelName }}" title="Cancel shift"><i data-lucide="calendar-x"></i></button>@endif</div></td></tr>
                 @empty
-                    <tr><td colspan="6" class="apple-empty-state">No shifts match this period and filter.</td></tr>
+                    <tr><td colspan="6" class="apple-empty-state">{{ $pickedDate !== '' ? 'Nobody is on duty on this day.' : 'No shifts match this period and filter.' }}</td></tr>
                 @endforelse
             </tbody></table></div>
             <footer>{{ $rosters->links() }}</footer>

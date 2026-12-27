@@ -20,6 +20,12 @@ class SensorHistory extends Component
 {
     public const RANGES = ['1h' => ['1 hour', 3600], '6h' => ['6 hours', 21600], '24h' => ['24 hours', 86400], '7d' => ['7 days', 604800], '30d' => ['30 days', 2592000], '90d' => ['90 days', 7776000]];
 
+    /** The range used while the person looks at days they picked themselves. */
+    public const PICKED = 'dates';
+
+    /** Readings are kept for 90 days, so a longer search finds nothing more. */
+    public const MAX_DAYS = 90;
+
     public const RECENT_ROWS = 30;
 
     public SensorNode $sensorNode;
@@ -27,9 +33,19 @@ class SensorHistory extends Component
     #[Url]
     public string $range = '';
 
+    /** First and last day to show (Y-m-d, local time). The last day may stay empty for a single day. */
+    #[Url]
+    public string $from = '';
+
+    #[Url]
+    public string $to = '';
+
     public function mount(SensorNode $sensorNode): void
     {
         $this->sensorNode = $sensorNode;
+        if ($this->range === self::PICKED && $this->pickedDays()) {
+            return;
+        }
         if (! array_key_exists($this->range, self::RANGES)) {
             // Open on the shortest period that has data, so a quiet sensor does not start on an empty chart.
             $latest = $sensorNode->readings()->fromDevices()->max('recorded_at');
@@ -42,6 +58,64 @@ class SensorHistory extends Component
     {
         abort_unless(array_key_exists($range, self::RANGES), 422);
         $this->range = $range;
+        $this->reset('from', 'to');
+        $this->resetValidation();
+    }
+
+    public function showDates(): void
+    {
+        $today = now(config('app.operational_timezone'))->toDateString();
+        $this->validate([
+            'from' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.$today],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from', 'before_or_equal:'.$today],
+        ], [
+            'from.required' => 'Pick a date first.',
+            'from.before_or_equal' => 'Pick today or an earlier day.',
+            'to.after_or_equal' => 'The last day must be on or after the first day.',
+            'to.before_or_equal' => 'Pick today or an earlier day.',
+        ]);
+        if (! $this->pickedDays()) {
+            $this->addError('to', 'Pick '.self::MAX_DAYS.' days or fewer.');
+
+            return;
+        }
+        $this->range = self::PICKED;
+    }
+
+    /** Jumps to the day of the last reading, for a sensor that has been quiet. */
+    public function showLastDay(): void
+    {
+        $latest = $this->sensorNode->readings()->fromDevices()->latest('recorded_at')->first();
+        if ($latest) {
+            $this->from = $latest->recorded_at->copy()->timezone(config('app.operational_timezone'))->toDateString();
+            $this->to = '';
+            $this->showDates();
+        }
+    }
+
+    /**
+     * The picked days as a start and an end (the midnight after the last day), or null when they do not make sense,
+     * for example in a link somebody edited.
+     *
+     * @return array{0: Carbon, 1: Carbon}|null
+     */
+    private function pickedDays(): ?array
+    {
+        $last = $this->to !== '' ? $this->to : $this->from;
+        if (! Carbon::hasFormat($this->from, 'Y-m-d') || ! Carbon::hasFormat($last, 'Y-m-d')) {
+            return null;
+        }
+        $start = AlertEvent::operationalDayStart($this->from);
+        $end = AlertEvent::operationalDayStart($last)->addDay();
+
+        return $start->lt($end) && $start->lte(now()) && $start->diffInDays($end) <= self::MAX_DAYS ? [$start, $end] : null;
+    }
+
+    private function pickedLabel(): string
+    {
+        $first = Carbon::parse($this->from)->format('d M Y');
+
+        return $this->to === '' || $this->to === $this->from ? 'on '.$first : 'from '.$first.' to '.Carbon::parse($this->to)->format('d M Y');
     }
 
     /** @return Collection<int, object> one row per slice: its first time and the highest values in it */
@@ -65,9 +139,16 @@ class SensorHistory extends Component
 
     public function render(SensorPolicyService $policy): View
     {
-        $to = now();
-        $from = $to->copy()->subSeconds(self::RANGES[$this->range][1]);
-        $span = self::RANGES[$this->range][1];
+        $picked = $this->range === self::PICKED ? $this->pickedDays() : null;
+        if ($picked) {
+            // Today is not over yet, so the chart stops at the present time.
+            [$from, $to] = [$picked[0], $picked[1]->min(now())];
+        } else {
+            $this->range = array_key_exists($this->range, self::RANGES) ? $this->range : '24h';
+            $to = now();
+            $from = $to->copy()->subSeconds(self::RANGES[$this->range][1]);
+        }
+        $span = (int) max(1, $from->diffInSeconds($to));
         $inRange = $this->sensorNode->readings()->fromDevices()->whereBetween('recorded_at', [$from, $to]);
         // A month or more can hold hundreds of thousands of readings: the database groups them into short slices
         // first (highest value in each), so the chart still shows every peak without loading them all.
@@ -83,12 +164,15 @@ class SensorHistory extends Component
         ])->all();
         $points = SensorHistoryChart::bucket($readings, $from, $to);
         // A break in the line means no reading arrived for well over the device's normal pace.
-        $gap = max((int) ceil(self::RANGES[$this->range][1] / 360) * 3, $policy->cadence()['offline_after_seconds'] * 2);
+        $gap = max((int) ceil($span / 360) * 3, $policy->cadence()['offline_after_seconds'] * 2);
         $thresholds = $policy->thresholds($this->sensorNode);
         $latest = $this->sensorNode->readings()->fromDevices()->latest('recorded_at')->first();
 
         return view('livewire.admin.sensor-history', [
             'ranges' => self::RANGES,
+            'picked' => $picked !== null,
+            'periodLabel' => $picked ? $this->pickedLabel() : 'in the last '.self::RANGES[$this->range][0],
+            'today' => now(config('app.operational_timezone'))->toDateString(),
             'readingCount' => $span > self::RANGES['7d'][1] ? (clone $inRange)->count() : $readings->count(),
             'latest' => $latest,
             'peakTemperature' => $readings->max('temperature'),

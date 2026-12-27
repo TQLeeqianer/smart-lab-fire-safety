@@ -62,6 +62,16 @@ return [
         'not_a_door' => 'Ini bukan kod QR pintu SafeLab.',
         'alarm_running' => 'Ada penggera kebakaran di bangunan ini. Jangan masuk.',
     ],
+    'bar' => [
+        'fire_in' => 'Penggera kebakaran di :building.',
+        'fire' => 'Penggera kebakaran.',
+        'drill_in' => 'Latihan kebakaran di :building.',
+        'drill' => 'Latihan kebakaran.',
+        'leave_to' => 'Keluar sekarang dan pergi ke :place.',
+        'leave' => 'Keluar sekarang.',
+        'recheck' => 'Kami tidak dapat mengesahkan anda sudah keluar.',
+        'open' => 'Buka halaman keselamatan saya',
+    ],
     'settings' => [
         'open' => 'Tetapan',
         'title' => 'Tetapan',

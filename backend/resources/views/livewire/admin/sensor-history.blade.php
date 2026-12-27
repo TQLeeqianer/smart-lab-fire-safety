@@ -2,6 +2,11 @@
     <header class="apple-page-header"><div><x-admin.breadcrumb :items="[['All sensors', auth()->user()?->hasPermission('sensor.manage') ? route('admin.sensor-nodes') : null], [$sensorNode->node_code, null]]" /><h1>{{ $sensorNode->node_code }} history</h1><p>It watches the room's temperature, smoke or gas, and flame. Below, each one over time, with the alarm levels and every alert.@if($sensorNode->area) {{ $sensorNode->area->name }}@if($sensorNode->location && $sensorNode->location !== $sensorNode->area->name) &middot; {{ $sensorNode->location }}@endif.@endif</p></div></header>
     <div class="sensor-history__controls">
         <div class="apple-log-tabs" role="tablist" aria-label="Period">@foreach($ranges as $key => [$label])<button type="button" role="tab" aria-selected="{{ $range === $key ? 'true' : 'false' }}" class="{{ $range === $key ? 'is-active' : '' }}" wire:click="setRange('{{ $key }}')">{{ $label }}</button>@endforeach</div>
+        <form class="sensor-history__dates {{ $picked ? 'is-active' : '' }}" wire:submit="showDates" aria-label="Pick dates">
+            <label class="admin-date-field">Date<input type="date" wire:model="from" max="{{ $today }}">@error('from')<small role="alert">{{ $message }}</small>@enderror</label>
+            <label class="admin-date-field">To (optional)<input type="date" wire:model="to" max="{{ $today }}">@error('to')<small role="alert">{{ $message }}</small>@enderror</label>
+            <button type="submit" class="apple-secondary-button">Show</button>
+        </form>
         @php($stale = ! $latest || $latest->recorded_at->lt(now()->subMinutes(2)))
         {{-- "Live" only while readings are actually arriving; an old reading is never shown as the room now. --}}
         @if($live && ! $stale)<span class="sensor-history__live"><i></i>Live, updates every 5 seconds</span>
@@ -19,7 +24,7 @@
         <article><p>Alerts in this period</p><strong>{{ $alerts->count() }}</strong><small>{{ number_format($readingCount) }} {{ str('reading')->plural($readingCount) }} · flame seen in {{ number_format($flameCount) }}</small></article>
     </section>
     @if($readingCount === 0)
-        <section class="apple-panel sensor-history__empty"><p class="apple-empty-state">No readings in the last {{ $ranges[$range][0] }}. @if($range !== '90d')<button type="button" class="device-sim__link" wire:click="setRange('90d')">Show 90 days</button>@endif Readings are kept for 90 days; alerts are kept for good (see Alerts and Reports).</p></section>
+        <section class="apple-panel sensor-history__empty"><p class="apple-empty-state">No readings {{ $periodLabel }}. @if($latest)The last reading was on {{ $latest->recorded_at->local()->format('d M Y') }}. <button type="button" class="device-sim__link" wire:click="showLastDay">Show that day</button> @endif @if($range !== '90d')<button type="button" class="device-sim__link" wire:click="setRange('90d')">Show 90 days</button>@endif Readings are kept for 90 days; alerts are kept for good (see Alerts and Reports).</p></section>
     @else
         <section class="apple-panel sensor-history__charts">
             <x-admin.history-chart :chart="$temperatureChart" title="Temperature" kind="temperature" />

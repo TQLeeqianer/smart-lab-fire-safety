@@ -30,7 +30,7 @@ use App\Http\Controllers\TelegramWebhookController;
 use App\Http\Controllers\Web\VoiceCallController;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/login', [AuthenticationController::class, 'login'])->middleware('throttle:5,1');
+Route::post('/login', [AuthenticationController::class, 'login'])->middleware('throttle:login');
 // Each call checks a hashed device key, so a flood from one address is cut off. A node sends at most ~40 a minute.
 Route::middleware('throttle:240,1,device')->group(function (): void {
     Route::post('/device/readings', [DeviceIngestionController::class, 'store']);

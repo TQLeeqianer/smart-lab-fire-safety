@@ -22,6 +22,9 @@ class DutyRoster extends Component
 
     public int $monthOffset = 0;
 
+    /** The day picked in the header (Y-m-d): shown marked in Week and Month, and alone in List. */
+    public string $pickedDate = '';
+
     public string $viewMode = 'week';
 
     public string $search = '';
@@ -71,18 +74,47 @@ class DutyRoster extends Component
         $this->weekOffset = 0;
     }
 
+    /** Shows the week and month of the picked day. A date that is still being typed is left alone. */
+    public function goToDate(string $date): void
+    {
+        if ($date === '') {
+            $this->pickedDate = '';
+            $this->resetPage();
+
+            return;
+        }
+        if (! Carbon::hasFormat($date, 'Y-m-d')) {
+            return;
+        }
+        $day = Carbon::parse($date, config('app.operational_timezone'));
+        if ($day->year < 2000 || $day->year > 2100) {
+            return;
+        }
+        $today = today(config('app.operational_timezone'));
+        $this->pickedDate = $day->toDateString();
+        $this->weekOffset = (int) round($today->copy()->startOfWeek()->diffInWeeks($day->copy()->startOfWeek()));
+        $this->monthOffset = ($day->year - $today->year) * 12 + $day->month - $today->month;
+        $this->resetPage();
+    }
+
     public function previousPeriod(): void
     {
+        $this->pickedDate = '';
+        $this->resetPage();
         $this->viewMode === 'week' ? $this->previousWeek() : $this->monthOffset--;
     }
 
     public function nextPeriod(): void
     {
+        $this->pickedDate = '';
+        $this->resetPage();
         $this->viewMode === 'week' ? $this->nextWeek() : $this->monthOffset++;
     }
 
     public function goToCurrentPeriod(): void
     {
+        $this->pickedDate = '';
+        $this->resetPage();
         $this->weekOffset = 0;
         $this->monthOffset = 0;
     }
@@ -110,7 +142,7 @@ class DutyRoster extends Component
         $this->successMessage = null;
         $this->reset('editingRosterId', 'userId', 'buildingId', 'repeat', 'repeatUntil');
         $this->resetValidation();
-        $this->shiftDate = today(config('app.operational_timezone'))->addWeeks($this->weekOffset)->toDateString();
+        $this->shiftDate = $this->pickedDate ?: today(config('app.operational_timezone'))->addWeeks($this->weekOffset)->toDateString();
         $this->startTime = '08:00';
         $this->endTime = '16:00';
         $this->rosterStatus = 'Scheduled';
@@ -253,9 +285,12 @@ class DutyRoster extends Component
     {
         $today = today(config('app.operational_timezone'));
         $weekStart = $today->copy()->addWeeks($this->weekOffset)->startOfWeek();
-        $month = $today->copy()->addMonths($this->monthOffset);
+        $month = $today->copy()->startOfMonth()->addMonths($this->monthOffset);
         $periodStart = $this->viewMode === 'week' ? $weekStart->copy() : $month->copy()->startOfMonth();
         $periodEnd = $this->viewMode === 'week' ? $weekStart->copy()->addDays(6) : $month->copy()->endOfMonth();
+        if ($this->viewMode === 'list' && $this->pickedDate !== '') {
+            $periodStart = $periodEnd = Carbon::parse($this->pickedDate, config('app.operational_timezone'));
+        }
         $query = Roster::query()->with(['user.role', 'building'])
             ->betweenDates($periodStart, $periodEnd)
             ->when($this->search !== '', fn ($builder) => $builder->whereHas('user', fn ($user) => $user->where('full_name', 'like', "%{$this->search}%")))

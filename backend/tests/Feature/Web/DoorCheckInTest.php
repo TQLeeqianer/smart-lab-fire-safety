@@ -84,6 +84,34 @@ class DoorCheckInTest extends TestCase
         $this->assertSame($class->id, RoomPresence::query()->sole()->lab_class_id);
     }
 
+    public function test_my_classes_shows_who_came_who_is_missing_and_who_left(): void
+    {
+        [, $room] = $this->building();
+        $lecturer = $this->person('Lecturer', ['admin.access', 'alert.view', 'alert.acknowledge', 'safety.respond'], 'Dr Tan');
+        $students = array_map(fn (string $name) => $this->person('Student', ['admin.access', 'safety.respond'], $name), ['Aina Zahra', 'Ben Lim', 'Chong Wei']);
+        $class = $this->classNow($room, $lecturer, $students);
+        $scan = fn (User $student, array $more = []) => RoomPresence::query()->create(['area_id' => $room->id, 'user_id' => $student->id, 'lab_class_id' => $class->id, 'name' => $student->full_name, 'signed_in_at' => now(), ...$more]);
+        // Last week's scan does not count for today.
+        $scan($students[2], ['signed_in_at' => now()->subWeek(), 'signed_out_at' => now()->subWeek()]);
+        $scan($students[0]);
+        $scan($students[1], ['signed_out_at' => now(), 'signed_out_by' => 'door']);
+
+        $page = Livewire::actingAs($lecturer)->test('admin.my-classes')
+            ->assertSee('2 of 3 students scanned in')->assertSee('Not here yet (1)')->assertSee('Chong Wei')
+            ->assertSee('Left the lab: Ben Lim')->assertSee('wire:poll.10s', false);
+        $scan($students[2]);
+        $page->call('$refresh')->assertSee('3 of 3 students scanned in. Everyone came.')->assertDontSee('Not here yet');
+
+        // Being signed out because the class ended is not leaving early, and the final count stays on the page.
+        RoomPresence::query()->whereNull('signed_out_at')->update(['signed_out_at' => now(), 'signed_out_by' => 'class_ended']);
+        $this->travelTo(now()->timezone(config('app.operational_timezone'))->setTime(11, 30));
+        $page->call('$refresh')->assertSee('3 of 3')->assertSee('Left the lab: Ben Lim')->assertDontSee('wire:poll.10s', false);
+
+        // Long before the class there is nothing to count.
+        $this->travelTo(now()->timezone(config('app.operational_timezone'))->setTime(8, 0));
+        $page->call('$refresh')->assertDontSee('students scanned in');
+    }
+
     /** @return array{Building, Area, SensorNode} */
     private function building(): array
     {

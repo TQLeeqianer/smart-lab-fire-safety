@@ -1,4 +1,4 @@
-<div class="apple-collection-page my-classes">
+<div class="apple-collection-page my-classes" @if($live) wire:poll.10s @endif>
     <header class="apple-page-header"><div><h1>My classes</h1><p>Your classes for the next two weeks. Away on a day? Say so here and pick who covers, so every class has someone holding its list in a fire. Moving one week's class to another day? Use Move to another day.</p></div></header>
     @if($successMessage)<div class="apple-action-success" role="status"><i data-lucide="circle-check"></i>{{ $successMessage }}</div>@endif
     <livewire:admin.door-check-in key="door-check-in" />
@@ -29,6 +29,19 @@
                                 @endif
                             </span>
                             @if($row['asked'])<p class="my-classes__ask" role="alert">You have not scanned in to this class. Are you there today?</p>@endif
+                            @if($register = $row['register'])
+                                <div class="my-classes__register {{ $register['total'] > 0 && $register['missing'] === [] ? 'is-full' : '' }}">
+                                    @if($register['total'] === 0)
+                                        <p>No students on this class list yet. The lab manager adds them under People, Classes.</p>
+                                    @else
+                                        <b>{{ $register['came'] }} of {{ $register['total'] }} students scanned in{{ $register['missing'] === [] ? '. Everyone came.' : '' }}</b>
+                                        @if($register['missing'] !== [])
+                                            <details @if(count($register['missing']) <= 8) open @endif wire:key="missing-{{ $key }}"><summary>{{ $row['ended'] ? 'Did not come' : 'Not here yet' }} ({{ count($register['missing']) }})</summary><p>{{ implode(', ', $register['missing']) }}</p></details>
+                                        @endif
+                                        @if($register['left'] !== [])<p>Left the lab: {{ implode(', ', $register['left']) }}</p>@endif
+                                    @endif
+                                </div>
+                            @endif
                         </div>
                         <div class="my-classes__actions">
                             @if($row['asked'])

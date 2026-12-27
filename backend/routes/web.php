@@ -46,22 +46,22 @@ Route::get('/reset-password/{token}', [PasswordResetController::class, 'edit'])-
 Route::post('/reset-password', [PasswordResetController::class, 'update'])->middleware('throttle:10,10,password-update')->name('password.update');
 
 // The assembly point's QR code opens this page; people answer without signing in.
-Route::get('/muster/{token}', [MusterController::class, 'show'])->middleware('throttle:60,1,muster-view')->name('muster.show');
-Route::post('/muster/{token}', [MusterController::class, 'store'])->middleware('throttle:20,1,muster-answer')->name('muster.store');
+Route::get('/muster/{token}', [MusterController::class, 'show'])->middleware('throttle:240,1,muster-view')->name('muster.show');
+Route::post('/muster/{token}', [MusterController::class, 'store'])->middleware('throttle:120,1,muster-answer')->name('muster.store');
 // The AI call (like BossBuddy's /call): a signed link from Telegram, the alert page or the app; no login.
 Route::get('/call', [VoiceCallController::class, 'show'])->middleware('throttle:60,1,call-view')->name('call.show');
-Route::get('/door/{token}', [DoorController::class, 'show'])->middleware('throttle:60,1,door-view')->name('door.show');
-Route::post('/door/{token}', [DoorController::class, 'signIn'])->middleware('throttle:20,1,door-answer')->name('door.sign-in');
-Route::get('/door/{token}/login', [DoorController::class, 'login'])->middleware('throttle:60,1,door-view')->name('door.login');
-Route::post('/door/{token}/switch', [DoorController::class, 'switchUser'])->middleware('throttle:20,1,door-answer')->name('door.switch');
-Route::post('/door/{token}/out', [DoorController::class, 'signOut'])->middleware('throttle:20,1,door-answer')->name('door.sign-out');
+Route::get('/door/{token}', [DoorController::class, 'show'])->middleware('throttle:240,1,door-view')->name('door.show');
+Route::post('/door/{token}', [DoorController::class, 'signIn'])->middleware('throttle:120,1,door-answer')->name('door.sign-in');
+Route::get('/door/{token}/login', [DoorController::class, 'login'])->middleware('throttle:240,1,door-view')->name('door.login');
+Route::post('/door/{token}/switch', [DoorController::class, 'switchUser'])->middleware('throttle:120,1,door-answer')->name('door.switch');
+Route::post('/door/{token}/out', [DoorController::class, 'signOut'])->middleware('throttle:120,1,door-answer')->name('door.sign-out');
 Route::get('/lobby/{building}', [LobbyController::class, 'show'])->middleware(['signed:relative', 'throttle:120,1,lobby'])->name('lobby.show');
 Route::get('/m/rooms/{room}/3d', [MobileRoomThreeDController::class, 'show'])->middleware(['signed:relative', 'throttle:120,1,mobile-3d'])->name('mobile.room-3d');
 Route::get('/bomba/{building}', [FireBrigadeController::class, 'show'])->middleware(['signed:relative', 'throttle:120,1,fire-brigade'])->name('fire-brigade.show');
 
 Route::prefix('admin')->name('admin.')->group(function (): void {
     Route::get('/login', [AdminLoginController::class, 'create'])->name('login');
-    Route::post('/login', [AdminLoginController::class, 'store'])->middleware('throttle:5,1')->name('login.store');
+    Route::post('/login', [AdminLoginController::class, 'store'])->middleware('throttle:login')->name('login.store');
     Route::post('/logout', [AdminLoginController::class, 'destroy'])->name('logout');
 
     Route::middleware(['auth', 'admin'])->group(function (): void {

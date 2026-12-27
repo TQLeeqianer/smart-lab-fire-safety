@@ -63,6 +63,23 @@ class AuthenticationApiTest extends TestCase
         ])->assertTooManyRequests();
     }
 
+    public function test_a_whole_class_on_one_wifi_can_sign_in_at_the_same_time(): void
+    {
+        // Everyone on the campus network reaches the server from the same address.
+        foreach (range(1, 12) as $number) {
+            User::factory()->create(['email' => "student{$number}@example.test"]);
+            $status = $this->postJson('/api/login', ['email' => "student{$number}@example.test", 'password' => 'password', 'device_name' => 'phone'])->status();
+            $this->assertNotSame(429, $status, "Person {$number} was turned away.");
+            auth()->forgetGuards();
+        }
+
+        // One person trying many accounts is still stopped.
+        foreach (range(13, 60) as $number) {
+            $this->postJson('/api/login', ['email' => "guess{$number}@example.test", 'password' => 'wrong']);
+        }
+        $this->postJson('/api/login', ['email' => 'guess61@example.test', 'password' => 'wrong'])->assertTooManyRequests();
+    }
+
     public function test_an_authenticated_user_can_log_out(): void
     {
         $user = User::factory()->create(['user_status' => 'Active']);
