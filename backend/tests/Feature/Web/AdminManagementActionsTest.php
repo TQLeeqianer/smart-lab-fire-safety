@@ -144,7 +144,7 @@ class AdminManagementActionsTest extends TestCase
         ]);
         $roster = DutyRoster::query()->create([
             'user_id' => $user->id,
-            'shift_date' => today(),
+            'shift_date' => now(config('app.operational_timezone'))->toDateString(),
             'start_time' => '08:00:00',
             'end_time' => '16:00:00',
             'roster_status' => 'Scheduled',

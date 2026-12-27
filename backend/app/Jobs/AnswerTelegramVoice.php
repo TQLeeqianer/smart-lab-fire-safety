@@ -6,6 +6,7 @@ use App\Models\TelegramBotSetting;
 use App\Services\Assistant\SafetyAssistant;
 use App\Services\TelegramAlertButtons;
 use App\Services\TelegramBotApi;
+use App\Services\TelegramReplySender;
 use App\Services\VoiceCall\GroqSpeech;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -44,7 +45,7 @@ class AnswerTelegramVoice implements ShouldQueue
         public readonly ?int $aboutAlert = null,
     ) {}
 
-    public function handle(SafetyAssistant $assistant, TelegramBotApi $telegram, GroqSpeech $speech): void
+    public function handle(SafetyAssistant $assistant, TelegramBotApi $telegram, GroqSpeech $speech, TelegramReplySender $replies): void
     {
         $setting = TelegramBotSetting::query()->active()->find($this->settingId);
         if (! $setting) {
@@ -72,6 +73,6 @@ class AnswerTelegramVoice implements ShouldQueue
         }
         $question = mb_substr($heard['text'], 0, 2000);
         $answer = $assistant->answer($question, TelegramAlertButtons::userFor($this->fromId), SafetyAssistant::modelFor($setting), $setting, $this->chatId, $this->aboutAlert);
-        $telegram->send($setting, $this->chatId, "\u{1F3A4} \u{201C}".mb_substr($question, 0, 300)."\u{201D}\n\n".$answer['text']);
+        $replies->send($setting, $this->chatId, $question, $answer, "\u{1F3A4} \u{201C}".mb_substr($question, 0, 300)."\u{201D}\n\n");
     }
 }

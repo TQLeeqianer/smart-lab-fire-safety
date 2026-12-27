@@ -13,16 +13,18 @@ final class KeywordAssistant
 {
     public function __construct(private readonly AssistantTools $tools) {}
 
-    /** @return array{text: string, tools: list<string>, evidence: list<string>} */
+    /** @return array{text: string, tools: list<string>, evidence: list<string>, sensors: list<string>} */
     public function answer(string $text, ?User $user): array
     {
         $lang = self::language($text);
         $t = mb_strtolower($text);
         $used = [];
         $evidence = [];
-        $call = function (string $name, array $args = []) use ($user, &$used, &$evidence): array {
+        $sensors = [];
+        $call = function (string $name, array $args = []) use ($user, &$used, &$evidence, &$sensors): array {
             $result = $this->tools->run($name, $args, $user);
             $used[] = $name;
+            $sensors = [...$sensors, ...AssistantTools::sensorsIn($name, $result)];
             $evidence[] = json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
             return $result;
@@ -37,7 +39,7 @@ final class KeywordAssistant
                 default => 'now',
             };
             $reply = $this->duty($call('get_on_duty', ['when' => $when]), $lang);
-        } elseif (preg_match('/temp|smoke|reading|humid|\bhot\b|heat|温度|烟|读数|湿度|几度|热|suhu|asap|bacaan|kelembapan|panas/u', $t)) {
+        } elseif (preg_match('/temp|smoke|reading|humid|\bhot\b|heat|温度|烟|读数|湿度|几度|热|suhu|asap|bacaan|kelembapan|panas|picture|photo|image|chart|graph|图|照片|gambar|graf/u', $t)) {
             $result = $call('get_room_readings', ['room' => $text]);
             if (! ($result['match'] ?? false)) {
                 $result = $call('get_room_readings', ['room' => '']);
@@ -54,7 +56,7 @@ final class KeywordAssistant
             $reply .= "\n\n".self::say($lang, 'not_safe_call');
         }
 
-        return ['text' => $reply, 'tools' => $used, 'evidence' => $evidence];
+        return ['text' => $reply, 'tools' => $used, 'evidence' => $evidence, 'sensors' => array_values(array_unique($sensors))];
     }
 
     public static function language(string $text): string
