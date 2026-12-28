@@ -16,6 +16,7 @@
     .sign { padding: 20px; border: 2px dashed #bbb; border-radius: 6px; background: #fff; text-align: center; break-inside: avoid; }
     .sign .top { margin: -20px -20px 14px; padding: 10px; border-radius: 4px 4px 0 0; color: #fff; background: #0a66d6; font-weight: 700; letter-spacing: .04em; }
     .sign h2 { margin: 0 0 10px; font-size: 20px; }
+    .sign .code { font-size: 30px; font-weight: 800; line-height: 1.15; }
     .sign svg { display: block; width: 190px; height: auto; margin: 0 auto 10px; }
     .sign p { margin: 0; font-size: 13px; }
     .sign small { display: block; color: #555; font-size: 11px; }
@@ -32,6 +33,7 @@
     @forelse($codes as $code)
         <section class="sign">
             <div class="top">SIGN IN &middot; DAFTAR MASUK &middot; 签到</div>
+            @if($code['room']->room_code)<p class="code">{{ $code['room']->room_code }}</p>@endif
             <h2>{{ $code['room']->name }}</h2>
             {!! $code['qr'] !!}
             <p><b>Scan when you go in and when you leave.</b><small>Imbas semasa masuk dan keluar. · 进出时请扫码。</small></p>

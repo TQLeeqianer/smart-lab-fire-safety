@@ -72,7 +72,9 @@ class RoomSignInTest extends TestCase
         $inside = app(RollCallService::class)->board($point->activeRollCall)['inside'];
         $this->assertSame(['Ravi Kumar'], $inside->pluck('name')->all(), 'answering safe at the assembly point takes her off the still-inside list');
 
-        $this->actingAs($admin)->get(route('admin.roll-call.door-codes', $building))->assertOk()->assertSee('Chemistry Lab')->assertSee('Physics Lab')->assertSee('<svg', false);
+        // The lab number is on the sign too, so people can find LAB01 without knowing the room's full name.
+        $chemistry->update(['room_code' => 'LAB01']);
+        $this->actingAs($admin)->get(route('admin.roll-call.door-codes', $building))->assertOk()->assertSeeInOrder(['LAB01', 'Chemistry Lab'])->assertSee('Chemistry Lab')->assertSee('Physics Lab')->assertSee('<svg', false);
     }
 
     /** @return array{0: Building, 1: Area, 2: Area, 3: SensorNode} */
