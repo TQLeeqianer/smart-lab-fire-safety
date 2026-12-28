@@ -8,6 +8,7 @@ use App\Models\FloorPlan;
 use App\Models\FloorPlanFeature;
 use App\Models\FloorPlanZone;
 use App\Services\ActivityLogger;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -166,8 +167,11 @@ class BuildingFloorPlanImporter extends Component
         $this->stage = 'review';
     }
 
-    /** @param array<int, mixed> $proposals */
-    public function setProposals(array $proposals): void
+    /**
+     * @param  array<int, mixed>  $proposals
+     * @param  ?string  $drawnId  the outline just drawn by hand, given to $roomId or else to the only room still missing
+     */
+    public function setProposals(array $proposals, ?string $drawnId = null, ?int $roomId = null): void
     {
         $this->authorizeManagement();
         try {
@@ -191,6 +195,15 @@ class BuildingFloorPlanImporter extends Component
             'confidence' => (float) ($proposal['confidence'] ?? 0),
             'polygon' => array_map(static fn (array $point): array => [(float) $point[0], (float) $point[1]], $proposal['polygon']),
         ], $validated['proposals']));
+
+        if ($drawnId !== null && collect($this->proposals)->contains('id', $drawnId)) {
+            $unmarked = $this->unmarkedRooms()->pluck('id');
+            $room = $roomId !== null ? $unmarked->first(fn (int $id): bool => $id === $roomId) : ($unmarked->count() === 1 ? $unmarked->first() : null);
+            if ($room !== null) {
+                $this->assignments[$drawnId] = $room;
+                $this->resetErrorBag('assignments');
+            }
+        }
     }
 
     public function deleteProposal(string $proposalId): void
@@ -375,7 +388,26 @@ class BuildingFloorPlanImporter extends Component
 
         $plans = $this->building->floorPlans()->whereNull('area_id')->orderBy('floor_label')->get(['id', 'name', 'floor_label', 'status']);
 
-        return view('livewire.admin.building-floor-plan-importer', compact('plan', 'plans', 'rooms', 'features', 'mappedRooms'));
+        $unmarkedRooms = $this->unmarkedRooms();
+
+        return view('livewire.admin.building-floor-plan-importer', compact('plan', 'plans', 'rooms', 'features', 'mappedRooms', 'unmarkedRooms'));
+    }
+
+    /**
+     * Rooms with no outline in this review and none saved on another floor plan.
+     *
+     * @return Collection<int, Area>
+     */
+    private function unmarkedRooms(): Collection
+    {
+        $outlined = collect($this->proposals)->map(fn (array $proposal): int => (int) ($this->assignments[$proposal['id']] ?? 0));
+        $elsewhere = FloorPlanZone::query()
+            ->whereIn('floor_plan_id', $this->building->floorPlans()->whereKeyNot($this->currentPlan()?->id)->select('id'))
+            ->where('geometry_role', FloorPlanZone::ROLE_ROOM_BOUNDARY)
+            ->whereNotNull('area_id')
+            ->pluck('area_id');
+
+        return $this->building->rooms()->whereNotIn('id', $outlined->merge($elsewhere))->orderBy('room_code')->get();
     }
 
     private function loadSavedBoundaries(): void

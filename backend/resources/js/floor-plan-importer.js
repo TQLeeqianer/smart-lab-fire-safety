@@ -8,8 +8,8 @@ const parseProposals = (root) => {
     }
 };
 
-const emitProposals = (root, proposals) => {
-    root.dispatchEvent(new CustomEvent('floor-plan:proposals', { detail: proposals }));
+const emitProposals = (root, proposals, drawnId = null, roomId = null) => {
+    root.dispatchEvent(new CustomEvent('floor-plan:proposals', { detail: { proposals, drawnId, roomId } }));
 };
 
 const parseFeatures = (root) => {
@@ -97,6 +97,7 @@ export const initializeFloorPlanImporter = (scope = document) => {
         let manualMode = false;
         let featureType = null;
         let manualPoints = [];
+        let drawingRoom = null;
         let dragging = null;
         const processing = root.querySelector('[data-floor-plan-processing]');
 
@@ -146,12 +147,17 @@ export const initializeFloorPlanImporter = (scope = document) => {
         }
 
         const finishButton = () => root.querySelector('[data-finish-room]');
-        const setManualMode = (enabled) => {
+        const setManualMode = (enabled, room = null) => {
             manualMode = enabled;
+            drawingRoom = room;
+            const status = root.querySelector('[data-draw-status]');
+            if (status) {
+                status.hidden = !enabled;
+                status.querySelector('span').textContent = `Drawing ${room?.name ?? 'a room'}: click each corner on the plan, then press Finish room.`;
+            }
             manualPoints = [];
             root.querySelector('[data-manual-room]')?.classList.toggle('is-active', enabled);
             canvas.classList.toggle('is-drawing', enabled);
-            finishButton()?.toggleAttribute('hidden', !enabled);
             draw(canvas, image, proposals, manualPoints, features);
         };
         const updateFinishButton = () => {
@@ -160,9 +166,11 @@ export const initializeFloorPlanImporter = (scope = document) => {
         };
         const finishManualRoom = () => {
             if (!manualMode || manualPoints.length < 3) return;
-            proposals.push({ id: `manual-${Date.now()}`, confidence: 1, polygon: manualPoints });
+            const id = `manual-${Date.now()}`;
+            const roomId = drawingRoom?.id ?? null;
+            proposals.push({ id, confidence: 1, polygon: manualPoints });
             setManualMode(false);
-            emitProposals(root, proposals);
+            emitProposals(root, proposals, id, roomId);
         };
 
         root.querySelector('[data-manual-room]')?.addEventListener('click', () => {
@@ -175,6 +183,14 @@ export const initializeFloorPlanImporter = (scope = document) => {
         // The root outlives the canvas when the stage changes, so bind root and document listeners once and point them at the current canvas.
         root.__floorPlanClick = (event) => {
             if (event.target.closest('[data-finish-room]')) finishManualRoom();
+            const drawButton = event.target.closest('[data-draw-room]');
+            if (drawButton) {
+                featureType = null;
+                setManualMode(true, { id: Number(drawButton.dataset.drawRoom), name: drawButton.dataset.drawRoomName });
+                updateFinishButton();
+                root.querySelector('[data-draw-status]')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                return;
+            }
             if (!event.target.closest('[data-redetect-rooms]') || !image.naturalWidth) return;
             if (!window.confirm('Detect rooms again? Outlines that are not saved yet will be replaced.')) return;
             setManualMode(false);

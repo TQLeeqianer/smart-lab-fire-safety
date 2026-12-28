@@ -106,6 +106,51 @@ class BuildingFloorPlanImporterTest extends TestCase
         ]);
     }
 
+    public function test_a_room_the_detector_cannot_find_is_named_until_it_is_drawn_and_saved(): void
+    {
+        $building = $this->buildingWithRooms();
+        [$roomA, $roomB] = $building->rooms()->orderBy('id')->get()->all();
+        $plan = $this->draftPlan($building);
+        [$first, $second] = $this->proposals();
+        $page = Livewire::actingAs($this->userWithPermissions(['settings.manage']))
+            ->test(BuildingFloorPlanImporter::class, ['building' => $building])
+            ->call('setProposals', [$first])
+            ->set('assignments.'.$first['id'], $roomA->id)
+            ->assertSeeHtml('data-draw-room="'.$roomB->id.'"')
+            ->assertDontSeeHtml('data-draw-room="'.$roomA->id.'"')
+            ->call('confirmRoomBoundaries')
+            ->assertSet('stage', 'complete')
+            ->assertSee('Still not on the plan')
+            ->assertSee($roomB->name)
+            ->call('editBoundaries');
+
+        // Drawn from the room's own button: the outline already belongs to that room, so only saving is left.
+        $saved = $page->get('proposals');
+        $page->call('setProposals', [...$saved, ['id' => 'manual-1', 'polygon' => $second['polygon']]], 'manual-1', $roomB->id)
+            ->assertSet('assignments.manual-1', $roomB->id)
+            ->assertSee('New outlines are not saved yet')
+            ->assertDontSeeHtml('data-draw-room=')
+            ->call('confirmRoomBoundaries')
+            ->assertHasNoErrors()
+            ->assertDontSee('Still not on the plan');
+        $this->assertEqualsCanonicalizing([$roomA->id, $roomB->id], $plan->zones()->where('geometry_role', FloorPlanZone::ROLE_ROOM_BOUNDARY)->pluck('area_id')->all());
+    }
+
+    public function test_a_drawn_outline_goes_to_the_only_missing_room_but_is_never_guessed(): void
+    {
+        $building = $this->buildingWithRooms();
+        [$roomA, $roomB] = $building->rooms()->orderBy('id')->get()->all();
+        $this->draftPlan($building);
+        [$first, $second] = $this->proposals();
+        $page = Livewire::actingAs($this->userWithPermissions(['settings.manage']))
+            ->test(BuildingFloorPlanImporter::class, ['building' => $building])
+            ->call('setProposals', [$first], $first['id'])
+            ->assertSet('assignments', []);
+        $page->call('setProposals', [$first], $first['id'], $roomA->id)
+            ->call('setProposals', [$first, $second], $second['id'])
+            ->assertSet('assignments.'.$second['id'], $roomB->id);
+    }
+
     public function test_importer_rejects_duplicate_and_cross_building_room_assignments(): void
     {
         $building = $this->buildingWithRooms();
