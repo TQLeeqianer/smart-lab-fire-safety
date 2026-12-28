@@ -23,6 +23,17 @@ class SecureSessionStore implements SessionStore {
   }
 }
 
+/// A lecturer: sees Home and alerts, but does not look after the lab's
+/// sensors, equipment or reports. Their app keeps only what they use.
+/// Not known yet (null) counts as no, so nothing is hidden by mistake.
+bool isLecturerAccess(Set<String>? permissions) =>
+    permissions != null &&
+    permissions.contains('dashboard.view') &&
+    permissions.contains('alert.view') &&
+    !permissions.contains('sensor.manage') &&
+    !permissions.contains('asset.manage') &&
+    !permissions.contains('report.export');
+
 class SessionController extends ChangeNotifier {
   SessionController(this._store);
 
@@ -41,6 +52,10 @@ class SessionController extends ChangeNotifier {
       _permissions != null &&
       _permissions!.contains('safety.respond') &&
       !_permissions!.contains('dashboard.view');
+
+  Set<String>? get permissions => _permissions;
+
+  bool get isLecturer => isLecturerAccess(_permissions);
 
   void setPermissions(Set<String>? permissions) {
     _permissions = permissions;

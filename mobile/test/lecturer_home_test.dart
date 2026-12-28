@@ -53,7 +53,8 @@ void main() {
       find.textContaining('Not here yet (8): A, B, C, D, E, F and 2 more'),
       findsOneWidget,
     );
-    expect(find.text('Roll call'), findsOneWidget);
+    expect(find.text('Duty roster'), findsOneWidget);
+    expect(find.text('Drills'), findsOneWidget);
     expect(find.text('Sensors online'), findsNothing);
     expect(find.text('Recent sensor activity'), findsNothing);
   });
