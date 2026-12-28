@@ -110,6 +110,55 @@ void main() {
     expect(find.text('Room map destination'), findsOneWidget);
   });
 
+  const lecturer = {
+    'admin.access',
+    'dashboard.view',
+    'alert.view',
+    'alert.acknowledge',
+    'drill.view',
+    'drill.respond',
+    'safety.respond',
+  };
+
+  for (final (route, tab) in [
+    ('/dashboard', 'Home'),
+    ('/roll-call', 'Roll call'),
+    ('/alerts', 'Alerts'),
+    ('/current-alert', 'Alerts'),
+    ('/profile', 'Profile'),
+    ('/roster', 'Home'),
+    ('/operations/drills', 'Home'),
+    ('/digital-twin', 'Home'),
+  ]) {
+    testWidgets('a lecturer has a short dock, with $tab lit on $route', (
+      tester,
+    ) async {
+      final router = GoRouter(
+        initialLocation: route,
+        routes: [
+          GoRoute(
+            path: route,
+            builder: (context, state) => const AppShell(
+              roleName: 'Lecturer',
+              permissions: lecturer,
+              child: Scaffold(body: Text('Page')),
+            ),
+          ),
+        ],
+      );
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+
+      for (final label in ['Home', 'Roll call', 'Alerts', 'Profile']) {
+        expect(find.byKey(Key('dock-$label')), findsOneWidget);
+      }
+      expect(find.byKey(const Key('dock-emergency')), findsOneWidget);
+      expect(find.byKey(const Key('dock-Map')), findsNothing);
+      expect(find.byKey(const Key('dock-More')), findsNothing);
+      expect(_selected(tester), tab);
+    });
+  }
+
   for (final route in [
     '/assets',
     '/operations',

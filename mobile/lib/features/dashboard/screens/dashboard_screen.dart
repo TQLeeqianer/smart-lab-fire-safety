@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/auth/session_controller.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/control_deck.dart';
 import '../../../core/widgets/status_badge.dart';
@@ -899,7 +900,8 @@ class _ReadingCell extends StatelessWidget {
   );
 }
 
-/// What a lecturer does besides teaching: count people out, and their own shifts.
+/// What a lecturer does besides teaching: their own shifts and the drills.
+/// Roll call has its own place in the dock.
 class _LecturerLinks extends StatelessWidget {
   const _LecturerLinks();
 
@@ -937,18 +939,20 @@ class _LecturerLinks extends StatelessWidget {
     return Row(
       children: [
         link(
-          Icons.how_to_reg_outlined,
-          'Roll call',
-          'Who is safe outside',
-          '/roll-call',
-        ),
-        const SizedBox(width: 10),
-        link(
           Icons.calendar_month_outlined,
           'Duty roster',
           'Your shifts',
           '/roster',
         ),
+        if (appSession.permissions?.contains('drill.respond') ?? true) ...[
+          const SizedBox(width: 10),
+          link(
+            Icons.directions_run,
+            'Drills',
+            'Fire practice',
+            '/operations/drills',
+          ),
+        ],
       ],
     );
   }

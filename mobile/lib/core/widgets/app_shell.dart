@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:go_router/go_router.dart';
 
+import '../auth/session_controller.dart';
 import '../theme/app_colors.dart';
 import '../theme/page_motion.dart';
 import 'control_deck.dart';
@@ -41,6 +42,17 @@ class _AppShellState extends State<AppShell> {
     '/operations',
   );
 
+  static const _rollCall = _ShellTab(
+    'Roll call',
+    Icons.how_to_reg_outlined,
+    '/roll-call',
+  );
+  static const _profile = _ShellTab(
+    'Profile',
+    Icons.person_outline_rounded,
+    '/profile',
+  );
+
   /// Pages reached from More keep More lit in the dock.
   static const _morePaths = [
     '/operations',
@@ -61,8 +73,9 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     _roleName = widget.roleName;
-    _permissions = widget.permissions;
-    if (_roleName == null || _permissions == null) _loadAccess();
+    // Known before the first frame, so a lecturer never sees the other dock flash.
+    _permissions = widget.permissions ?? appSession.permissions;
+    if (_roleName == null || widget.permissions == null) _loadAccess();
   }
 
   Future<void> _loadAccess() async {
@@ -82,13 +95,21 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    final left = [
-      if (_can('dashboard.view')) _home,
-      if (_can('dashboard.view')) _map,
-    ];
-    final right = [if (_can('alert.view')) _alerts, _more];
+    final lecturer =
+        _roleName != 'Super Administrator' && isLecturerAccess(_permissions);
+    final left = lecturer
+        ? const [_home, _rollCall]
+        : [
+            if (_can('dashboard.view')) _home,
+            if (_can('dashboard.view')) _map,
+          ];
+    final right = lecturer
+        ? const [_alerts, _profile]
+        : [if (_can('alert.view')) _alerts, _more];
     final location = GoRouterState.of(context).uri.toString();
-    final selected = _morePaths.any(location.startsWith)
+    final selected = lecturer
+        ? _lecturerTab(location)
+        : _morePaths.any(location.startsWith)
         ? _more
         : [
             ...left,
@@ -152,6 +173,17 @@ class _AppShellState extends State<AppShell> {
         ),
       ),
     );
+  }
+
+  /// A lecturer has no More: the roster, drills and the map open from Home.
+  _ShellTab _lecturerTab(String location) {
+    if (location.startsWith('/current-alert')) return _alerts;
+    return const [
+          _rollCall,
+          _alerts,
+          _profile,
+        ].where((tab) => location.startsWith(tab.path)).firstOrNull ??
+        _home;
   }
 
   bool _can(String permission) {

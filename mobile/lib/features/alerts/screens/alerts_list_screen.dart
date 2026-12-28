@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/auth/session_controller.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/ios_components.dart';
 import '../../../core/widgets/status_badge.dart';
@@ -12,9 +13,13 @@ import '../services/alert_service.dart';
 import 'alert_detail_screen.dart';
 
 class AlertsListScreen extends StatefulWidget {
-  const AlertsListScreen({super.key, this.alertService});
+  const AlertsListScreen({super.key, this.alertService, this.openOnly});
 
   final AlertService? alertService;
+
+  /// Show only alerts that are open now. Left out, a lecturer gets this and
+  /// everyone else gets the full history.
+  final bool? openOnly;
 
   @override
   State<AlertsListScreen> createState() => _AlertsListScreenState();
@@ -31,11 +36,14 @@ class _AlertsListScreenState extends State<AlertsListScreen> {
   int _page = 1;
   int _total = 0;
   String? _cursor;
+  bool _loaded = false;
+  late final bool _openOnly;
 
   @override
   void initState() {
     super.initState();
     _items = const [];
+    _openOnly = widget.openOnly ?? appSession.isLecturer;
     _alertService = widget.alertService ?? LaravelAlertService();
     _loadAlerts();
     _refreshTimer = Timer.periodic(
@@ -53,6 +61,19 @@ class _AlertsListScreenState extends State<AlertsListScreen> {
     if (_isRefreshing) return;
     _isRefreshing = true;
     try {
+      if (_openOnly) {
+        final items = _alertService is OpenAlertService
+            ? await (_alertService as OpenAlertService).fetchOpenAlerts()
+            : await _alertService.fetchAlerts();
+        if (mounted) {
+          setState(() {
+            _items = items.where((alert) => alert.isOpen).toList();
+            _loaded = true;
+            _loadError = null;
+          });
+        }
+        return;
+      }
       final requestedPage = append ? _page + 1 : 1;
       final result = _alertService is CursorPaginatedAlertService
           ? await (_alertService as CursorPaginatedAlertService)
@@ -116,12 +137,14 @@ class _AlertsListScreenState extends State<AlertsListScreen> {
           padding: const EdgeInsets.fromLTRB(20, 30, 20, 104),
           children: [
             Text(
-              'Alert History',
+              _openOnly ? 'Alerts' : 'Alert History',
               style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: 6),
             Text(
-              'Review recent system events and notifications.',
+              _openOnly
+                  ? 'Alerts that are open right now.'
+                  : 'Review recent system events and notifications.',
               style: Theme.of(
                 context,
               ).textTheme.bodyLarge?.copyWith(color: AppColors.textMuted),
@@ -131,26 +154,38 @@ class _AlertsListScreenState extends State<AlertsListScreen> {
               Text(_loadError!, style: TextStyle(color: AppColors.danger)),
               const SizedBox(height: 12),
             ],
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: ['All events', 'New', 'Acknowledged', 'Resolved']
-                    .map(
-                      (filter) => Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(filter),
-                          selected: _selectedFilter == filter,
-                          onSelected: (_) =>
-                              setState(() => _selectedFilter = filter),
+            if (!_openOnly) ...[
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: ['All events', 'New', 'Acknowledged', 'Resolved']
+                      .map(
+                        (filter) => Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(filter),
+                            selected: _selectedFilter == filter,
+                            onSelected: (_) =>
+                                setState(() => _selectedFilter = filter),
+                          ),
                         ),
-                      ),
-                    )
-                    .toList(),
+                      )
+                      .toList(),
+                ),
               ),
-            ),
-            const SizedBox(height: 20),
-            if (_alerts.isEmpty)
+              const SizedBox(height: 20),
+            ],
+            if (_openOnly && _alerts.isEmpty) ...[
+              // Until the list has loaded, do not claim there is no alert.
+              if (_loaded)
+                const _EmptyAlerts(
+                  title: 'No open alerts right now.',
+                  detail:
+                      'If you see fire or smoke, get out first and use the red button below.',
+                )
+              else if (_loadError == null)
+                const Center(child: CircularProgressIndicator()),
+            ] else if (_alerts.isEmpty)
               const _EmptyAlerts()
             else
               ..._alerts.map(
@@ -169,7 +204,7 @@ class _AlertsListScreenState extends State<AlertsListScreen> {
                   ),
                 ),
               ),
-            if (_items.isNotEmpty) ...[
+            if (!_openOnly && _items.isNotEmpty) ...[
               const SizedBox(height: 8),
               Center(child: Text('${_items.length} of $_total alerts')),
               if (_hasMore)
@@ -299,7 +334,10 @@ class _AlertCard extends StatelessWidget {
 }
 
 class _EmptyAlerts extends StatelessWidget {
-  const _EmptyAlerts();
+  const _EmptyAlerts({this.title = 'No alerts in this status.', this.detail});
+
+  final String title;
+  final String? detail;
 
   @override
   Widget build(BuildContext context) {
@@ -310,9 +348,19 @@ class _EmptyAlerts extends StatelessWidget {
           Icon(Icons.inbox_outlined, size: 40, color: AppColors.secondary),
           const SizedBox(height: 12),
           Text(
-            'No alerts in this status.',
+            title,
             style: Theme.of(context).textTheme.titleMedium,
           ),
+          if (detail != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              detail!,
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
+            ),
+          ],
         ],
       ),
     );

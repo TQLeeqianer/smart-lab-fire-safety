@@ -26,10 +26,12 @@ class AlertController extends Controller
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
             'pagination' => ['nullable', 'in:page,cursor'],
             'cursor' => ['nullable', 'string'],
+            'open' => ['nullable', 'boolean'],
         ]);
 
         $query = AlertEvent::query()
             ->with(['sensorNode', 'triggerReading', 'acknowledgements.user', 'resolver', 'assetSnapshots'])
+            ->when($request->boolean('open'), fn ($query) => $query->whereIn('alert_status', ['New', 'Acknowledged']))
             ->orderByDesc('triggered_at')
             ->orderByDesc('id');
         if (($data['pagination'] ?? 'page') === 'cursor') {

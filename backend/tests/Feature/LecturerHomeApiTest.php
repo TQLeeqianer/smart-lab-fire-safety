@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\AlertEvent;
 use App\Models\Area;
 use App\Models\Building;
 use App\Models\LabClass;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\RoomPresence;
+use App\Models\SensorNode;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -40,6 +42,18 @@ class LecturerHomeApiTest extends TestCase
             ->assertJsonPath('classes.0.register', ['total' => 2, 'came' => 1, 'missing' => ['Wei Ming'], 'left' => []])
             ->assertJsonPath('classes.1.state', 'later')
             ->assertJsonPath('classes.1.register', null);
+    }
+
+    public function test_the_phone_can_ask_for_open_alerts_only(): void
+    {
+        $node = SensorNode::query()->create(['node_code' => 'NODE-001', 'location' => 'Lab', 'smoke_threshold' => 400, 'temperature_threshold' => 45, 'flame_threshold' => true, 'node_status' => 'Active']);
+        foreach (['New', 'Acknowledged', 'Resolved', 'False Alarm'] as $minutes => $status) {
+            AlertEvent::query()->create(['node_id' => $node->id, 'alert_type' => 'Smoke Level', 'severity_level' => 'High', 'alert_status' => $status, 'triggered_at' => now()->subMinutes($minutes)]);
+        }
+        Sanctum::actingAs($this->person('Lecturer', ['dashboard.view', 'alert.view']));
+
+        $this->getJson('/api/alerts?open=1')->assertOk()->assertJsonPath('data.*.alert_status', ['New', 'Acknowledged']);
+        $this->getJson('/api/alerts')->assertOk()->assertJsonCount(4, 'data');
     }
 
     public function test_a_lab_manager_keeps_the_sensor_home(): void

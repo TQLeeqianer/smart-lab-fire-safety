@@ -57,12 +57,18 @@ abstract class CursorPaginatedAlertService {
   Future<AlertPage> fetchAlertCursor({String? cursor, int perPage = 20});
 }
 
+/// Only the alerts that are open now, for a lecturer's phone.
+abstract class OpenAlertService {
+  Future<List<AlertEvent>> fetchOpenAlerts();
+}
+
 class LaravelAlertService
     implements
         AlertService,
         AlertCallService,
         ResolvableAlertService,
         PaginatedAlertService,
+        OpenAlertService,
         CursorPaginatedAlertService {
   LaravelAlertService({Dio? dio, FlutterSecureStorage? storage})
     : _dio = dio ?? ApiConfig.createClient(),
@@ -74,6 +80,24 @@ class LaravelAlertService
   @override
   Future<List<AlertEvent>> fetchAlerts() async {
     return (await fetchAlertPage()).items;
+  }
+
+  @override
+  Future<List<AlertEvent>> fetchOpenAlerts() async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/alerts',
+        queryParameters: {'open': 1, 'per_page': 100},
+        options: await _authenticatedOptions(),
+      );
+      final data = response.data?['data'] as List<dynamic>? ?? [];
+      return data
+          .map((item) => AlertEvent.fromJson(item as Map<String, dynamic>))
+          .where((alert) => alert.isOpen)
+          .toList();
+    } on DioException catch (_) {
+      throw const AlertException('Unable to load alert events.');
+    }
   }
 
   @override

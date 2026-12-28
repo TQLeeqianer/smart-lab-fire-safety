@@ -47,6 +47,12 @@ class _InMemoryAlertService implements AlertService {
       acknowledge(alert, remarks);
 }
 
+class _BrokenAlerts extends _InMemoryAlertService {
+  @override
+  Future<List<AlertEvent>> fetchAlerts() async =>
+      throw const AlertException('Unable to load alert events.');
+}
+
 void main() {
   testWidgets('loads the next alert page instead of stopping at fifty', (
     tester,
@@ -127,6 +133,65 @@ void main() {
 
     expect(find.text('High Temperature'), findsOneWidget);
     expect(find.text('Smoke Level'), findsNothing);
+  });
+
+  testWidgets('a lecturer sees only the alerts that are open now', (
+    tester,
+  ) async {
+    final closed = AlertEvent(
+      id: 3,
+      nodeId: 1,
+      alertType: 'Old Flame Alert',
+      severityLevel: 'Critical',
+      alertStatus: 'Resolved',
+      triggeredAt: DateTime(2026, 7, 19),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AlertsListScreen(
+          alertService: _InMemoryAlertService([testAlerts.first, closed]),
+          openOnly: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Alerts'), findsOneWidget);
+    expect(find.text('Alert History'), findsNothing);
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.text('High Temperature'), findsOneWidget);
+    expect(find.text('Old Flame Alert'), findsNothing);
+  });
+
+  testWidgets('no open alert says so, and still says to get out first', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AlertsListScreen(
+          alertService: _InMemoryAlertService(),
+          openOnly: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('No open alerts right now.'), findsOneWidget);
+    expect(find.textContaining('get out first'), findsOneWidget);
+  });
+
+  testWidgets('an alert list that did not load never says there is none', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AlertsListScreen(alertService: _BrokenAlerts(), openOnly: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Unable to load alert events.'), findsOneWidget);
+    expect(find.text('No open alerts right now.'), findsNothing);
   });
 
   testWidgets('responds to an alert with a note', (tester) async {
