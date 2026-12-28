@@ -10,7 +10,7 @@ class TodayClasses
     public function __construct(private readonly ClassCoverService $cover, private readonly RoomSignInService $signIns) {}
 
     /**
-     * @return list<array{id: int, name: string, room: ?string, starts_at: string, ends_at: string, state: string, covers_for: ?string, away: bool, register: array{total: int, came: int, missing: list<string>, left: list<string>}|null}>
+     * @return list<array{id: int, name: string, room: ?string, starts_at: string, ends_at: string, state: string, covers_for: ?string, away: bool, register: array{total: int, came: int, missing: list<string>, left: list<string>, students: list<array{id: int, name: string, came_at: ?string, left: bool}>}|null}>
      */
     public function for(User $user): array
     {

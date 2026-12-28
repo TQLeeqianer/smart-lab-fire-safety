@@ -152,7 +152,7 @@ class RoomSignInService
         $day = now()->timezone(config('app.operational_timezone'));
         $scans = RoomPresence::query()->where('lab_class_id', $class->id)->whereNotNull('user_id')
             ->whereBetween('signed_in_at', [$day->copy()->startOfDay()->utc(), $day->copy()->endOfDay()->utc()])
-            ->get(['user_id', 'signed_out_at', 'signed_out_by'])->groupBy('user_id');
+            ->get(['user_id', 'signed_in_at', 'signed_out_at', 'signed_out_by'])->groupBy('user_id');
         $students = $class->students->sortBy('full_name');
         $came = $students->filter(fn (User $student) => $scans->has($student->id));
         // Signed out when the class ended is not leaving early.
@@ -163,6 +163,13 @@ class RoomSignInService
             'came' => $came->count(),
             'missing' => $students->reject(fn (User $student) => $scans->has($student->id))->pluck('full_name')->values()->all(),
             'left' => $left->pluck('full_name')->values()->all(),
+            // Everyone in name order: the phone app draws one seat for each student.
+            'students' => $students->map(fn (User $student) => [
+                'id' => $student->id,
+                'name' => $student->full_name,
+                'came_at' => $scans->has($student->id) ? $scans[$student->id]->min('signed_in_at')->copy()->timezone(config('app.operational_timezone'))->format('H:i') : null,
+                'left' => $left->contains('id', $student->id),
+            ])->values()->all(),
         ];
     }
 

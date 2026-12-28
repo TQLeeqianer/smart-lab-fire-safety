@@ -39,7 +39,10 @@ class LecturerHomeApiTest extends TestCase
             ->assertJsonPath('classes.*.id', [$now->id, $later->id])
             ->assertJsonPath('classes.0.state', 'now')
             ->assertJsonPath('classes.0.starts_at', '09:00')
-            ->assertJsonPath('classes.0.register', ['total' => 2, 'came' => 1, 'missing' => ['Wei Ming'], 'left' => []])
+            ->assertJsonPath('classes.0.register', ['total' => 2, 'came' => 1, 'missing' => ['Wei Ming'], 'left' => [], 'students' => [
+                ['id' => $came->id, 'name' => 'Aina', 'came_at' => '09:10', 'left' => false],
+                ['id' => $missing->id, 'name' => 'Wei Ming', 'came_at' => null, 'left' => false],
+            ]])
             ->assertJsonPath('classes.1.state', 'later')
             ->assertJsonPath('classes.1.register', null);
     }
