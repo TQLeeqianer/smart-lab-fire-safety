@@ -50,6 +50,12 @@
                 <h2>{{ $mappedRooms->count() }} {{ \Illuminate\Support\Str::plural('room', $mappedRooms->count()) }} ready in 3D</h2>
                 <p>{{ $plan->status === 'Published' ? 'This floor plan is published, so viewers can open these rooms.' : 'The staff app cannot see these rooms until you publish this floor plan.' }}</p>
             </div>
+            @if($unmarkedRooms->isNotEmpty())
+                <div class="floor-importer__unmarked">
+                    <strong>Still not on the plan: {{ $unmarkedRooms->map(fn ($room) => ($room->room_code ?: $room->code).' '.$room->name)->implode(', ') }}</strong>
+                    <button type="button" class="floor-importer__secondary" wire:click="editBoundaries"><i data-lucide="pencil"></i> Draw {{ $unmarkedRooms->count() === 1 ? 'it' : 'them' }} now</button>
+                </div>
+            @endif
             <div class="floor-importer__room-list">
                 @foreach($mappedRooms as $room)
                     <div class="floor-importer__room-row" wire:key="built-room-{{ $room->id }}">
@@ -70,15 +76,25 @@
             </div>
         </section>
     @else
+        @if($unmarkedRooms->isNotEmpty())
+            <div class="floor-importer__unmarked">
+                <strong>Not on the plan yet</strong>
+                <small>Only rooms with walls all round are found by themselves. Draw a corridor or an open area by hand.</small>
+                @foreach($unmarkedRooms as $room)
+                    <div wire:key="unmarked-{{ $room->id }}"><span>{{ $room->room_code ?: $room->code }} &middot; {{ $room->name }}</span><button type="button" class="floor-importer__secondary" data-draw-room="{{ $room->id }}" data-draw-room-name="{{ $room->name }}"><i data-lucide="pencil"></i> Draw it</button></div>
+                @endforeach
+            </div>
+        @endif
         <div class="floor-importer__workspace">
             <section class="floor-importer__canvas-panel">
-                <div class="floor-importer__panel-heading"><div><p class="floor-importer__eyebrow">CONTOUR WORKBENCH</p><h2>Room boundary review</h2></div><div class="floor-importer__heading-actions"><button type="button" data-redetect-rooms><i data-lucide="scan-line"></i> Detect again</button><button type="button" data-manual-room><i data-lucide="plus"></i> Draw room</button><button type="button" data-finish-room hidden><i data-lucide="check"></i> Finish room</button></div></div>
+                <div class="floor-importer__panel-heading"><div><p class="floor-importer__eyebrow">CONTOUR WORKBENCH</p><h2>Room boundary review</h2></div><div class="floor-importer__heading-actions"><button type="button" data-redetect-rooms><i data-lucide="scan-line"></i> Detect again</button><button type="button" data-manual-room><i data-lucide="plus"></i> Draw room</button></div></div>
                 <div class="floor-importer__feature-tools">
                     <select data-feature-room aria-label="Room for feature"><option value="">Feature room</option>@foreach($rooms as $room)<option value="{{ $room->id }}">{{ $room->room_code ?: $room->code }} &middot; {{ $room->name }}</option>@endforeach</select>
                     <button type="button" data-feature-type="door"><i data-lucide="door-open"></i> Door</button>
                     <button type="button" data-feature-type="emergency_exit"><i data-lucide="log-out"></i> Emergency exit</button>
                     <label>Angle <input data-feature-rotation type="number" min="-360" max="360" step="15" value="0"></label>
                 </div>
+                <div class="floor-importer__drawing" data-draw-status wire:ignore hidden><span></span><button type="button" data-finish-room><i data-lucide="check"></i> Finish room</button></div>
                 <div class="floor-importer__canvas-wrap">
                     <canvas data-floor-plan-canvas></canvas>
                     <img data-floor-plan-source src="{{ Storage::url($plan->image_path) }}" alt="{{ $plan->name }}" hidden>
@@ -105,7 +121,7 @@
                 <div class="floor-importer__room-list">
                     @foreach($proposals as $index => $proposal)
                         <div class="floor-importer__room-row" wire:key="proposal-{{ $proposal['id'] }}">
-                            <div><strong>Boundary {{ $index + 1 }}</strong><small>{{ str_starts_with($proposal['id'], 'saved-') ? 'Saved outline' : round($proposal['confidence'] * 100).'% confidence' }}</small></div>
+                            <div><strong>Boundary {{ $index + 1 }}</strong><small>{{ str_starts_with($proposal['id'], 'saved-') ? 'Saved outline' : (str_starts_with($proposal['id'], 'manual-') ? 'Drawn by hand' : round($proposal['confidence'] * 100).'% confidence') }}</small></div>
                             <select data-room-assignment="{{ $proposal['id'] }}" wire:model.live="assignments.{{ $proposal['id'] }}"><option value="">Select room</option>@foreach($rooms as $room)<option value="{{ $room->id }}">{{ $room->room_code ?: $room->code }} &middot; {{ $room->name }}</option>@endforeach<option value="new">+ New room from this outline</option></select>
                             <button type="button" class="floor-importer__icon-button" title="Delete boundary" wire:click="deleteProposal('{{ $proposal['id'] }}')"><i data-lucide="trash-2"></i></button>
                             @if(($assignments[$proposal['id']] ?? null) === 'new')
@@ -123,6 +139,7 @@
                 @if($pendingRemovals)
                     <button type="button" class="floor-importer__secondary floor-importer__danger" wire:click="confirmRoomBoundaries([], true)" wire:loading.attr="disabled" wire:target="confirmRoomBoundaries">Remove {{ count($pendingRemovals) }} and save</button>
                 @endif
+                @if(collect($proposals)->contains(fn ($proposal) => ! str_starts_with($proposal['id'], 'saved-')))<p class="floor-importer__unsaved">New outlines are not saved yet. Press the button below to save.</p>@endif
                 <button type="button" class="floor-importer__primary" wire:click="confirmRoomBoundaries" wire:loading.attr="disabled" wire:target="confirmRoomBoundaries" {{ count($proposals) ? '' : 'disabled' }}>Confirm rooms &amp; build 3D twin</button>
             </aside>
         </div>
@@ -133,7 +150,7 @@
 <script>
 (() => {
     const root = $wire.$el;
-    root.addEventListener('floor-plan:proposals', event => $wire.setProposals(event.detail));
+    root.addEventListener('floor-plan:proposals', event => $wire.setProposals(event.detail.proposals, event.detail.drawnId, event.detail.roomId));
     // A PDF is turned into an image in the browser first; images are uploaded as they are.
     root.addEventListener('change', async (event) => {
         const input = event.target.closest?.('[data-plan-file]');

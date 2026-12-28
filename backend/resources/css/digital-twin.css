@@ -367,3 +367,6 @@
 .building-assembly__backup-head h3 span { font-weight:400; color:var(--ios-label-3); font-size:13px; }
 .sensor-history__live.is-stale{color:var(--ios-warning-text);font-weight:600}.sensor-history__live.is-stale i{background:var(--ios-warning);animation:none}
 .sensor-history__stale{color:var(--ios-warning-text);font-weight:600}
+.floor-importer__unmarked{display:grid;gap:8px;margin:14px 0;padding:14px;border:1px solid var(--ios-warning);border-radius:12px;background:var(--ios-warning-soft)}.floor-importer__unmarked small{font-size:13px;color:var(--ios-label-2,var(--fi-ink));line-height:1.45}.floor-importer__unmarked>div{display:flex;align-items:center;justify-content:space-between;gap:10px}.floor-importer__unmarked>button{justify-self:start}
+.floor-importer__drawing[hidden]{display:none}.floor-importer__drawing{display:flex;align-items:center;justify-content:space-between;gap:12px;scroll-margin-top:90px;margin:0 0 10px;padding:10px 14px;border-radius:10px;background:var(--ios-accent-fill,#3b82f6);color:#fff;font-weight:650}.floor-importer__unsaved{color:var(--ios-warning-text);margin:12px 0 8px;font-weight:650}
+.apple-admin-content.apple-admin-content .floor-importer .floor-importer__drawing [data-finish-room]:not(:disabled){background:#fff;color:#0b1730}
