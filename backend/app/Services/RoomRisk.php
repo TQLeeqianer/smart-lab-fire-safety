@@ -36,7 +36,7 @@ class RoomRisk
     /** @return Collection<int, array{room: Area, score: int, level: string, parts: list<array{key: string, points: int, max: int, reason: string, fix: ?string}>}> */
     public function rooms(): Collection
     {
-        $rooms = Area::query()->orderBy('name')->get();
+        $rooms = Area::query()->inUse()->orderBy('name')->get();
         $assets = Asset::query()->with('assetType')->whereIn('area_id', $rooms->pluck('id'))->get()->groupBy('area_id');
         $nodes = SensorNode::query()->with('latestReading')->where('node_status', '!=', 'Inactive')->whereIn('area_id', $rooms->pluck('id'))->get()->groupBy('area_id');
         $alerts = AlertEvent::query()->fromDevices()->with('sensorNode:id,area_id')

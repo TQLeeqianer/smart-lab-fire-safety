@@ -17,7 +17,7 @@ class AssetController extends Controller
     public function index(): JsonResponse
     {
         return response()->json([
-            'data' => AssetResource::collection(Asset::query()
+            'data' => AssetResource::collection(Asset::query()->inUse()
                 ->with(['area', 'assetType', 'floorPlanZone', 'sensorNode.alerts' => fn ($query) => $query->whereIn('alert_status', ['New', 'Acknowledged'])])
                 ->orderBy('asset_name')->get())->resolve(),
         ]);

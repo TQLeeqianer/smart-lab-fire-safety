@@ -113,7 +113,7 @@ class Drills extends Component
             'canManage' => $user->hasPermission('drill.manage'),
             'canSetTargets' => $user->hasPermission('settings.manage'),
             'scenarios' => collect(app(SafetyDrillTemplateService::class)->templates())->mapWithKeys(fn (array $template, string $key) => [$key => $template['label']]),
-            'rooms' => $user->hasPermission('drill.manage') ? Area::query()->where('status', '!=', 'Inactive')->orderBy('name')->get(['id', 'name', 'building_id']) : collect(),
+            'rooms' => $user->hasPermission('drill.manage') ? Area::query()->inUse()->where('status', '!=', 'Inactive')->orderBy('name')->get(['id', 'name', 'building_id']) : collect(),
         ]);
     }
 }

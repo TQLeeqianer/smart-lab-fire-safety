@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -67,5 +68,11 @@ class Area extends Model
     public function floorPlanFeatures(): HasMany
     {
         return $this->hasMany(FloorPlanFeature::class);
+    }
+
+    /** Rooms people still use: a removed building takes its rooms out of every list. */
+    public function scopeInUse(Builder $query): Builder
+    {
+        return $query->whereDoesntHave('building', fn (Builder $building) => $building->where('status', 'Inactive'));
     }
 }

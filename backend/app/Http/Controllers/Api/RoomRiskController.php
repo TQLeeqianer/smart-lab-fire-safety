@@ -14,7 +14,7 @@ class RoomRiskController extends Controller
     public function index(RoomRisk $risk): JsonResponse
     {
         $rooms = $risk->rooms();
-        $buildings = Building::query()->pluck('name', 'id');
+        $buildings = Building::query()->inUse()->pluck('name', 'id');
         $part = fn (array $part) => ['key' => $part['key'], 'label' => RoomRiskRanking::LABELS[$part['key']] ?? $part['key'], 'points' => $part['points'], 'max' => $part['max'], 'reason' => $part['reason'], 'fix' => $part['fix']];
 
         return response()->json([

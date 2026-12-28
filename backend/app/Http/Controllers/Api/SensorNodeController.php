@@ -17,7 +17,7 @@ class SensorNodeController extends Controller
     public function index(): JsonResponse
     {
         return response()->json([
-            'data' => SensorNode::query()->with('latestReading')->orderBy('node_code')->get(),
+            'data' => SensorNode::query()->inUse()->with('latestReading')->orderBy('node_code')->get(),
         ]);
     }
 

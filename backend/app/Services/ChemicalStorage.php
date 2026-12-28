@@ -70,7 +70,7 @@ class ChemicalStorage
             ->when($roomId, fn ($query) => $query->where('area_id', $roomId))
             ->where('asset_status', '!=', 'Inactive')
             ->get()->groupBy('area_id');
-        $rooms = Area::query()->whereKey($assets->keys())->orderBy('name')->get();
+        $rooms = Area::query()->inUse()->whereKey($assets->keys())->orderBy('name')->get();
 
         return $rooms->map(fn (Area $room) => ['room' => $room, 'clashes' => $this->clashes($assets->get($room->id))])
             ->filter(fn (array $item) => $item['clashes'] !== [])

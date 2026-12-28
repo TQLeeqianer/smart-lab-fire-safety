@@ -247,7 +247,7 @@ class SensorNodes extends Component
     public function render(): View
     {
         $sensorHealth = app(SensorHealthService::class);
-        $nodes = SensorNode::withTrashed()
+        $nodes = SensorNode::withTrashed()->inUse()
             ->with(['area:id,name', 'latestReading'])
             ->when(! $this->showDeleted, fn ($query) => $query->whereNull('deleted_at'))
             ->when($this->search !== '', fn ($query) => $query->where(fn ($nodes) => $nodes
@@ -272,12 +272,12 @@ class SensorNodes extends Component
             'globalThresholds' => $this->globalThresholds(),
             'canEditGlobal' => auth()->user()?->hasPermission('settings.manage') ?? false,
             'ownLevelNodes' => $nodes->filter(fn (SensorNode $node) => ! $node->trashed() && ! $node->use_global_thresholds && $node->node_status !== 'Inactive')->values(),
-            'buildings' => Building::query()->where('status', '!=', 'Inactive')->orWhereNull('status')->orderBy('name')->get(),
-            'areas' => Area::query()
+            'buildings' => Building::query()->inUse()->orderBy('name')->get(),
+            'areas' => Area::query()->inUse()
                 ->when($this->buildingId, fn ($query, $id) => $query->where('building_id', $id))
                 ->when($this->roomSearch !== '', fn ($query) => $query->where(fn ($rooms) => $rooms->where('name', 'like', "%{$this->roomSearch}%")->orWhere('room_code', 'like', "%{$this->roomSearch}%")))
                 ->where('status', '!=', 'Inactive')->orderBy('name')->limit(50)->get(),
-            'removedNodeCount' => SensorNode::onlyTrashed()->count(),
+            'removedNodeCount' => SensorNode::onlyTrashed()->inUse()->count(),
             'activeNodeCount' => SensorNode::query()->where('node_status', 'Active')->count(),
             'maintenanceNodeCount' => SensorNode::query()->where('node_status', 'Warning')->count(),
             'onlineNodeCount' => $nodes->where('connectivity_status', 'Online')->count(),

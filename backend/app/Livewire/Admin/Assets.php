@@ -182,7 +182,7 @@ class Assets extends Component
 
     public function render(AssetStatusService $assetStatus): View
     {
-        $visibleAssets = Asset::withTrashed()->with(['area', 'assetType', 'floorPlanZone', 'sensorNode.alerts' => fn ($query) => $query->whereIn('alert_status', ['New', 'Acknowledged'])])
+        $visibleAssets = Asset::withTrashed()->inUse()->with(['area', 'assetType', 'floorPlanZone', 'sensorNode.alerts' => fn ($query) => $query->whereIn('alert_status', ['New', 'Acknowledged'])])
             ->when(! $this->showDeleted, fn ($q) => $q->whereNull('deleted_at'))
             ->when($this->search !== '', fn ($q) => $q->where(fn ($a) => $a->where('asset_name', 'like', "%{$this->search}%")->orWhere('location', 'like', "%{$this->search}%")))
             ->when($this->buildingId, fn ($q, $id) => $q->whereHas('area', fn ($room) => $room->where('building_id', $id)))
@@ -200,7 +200,7 @@ class Assets extends Component
             $visibleAssets = $visibleAssets->where('display_status', $this->status)->values();
         }
 
-        $buildings = Building::query()->withCount('rooms')->orderBy('name')->get();
+        $buildings = Building::query()->inUse()->withCount('rooms')->orderBy('name')->get();
         $buildingNames = $buildings->pluck('name', 'id');
         $visibleAssets->each(fn (Asset $asset) => $asset->setAttribute('building_name', $buildingNames->get($asset->area?->building_id, 'Unassigned')));
 
@@ -210,15 +210,15 @@ class Assets extends Component
             'assets' => $visibleAssets,
             'nodes' => SensorNode::when($this->areaId, fn ($query) => $query->where('area_id', $this->areaId))->orderBy('node_code')->get(),
             'buildings' => $buildings,
-            'areas' => Area::query()->when($this->buildingId, fn ($query, $id) => $query->where('building_id', $id))->where('status', '!=', 'Inactive')->orderBy('name')->get(),
+            'areas' => Area::query()->inUse()->when($this->buildingId, fn ($query, $id) => $query->where('building_id', $id))->where('status', '!=', 'Inactive')->orderBy('name')->get(),
             'assetTypes' => AssetType::query()->where('is_active', true)->orderBy('category')->orderBy('name')->get(),
             'formAssetTypes' => AssetType::query()->where('is_active', true)->when($this->assetCategory !== '', fn ($query) => $query->where('category', $this->assetCategory))->orderBy('name')->get(),
             'taxonomyGroups' => $visibleAssets->groupBy(fn (Asset $asset) => $asset->assetType?->category ?? $asset->asset_type)->map(fn ($categoryAssets) => $categoryAssets->groupBy(fn (Asset $asset) => $asset->assetType?->name ?? $asset->asset_type)),
-            'labs' => Asset::query()->select('location')->distinct()->orderBy('location')->pluck('location'),
+            'labs' => Asset::query()->inUse()->select('location')->distinct()->orderBy('location')->pluck('location'),
             'categories' => AssetType::query()->where('is_active', true)->select('category')->distinct()->orderBy('category')->pluck('category'),
-            'labSummaries' => Asset::query()->selectRaw('location, COUNT(*) as total')->groupBy('location')->orderBy('location')->get(),
-            'assetCount' => Asset::query()->count(),
-            'removedAssetCount' => Asset::onlyTrashed()->count(),
+            'labSummaries' => Asset::query()->inUse()->selectRaw('location, COUNT(*) as total')->groupBy('location')->orderBy('location')->get(),
+            'assetCount' => Asset::query()->inUse()->count(),
+            'removedAssetCount' => Asset::onlyTrashed()->inUse()->count(),
             'atRiskAssetCount' => $assetStatus->atRiskCount(),
         ]);
     }

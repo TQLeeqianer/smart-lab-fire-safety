@@ -57,7 +57,7 @@ class FireSafetyCompliance
     /** All fire safety equipment, with its latest check, in room order. */
     public function equipment(): Collection
     {
-        return Asset::query()
+        return Asset::query()->inUse()
             ->with(['area', 'assetType', 'latestFireCheck.checker'])
             ->whereHas('assetType', fn ($query) => $query->where('category', FirefightingAdvice::SAFETY_CATEGORY))
             ->get()
@@ -82,7 +82,7 @@ class FireSafetyCompliance
     public function summary(?Collection $equipment = null): array
     {
         $equipment ??= $this->equipment();
-        $rooms = Area::query()->whereHas('sensorNodes')->orderBy('name')->get();
+        $rooms = Area::query()->inUse()->whereHas('sensorNodes')->orderBy('name')->get();
         $equipped = $equipment->pluck('asset.area_id')->filter()->unique();
         $sensors = SensorNode::query()->with('area')->where('node_status', '!=', 'Inactive')->orderBy('node_code')->get();
         $extinguishers = $equipment->where('extinguisher', true);

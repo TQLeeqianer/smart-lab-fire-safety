@@ -112,7 +112,7 @@ class HotWorkPermits extends Component
             ->sortBy(fn (HotWorkPermit $permit) => [array_search($permit->status(), ['sign off', 'active', 'fire watch', 'scheduled'], true), $permit->starts_at->timestamp])->values();
 
         return view('livewire.admin.hot-work-permits', [
-            'rooms' => Area::query()->orderBy('name')->get(['id', 'name', 'room_code']),
+            'rooms' => Area::query()->inUse()->orderBy('name')->get(['id', 'name', 'room_code']),
             'current' => $current,
             'past' => $permits->reject(fn (HotWorkPermit $permit) => $current->contains('id', $permit->id))->take(20)->values(),
         ]);

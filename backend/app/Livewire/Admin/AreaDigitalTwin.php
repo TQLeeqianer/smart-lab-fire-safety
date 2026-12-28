@@ -219,7 +219,7 @@ class AreaDigitalTwin extends Component
         $presentationReading = $presentationAlert?->triggerReading ?? $presentationNode?->latestReading;
         $canAcknowledge = (bool) auth()->user()?->hasPermission('alert.acknowledge');
 
-        $allAreas = Area::query()->where('status', '!=', 'Inactive')->orderBy('name')->get()
+        $allAreas = Area::query()->inUse()->where('status', '!=', 'Inactive')->orderBy('name')->get()
             ->when(! $this->canManage, fn ($areas) => $areas->filter(fn (Area $option) => $option->is($this->area) || FloorPlan::resolveForArea($option, auth()->user()))->values());
 
         return view('livewire.admin.area-digital-twin', compact('plan', 'assets', 'nodes', 'alerts', 'alertZoneIds', 'alert', 'triggerDescription', 'affected', 'affectedSource', 'selected', 'allAreas', 'presentation', 'drillPresentation', 'presentationAlert', 'presentationAffected', 'presentationAffectedSource', 'presentationNode', 'presentationReading', 'canAcknowledge', 'viewport'));

@@ -168,7 +168,7 @@ class SystemReadiness
     {
         $group = 'Sensors';
         $nodes = SensorNode::query()->with(['area', 'latestReading'])->where('node_status', '!=', 'Inactive')->orderBy('node_code')->get();
-        $rooms = Area::query()->orderBy('name')->get();
+        $rooms = Area::query()->inUse()->orderBy('name')->get();
         $unwatched = $rooms->reject(fn (Area $room) => $nodes->contains('area_id', $room->id));
         $offline = $nodes->filter(fn (SensorNode $node) => $this->health->status($node) !== 'Online');
         $noKey = $nodes->whereNull('device_key_hash');
@@ -189,7 +189,7 @@ class SystemReadiness
     private function buildings(): array
     {
         $group = 'Buildings and fire safety';
-        $buildings = Building::query()->orderBy('name')->get();
+        $buildings = Building::query()->inUse()->orderBy('name')->get();
         $noPlan = $buildings->reject(fn (Building $building) => FloorPlan::query()->where('building_id', $building->id)->whereNull('area_id')->where('status', 'Published')->exists());
         $noPoint = $buildings->reject(fn (Building $building) => MusterPoint::query()->where('building_id', $building->id)->exists());
         $fire = $this->fireSafety->summary();

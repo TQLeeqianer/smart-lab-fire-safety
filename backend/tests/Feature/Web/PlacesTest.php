@@ -14,6 +14,7 @@ use App\Models\Role;
 use App\Models\SensorNode;
 use App\Models\User;
 use App\Services\BuildingSetupProgress;
+use App\Services\RollCallService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -149,6 +150,32 @@ class PlacesTest extends TestCase
             ->assertDontSee('Remove Demo Block')
             ->call('removeBuilding', $demo->id)
             ->assertForbidden();
+    }
+
+    public function test_a_removed_building_leaves_every_other_page_too(): void
+    {
+        $live = Building::query()->create(['code' => 'BLD-LIVE', 'name' => 'Live Block']);
+        $this->room($live, 'Live Lab', 'L01');
+        $gone = Building::query()->create(['code' => 'BLD-GONE', 'name' => 'Gone Block', 'status' => 'Inactive']);
+        $room = $this->room($gone, 'Gone Lab', 'G01');
+        $node = $this->node('NODE-GONE', $room, $this->boundary($this->plan($gone, 'Published'), $room));
+        $node->update(['node_status' => 'Inactive']);
+        Asset::query()->create(['node_id' => $node->id, 'area_id' => $room->id, 'asset_name' => 'Gone Cabinet', 'asset_type' => 'Storage', 'location' => 'Gone Lab', 'estimated_value' => 10, 'asset_status' => 'Active']);
+        $point = MusterPoint::query()->create(['building_id' => $gone->id, 'name' => 'Gone Car Park']);
+        $role = Role::query()->create(['role_name' => 'System Administrator']);
+        $admin = User::factory()->create(['role_id' => $role->id, 'user_status' => 'Active']);
+
+        foreach (['places', 'assets', 'sensor-nodes', 'roll-call', 'dashboard', 'setup', 'room-risk', 'fire-safety', 'duty-roster', 'classes', 'drills', 'hot-work', 'claims', 'system-check'] as $page) {
+            $this->actingAs($admin)->get('/admin/'.$page)->assertOk()->assertDontSeeText('Gone ')->assertDontSeeText('NODE-GONE');
+        }
+
+        // People may still be told to gather there, so a running roll call is never hidden.
+        app(RollCallService::class)->start($point, $admin);
+        $this->actingAs($admin)->get('/admin/roll-call')->assertSee('Gone Block');
+
+        // Nor is a sensor that is still switched on.
+        $node->update(['node_status' => 'Active']);
+        $this->actingAs($admin)->get('/admin/sensor-nodes')->assertSee('NODE-GONE');
     }
 
     private function room(Building $building, string $name, string $code): Area

@@ -60,7 +60,7 @@ class RoomRiskRanking extends Component
             'rooms' => $rooms,
             'shown' => $shown,
             'filtered' => $this->search !== '' || $this->building !== '' || $this->level !== '',
-            'buildings' => Building::query()->pluck('name', 'id'),
+            'buildings' => Building::query()->inUse()->pluck('name', 'id'),
             'roomLinks' => RoomLinks::for(auth()->user()),
             // The biggest parts of the scores that someone can act on; equipment value is not one of them.
             'firstFixes' => $rooms->flatMap(fn (array $item) => collect($item['parts'])->filter(fn (array $part) => $part['fix'] && $part['points'] >= 5 && $part['key'] !== 'value')

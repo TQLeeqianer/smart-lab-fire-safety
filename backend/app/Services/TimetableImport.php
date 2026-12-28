@@ -46,7 +46,7 @@ class TimetableImport
 
             return $result;
         }
-        $rooms = Area::query()->get(['id', 'name', 'room_code', 'code']);
+        $rooms = Area::query()->inUse()->get(['id', 'name', 'room_code', 'code']);
         foreach ($rows as $index => $row) {
             $line = 'Row '.($index + 2);
             $cell = fn (string $key) => trim((string) ($row[$columns[$key] ?? -1] ?? ''));
