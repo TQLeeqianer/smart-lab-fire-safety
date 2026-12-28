@@ -23,7 +23,7 @@
         </section>
     @endif
 
-    @if($successMessage)<div class="apple-action-success" role="status"><i data-lucide="circle-check"></i>{{ $successMessage }}</div>@endif
+    @if($successMessage)<div class="apple-action-success" role="status"><i data-lucide="circle-check"></i>{{ $successMessage }}@if($justRemovedId)<button type="button" class="apple-filter-button" wire:click="restoreBuilding({{ $justRemovedId }})">Undo</button>@endif</div>@endif
     @if($removeError)<div class="apple-action-error" role="alert"><i data-lucide="circle-alert"></i>{{ $removeError }}</div>@endif
 
     <x-admin.section-tabs label="Places sections" :tabs="\App\Support\AdminNavigation::tabs('Places', auth()->user(), request())" />
@@ -31,8 +31,6 @@
     @if($buildings->isEmpty())
         <x-admin.next-step icon="building-2" title="Add your first building" :action-url="$canManage ? route('admin.places', ['add' => 1]) : null" action-label="Add building">Then add its rooms and upload its floor plan, all on the building's page.</x-admin.next-step>
     @endif
-
-    @if($canManage && ($removedCount || $showRemoved))<div class="places-removed-toggle"><button type="button" class="apple-filter-button" wire:click="$toggle('showRemoved')"><i data-lucide="{{ $showRemoved ? 'eye-off' : 'eye' }}"></i>{{ $showRemoved ? 'Hide removed' : 'Show removed ('.$removedCount.')' }}</button></div>@endif
 
     <div class="places-grid">
         @foreach($buildings as ['building' => $building, 'progress' => $progress])
@@ -81,7 +79,7 @@
                         @if($building->status === 'Inactive')
                             <button type="button" class="apple-secondary-button places-card__restore" wire:click="restoreBuilding({{ $building->id }})" aria-label="Bring back {{ $building->name }}"><i data-lucide="rotate-ccw"></i>Bring back</button>
                         @else
-                            <button type="button" class="places-card__remove" wire:click="removeBuilding({{ $building->id }})" wire:confirm="Remove {{ $building->name }}? An empty building is deleted. A building with rooms is hidden and keeps its rooms, equipment and history, so you can bring it back." aria-label="Remove {{ $building->name }}" title="Remove building"><i data-lucide="trash-2"></i></button>
+                            <button type="button" class="places-card__remove" wire:click="removeBuilding({{ $building->id }})" wire:confirm="Remove {{ $building->name }}? An empty building is deleted. A building with rooms is hidden and keeps its rooms, equipment and history." aria-label="Remove {{ $building->name }}" title="Remove building"><i data-lucide="trash-2"></i></button>
                         @endif
                     @endif
                 </footer>

@@ -25,7 +25,12 @@ class Places extends Component
 
     public ?string $removeError = null;
 
+    /** Removed buildings stay out of the way: they only show when the page is opened with ?removed=1. */
+    #[Url(as: 'removed', except: false)]
     public bool $showRemoved = false;
+
+    /** The building just removed, so a wrong click can be undone on the spot. */
+    public ?int $justRemovedId = null;
 
     public function mount(): void
     {
@@ -62,7 +67,7 @@ class Places extends Component
     public function removeBuilding(int $id, ActivityLogger $logger): void
     {
         $this->authorizePlaceManagement();
-        $this->removeError = null;
+        $this->reset('removeError', 'successMessage', 'justRemovedId');
         $building = Building::query()->withCount(['rooms', 'floorPlans'])->findOrFail($id);
         $roomIds = $building->rooms()->pluck('id');
         $sensors = SensorNode::query()->whereIn('area_id', $roomIds)->where('node_status', '!=', 'Inactive')->count();
@@ -80,8 +85,9 @@ class Places extends Component
             return;
         }
         $building->update(['status' => 'Inactive']);
+        $this->justRemovedId = $building->id;
         $logger->record('building.deactivated', $building, ['code' => $building->code]);
-        $this->successMessage = $building->name.' removed. Its rooms, equipment and history are kept; bring it back with Show removed.';
+        $this->successMessage = $building->name.' removed. Its rooms, equipment and history are kept.';
     }
 
     public function restoreBuilding(int $id, ActivityLogger $logger): void
@@ -89,6 +95,7 @@ class Places extends Component
         $this->authorizePlaceManagement();
         $building = Building::query()->where('status', 'Inactive')->findOrFail($id);
         $building->update(['status' => 'Active']);
+        $this->justRemovedId = null;
         $logger->record('building.restored', $building, ['code' => $building->code]);
         $this->successMessage = $building->name.' is back.';
     }
@@ -102,7 +109,6 @@ class Places extends Component
         return view('livewire.admin.places', [
             'buildings' => $buildings,
             'canManage' => $user->hasPermission('settings.manage'),
-            'removedCount' => Building::query()->where('status', 'Inactive')->count(),
         ]);
     }
 }
