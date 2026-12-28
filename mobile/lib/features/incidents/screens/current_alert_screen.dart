@@ -486,14 +486,16 @@ class _AlertHeader extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 26),
-          Text(
-            _word,
-            style: TextStyle(
-              color: fg,
-              fontSize: 80,
-              height: 0.9,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -4.4,
+          OneLineWord(
+            child: Text(
+              _word,
+              style: TextStyle(
+                color: fg,
+                fontSize: 80,
+                height: 0.9,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -4.4,
+              ),
             ),
           ),
           const SizedBox(height: 14),

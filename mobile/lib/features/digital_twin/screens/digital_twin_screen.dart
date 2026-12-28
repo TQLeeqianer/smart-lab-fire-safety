@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/control_deck.dart';
 import '../../../core/widgets/ios_components.dart';
 import '../models/digital_twin.dart';
 import '../services/digital_twin_service.dart';
@@ -684,7 +685,7 @@ class _Marker extends StatelessWidget {
     const size = 30.0;
     final labelWidth = caption == null ? 84.0 : 120.0;
     final boxWidth = labelWidth;
-    const boxHeight = size + 18;
+    final boxHeight = size + 18 * textGrowth(context);
     final left = (x * constraints.maxWidth - boxWidth / 2)
         .clamp(0.0, math.max(0.0, constraints.maxWidth - boxWidth))
         .toDouble();

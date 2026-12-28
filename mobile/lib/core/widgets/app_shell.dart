@@ -399,7 +399,9 @@ class AppDockItem extends StatelessWidget {
           child: SizedBox(
             height: 48,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              // A closed item is only its icon: on a 360 wide phone its share of
+              // the dock is 39, too little for the open item's side space.
+              padding: EdgeInsets.symmetric(horizontal: 2 + 8 * shown),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -414,6 +416,8 @@ class AppDockItem extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.clip,
                           softWrap: false,
+                          // The dock has a fixed height and width.
+                          textScaler: TextScaler.noScaling,
                           style: TextStyle(
                             color: colour,
                             fontWeight: FontWeight.w600,
