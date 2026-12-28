@@ -11,12 +11,13 @@ use App\Services\AlertDelivery;
 use App\Services\HotWorkService;
 use App\Services\RollCallService;
 use App\Services\SensorHealthService;
+use App\Services\TodayClasses;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class MonitoringController extends Controller
 {
-    public function dashboard(Request $request, SensorHealthService $sensorHealth, RollCallService $rollCalls, HotWorkService $hotWork): JsonResponse
+    public function dashboard(Request $request, SensorHealthService $sensorHealth, RollCallService $rollCalls, HotWorkService $hotWork, TodayClasses $classes): JsonResponse
     {
         $nodes = SensorNode::query()->orderBy('node_code')->get()->map(function (SensorNode $node) use ($sensorHealth): SensorNode {
             $node->setRelation('latest_reading', $node->readings()->fromDevices()->latest('recorded_at')->first());
@@ -31,6 +32,9 @@ class MonitoringController extends Controller
         AlertDelivery::shown((clone $open)->pluck('id'), $request->user()->id, AlertDelivery::APP);
 
         return response()->json([
+            // The app shows a lecturer their classes first, and a lab manager the sensors.
+            'viewer' => ['role' => $request->user()->role?->role_name, 'manages_sensors' => $request->user()->hasPermission('sensor.manage')],
+            'classes' => $classes->for($request->user()),
             'metrics' => [
                 // Demo and drill alerts stay on the alert list but are not counted, matching the web dashboard.
                 'open_alerts' => (clone $open)->fromDevices()->count(),

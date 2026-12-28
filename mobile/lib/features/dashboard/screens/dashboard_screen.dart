@@ -14,6 +14,7 @@ import '../../response/screens/hot_work_screen.dart';
 import '../../response/screens/shift_handover_screen.dart';
 import '../models/sensor_reading.dart';
 import '../services/monitoring_service.dart';
+import '../widgets/today_classes.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key, this.monitoringService, this.userName});
@@ -35,6 +36,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<SensorNode> _nodes = const [];
   List<SensorReading> _readings = const [];
   String? _userName;
+  String? _role;
+  bool _managesSensors = true;
+  List<TodayClass> _classes = const [];
   bool _isLoading = true;
   String? _loadError;
   late final MonitoringService _monitoringService;
@@ -84,6 +88,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _hotWork = dashboard.hotWork;
         _rollCalls = dashboard.rollCalls;
         _nodes = dashboard.nodes;
+        _role = dashboard.role;
+        _managesSensors = dashboard.managesSensors;
+        _classes = dashboard.classes;
         _isLoading = false;
       });
     } on DioException catch (_) {
@@ -122,7 +129,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
     }
     final reading = _latestReading;
-    if (reading == null) {
+    if (reading == null && _managesSensors) {
       return Scaffold(
         appBar: AppBar(title: const Text('SafeLab Monitor')),
         body: const Center(child: Text('No live sensor readings available.')),
@@ -143,10 +150,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 120),
             children: [
-              _Greeting(name: _userName),
+              _Greeting(name: _userName, role: _role),
               const SizedBox(height: 14),
               for (final call in _rollCalls) ...[
                 _RollCallCard(call: call),
+                const SizedBox(height: 12),
+              ],
+              // A lecturer's class comes first, unless there is a fire.
+              if (!_managesSensors && !_hasWarning) ...[
+                TodayClassesCard(classes: _classes),
                 const SizedBox(height: 12),
               ],
               _SystemStatusBanner(
@@ -158,12 +170,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     .length,
               ),
               const SizedBox(height: 12),
-              _SafetySummary(
-                activeAlerts: _openAlerts,
-                practiceAlerts: _practiceAlerts,
-                hotWork: _hotWork,
-                nodes: _nodes,
-              ),
+              if (_managesSensors)
+                _SafetySummary(
+                  activeAlerts: _openAlerts,
+                  practiceAlerts: _practiceAlerts,
+                  hotWork: _hotWork,
+                  nodes: _nodes,
+                )
+              else ...[
+                if (_hasWarning) ...[
+                  TodayClassesCard(classes: _classes),
+                  const SizedBox(height: 12),
+                ],
+                const _LecturerLinks(),
+              ],
               if (rooms.isNotEmpty) ...[
                 const _SectionTitle(
                   'Rooms',
@@ -172,12 +192,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 _RoomStrip(rooms: rooms),
               ],
-              const _SectionTitle('Recent sensor activity'),
-              _RecentSensorActivity(reading: reading),
-              const SizedBox(height: 12),
-              const _ShiftLinks(),
-              const _SectionTitle('Sensors'),
-              _SensorNodeList(nodes: _nodes),
+              // The technical part is the lab manager's work.
+              if (_managesSensors && reading != null) ...[
+                const _SectionTitle('Recent sensor activity'),
+                _RecentSensorActivity(reading: reading),
+                const SizedBox(height: 12),
+                const _ShiftLinks(),
+                const _SectionTitle('Sensors'),
+                _SensorNodeList(nodes: _nodes),
+              ],
             ],
           ),
         ),
@@ -192,9 +215,10 @@ DateTime Function() greetingClock = DateTime.now;
 
 /// "Good afternoon" and who is signed in, with alerts and profile on the right.
 class _Greeting extends StatelessWidget {
-  const _Greeting({this.name});
+  const _Greeting({this.name, this.role});
 
   final String? name;
+  final String? role;
 
   @override
   Widget build(BuildContext context) {
@@ -212,7 +236,7 @@ class _Greeting extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                hello,
+                role == null ? hello : '$hello · $role',
                 style: TextStyle(
                   color: AppColors.textMuted,
                   fontSize: 14,
@@ -873,6 +897,61 @@ class _ReadingCell extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// What a lecturer does besides teaching: count people out, and their own shifts.
+class _LecturerLinks extends StatelessWidget {
+  const _LecturerLinks();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget link(IconData icon, String title, String subtitle, String path) =>
+        Expanded(
+          child: DeckTile(
+            padding: const EdgeInsets.all(14),
+            onTap: () => context.push(path),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, size: 22),
+                const SizedBox(height: 18),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                ),
+              ],
+            ),
+          ),
+        );
+    return Row(
+      children: [
+        link(
+          Icons.how_to_reg_outlined,
+          'Roll call',
+          'Who is safe outside',
+          '/roll-call',
+        ),
+        const SizedBox(width: 10),
+        link(
+          Icons.calendar_month_outlined,
+          'Duty roster',
+          'Your shifts',
+          '/roster',
+        ),
+      ],
+    );
+  }
 }
 
 /// Hot work and the shift handover, the duty officer's other day-to-day records.
