@@ -36,7 +36,7 @@ class PlacesTest extends TestCase
             ->assertOk()
             ->assertSee('Science Block')
             ->assertSee('Setting up')
-            ->assertSee('1 of 6 steps done')
+            ->assertSee('2 of 6 steps done')
             ->assertSee('Mark Store Room on the plan')
             ->assertSee(route('admin.buildings.floor-plans.import', $building), false)
             ->assertSee('Add building');
@@ -61,6 +61,34 @@ class PlacesTest extends TestCase
 
         AlertEvent::query()->create(['node_id' => $node->id, 'alert_type' => 'Flame Detected', 'severity_level' => 'Critical', 'alert_status' => 'New', 'triggered_at' => now()]);
         $this->actingAs($viewer)->get(route('admin.places'))->assertSee('Alert in 1 room');
+    }
+
+    public function test_one_sensor_finishes_the_step_and_a_lab_without_one_is_still_named(): void
+    {
+        $building = Building::query()->create(['code' => 'BLD-SCI', 'name' => 'Science Block']);
+        $lab = $this->room($building, 'Chemical Room', 'LAB01');
+        $corridor = $this->room($building, 'Main Corridor', 'C01');
+        $corridor->update(['area_type' => 'Other']);
+        $second = $this->room($building, 'Instrument Room', 'LAB02');
+        $plan = $this->plan($building, 'Published');
+        $zone = $this->boundary($plan, $lab);
+        $this->boundary($plan, $corridor);
+        $this->boundary($plan, $second);
+        $viewer = $this->user(['dashboard.view', 'settings.manage']);
+
+        $before = app(BuildingSetupProgress::class)->for($building, $viewer);
+        $this->assertFalse($before['steps']['sensors']['done']);
+        $this->assertSame('Place a sensor in Chemical Room', $before['next']['title']);
+        $this->assertSame([], $before['unwatched']);
+
+        $this->node('NODE-1', $lab, $zone);
+        $after = app(BuildingSetupProgress::class)->for($building, $viewer);
+        $this->assertTrue($after['steps']['sensors']['done']);
+        $this->assertSame('1 of 3 rooms have a placed sensor', $after['steps']['sensors']['detail']);
+        $this->assertSame(['LAB02 Instrument Room'], $after['unwatched']);
+        $this->actingAs($viewer)->get(route('admin.buildings.twin', $building))
+            ->assertSee('No sensor in LAB02 Instrument Room.')->assertDontSee('Place a sensor in');
+        $this->actingAs($viewer)->get(route('admin.places'))->assertSee('No sensor in LAB02 Instrument Room.');
     }
 
     public function test_places_needs_the_same_access_as_the_building_map(): void

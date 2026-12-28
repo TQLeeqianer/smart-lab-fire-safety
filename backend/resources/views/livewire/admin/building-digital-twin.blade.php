@@ -48,6 +48,8 @@
         </section>
     @endif
 
+    @if($setup['unwatched'])<p class="building-unwatched" role="note"><i data-lucide="radio-tower" aria-hidden="true"></i><span><b>No sensor in {{ implode(', ', $setup['unwatched']) }}.</b> SafeLab cannot detect a fire there.</span></p>@endif
+
     <div class="building-twin-shell">
         <aside class="building-twin-nav">
             @if($floorPlans->isNotEmpty())<label class="building-twin-area-picker">Floor Plan<select wire:model.live="selectedFloorPlanId" wire:change="selectFloorPlan($event.target.value)">@foreach($floorPlans as $floorPlan)<option value="{{ $floorPlan->id }}">{{ $floorPlan->floor_label ?: $floorPlan->name }}</option>@endforeach</select></label>@endif

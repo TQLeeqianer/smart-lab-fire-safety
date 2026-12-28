@@ -20,7 +20,7 @@ class BuildingSetupProgress
     public const STEPS = ['plan', 'rooms', 'sensors', 'equipment', 'assembly', 'publish'];
 
     /**
-     * @return array{steps: array<string, array{label: string, done: bool, detail: string}>, done: int, total: int, complete: bool, next: ?array{step: string, title: string, detail: string, url: ?string, label: ?string}, rooms: int, sensors: int, equipment: int, floors: int, alertRoomIds: list<int>}
+     * @return array{steps: array<string, array{label: string, done: bool, detail: string}>, done: int, total: int, complete: bool, next: ?array{step: string, title: string, detail: string, url: ?string, label: ?string}, rooms: int, sensors: int, unwatched: list<string>, equipment: int, floors: int, alertRoomIds: list<int>}
      */
     public function for(Building $building, ?User $user = null): array
     {
@@ -38,7 +38,9 @@ class BuildingSetupProgress
             ->pluck('area_id');
 
         $unmapped = $rooms->whereNotIn('id', $mappedRoomIds)->values();
-        $withoutSensor = $rooms->where('placed_sensors_count', 0)->values();
+        // A corridor or other open area needs no sensor of its own; the pages name every other room that has none.
+        $unwatched = $rooms->where('placed_sensors_count', 0)->where('area_type', '!=', 'Other')->values();
+        $watched = $rooms->where('placed_sensors_count', '>', 0)->count();
         $equipment = (int) $rooms->sum('assets_count');
         $published = $plans->contains(fn (FloorPlan $plan) => $plan->isPublished());
         // A fire alert starts a roll call at the building's assembly point, so the building is not ready without one.
@@ -48,7 +50,7 @@ class BuildingSetupProgress
         $steps = [
             'plan' => ['label' => 'Floor plan', 'done' => $plans->isNotEmpty(), 'detail' => $plans->isEmpty() ? 'No floor plan yet' : $plans->count().' '.str('floor plan')->plural($plans->count()).' uploaded'],
             'rooms' => ['label' => 'Mark rooms', 'done' => $rooms->isNotEmpty() && $unmapped->isEmpty(), 'detail' => $rooms->isEmpty() ? 'No rooms yet' : ($rooms->count() - $unmapped->count()).' of '.$rooms->count().' rooms on the plan'],
-            'sensors' => ['label' => 'Sensors', 'done' => $rooms->isNotEmpty() && $withoutSensor->isEmpty(), 'detail' => $rooms->isEmpty() ? 'Add rooms first' : ($rooms->count() - $withoutSensor->count()).' of '.$rooms->count().' rooms have a placed sensor'],
+            'sensors' => ['label' => 'Sensors', 'done' => $watched > 0, 'detail' => $rooms->isEmpty() ? 'Add rooms first' : $watched.' of '.$rooms->count().' rooms have a placed sensor'],
             'equipment' => ['label' => 'Equipment', 'done' => $equipment > 0, 'detail' => $equipment.' '.str('item')->plural($equipment).' (optional)'],
             'assembly' => ['label' => 'Assembly point', 'done' => $assemblyPoint !== null, 'detail' => $assemblyPoint ?? 'Not set: roll call has nowhere to gather'],
             'publish' => ['label' => 'Visible to staff', 'done' => $published, 'detail' => $published ? 'Published' : 'Still a draft'],
@@ -69,9 +71,11 @@ class BuildingSetupProgress
             'done' => $done,
             'total' => count($steps),
             'complete' => $done === count($steps),
-            'next' => $this->nextStep($building, $steps, $unmapped->first(), $withoutSensor->first(), $rooms->whereIn('id', $mappedRoomIds)->first(), $canManage, $user?->hasPermission('asset.manage') ?? false),
+            'next' => $this->nextStep($building, $steps, $unmapped->first(), $unwatched->first() ?? $rooms->first(), $rooms->whereIn('id', $mappedRoomIds)->first(), $canManage, $user?->hasPermission('asset.manage') ?? false),
             'rooms' => $rooms->count(),
             'sensors' => (int) $rooms->sum('sensor_nodes_count'),
+            // Named only once the building has a sensor; before that the setup step asks for one.
+            'unwatched' => $watched > 0 ? $unwatched->map(fn (Area $room) => trim(($room->room_code ?: $room->code).' '.$room->name))->all() : [],
             'equipment' => $equipment,
             'floors' => $plans->pluck('floor_label')->filter()->unique()->count() ?: $plans->count(),
             'plans' => $plans->sortBy('floor_label')->values(),
