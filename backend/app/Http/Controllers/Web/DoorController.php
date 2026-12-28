@@ -107,7 +107,6 @@ class DoorController extends Controller
         return redirect()->route('door.show', $token)->with('signedOut', true);
     }
 
-    /** One small QR sign per room, to print, cut out and stick next to each door. */
     /** A printable fire safety sign for each lab door in the building, or for one room with ?room=. */
     public function safetySigns(Request $request, Building $building, DoorSafetySign $signs): View
     {
@@ -116,6 +115,7 @@ class DoorController extends Controller
         ]);
     }
 
+    /** One QR sign per room, each printed on its own A4 sheet to stick next to that door. */
     public function posters(Request $request, Building $building, RoomSignInService $signIns): View
     {
         $base = PublicAddress::for($request);
