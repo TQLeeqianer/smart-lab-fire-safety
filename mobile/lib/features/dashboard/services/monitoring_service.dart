@@ -13,6 +13,9 @@ class DashboardData {
     this.practiceOpenAlerts = 0,
     this.hotWork = 0,
     this.rollCalls = const [],
+    this.role,
+    this.managesSensors = true,
+    this.classes = const [],
   });
 
   /// Open alerts from real sensors; demo and drill alerts are not counted, as on the web.
@@ -24,6 +27,70 @@ class DashboardData {
   /// Hot work going on, being watched or waiting for a sign-off.
   final int hotWork;
   final List<RollCallStatus> rollCalls;
+
+  /// The signed-in person's role, such as Lecturer or Lab Manager.
+  final String? role;
+
+  /// Lab managers look after the sensors; a lecturer's Home shows their classes instead.
+  final bool managesSensors;
+
+  /// The classes this person teaches or covers today.
+  final List<TodayClass> classes;
+}
+
+/// One of today's classes, with who has scanned in at the door.
+class TodayClass {
+  const TodayClass({
+    required this.id,
+    required this.name,
+    required this.startsAt,
+    required this.endsAt,
+    required this.state,
+    this.room,
+    this.coversFor,
+    this.away = false,
+    this.total,
+    this.came = 0,
+    this.missing = const [],
+    this.left = const [],
+  });
+
+  final int id;
+  final String name;
+  final String? room;
+  final String startsAt;
+  final String endsAt;
+
+  /// now, later or ended.
+  final String state;
+  final String? coversFor;
+  final bool away;
+
+  /// Students on the class list; null until they can scan in.
+  final int? total;
+  final int came;
+  final List<String> missing;
+  final List<String> left;
+
+  factory TodayClass.fromJson(Map<String, dynamic> json) {
+    final register = json['register'] as Map<String, dynamic>?;
+    List<String> names(Object? value) =>
+        (value as List<dynamic>? ?? const []).whereType<String>().toList();
+    return TodayClass(
+      id: json['id'] as int,
+      name: json['name'] as String? ?? 'Class',
+      room: json['room'] as String?,
+      startsAt: json['starts_at'] as String? ?? '',
+      endsAt: json['ends_at'] as String? ?? '',
+      state: json['state'] as String? ?? 'later',
+      coversFor: json['covers_for'] as String?,
+      away: json['away'] as bool? ?? false,
+      total: register?['total'] as int?,
+      came: register?['came'] as int? ?? 0,
+      missing: names(register?['missing']),
+      left: names(register?['left']),
+    );
+  }
 }
 
 /// A roll call running at an assembly point, with the headcount so far.
@@ -114,7 +181,14 @@ class LaravelMonitoringService implements MonitoringService {
         )
         .toList();
     final metrics = data['metrics'] as Map<String, dynamic>;
+    final viewer = data['viewer'] as Map<String, dynamic>?;
     return DashboardData(
+      role: viewer?['role'] as String?,
+      managesSensors: viewer?['manages_sensors'] as bool? ?? true,
+      classes: (data['classes'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(TodayClass.fromJson)
+          .toList(),
       openAlerts: metrics['open_alerts'] as int,
       practiceOpenAlerts: metrics['practice_open_alerts'] as int? ?? 0,
       hotWork: metrics['hot_work'] as int? ?? 0,
