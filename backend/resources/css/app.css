@@ -2922,6 +2922,8 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 
 /* Building page: one quiet setup strip instead of six cards and a banner */
 .building-setup-strip { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 24px; padding:12px 16px; border:1px solid var(--ios-separator-soft); border-radius:14px; background:var(--ios-surface); }
+.building-unwatched { display:flex; align-items:center; gap:8px; margin:0; color:var(--ios-label-2); font-size:14px; }
+.building-unwatched svg { width:16px; height:16px; flex:none; color:var(--ios-warning-text); }
 .building-setup-strip__progress { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; min-width:0; }
 .building-setup-strip__progress > b { font-size:14px; white-space:nowrap; }
 .building-setup-strip .building-setup-steps { display:flex; flex-wrap:wrap; gap:6px; margin:0; padding:0; list-style:none; }

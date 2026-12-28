@@ -47,7 +47,7 @@
                     @if($alertRooms)
                         <span class="places-status is-danger">Alert in {{ $alertRooms }} {{ str('room')->plural($alertRooms) }}</span>
                     @elseif($progress['complete'])
-                        <span class="places-status is-success">All clear</span>
+                        <span class="places-status is-success">{{ $progress['unwatched'] ? 'No open alerts' : 'All clear' }}</span>
                     @else
                         <span class="places-status is-warning">Setting up</span>
                     @endif
@@ -69,6 +69,7 @@
                     </ol>
                 </div>
 
+                @if($progress['unwatched'])<p class="building-unwatched" role="note"><i data-lucide="radio-tower" aria-hidden="true"></i><span>No sensor in {{ implode(', ', $progress['unwatched']) }}.</span></p>@endif
                 @if($progress['next'])
                     <p class="places-card__next"><i data-lucide="circle-alert" aria-hidden="true"></i><span><b>Next:</b> {{ $progress['next']['title'] }}</span>@if($progress['next']['url'])<a wire:navigate href="{{ $progress['next']['url'] }}">{{ $progress['next']['label'] }}</a>@endif</p>
                 @endif
