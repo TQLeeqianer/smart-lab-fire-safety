@@ -123,6 +123,17 @@ class _Service implements SafetyPagesService {
     return fetchRollCalls();
   }
 
+  final moves = <bool>[];
+
+  @override
+  Future<RollCallBoard> moveAssemblyPoint(
+    int rollCallId, {
+    bool back = false,
+  }) async {
+    moves.add(back);
+    return fetchRollCalls();
+  }
+
   @override
   Future<RollCallBoard> tickPerson(
     int rollCallId,

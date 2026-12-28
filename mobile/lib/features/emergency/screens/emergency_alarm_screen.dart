@@ -8,6 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/auth/session_controller.dart';
 import '../models/emergency_alarm.dart';
 import '../services/alarm_watcher.dart';
+import '../services/my_day_service.dart';
+import '../widgets/my_day_card.dart';
 
 const _red = Color(0xFFC4000F);
 const _darkRed = Color(0xFF7A1A10);
@@ -17,8 +19,14 @@ const _mint = Color(0xFF3DDC97);
 /// The fire alarm. While it rings it cannot be closed: the back button does nothing until the person presses
 /// "I am safe", or holds "I need help" for two seconds (with five seconds to take it back).
 class EmergencyAlarmScreen extends StatefulWidget {
-  const EmergencyAlarmScreen({super.key, AlarmWatcher? watcher})
-    : _watcher = watcher;
+  const EmergencyAlarmScreen({
+    super.key,
+    AlarmWatcher? watcher,
+    this.myDayService,
+  }) : _watcher = watcher;
+
+  /// Today's classes, shown to a student while there is no alarm.
+  final MyDayService? myDayService;
 
   final AlarmWatcher? _watcher;
 
@@ -213,7 +221,12 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
         );
 
   Widget _body(EmergencyAlarm alarm, String status) => !alarm.active
-      ? _NoAlarm(onClose: _close, alarm: alarm, languages: _languages(alarm))
+      ? _NoAlarm(
+          onClose: _close,
+          alarm: alarm,
+          languages: _languages(alarm),
+          myDayService: widget.myDayService,
+        )
       : _undoLeft != null
       ? _UndoCountdown(seconds: _undoLeft!, onUndo: _undo)
       : ListView(
@@ -503,6 +516,7 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
               help.where,
               if (help.answers['trapped'] == true) 'TRAPPED',
               if (help.answers['injured'] == true) 'HURT',
+              if (help.answers['breathing'] == true) 'HARD TO BREATHE',
               if (help.noReply) 'NO REPLY',
             ].join(' · '),
           ),
@@ -550,19 +564,21 @@ class _NoAlarm extends StatelessWidget {
     required this.onClose,
     required this.alarm,
     required this.languages,
+    this.myDayService,
   });
 
   final VoidCallback onClose;
   final EmergencyAlarm alarm;
   final Widget languages;
+  final MyDayService? myDayService;
 
   @override
   Widget build(BuildContext context) {
     final student = appSession.answersAlarmOnly;
-    return Padding(
-      padding: const EdgeInsets.all(28),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+    return Center(
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.all(28),
         children: [
           languages,
           const Icon(Icons.verified_user_rounded, color: _mint, size: 72),
@@ -586,15 +602,18 @@ class _NoAlarm extends StatelessWidget {
             style: const TextStyle(color: Colors.white70, fontSize: 16),
           ),
           const SizedBox(height: 28),
-          if (student)
+          if (student) ...[
+            // A new language is asked for again, so the words follow it.
+            MyDayCard(key: ValueKey(alarm.language), service: myDayService),
+            const SizedBox(height: 12),
             TextButton(
               onPressed: () async {
                 await appSession.expire();
                 if (context.mounted) context.go('/login');
               },
               child: const Text('Log out'),
-            )
-          else
+            ),
+          ] else
             _WhiteButton(label: alarm.t('close', 'Close'), onPressed: onClose),
         ],
       ),

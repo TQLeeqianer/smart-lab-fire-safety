@@ -95,6 +95,34 @@ class _RollCallScreenState extends State<RollCallScreen> {
     if (sure == true) await _run(() => _service.endRollCall(call.id));
   }
 
+  Future<void> _move(RollCallBuilding building) async {
+    final back = building.moved;
+    final to = back ? building.mainPointName : building.backupPointName;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Send everyone to $to?'),
+        content: const Text('Every phone is told at once.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('confirm-move'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Send everyone'),
+          ),
+        ],
+      ),
+    );
+    if (sure == true) {
+      await _run(
+        () => _service.moveAssemblyPoint(building.running!.id, back: back),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final board = _board;
@@ -140,6 +168,7 @@ class _RollCallScreenState extends State<RollCallScreen> {
                       onStart: () =>
                           _run(() => _service.startRollCall(building.pointId!)),
                       onEnd: () => _end(building.running!),
+                      onMove: () => _move(building),
                     ),
                     const SizedBox(height: 16),
                   ],
@@ -157,6 +186,7 @@ class _BuildingCard extends StatelessWidget {
     required this.busy,
     required this.onStart,
     required this.onEnd,
+    required this.onMove,
     this.onTick,
     this.onTickClass,
   });
@@ -166,6 +196,7 @@ class _BuildingCard extends StatelessWidget {
   final bool busy;
   final VoidCallback onStart;
   final VoidCallback onEnd;
+  final VoidCallback onMove;
   final void Function(RunningRollCall, ClassStudent)? onTick;
   final void Function(RunningRollCall, RollCallClass)? onTickClass;
 
@@ -204,6 +235,14 @@ class _BuildingCard extends StatelessWidget {
                 : 'Assembly point: ${building.pointName}',
             style: text.bodyMedium?.copyWith(color: AppColors.textMuted),
           ),
+          if (building.moved)
+            Text(
+              '${building.mainPointName} cannot be used. Every phone was told.',
+              style: text.bodyMedium?.copyWith(
+                color: AppColors.warning,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           if (call != null) ...[
             const SizedBox(height: 4),
             Text(
@@ -218,7 +257,7 @@ class _BuildingCard extends StatelessWidget {
                 _Count('Need help', call.help.length, AppColors.danger),
                 _Count('Still in a lab', call.inside.length, AppColors.danger),
                 _Count(
-                  'Not checked in',
+                  'No answer',
                   call.missing.length,
                   AppColors.warning,
                 ),
@@ -250,18 +289,20 @@ class _BuildingCard extends StatelessWidget {
               title: 'Still signed in to a lab',
               color: AppColors.danger,
               people: call.inside,
-              describe: (person) =>
-                  '${person.room == null ? '' : 'In ${person.room}'}${person.at == null ? '' : ' since ${DateFormat('HH:mm').format(person.at!)}'}',
+              describe: _inRoom,
             ),
             _People(
               title: 'Need help',
               color: AppColors.danger,
               people: call.help,
-              describe: (person) =>
-                  person.room == null ? '' : 'Was in ${person.room}',
+              describe: (person) => [
+                if (person.room != null) 'In ${person.room}',
+                ...person.flags,
+                if (person.phone != null) person.phone!,
+              ].join(' · '),
             ),
             _People(
-              title: 'On duty, not checked in',
+              title: 'On duty or in class, no answer',
               color: AppColors.warning,
               people: call.missing,
               describe: (person) => person.phone ?? '',
@@ -274,16 +315,42 @@ class _BuildingCard extends StatelessWidget {
               describe: (person) =>
                   '${person.room == null ? '' : 'Was in ${person.room} · '}${person.at == null ? '' : DateFormat('HH:mm').format(person.at!)}',
             ),
-          ] else if (building.recent.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text('Last roll calls', style: text.titleSmall),
-            for (final past in building.recent)
-              Text(
-                '${DateFormat('d MMM, HH:mm').format(past.startedAt)}: ${past.safe} safe'
-                '${past.help == 0 ? '' : ', ${past.help} needed help'}'
-                '${past.practice ? ' (practice)' : ''}',
-                style: text.bodySmall,
+          ] else ...[
+            if (building.signedIn.isNotEmpty)
+              _People(
+                title: 'Signed in to a lab now: ${building.signedIn.length}',
+                color: AppColors.text,
+                people: building.signedIn,
+                describe: _inRoom,
               ),
+            if (building.recent.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text('Last roll calls', style: text.titleSmall),
+              for (final past in building.recent)
+                Text(
+                  '${DateFormat('d MMM, HH:mm').format(past.startedAt)}: ${past.safe} safe'
+                  '${past.help == 0 ? '' : ', ${past.help} needed help'}'
+                  '${past.practice ? ' (practice)' : ''}',
+                  style: text.bodySmall,
+                ),
+            ],
+          ],
+          if (canRun && call != null && building.backupPointName != null) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                key: Key('move-assembly-${building.id}'),
+                onPressed: busy ? null : onMove,
+                icon: const Icon(Icons.signpost_outlined),
+                label: Text(
+                  building.moved
+                      ? 'Use ${building.mainPointName} again'
+                      : '${building.mainPointName} blocked? Use ${building.backupPointName}',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
           ],
           if (canRun && building.pointId != null) ...[
             const SizedBox(height: 12),
@@ -308,6 +375,10 @@ class _BuildingCard extends StatelessWidget {
     );
   }
 }
+
+String _inRoom(RollCallPerson person) =>
+    '${person.room == null ? '' : 'In ${person.room}'}'
+    '${person.at == null ? '' : ' since ${DateFormat('HH:mm').format(person.at!)}'}';
 
 class _Count extends StatelessWidget {
   const _Count(this.label, this.value, this.color);
@@ -458,6 +529,9 @@ class _ClassList extends StatelessWidget {
                 ),
               ),
               title: Text(student.name),
+              subtitle: student.scannedIn
+                  ? null
+                  : const Text('Did not scan in today'),
               trailing: Text(
                 student.label,
                 style: text.bodySmall?.copyWith(

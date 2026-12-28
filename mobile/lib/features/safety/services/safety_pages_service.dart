@@ -16,6 +16,9 @@ abstract class SafetyPagesService {
   Future<RollCallBoard> startRollCall(int pointId);
   Future<RollCallBoard> endRollCall(int rollCallId);
 
+  /// Sends everyone to the backup assembly point, or [back] to the main one.
+  Future<RollCallBoard> moveAssemblyPoint(int rollCallId, {bool back = false});
+
   /// A lecturer saw (or un-sees) this person at the assembly point.
   Future<RollCallBoard> tickPerson(int rollCallId, int userId, {required bool seen});
 
@@ -66,6 +69,18 @@ class LaravelSafetyPagesService implements SafetyPagesService {
           'Could not end the roll call.',
         ),
       );
+
+  @override
+  Future<RollCallBoard> moveAssemblyPoint(
+    int rollCallId, {
+    bool back = false,
+  }) async => RollCallBoard.fromJson(
+    await _post(
+      '/roll-calls/$rollCallId/assembly-point',
+      {'back': back},
+      'Could not change the assembly point.',
+    ),
+  );
 
   @override
   Future<RollCallBoard> tickPerson(

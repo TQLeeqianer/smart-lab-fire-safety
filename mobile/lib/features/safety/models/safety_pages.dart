@@ -22,17 +22,29 @@ class RollCallBuilding {
     required this.name,
     this.pointId,
     this.pointName,
+    this.mainPointName,
+    this.backupPointName,
+    this.moved = false,
     this.checkInUrl,
     this.running,
+    this.signedIn = const [],
     this.recent = const [],
   });
 
   final int id;
   final String name;
   final int? pointId;
+
+  /// Where people are sent now: the backup point once a roll call was moved.
   final String? pointName;
+  final String? mainPointName;
+  final String? backupPointName;
+  final bool moved;
   final String? checkInUrl;
   final RunningRollCall? running;
+
+  /// Who scanned in at a lab door, while no roll call runs.
+  final List<RollCallPerson> signedIn;
   final List<PastRollCall> recent;
 
   factory RollCallBuilding.fromJson(Map<String, dynamic> json) {
@@ -43,8 +55,12 @@ class RollCallBuilding {
       name: json['name'] as String? ?? 'Building',
       pointId: point?['id'] as int?,
       pointName: point?['name'] as String?,
+      mainPointName: point?['main_name'] as String?,
+      backupPointName: point?['backup_name'] as String?,
+      moved: point?['moved'] as bool? ?? false,
       checkInUrl: point?['check_in_url'] as String?,
       running: running == null ? null : RunningRollCall.fromJson(running),
+      signedIn: _list(json['signed_in']).map(RollCallPerson.fromJson).toList(),
       recent: _list(json['recent']).map(PastRollCall.fromJson).toList(),
     );
   }
@@ -134,19 +150,24 @@ class ClassStudent {
     required this.userId,
     required this.name,
     required this.state,
+    this.scannedIn = true,
   });
 
   final int userId;
   final String name;
 
-  /// confirmed, said_safe, mismatch, maybe_here, help, inside or no_answer.
+  /// Scanned in at the lab door today.
+  final bool scannedIn;
+
+  /// confirmed, said_safe, phone_out, mismatch, maybe_here, help, inside or no_answer.
   final String state;
 
   bool get seen => state == 'confirmed';
 
   String get label => switch (state) {
     'confirmed' => 'Seen',
-    'said_safe' => 'Says safe',
+    'said_safe' => 'Says safe, not confirmed',
+    'phone_out' => 'Out, phone agrees',
     'mismatch' => 'Still near the lab?',
     'maybe_here' => 'Phone is here',
     'help' => 'Needs help',
@@ -158,22 +179,46 @@ class ClassStudent {
     userId: json['user_id'] as int,
     name: json['name'] as String? ?? 'Student',
     state: json['state'] as String? ?? 'no_answer',
+    scannedIn: json['scanned_in'] as bool? ?? true,
   );
 }
 
 class RollCallPerson {
-  const RollCallPerson({required this.name, this.room, this.at, this.phone});
+  const RollCallPerson({
+    required this.name,
+    this.room,
+    this.at,
+    this.phone,
+    this.answers = const {},
+  });
 
   final String name;
   final String? room;
   final DateTime? at;
   final String? phone;
 
+  /// What someone who asked for help answered: injured, trapped, breathing.
+  final Map<String, bool> answers;
+
+  /// Their "yes" answers, in the words the web roll call uses.
+  List<String> get flags => [
+    if (answers['trapped'] == true) 'TRAPPED',
+    if (answers['injured'] == true) 'HURT',
+    if (answers['breathing'] == true) 'HARD TO BREATHE',
+  ];
+
   factory RollCallPerson.fromJson(Map<String, dynamic> json) => RollCallPerson(
     name: json['name'] as String? ?? 'Someone',
     room: json['room'] as String?,
     at: _time(json['at']),
     phone: json['phone'] as String?,
+    // An empty PHP array arrives as a list, not a map.
+    answers: json['answers'] is Map
+        ? {
+            for (final entry in (json['answers'] as Map).entries)
+              entry.key.toString(): entry.value == true,
+          }
+        : const {},
   );
 }
 

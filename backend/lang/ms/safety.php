@@ -100,6 +100,15 @@ return [
         'role_student' => 'Pelajar',
         'role_lecturer' => 'Pensyarah',
     ],
+    'my_day' => [
+        'title' => 'Kelas saya hari ini',
+        'now' => 'Sekarang',
+        'scanned' => 'Sudah imbas masuk. Pensyarah nampak anda.',
+        'not_scanned' => 'Belum imbas masuk',
+        'missed' => 'Tidak imbas masuk',
+        'moved' => 'Dipindah ke :date',
+        'how' => 'Untuk daftar masuk, buka kamera telefon dan imbas kod QR di pintu makmal.',
+    ],
     'week' => [
         'teaching_week' => 'Minggu mengajar saya',
         'no_teaching' => 'Tiada kelas dalam 7 hari akan datang. Jadual dimuat naik oleh pengurus makmal.',

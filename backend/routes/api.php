@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\HotWorkController;
 use App\Http\Controllers\Api\IncidentReplayController;
 use App\Http\Controllers\Api\MaintenanceTicketController;
 use App\Http\Controllers\Api\MonitoringController;
+use App\Http\Controllers\Api\MyDayController;
 use App\Http\Controllers\Api\NotificationRecipientController;
 use App\Http\Controllers\Api\PersonnelController;
 use App\Http\Controllers\Api\PushDeviceController;
@@ -59,8 +60,9 @@ Route::middleware(['auth:sanctum', 'active.api'])->group(function (): void {
     Route::post('/duty-rosters/{dutyRoster}/clock-out', [DutyRosterController::class, 'clockOut'])->middleware('permission:dashboard.view');
     Route::get('/personnel', [PersonnelController::class, 'index'])->middleware('permission:dashboard.view');
     Route::get('/reports/summary', [ReportController::class, 'summary'])->middleware('permission:dashboard.view');
-    Route::post('/push-devices', [PushDeviceController::class, 'store'])->middleware('permission:dashboard.view');
-    Route::delete('/push-devices/{pushDevice}', [PushDeviceController::class, 'destroy'])->middleware('permission:dashboard.view');
+    // Everyone registers their own phone, students too: a fire has to reach them all.
+    Route::post('/push-devices', [PushDeviceController::class, 'store']);
+    Route::delete('/push-devices/{pushDevice}', [PushDeviceController::class, 'destroy']);
     Route::get('/safety-drills', [SafetyDrillController::class, 'index'])->middleware('permission:drill.view');
     Route::get('/safety-drills/assigned', [SafetyDrillController::class, 'assigned'])->middleware('permission:drill.respond');
     Route::get('/safety-drills/{safetyDrill}', [SafetyDrillController::class, 'show']);
@@ -113,6 +115,7 @@ Route::middleware(['auth:sanctum', 'active.api'])->group(function (): void {
     Route::get('/roll-calls', [RollCallController::class, 'index'])->middleware('permission:alert.view');
     Route::post('/muster-points/{point}/roll-calls', [RollCallController::class, 'start'])->middleware('permission:alert.acknowledge');
     Route::post('/roll-calls/{rollCall}/end', [RollCallController::class, 'end'])->middleware('permission:alert.acknowledge');
+    Route::post('/roll-calls/{rollCall}/assembly-point', [RollCallController::class, 'assemblyPoint'])->middleware('permission:alert.acknowledge');
     // Lecturers tick off people they see at the assembly point; their tick counts more than the person's own word.
     Route::post('/roll-calls/{rollCall}/people/{person}/confirm', [RollCallController::class, 'confirm'])->middleware('permission:alert.acknowledge');
     Route::delete('/roll-calls/{rollCall}/people/{person}/confirm', [RollCallController::class, 'unconfirm'])->middleware('permission:alert.acknowledge');
@@ -120,6 +123,8 @@ Route::middleware(['auth:sanctum', 'active.api'])->group(function (): void {
     // Everyone's own alarm: it rings until they say they are safe or ask for help.
     Route::middleware('permission:safety.respond')->group(function (): void {
         Route::get('/emergency/alarm', [EmergencyController::class, 'alarm']);
+        // What a student's phone shows while there is no fire: today's classes and whether they scanned in.
+        Route::get('/my-day', MyDayController::class);
         Route::post('/emergency/safe', [EmergencyController::class, 'safe']);
         Route::post('/emergency/help', [EmergencyController::class, 'help'])->middleware('throttle:10,1,emergency-help');
         Route::post('/emergency/help/cancel', [EmergencyController::class, 'cancelHelp']);

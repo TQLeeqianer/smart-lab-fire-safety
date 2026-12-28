@@ -100,6 +100,15 @@ return [
         'role_student' => 'Student',
         'role_lecturer' => 'Lecturer',
     ],
+    'my_day' => [
+        'title' => 'My classes today',
+        'now' => 'Now',
+        'scanned' => 'Scanned in. Your lecturer sees you.',
+        'not_scanned' => 'Not scanned in yet',
+        'missed' => 'Did not scan in',
+        'moved' => 'Moved to :date',
+        'how' => 'To sign in, open your phone\'s camera and scan the QR code on the lab door.',
+    ],
     'week' => [
         'teaching_week' => 'My teaching week',
         'no_teaching' => 'No classes in the next 7 days. They come from the timetable the lab manager uploads.',
