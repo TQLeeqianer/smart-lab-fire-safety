@@ -263,7 +263,7 @@ class _OperationTile extends StatelessWidget {
       _Tone.plain => AppColors.text,
     };
     return DeckTile(
-      height: 108,
+      height: 108 * textGrowth(context),
       color: AppColors.surface,
       foreground: AppColors.text,
       radius: 14,

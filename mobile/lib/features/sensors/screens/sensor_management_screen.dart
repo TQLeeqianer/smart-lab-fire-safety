@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/control_deck.dart';
 import '../../../core/widgets/ios_components.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../models/sensor_node.dart';
@@ -99,7 +100,7 @@ class _SensorManagementScreenState extends State<SensorManagementScreen> {
           const SizedBox(height: 28),
           GridView.count(
             crossAxisCount: 2,
-            childAspectRatio: 1.35,
+            childAspectRatio: 1.35 / textGrowth(context),
             crossAxisSpacing: 14,
             mainAxisSpacing: 14,
             shrinkWrap: true,

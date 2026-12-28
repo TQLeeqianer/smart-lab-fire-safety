@@ -127,14 +127,16 @@ class _ActiveFireAlertScreenState extends State<ActiveFireAlertScreen> {
                 ],
               ),
               const SizedBox(height: 36),
-              Text(
-                word,
-                style: TextStyle(
-                  color: fg,
-                  fontSize: 96,
-                  height: 0.9,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -5.5,
+              OneLineWord(
+                child: Text(
+                  word,
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 96,
+                    height: 0.9,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -5.5,
+                  ),
                 ),
               ),
               const SizedBox(height: 18),

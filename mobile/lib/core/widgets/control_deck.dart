@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -319,4 +321,24 @@ class _SheetAction extends StatelessWidget {
       ),
     );
   }
+}
+
+/// How much larger than normal the phone's text setting is, at least 1. Tiles
+/// with a fixed height multiply by it, so larger text still fits inside.
+double textGrowth(BuildContext context) =>
+    math.max(1, MediaQuery.textScalerOf(context).scale(14) / 14);
+
+/// A big status word such as "Unknown." or "Evacuate.": on a narrow phone, or
+/// with large system text, it shrinks to one line instead of breaking apart.
+class OneLineWord extends StatelessWidget {
+  const OneLineWord({super.key, required this.child});
+
+  final Text child;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: Alignment.centerLeft,
+    child: child,
+  );
 }

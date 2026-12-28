@@ -316,14 +316,16 @@ class _UnknownBanner extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 34),
-          const Text(
-            'Unknown.',
-            style: TextStyle(
-              color: ink,
-              fontSize: 72,
-              height: 0.9,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -3.5,
+          OneLineWord(
+            child: Text(
+              'Unknown.',
+              style: TextStyle(
+                color: ink,
+                fontSize: 72,
+                height: 0.9,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -3.5,
+              ),
             ),
           ),
           const SizedBox(height: 14),
@@ -429,14 +431,16 @@ class _SystemStatusBanner extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 34),
-                Text(
-                  hasWarning ? 'Alert.' : 'Safe.',
-                  style: TextStyle(
-                    color: ink,
-                    fontSize: 88,
-                    height: 0.9,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -4.5,
+                OneLineWord(
+                  child: Text(
+                    hasWarning ? 'Alert.' : 'Safe.',
+                    style: TextStyle(
+                      color: ink,
+                      fontSize: 88,
+                      height: 0.9,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -4.5,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -592,7 +596,7 @@ class _SummaryCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final fg = color == null ? AppColors.text : (foreground ?? Colors.white);
     return DeckTile(
-      height: 104,
+      height: 104 * textGrowth(context),
       color: color,
       foreground: fg,
       onTap: onTap,
