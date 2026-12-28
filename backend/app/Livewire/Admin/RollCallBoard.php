@@ -85,7 +85,8 @@ class RollCallBoard extends Component
 
     public function render(RollCallService $rollCalls, RoomSignInService $signIns): View
     {
-        $buildings = Building::query()->with(['musterPoint.activeRollCall.alert', 'musterPoint.rollCalls' => fn ($query) => $query->whereNotNull('ended_at')->latest('started_at')->limit(3)->withCount([
+        // A roll call that is running always shows, even in a removed building.
+        $buildings = Building::query()->where(fn ($query) => $query->inUse()->orWhereHas('musterPoint.activeRollCall'))->with(['musterPoint.activeRollCall.alert', 'musterPoint.rollCalls' => fn ($query) => $query->whereNotNull('ended_at')->latest('started_at')->limit(3)->withCount([
             'checkIns as safe_count' => fn ($query) => $query->where('needs_help', false),
             'checkIns as help_count' => fn ($query) => $query->where('needs_help', true),
         ])])->orderBy('name')->get();

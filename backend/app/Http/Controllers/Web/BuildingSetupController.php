@@ -14,7 +14,7 @@ class BuildingSetupController extends Controller
 {
     public function index(BuildingSetupProgress $progress): View
     {
-        $buildings = Building::query()->orderBy('name')->get()
+        $buildings = Building::query()->inUse()->orderBy('name')->get()
             ->map(fn (Building $building) => ['building' => $building, 'progress' => $progress->for($building, auth()->user())]);
 
         return view('admin.setup', ['buildings' => $buildings]);

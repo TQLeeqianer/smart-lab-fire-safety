@@ -103,7 +103,7 @@ class Places extends Component
     public function render(BuildingSetupProgress $progress): View
     {
         $user = auth()->user();
-        $buildings = Building::query()->when(! $this->showRemoved, fn ($query) => $query->where('status', '!=', 'Inactive'))->orderBy('name')->get()
+        $buildings = Building::query()->when(! $this->showRemoved, fn ($query) => $query->inUse())->orderBy('name')->get()
             ->map(fn (Building $building) => ['building' => $building, 'progress' => $progress->for($building, $user)]);
 
         return view('livewire.admin.places', [

@@ -225,7 +225,7 @@ class LossClaims extends Component
             'claims' => LossClaim::query()->with(['room', 'alert'])->latest('id')->limit(30)->get(),
             'fires' => AlertEvent::query()->with('sensorNode.area')->whereIn('alert_type', RollCallService::EVACUATION_TYPES)
                 ->whereDoesntHave('lossClaim')->latest('triggered_at')->limit(30)->get(),
-            'rooms' => Area::query()->orderBy('name')->get(['id', 'name', 'room_code']),
+            'rooms' => Area::query()->inUse()->orderBy('name')->get(['id', 'name', 'room_code']),
             'policy' => InsurancePolicy::current(),
             'conditions' => LossClaimItem::CONDITIONS,
         ]);

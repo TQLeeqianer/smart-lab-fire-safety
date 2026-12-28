@@ -411,14 +411,14 @@ class OperationsManagement extends Component
         $sensorHealth = app(SensorHealthService::class);
         $appearances = app(AssetAppearanceService::class);
         $assetTypes = AssetType::query()->orderBy('name')->get();
-        $areas = Area::query()->with(['floorPlans' => fn ($query) => $query->latest(), 'sensorNodes'])->withCount(['assets', 'sensorNodes'])->orderBy('name')->get();
+        $areas = Area::query()->inUse()->with(['floorPlans' => fn ($query) => $query->latest(), 'sensorNodes'])->withCount(['assets', 'sensorNodes'])->orderBy('name')->get();
         $areas->each(fn (Area $area) => $area->sensorNodes->each(
             fn (SensorNode $node) => $node->setAttribute('computed_health_status', $sensorHealth->status($node))
         ));
 
         return view('livewire.admin.operations-management', [
             'standalonePages' => self::STANDALONE_PAGES,
-            'buildings' => Building::query()->withCount(['rooms', 'floorPlans'])->orderBy('name')->get(),
+            'buildings' => Building::query()->inUse()->withCount(['rooms', 'floorPlans'])->orderBy('name')->get(),
             'areas' => $areas,
             // Most rooms are mapped on their building's floor plan, so ask the shared resolver instead of the room's own plans.
             'floorLabels' => FloorPlan::query()->whereNotNull('floor_label')->pluck('floor_label')->merge($areas->pluck('floor'))->filter()->unique()->sort()->values(),
@@ -430,14 +430,14 @@ class OperationsManagement extends Component
                 ? ['shape' => $this->assetTypeShape, 'color' => $this->assetTypeColor ?: AssetAppearanceService::SHAPE_COLORS[$this->assetTypeShape] ?? '#8F9AA0']
                 : $appearances->defaultFor($this->assetTypeCategory),
             'floorPlans' => FloorPlan::withCount('zones')->latest()->get(),
-            'buildingPlans' => FloorPlan::query()->with('building')->whereNull('area_id')->whereNotNull('building_id')
+            'buildingPlans' => FloorPlan::query()->with('building')->whereNull('area_id')->whereHas('building', fn ($query) => $query->inUse())
                 ->withCount(['zones as mapped_rooms_count' => fn ($query) => $query->where('geometry_role', FloorPlanZone::ROLE_ROOM_BOUNDARY)])
                 ->orderBy('building_id')->orderBy('floor_label')->get(),
             'tickets' => MaintenanceTicket::with(['sensorNode', 'assignee'])->latest()->get(),
             'recipients' => NotificationRecipient::with('user:id,full_name')->orderBy('display_name')->get(),
             'recipientStaff' => User::query()->dutyEligible()->orderBy('full_name')->get(['id', 'full_name']),
             'scheduledReports' => ScheduledReport::with(['sensorNode', 'runs' => fn ($query) => $query->latest()->limit(1)])->latest()->get(),
-            'nodes' => SensorNode::orderBy('node_code')->get(),
+            'nodes' => SensorNode::query()->inUse()->orderBy('node_code')->get(),
             'personnel' => User::where('user_status', 'Active')->orderBy('full_name')->get(),
         ]);
     }

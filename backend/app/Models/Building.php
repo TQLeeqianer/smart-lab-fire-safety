@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -23,5 +24,11 @@ class Building extends Model
     public function musterPoint(): HasOne
     {
         return $this->hasOne(MusterPoint::class);
+    }
+
+    /** Removed buildings are kept for their history (status Inactive) but stay out of every list. */
+    public function scopeInUse(Builder $query): Builder
+    {
+        return $query->where('status', '!=', 'Inactive');
     }
 }

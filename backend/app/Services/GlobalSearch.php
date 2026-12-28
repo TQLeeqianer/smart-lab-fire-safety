@@ -66,7 +66,7 @@ class GlobalSearch
 
     private function rooms(User $user, array $words): Collection
     {
-        $rooms = $this->rank($this->where(Area::query()->with('building'), ['name', 'code', 'room_code', 'area_type'], $words), 'name', $words)->limit(self::PER_GROUP)->get();
+        $rooms = $this->rank($this->where(Area::query()->inUse()->with('building'), ['name', 'code', 'room_code', 'area_type'], $words), 'name', $words)->limit(self::PER_GROUP)->get();
         // Rooms drawn on a floor plan the user may see open in 3D, the most useful page about one room.
         $mapped = FloorPlanZone::query()->whereIn('area_id', $rooms->pluck('id'))->where('geometry_role', FloorPlanZone::ROLE_ROOM_BOUNDARY)
             ->whereHas('floorPlan', fn (Builder $plans) => $plans->visibleTo($user))->pluck('area_id')->all();
@@ -86,19 +86,19 @@ class GlobalSearch
 
     private function buildings(array $words): Collection
     {
-        return $this->rank($this->where(Building::query()->withCount('rooms'), ['name', 'code'], $words), 'name', $words)->limit(self::PER_GROUP)->get()
+        return $this->rank($this->where(Building::query()->inUse()->withCount('rooms'), ['name', 'code'], $words), 'name', $words)->limit(self::PER_GROUP)->get()
             ->map(fn (Building $building) => ['label' => $building->name, 'sub' => trim($building->code.' · '.$building->rooms_count.' '.str('room')->plural($building->rooms_count), ' ·'), 'url' => route('admin.buildings.twin', $building), 'icon' => 'building-2']);
     }
 
     private function sensors(array $words): Collection
     {
-        return $this->rank($this->where(SensorNode::query()->with('area'), ['node_code', 'location', 'area.name'], $words), 'node_code', $words)->limit(self::PER_GROUP)->get()
+        return $this->rank($this->where(SensorNode::query()->inUse()->with('area'), ['node_code', 'location', 'area.name'], $words), 'node_code', $words)->limit(self::PER_GROUP)->get()
             ->map(fn (SensorNode $node) => ['label' => $node->node_code, 'sub' => collect([$node->area?->name, $node->location !== $node->area?->name ? $node->location : null, $node->node_status])->filter()->join(' · '), 'url' => route('admin.sensor-nodes.history', $node), 'icon' => 'radio-tower']);
     }
 
     private function equipment(array $words): Collection
     {
-        return $this->rank($this->where(Asset::query()->with(['area', 'assetType']), ['asset_name', 'asset_type', 'location', 'area.name', 'assetType.name'], $words), 'asset_name', $words)->limit(self::PER_GROUP)->get()
+        return $this->rank($this->where(Asset::query()->inUse()->with(['area', 'assetType']), ['asset_name', 'asset_type', 'location', 'area.name', 'assetType.name'], $words), 'asset_name', $words)->limit(self::PER_GROUP)->get()
             ->map(fn (Asset $asset) => ['label' => $asset->asset_name, 'sub' => collect([$asset->assetType?->name ?? $asset->asset_type, $asset->area?->name, $asset->asset_status === 'Inactive' ? 'Inactive' : null])->filter()->join(' · '), 'url' => route('admin.assets', ['search' => $asset->asset_name]), 'icon' => 'package']);
     }
 

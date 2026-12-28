@@ -310,7 +310,7 @@ class DutyRoster extends Component
             'personnel' => User::query()->dutyEligible()->orderBy('full_name')->get(),
             // People on duty only get Telegram alerts through a recipient linked to them in Notifications.
             'telegramUserIds' => NotificationRecipient::query()->where('is_active', true)->whereNotNull('user_id')->pluck('user_id')->unique(),
-            'buildings' => Building::query()->orderBy('name')->get(['id', 'name']),
+            'buildings' => Building::query()->inUse()->orderBy('name')->get(['id', 'name']),
         ]);
     }
 

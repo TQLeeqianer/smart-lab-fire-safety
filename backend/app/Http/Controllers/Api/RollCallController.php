@@ -75,7 +75,8 @@ class RollCallController extends Controller
     private function board(User $user, RollCallService $rollCalls): array
     {
         $signIns = app(RoomSignInService::class);
-        $buildings = Building::query()->with([
+        // A roll call that is running always shows, even in a removed building.
+        $buildings = Building::query()->where(fn ($query) => $query->inUse()->orWhereHas('musterPoint.activeRollCall'))->with([
             'musterPoint.activeRollCall.alert.sensorNode.area',
             'musterPoint.activeRollCall.starter',
             'musterPoint.rollCalls' => fn ($query) => $query->whereNotNull('ended_at')->latest('started_at')->limit(3)->withCount([

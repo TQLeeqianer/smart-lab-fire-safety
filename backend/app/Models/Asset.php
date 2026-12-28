@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -72,5 +73,11 @@ class Asset extends Model
             ->max() ?? 0;
 
         return sprintf('%s%03d', $prefix, $sequence + 1);
+    }
+
+    /** Leaves out equipment in a removed building. */
+    public function scopeInUse(Builder $query): Builder
+    {
+        return $query->whereDoesntHave('area.building', fn (Builder $building) => $building->where('status', 'Inactive'));
     }
 }

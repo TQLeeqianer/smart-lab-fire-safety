@@ -153,7 +153,7 @@ class LabClasses extends Component
         return view('livewire.admin.lab-classes', [
             'classes' => app(ClassCoverService::class)->withTeachers(LabClass::query()->with(['room', 'lecturer'])->withCount('students')->orderBy('weekday')->orderBy('starts_at')->get()),
             'todayWeekday' => ClassCoverService::today()->isoWeekday(),
-            'rooms' => Area::query()->orderBy('name')->get(['id', 'name', 'room_code']),
+            'rooms' => Area::query()->inUse()->orderBy('name')->get(['id', 'name', 'room_code']),
             'lecturers' => User::query()->where('user_status', 'Active')->whereHas('role', fn ($role) => $role->whereIn('role_name', ['Lecturer', 'Lab Manager', 'Admin']))->orderBy('full_name')->get(['id', 'full_name']),
             'students' => User::query()->where('user_status', 'Active')->whereHas('role', fn ($role) => $role->where('role_name', 'Student'))
                 ->when($words !== '', fn ($query) => $query->where(fn ($match) => $match->where('full_name', 'like', "%{$words}%")->orWhere('staff_id', 'like', "%{$words}%")))

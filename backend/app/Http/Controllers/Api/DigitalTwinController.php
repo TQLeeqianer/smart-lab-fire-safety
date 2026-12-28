@@ -16,7 +16,7 @@ class DigitalTwinController extends Controller
     public function index(Request $request): JsonResponse
     {
         abort_unless($request->user()->hasPermission('dashboard.view') || $request->user()->hasPermission('settings.manage'), 403);
-        $areas = Area::query()->where('status', '!=', 'Inactive')->orderBy('name')->get()
+        $areas = Area::query()->inUse()->where('status', '!=', 'Inactive')->orderBy('name')->get()
             ->map(fn (Area $area) => [$area, $this->planFor($area, $request->user())])
             ->filter(fn (array $pair) => $pair[1] !== null);
 

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -65,5 +66,12 @@ class SensorNode extends Model
     public function floorPlanZone(): BelongsTo
     {
         return $this->belongsTo(FloorPlanZone::class);
+    }
+
+    /** Leaves out switched-off sensors in a removed building. A sensor that can still raise an alert always shows. */
+    public function scopeInUse(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $nodes) => $nodes->where('node_status', '!=', 'Inactive')
+            ->orWhereDoesntHave('area.building', fn (Builder $building) => $building->where('status', 'Inactive')));
     }
 }

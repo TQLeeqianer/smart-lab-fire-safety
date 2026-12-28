@@ -62,7 +62,7 @@ class Dashboard extends Component
         $roomIds = FloorPlanZone::query()->where('geometry_role', FloorPlanZone::ROLE_ROOM_BOUNDARY)->whereNotNull('area_id')
             ->whereHas('floorPlan', fn ($plan) => $plan->whereNull('area_id')->where('status', FloorPlan::STATUS_PUBLISHED))
             ->pluck('area_id')->unique();
-        $rooms = Area::query()->whereIn('id', $roomIds)->orderBy('building_id')->orderBy('name')->get();
+        $rooms = Area::query()->inUse()->whereIn('id', $roomIds)->orderBy('building_id')->orderBy('name')->get();
         $burning = $openAlerts->map(fn (AlertEvent $alert) => $alert->sensorNode?->area_id)->filter()->unique()->values();
         $room = $rooms->firstWhere('id', $this->threeDRoomId)
             ?? $rooms->first(fn (Area $room) => $burning->contains($room->id))
@@ -165,7 +165,7 @@ class Dashboard extends Component
      */
     private function rooms($nodes, array $nodeStatuses, $openAlerts)
     {
-        return Area::query()->whereNotNull('building_id')->orderBy('building_id')->orderBy('room_code')->get()
+        return Area::query()->inUse()->whereNotNull('building_id')->orderBy('building_id')->orderBy('room_code')->get()
             ->map(function (Area $room) use ($nodes, $nodeStatuses, $openAlerts): array {
                 $roomNodes = $nodes->where('area_id', $room->id)->where('node_status', '!=', 'Inactive');
                 $alert = $openAlerts->first(fn (AlertEvent $alert) => $alert->sensorNode?->area_id === $room->id);
@@ -228,7 +228,7 @@ class Dashboard extends Component
             if (($repairs = MaintenanceTicket::query()->whereIn('status', ['Open', 'In Progress'])->count()) > 0) {
                 $items[] = ['icon' => 'wrench', 'text' => $repairs.' open '.str('repair')->plural($repairs), 'url' => route('admin.repairs'), 'tone' => 'accent'];
             }
-            foreach (Building::query()->orderBy('name')->get() as $building) {
+            foreach (Building::query()->inUse()->orderBy('name')->get() as $building) {
                 $progress = $setup->for($building, $user);
                 if (! $progress['complete']) {
                     $items[] = ['icon' => 'square-plus', 'text' => $building->name.': setup '.$progress['done'].' of '.$progress['total'], 'url' => route('admin.buildings.setup', $building), 'tone' => 'muted'];
