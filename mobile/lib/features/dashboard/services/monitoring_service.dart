@@ -53,6 +53,7 @@ class TodayClass {
     this.came = 0,
     this.missing = const [],
     this.left = const [],
+    this.students = const [],
   });
 
   final int id;
@@ -72,6 +73,9 @@ class TodayClass {
   final List<String> missing;
   final List<String> left;
 
+  /// Everyone on the class list in name order, one seat each.
+  final List<ClassStudent> students;
+
   factory TodayClass.fromJson(Map<String, dynamic> json) {
     final register = json['register'] as Map<String, dynamic>?;
     List<String> names(Object? value) =>
@@ -89,8 +93,38 @@ class TodayClass {
       came: register?['came'] as int? ?? 0,
       missing: names(register?['missing']),
       left: names(register?['left']),
+      students: (register?['students'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(ClassStudent.fromJson)
+          .toList(),
     );
   }
+}
+
+/// A student on a class list, and when they scanned in at the door.
+class ClassStudent {
+  const ClassStudent({
+    required this.id,
+    required this.name,
+    this.cameAt,
+    this.left = false,
+  });
+
+  final int id;
+  final String name;
+
+  /// First scan today, such as 08:03; null when they have not come.
+  final String? cameAt;
+
+  /// Scanned out before the class ended.
+  final bool left;
+
+  factory ClassStudent.fromJson(Map<String, dynamic> json) => ClassStudent(
+    id: json['id'] as int,
+    name: json['name'] as String? ?? 'Student',
+    cameAt: json['came_at'] as String?,
+    left: json['left'] as bool? ?? false,
+  );
 }
 
 /// A roll call running at an assembly point, with the headcount so far.
