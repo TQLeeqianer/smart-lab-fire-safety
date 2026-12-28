@@ -21,10 +21,14 @@ class PushNotificationService
         $accessToken = $this->tokens->token();
         $delivered = 0;
         PushDevice::query()
-            ->with('user')
+            ->with('user.role.permissions')
             ->where('is_active', true)
             ->whereHas('user', fn ($query) => $query->where('user_status', 'Active'))
             ->each(function (PushDevice $device) use ($alert, $projectId, $accessToken, &$delivered): void {
+                // A student is told to leave for a fire, not about an offline sensor or an early warning.
+                if (! in_array($alert->alert_type, RollCallService::EVACUATION_TYPES, true) && ! $device->user->hasPermission('alert.view')) {
+                    return;
+                }
                 $response = Http::withToken($accessToken)
                     ->acceptJson()
                     ->post("https://fcm.googleapis.com/v1/projects/{$projectId}/messages:send", [

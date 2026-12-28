@@ -13,6 +13,7 @@ use App\Models\RoomPresence;
 use App\Models\User;
 use App\Services\EmergencyResponseService;
 use App\Services\RollCallService;
+use App\Services\RoomSignInService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -34,6 +35,15 @@ class RollCallController extends Controller
     public function end(Request $request, RollCall $rollCall, RollCallService $rollCalls): JsonResponse
     {
         $rollCalls->end($rollCall, $request->user());
+
+        return response()->json($this->board($request->user(), $rollCalls));
+    }
+
+    /** The assembly point is blocked: everyone is sent to the backup point, or back to the main one. */
+    public function assemblyPoint(Request $request, RollCall $rollCall, RollCallService $rollCalls): JsonResponse
+    {
+        $data = $request->validate(['back' => ['sometimes', 'boolean']]);
+        $rollCalls->moveToBackup($rollCall, $request->user(), (bool) ($data['back'] ?? false));
 
         return response()->json($this->board($request->user(), $rollCalls));
     }
@@ -64,6 +74,7 @@ class RollCallController extends Controller
     /** @return array<string, mixed> */
     private function board(User $user, RollCallService $rollCalls): array
     {
+        $signIns = app(RoomSignInService::class);
         $buildings = Building::query()->with([
             'musterPoint.activeRollCall.alert.sensorNode.area',
             'musterPoint.activeRollCall.starter',
@@ -75,20 +86,26 @@ class RollCallController extends Controller
 
         return [
             'can_run' => $user->hasPermission('alert.acknowledge'),
-            'buildings' => $buildings->map(function (Building $building) use ($rollCalls, $user): array {
+            'buildings' => $buildings->map(function (Building $building) use ($rollCalls, $signIns, $user): array {
                 $point = $building->musterPoint;
                 $call = $point?->activeRollCall;
                 $board = $call ? $rollCalls->board($call) : null;
                 $person = fn (RollCallCheckIn $checkIn) => [
                     'user_id' => $checkIn->user_id, 'name' => $checkIn->name, 'room' => $checkIn->area?->name ?? $checkIn->room, 'floor' => $checkIn->area?->floor,
                     'at' => $checkIn->checked_in_at?->toIso8601String(), 'confirmed' => $checkIn->confirmed_at !== null,
-                    'confirmed_by' => $checkIn->confirmer?->full_name, 'answers' => $checkIn->answers ?? [],
+                    'phone' => $checkIn->user?->phone_number, 'confirmed_by' => $checkIn->confirmer?->full_name, 'answers' => $checkIn->answers ?? [],
                 ];
 
                 return [
                     'id' => $building->id,
                     'name' => $building->name,
-                    'point' => $point ? ['id' => $point->id, 'name' => $point->name, 'check_in_url' => $point->checkInUrl()] : null,
+                    // "name" is where people are being sent now, the same place their own phones say.
+                    'point' => $point ? [
+                        'id' => $point->id, 'name' => $call?->assemblyName() ?? $point->name, 'check_in_url' => $point->checkInUrl(),
+                        'main_name' => $point->name, 'backup_name' => $point->hasBackup() ? $point->backup_name : null, 'moved' => (bool) $call?->movedToBackup(),
+                    ] : null,
+                    // Who scanned in at a lab door, while no roll call runs.
+                    'signed_in' => $call ? [] : $signIns->insideBuilding($building->id)->map(fn (RoomPresence $presence) => ['name' => $presence->name, 'room' => $presence->room?->name, 'at' => $presence->signed_in_at?->toIso8601String()])->values()->all(),
                     'running' => $call ? [
                         'id' => $call->id,
                         'started_at' => $call->started_at->toIso8601String(),
@@ -110,7 +127,7 @@ class RollCallController extends Controller
                             'lecturer' => $item['class']->teacher?->full_name,
                             'covering' => $item['class']->today?->status === 'covered',
                             'mine' => (int) $item['class']->teacher?->id === (int) $user->id,
-                            'students' => $item['students']->map(fn (array $student) => ['user_id' => $student['user']->id, 'name' => $student['user']->full_name, 'state' => $student['state']])->values()->all(),
+                            'students' => $item['students']->map(fn (array $student) => ['user_id' => $student['user']->id, 'name' => $student['user']->full_name, 'state' => $student['state'], 'scanned_in' => $student['scannedIn']])->values()->all(),
                         ])->values()->all(),
                     ] : null,
                     'recent' => $point ? $point->rollCalls->map(fn (RollCall $past) => [

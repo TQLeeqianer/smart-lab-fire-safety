@@ -100,6 +100,15 @@ return [
         'role_student' => '学生',
         'role_lecturer' => '讲师',
     ],
+    'my_day' => [
+        'title' => '我今天的课',
+        'now' => '现在',
+        'scanned' => '已扫码签到，老师看得到你。',
+        'not_scanned' => '还没扫码签到',
+        'missed' => '没有扫码签到',
+        'moved' => '改到 :date',
+        'how' => '要签到，请打开手机相机，扫实验室门口的 QR 码。',
+    ],
     'week' => [
         'teaching_week' => '我这 7 天要教的课',
         'no_teaching' => '接下来 7 天没有课。课表由实验室负责人上传。',

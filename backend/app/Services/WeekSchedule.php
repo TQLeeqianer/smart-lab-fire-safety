@@ -74,6 +74,7 @@ class WeekSchedule
         $times = $session ?? ['starts_at' => (string) $class->starts_at, 'ends_at' => (string) $class->ends_at];
 
         return [
+            'id' => $class->id,
             'key' => $class->id.'-'.$date->toDateString(),
             'date_key' => $date->toDateString(),
             'name' => $class->name,
