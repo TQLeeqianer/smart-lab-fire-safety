@@ -185,6 +185,22 @@ class ClassCoverTest extends TestCase
 
         // The lecturer answers late: the question goes away.
         Livewire::actingAs($this->lecturer)->test(MyClasses::class)->call('here', $class->id)->assertSee('marked as taught by you')->assertDontSee('Are you there today?');
+        Livewire::actingAs($this->manager)->test(LabClasses::class)->assertSee('Lecturer is here')->assertDontSee('Lecturer not in, no answer');
+    }
+
+    public function test_scanning_the_door_after_being_asked_also_answers_the_question(): void
+    {
+        Http::fake();
+        $this->classNow(startedMinutesAgo: 20);
+        $cover = app(ClassCoverService::class);
+        $cover->checkTeachers();
+        $this->travel(10)->minutes();
+        $cover->checkTeachers();
+        Livewire::actingAs($this->manager)->test(LabClasses::class)->assertSee('Lecturer not in, no answer');
+
+        app(RoomSignInService::class)->signIn($this->room, 'phone-tan', 'Dr Tan', $this->lecturer);
+        Livewire::actingAs($this->lecturer)->test(MyClasses::class)->assertDontSee('Are you there today?')->assertSee('you scanned in');
+        Livewire::actingAs($this->manager)->test(LabClasses::class)->assertSee('Lecturer is here')->assertDontSee('Lecturer not in, no answer');
     }
 
     public function test_a_lecturer_who_scanned_in_is_never_asked(): void

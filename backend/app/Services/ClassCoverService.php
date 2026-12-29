@@ -63,6 +63,9 @@ class ClassCoverService
                 'leave' => null,
                 default => $class->lecturer,
             });
+            // Asked first, then answered or scanned in: the lab manager must see that the teacher is there.
+            $class->setAttribute('teacher_here', $day?->status === 'here'
+                || ($day?->asked_at && $class->teacher && $this->scannedIn($class, $class->teacher->id)));
         });
     }
 
