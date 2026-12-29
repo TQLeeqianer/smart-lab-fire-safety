@@ -25,6 +25,7 @@ class FirefightingAdviceTest extends TestCase
 
         $paper = $advice->for([$item('Waste Bin A', 'General')]);
         $this->assertTrue($paper['water']);
+        $this->assertSame([], $paper['avoid']);
         $this->assertSame('Water is safe for what is here', $paper['headline']);
 
         $lab = $advice->for([
@@ -37,6 +38,9 @@ class FirefightingAdviceTest extends TestCase
         $this->assertFalse($lab['water']);
         $this->assertSame('Do not use water', $lab['headline']);
         $this->assertSame('CO2 or dry powder (ABC)', $lab['extinguisher']);
+        $this->assertSame(['Water', 'Foam'], array_column($lab['avoid'], 'what'));
+        $this->assertSame('it spreads burning liquid (Acetone Stock), and it can give an electric shock (Server Rack)', $lab['avoid'][0]['why']);
+        $this->assertSame(['Water, foam or CO2'], array_column($advice->for([$item('Sodium metal jar', 'Chemical'), $item('Server Rack', 'Electrical / IT')])['avoid'], 'what'));
         $this->assertSame(['chemical', 'electrical', 'ordinary'], array_column($lab['hazards'], 'key'));
         $this->assertSame(['Acetone Stock (1.5 m from the sensor)'], $lab['hazards'][0]['items']);
         $this->assertSame(['Fire Blanket', 'Fire Extinguisher'], array_column($lab['equipment'], 'name'));

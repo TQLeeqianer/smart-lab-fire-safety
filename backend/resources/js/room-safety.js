@@ -306,3 +306,18 @@ export const formatSeconds = (seconds) => {
     const rest = rounded % 60;
     return rest ? `${Math.floor(rounded / 60)} min ${rest} s` : `${rounded / 60} min`;
 };
+
+/** The 3D room's text box: what must not be used on a fire in this room, why, and what to take instead. */
+export const fireNotes = (advice) => {
+    if (!advice?.headline) return { title: null, items: [], use: null, short: null };
+    const avoid = advice.avoid ?? [];
+    const names = avoid.map(({ what }) => what.toLowerCase().replace('co2', 'CO2'));
+    const use = advice.use ? `${names.length ? 'Use instead' : 'Use'}: ${advice.use}.` : null;
+    return {
+        title: names.length ? `Do not use ${names.join(' or ')} on a fire here` : advice.headline,
+        items: avoid.map(({ what, why }) => ({ text: `No ${what.toLowerCase().replace('co2', 'CO2')}: ${why}.`, tone: 'danger' })),
+        use,
+        // One line for a live alert, where the box already lists what is at risk.
+        short: names.length ? { text: `Do not use ${names.join(' or ')}. ${use ?? ''}`.trim(), tone: 'danger' } : null,
+    };
+};

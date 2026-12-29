@@ -45,7 +45,7 @@ class FirefightingAdvice
 
     /**
      * @param  iterable<array{name: string, type: ?string, category: ?string, metres?: ?float}>  $items
-     * @return array{headline: string, extinguisher: string, water: bool, hazards: list<array{key: string, label: string, advice: string, items: list<string>}>, equipment: list<array{name: string, metres: ?float}>, leave: string, unrecorded: list<string>, review: string}
+     * @return array{headline: string, extinguisher: string, water: bool, avoid: list<array{what: string, why: string}>, hazards: list<array{key: string, label: string, advice: string, items: list<string>}>, equipment: list<array{name: string, metres: ?float}>, leave: string, unrecorded: list<string>, review: string}
      */
     public function for(iterable $items): array
     {
@@ -83,6 +83,7 @@ class FirefightingAdvice
                 'headline' => 'Check what is burning first',
                 'extinguisher' => 'Dry powder (ABC) works on most fires',
                 'water' => false,
+                'avoid' => [],
                 'hazards' => [],
                 'equipment' => $equipment->all(),
                 'leave' => self::LEAVE,
@@ -104,12 +105,48 @@ class FirefightingAdvice
                 default => 'Water, foam or dry powder',
             },
             'water' => $worst === 'ordinary',
+            'avoid' => self::avoid($grouped),
             'hazards' => $hazards->values()->all(),
             'equipment' => $equipment->all(),
             'leave' => self::LEAVE,
             'unrecorded' => $unrecorded,
             'review' => self::REVIEW_NOTE,
         ];
+    }
+
+    /**
+     * What must not be used on a fire in this room, and why, from everything recorded in it and not only the worst.
+     *
+     * @param  Collection<string, Collection<int, array{name: string, type: ?string, category: ?string}>>  $grouped
+     * @return list<array{what: string, why: string}>
+     */
+    private static function avoid(Collection $grouped): array
+    {
+        $named = function (string $group) use ($grouped): string {
+            $names = $grouped[$group]->pluck('name')->unique()->values();
+
+            return $names->take(2)->join(', ').($names->count() > 2 ? ' and '.($names->count() - 2).' more' : '');
+        };
+        $avoid = [];
+        if ($grouped->has('metal')) {
+            $avoid[] = ['what' => 'Water, foam or CO2', 'why' => 'burning metal reacts with them ('.$named('metal').')'];
+        }
+        $water = [];
+        if ($grouped->has('chemical')) {
+            $onlyCorrosive = (self::chemicalWording($grouped['chemical'])['label'] ?? null) === 'Acids, bases or oxidizers';
+            $water[] = ($onlyCorrosive ? 'it can react with the chemicals' : 'it spreads burning liquid').' ('.$named('chemical').')';
+        }
+        if ($grouped->has('electrical')) {
+            $water[] = 'it can give an electric shock ('.$named('electrical').')';
+        }
+        if ($water !== [] && ! $grouped->has('metal')) {
+            $avoid[] = ['what' => 'Water', 'why' => implode(', and ', $water)];
+        }
+        if ($grouped->has('electrical') && ! $grouped->has('metal')) {
+            $avoid[] = ['what' => 'Foam', 'why' => 'it is mostly water, so it can give an electric shock too'];
+        }
+
+        return $avoid;
     }
 
     /**
