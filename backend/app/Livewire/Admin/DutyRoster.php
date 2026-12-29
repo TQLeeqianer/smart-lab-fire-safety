@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Admin\Concerns\UploadsTimetable;
 use App\Models\Building;
 use App\Models\DutyRoster as Roster;
 use App\Models\NotificationRecipient;
@@ -16,7 +17,11 @@ use Livewire\WithPagination;
 
 class DutyRoster extends Component
 {
+    use UploadsTimetable;
     use WithPagination;
+
+    /** The timetable upload is open above the roster. */
+    public bool $showUpload = false;
 
     public int $weekOffset = 0;
 

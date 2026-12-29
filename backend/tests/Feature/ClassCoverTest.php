@@ -110,8 +110,11 @@ class ClassCoverTest extends TestCase
         $page->set('timetable', $file())->call('importTimetable')->assertSee('Duty roster: 0 new shifts');
         $this->assertSame(1, DutyRoster::query()->count());
 
-        // The roster page shows the way to the upload.
-        Livewire::actingAs($this->manager)->test('admin.duty-roster')->assertSee('Upload timetable')->assertSee(route('admin.classes').'#timetable');
+        // The same upload works on the Duty roster page itself, and closes when every row was read.
+        $roster = Livewire::actingAs($this->manager)->test('admin.duty-roster')->assertSee('Upload timetable')->assertDontSee('Upload the school timetable');
+        $roster->set('showUpload', true)->assertSee('Upload the school timetable')
+            ->set('timetable', UploadedFile::fake()->create('timetable.pdf', 4))->call('importTimetable')->assertHasErrors('timetable');
+        $roster->set('timetable', $file())->call('importTimetable')->assertHasNoErrors()->assertSee('Timetable uploaded:');
     }
 
     public function test_a_lecturer_away_names_who_covers_and_the_class_list_moves_to_them_for_that_day(): void

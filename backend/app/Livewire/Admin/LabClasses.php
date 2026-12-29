@@ -2,31 +2,20 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Admin\Concerns\UploadsTimetable;
 use App\Models\Area;
 use App\Models\LabClass;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\ClassCoverService;
-use App\Services\RosterFromClasses;
-use App\Services\TimetableImport;
-use App\Support\SpreadsheetRows;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Component;
-use Livewire\WithFileUploads;
-use RuntimeException;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Classes: who teaches which lab when, and which students are in it. During a fire the lecturer ticks them off. */
 class LabClasses extends Component
 {
-    use WithFileUploads;
-
-    /** The school's timetable, .xlsx or .csv. */
-    public $timetable = null;
-
-    /** @var list<string> */
-    public array $importProblems = [];
+    use UploadsTimetable;
 
     public ?int $editingId = null;
 
@@ -99,47 +88,6 @@ class LabClasses extends Component
         $this->successMessage = 'Saved '.$class->name.'.';
         $this->showForm = false;
         $this->resetForm();
-    }
-
-    public function importTimetable(TimetableImport $import, RosterFromClasses $roster): void
-    {
-        $this->validate(['timetable' => ['required', 'file', 'max:5120', 'extensions:xlsx,csv']], [
-            'timetable.extensions' => 'Upload the timetable as an Excel (.xlsx) or CSV file.',
-        ]);
-        $this->importProblems = [];
-        // The upload may sit on a storage disk, so read it through a local copy.
-        $copy = tempnam(sys_get_temp_dir(), 'timetable');
-        try {
-            file_put_contents($copy, $this->timetable->get());
-            $rows = SpreadsheetRows::read($copy, $this->timetable->getClientOriginalExtension());
-        } catch (RuntimeException $problem) {
-            $this->addError('timetable', $problem->getMessage());
-
-            return;
-        } finally {
-            @unlink($copy);
-        }
-        $result = $import->import($rows, auth()->user());
-        $this->importProblems = $result['problems'];
-        $this->timetable = null;
-        $saved = $result['created'] + $result['updated'] > 0;
-        // The same lecturers go on the duty roster now, instead of tomorrow morning.
-        $shifts = $saved ? $roster->fill() : 0;
-        $this->successMessage = ! $saved
-            ? null
-            : "Timetable uploaded: {$result['created']} new ".str('class')->plural($result['created']).", {$result['updated']} updated. Duty roster: {$shifts} new ".str('shift')->plural($shifts).' in the next '.RosterFromClasses::DAYS.' days.'.($result['problems'] ? ' '.count($result['problems']).' '.str('row')->plural(count($result['problems'])).' need a look below.' : '');
-    }
-
-    /** An example the lab manager can fill in, in the layout the upload reads. */
-    public function downloadExample(): StreamedResponse
-    {
-        return response()->streamDownload(function (): void {
-            $out = fopen('php://output', 'w');
-            fputcsv($out, ['Class', 'Lab', 'Day', 'Start', 'End', 'Lecturer', 'Students'], escape: '\\');
-            fputcsv($out, ['CHM101 Organic Lab', 'Chemistry Lab', 'Monday', '09:00', '11:00', 'lecturer@school.edu.my', 'student1@school.edu.my; student2@school.edu.my'], escape: '\\');
-            fputcsv($out, ['PHY201 Optics', 'Physics Lab', 'Wednesday', '14:00', '16:00', 'S1234', 'B2201; B2202; B2203'], escape: '\\');
-            fclose($out);
-        }, 'timetable-example.csv', ['Content-Type' => 'text/csv']);
     }
 
     public function delete(int $id, ActivityLogger $logger): void
