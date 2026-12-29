@@ -387,7 +387,7 @@ class EmergencyResponseTest extends TestCase
         // Only once for this alarm: the bar stays on the other pages.
         Livewire::test(FireAlarmBar::class)->call('check')->assertNoRedirect()->assertSee('fire-alarm-bar');
         Livewire::test(MySafety::class)->assertSee('Fire alarm. Are you safe?')->assertDontSee(route('admin.roll-call'))
-            ->call('safe', demo: true);
+            ->call('safe', demo: true)->assertRedirect(route('admin.roll-call'));
         Livewire::test(MySafety::class)->assertSee('You are safe')->assertSee(route('admin.roll-call'));
 
         // The lab manager keeps Home in front of them.

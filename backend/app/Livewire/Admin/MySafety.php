@@ -45,6 +45,10 @@ class MySafety extends Component
         $this->refusal = null;
         $this->confirmingHelp = false;
         $this->message = $this->say($checkIn->verified_by ? 'messages.marked_safe' : 'messages.not_confirmed');
+        // A lecturer who is out goes straight on to checking the class.
+        if (auth()->user()->role?->role_name === 'Lecturer') {
+            $this->redirectRoute('admin.roll-call', navigate: true);
+        }
     }
 
     /** Where the page should send the person's location while the alarm runs. */
