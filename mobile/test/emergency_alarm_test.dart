@@ -6,6 +6,7 @@ import 'package:mobile/features/emergency/screens/emergency_alarm_screen.dart';
 import 'package:mobile/features/emergency/services/alarm_watcher.dart';
 import 'package:mobile/features/emergency/services/emergency_service.dart';
 import 'package:mobile/features/emergency/services/location_probe.dart';
+import 'package:mobile/features/emergency/services/my_day_service.dart';
 
 class _Store implements SessionStore {
   @override
@@ -62,6 +63,14 @@ Map<String, dynamic> _alarm(
   'tips': ['Stay low, under the smoke.'],
   'undo_seconds': 5,
 };
+
+class _Day implements MyDayService {
+  @override
+  Future<MyDay> fetch() async => const MyDay();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _Service implements EmergencyService {
   @override
@@ -170,6 +179,46 @@ void main() {
     expect(find.text('You are safe'), findsOneWidget);
     expect(tester.widget<PopScope>(find.byType(PopScope)).canPop, isTrue);
   });
+
+  testWidgets(
+    'a student who is safe closes the alarm and is back on their page',
+    (tester) async {
+      appSession
+        ..markAuthenticated()
+        ..setPermissions({'admin.access', 'safety.respond'});
+      addTearDown(() => appSession.setPermissions(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: EmergencyAlarmScreen(watcher: watcher, myDayService: _Day()),
+        ),
+      );
+      await tester.pump();
+      expect(find.byKey(const Key('student-menu')), findsNothing);
+      await tester.tap(find.byKey(const Key('alarm-safe')));
+      await tester.pump();
+      await tester.tap(find.text('Close'));
+      await tester.pump();
+
+      // Their own page, which says the alarm is not over.
+      expect(find.byKey(const Key('student-menu')), findsOneWidget);
+      expect(find.text('Close'), findsNothing);
+      expect(find.text('No fire alarm now'), findsNothing);
+      expect(find.textContaining('The fire alarm is still on'), findsOneWidget);
+      expect(find.textContaining('Go to Car park A.'), findsOneWidget);
+
+      // Asked again: the alarm covers the page, and it does not stay closed afterwards.
+      service.status = 'recheck';
+      await watcher.check();
+      await tester.pump();
+      expect(find.text('FIRE ALARM'), findsOneWidget);
+      expect(find.byKey(const Key('student-menu')), findsNothing);
+      service.status = 'confirmed';
+      await watcher.check();
+      await tester.pump();
+      expect(find.text('Close'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets(
     'a refused I am safe keeps the alarm, and it comes back to ask again',

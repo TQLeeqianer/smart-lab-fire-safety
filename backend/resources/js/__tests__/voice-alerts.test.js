@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { announcementFor, pickVoice, testAnnouncement } from '../voice-alerts.js';
+import { announcementFor, pickVoice, testAnnouncement, unlockSpeechOnTap } from '../voice-alerts.js';
 
 test('an alert is read out in English, Chinese and Malay with the room name', () => {
     assert.deepEqual(announcementFor({ type: 'Flame Detected', room: 'Chemical Room' }), [
@@ -23,4 +23,29 @@ test('voices are matched by language, with Indonesian standing in for Malay', ()
     assert.equal(pickVoice(voices, 'ms').name, 'Indonesian');
     assert.equal(pickVoice([{ name: 'Malay', lang: 'ms-MY' }, ...voices], 'ms').name, 'Malay');
     assert.equal(pickVoice([{ name: 'English', lang: 'en-GB' }], 'zh'), null);
+});
+
+test('the first tap lets the phone speak later, and again after the page was in the background', () => {
+    const listeners = {};
+    const spoken = [];
+    globalThis.document = { hidden: false, addEventListener: (name, run) => { listeners[name] = run; } };
+    globalThis.window = {
+        localStorage: { getItem: () => null },
+        speechSynthesis: { speaking: false, resume() {}, speak: (line) => spoken.push(line) },
+    };
+    globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+    unlockSpeechOnTap();
+
+    listeners.click();
+    listeners.click();
+    assert.equal(spoken.length, 1);
+    assert.equal(spoken[0].volume, 0);
+    document.hidden = true; listeners.visibilitychange();
+    listeners.click();
+    assert.equal(spoken.length, 1);
+    document.hidden = false; listeners.visibilitychange();
+    listeners.click();
+    assert.equal(spoken.length, 2);
+
+    delete globalThis.document; delete globalThis.window; delete globalThis.SpeechSynthesisUtterance;
 });
