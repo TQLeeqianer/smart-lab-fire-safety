@@ -93,9 +93,14 @@ class Dashboard extends Component
             'offline' => $statuses->filter(fn (string $status): bool => $status === 'offline')->count(),
         ];
 
+        $teaches = $user->role?->role_name === 'Lecturer' || LabClass::query()->where('is_active', true)->where('lecturer_id', $user->id)->exists();
+        // The same rule as the phone app: sensors, charts and figures are for those who look after the system.
+        $lecturerHome = $teaches && collect(['sensor.manage', 'asset.manage', 'report.export'])->every(fn (string $permission) => ! $user->hasPermission($permission));
+
         return view('livewire.admin.dashboard', [
-            'teaches' => $user->role?->role_name === 'Lecturer' || LabClass::query()->where('is_active', true)->where('lecturer_id', $user->id)->exists(),
-            'threeD' => $this->threeD($openAlerts),
+            'teaches' => $teaches,
+            'lecturerHome' => $lecturerHome,
+            'threeD' => $lecturerHome ? ['room' => null] : $this->threeD($openAlerts),
             'openAlertCount' => AlertEvent::query()->fromDevices()->whereIn('alert_status', ['New', 'Acknowledged'])->count(),
             'criticalAlertCount' => AlertEvent::query()->fromDevices()
                 ->whereIn('alert_status', ['New', 'Acknowledged'])

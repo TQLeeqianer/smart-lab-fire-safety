@@ -33,8 +33,9 @@
                             <td>@if($class->weekday !== $todayWeekday)<span class="classes-today">Not today</span>
                                 @elseif($class->today?->status === 'covered')<span class="classes-today is-cover">{{ $class->teacher?->full_name }} covers</span>
                                 @elseif($class->today?->status === 'leave')<span class="classes-today is-warn">Lecturer away, no cover</span>
+                                @elseif($class->teacher_here)<span class="classes-today is-cover">Lecturer is here</span>
                                 @elseif($class->today?->escalated_at)<span class="classes-today is-warn">Lecturer not in, no answer</span>
-                                @elseif($class->today?->asked_at && $class->today?->status !== 'here')<span class="classes-today is-cover">Lecturer asked if they came</span>
+                                @elseif($class->today?->asked_at)<span class="classes-today is-cover">Lecturer asked if they came</span>
                                 @else<span class="classes-today">As timetabled</span>@endif</td>
                             <td>{{ $class->students_count }}</td>
                             <td class="classes-actions">

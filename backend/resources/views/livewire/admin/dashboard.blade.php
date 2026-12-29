@@ -31,13 +31,14 @@
         </section>
     @endif
 
-    {{-- A lecturer opens the app to their own week first; the building overview follows. --}}
+    {{-- A lecturer opens the app to their own week first, then open alerts, the rooms and who is on duty. --}}
     @if($teaches)<livewire:admin.my-week key="my-week" />@endif
 
     @php($week = $activity->slice(-7)->values())
     @php($weekPeak = max(1, $week->max(fn (array $day) => $day['fire'] + $day['warning'] + $day['offline'])))
     @php($watchedRooms = $rooms->where('watched', true)->count())
     @php($onlinePercent = $sensorHealthTotal ? (int) round(($sensorHealth['online'] / $sensorHealthTotal) * 100) : 0)
+    @unless($lecturerHome)
     <section class="mc-kpis apple-kpi-grid" aria-label="Safety overview">
         <article class="apple-kpi-card mc-kpi is-paper">
             <header><span class="mc-kpi__icon"><i data-lucide="triangle-alert"></i></span><p>Open Alerts</p></header>
@@ -82,6 +83,7 @@
             </footer>
         </article>
     </section>
+    @endunless
 
     @if($threeD['room'])
         @php($r3 = $threeD['room'])
@@ -104,6 +106,7 @@
         </section>
     @endif
 
+    @unless($lecturerHome)
     <div class="mc-row mc-row--charts">
         @php($readingPeak = max(1, $activity->max('readings')))
         @php($readingTotal = $activity->sum('readings'))
@@ -184,6 +187,7 @@
             </ul>
         </section>
     </div>
+    @endunless
 
     <div class="mc-row mc-row--work">
         <div class="mc-stack">
@@ -202,6 +206,7 @@
                 </div>
             </section>
             @php($ew = $earlyWarning)
+            @unless($lecturerHome)
             <section class="apple-panel home-early-warning mc-card" aria-labelledby="home-early-warning-heading">
                 <h2 id="home-early-warning-heading">Early warning this month</h2>
                 @if($ew['fireAlerts'] || $ew['settledWarnings'])
@@ -216,6 +221,7 @@
                 @endif
                 @if(auth()->user()->hasPermission('report.export'))<a wire:navigate class="home-panel-link" href="{{ route('admin.reports') }}">Reports</a>@endif
             </section>
+            @endunless
         </div>
 
         <section class="apple-panel home-rooms mc-card" aria-label="Rooms">
@@ -253,7 +259,7 @@
                 @endforelse
                 @if(auth()->user()->hasPermission('roster.manage'))<a wire:navigate class="home-panel-link" href="{{ route('admin.duty-roster') }}">Duty roster</a>@endif
             </section>
-            @if($attention)
+            @if($attention && ! $lecturerHome)
                 <section class="apple-panel home-attention mc-card">
                     <h2>Needs your attention</h2>
                     @foreach($attention as $item)
@@ -264,6 +270,7 @@
         </aside>
     </div>
 
+    @unless($lecturerHome)
     <section class="apple-panel apple-activity-panel mc-card mc-recent">
         <h2>Recent Activity</h2>
         <div class="apple-timeline">
@@ -274,4 +281,5 @@
             @endforelse
         </div>
     </section>
+    @endunless
 </div>
