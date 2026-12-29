@@ -11,7 +11,7 @@
                 </button>
             @empty <p class="apple-empty-state">{{ $status === 'Open' ? 'No open alerts. Everything is clear.' : 'No alerts match the selected filter.' }}</p>@endforelse
         </section>
-        <aside class="apple-alert-detail" data-help="alert-detail">
+        <aside class="apple-alert-detail" data-help="alert-detail" wire:key="alert-detail-{{ $selectedAlert?->id ?? 'none' }}" tabindex="0" aria-label="Alert details">
             @if($selectedAlert)
                 @php($selectedSeverity = strtolower($selectedAlert->severity_level))
                 <header><span class="apple-severity {{ in_array($selectedSeverity, ['critical', 'high']) ? 'is-critical' : '' }}">{{ ucfirst($selectedAlert->severity_level) }}</span><span>ID: AL-{{ str_pad((string) $selectedAlert->id, 4, '0', STR_PAD_LEFT) }}</span><span class="alert-brief__status is-{{ strtolower(str_replace(' ', '-', $selectedAlert->alert_status)) }}">{{ $selectedAlert->alert_status }}</span></header>
