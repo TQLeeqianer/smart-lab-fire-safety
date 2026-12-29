@@ -18,6 +18,41 @@ const readCode = (jsQR, canvas, source, width, height, longest) => {
     return jsQR(context.getImageData(0, 0, w, h).data, w, h)?.data || null;
 };
 
+// [share of the photo around its middle, longest side in pixels]. The middle comes first: the person aims at one door,
+// and with the next door's code also in the picture the reader mixes the corners of the two.
+export const PHOTO_ATTEMPTS = [0.35, 0.6, 0.22, 1].flatMap((share) => [500, 700, 350, 1000].map((side) => [share, side]));
+
+/** The middle of the photo, halved step by step: averaging removes the stripes a photo of a screen has. */
+const middleOf = (canvas, image, share, side) => {
+    let source = image;
+    let width = image.naturalWidth * share;
+    let height = image.naturalHeight * share;
+    let [left, top] = [(image.naturalWidth - width) / 2, (image.naturalHeight - height) / 2];
+    const [endWidth, endHeight] = fitWithin(width, height, side);
+    while (width > endWidth * 2) {
+        const half = document.createElement('canvas');
+        half.width = Math.round(width / 2);
+        half.height = Math.round(height / 2);
+        half.getContext('2d').drawImage(source, left, top, width, height, 0, 0, half.width, half.height);
+        [source, width, height, left, top] = [half, half.width, half.height, 0, 0];
+    }
+    canvas.width = endWidth;
+    canvas.height = endHeight;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    context.drawImage(source, left, top, width, height, 0, 0, endWidth, endHeight);
+    return context.getImageData(0, 0, endWidth, endHeight);
+};
+
+/** The text of the code in a photo, or null. */
+export const readPhoto = (jsQR, canvas, image) => {
+    for (const [share, side] of PHOTO_ATTEMPTS) {
+        const pixels = middleOf(canvas, image, share, side);
+        const text = jsQR(pixels.data, pixels.width, pixels.height)?.data;
+        if (text) return text;
+    }
+    return null;
+};
+
 export function initializeDoorScanner(Alpine) {
     Alpine.data('doorScanner', ($wire) => {
         // Kept out of Alpine's reactive state: a proxied MediaStream does not work as a video source.
@@ -36,6 +71,12 @@ export function initializeDoorScanner(Alpine) {
             async start() {
                 const mine = ++run;
                 Object.assign(this, { open: true, camera: false, blocked: false, unreadable: false });
+                // A plain http address has no live camera: go straight to the photo, while this tap still allows it.
+                if (! navigator.mediaDevices?.getUserMedia) {
+                    this.blocked = true;
+                    this.$refs.photo.click();
+                    return;
+                }
                 try {
                     const found = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
                     if (mine !== run) {
@@ -78,8 +119,7 @@ export function initializeDoorScanner(Alpine) {
                     image.src = url;
                     await image.decode();
                     const { default: jsQR } = await import('jsqr');
-                    // A code far away in a big photo needs more detail; a close one reads better small.
-                    const text = [800, 1600, 400].reduce((read, side) => read ?? readCode(jsQR, canvas, image, image.naturalWidth, image.naturalHeight, side), null);
+                    const text = readPhoto(jsQR, canvas, image);
                     if (text) await this.send(text);
                     else this.unreadable = true;
                 } catch {
