@@ -331,7 +331,8 @@ class AdminManagementActionsTest extends TestCase
         Livewire::test('admin.notification-logs')
             ->set('logView', 'audit')
             ->assertSee('Audit Logs')
-            ->assertSee('sensor node / updated')
+            ->assertSee('Sensor changed')
+            ->assertSee('NODE-AUDIT')
             ->assertSee('SensorNode #'.$node->id);
     }
 

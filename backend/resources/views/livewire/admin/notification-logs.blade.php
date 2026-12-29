@@ -7,7 +7,7 @@
     <header class="apple-page-header">
         <div>
             <h1>{{ match($logView) { 'audit' => 'Audit Logs', 'sensor-health' => 'Sensor Health Logs', default => 'Notification Logs' } }}</h1>
-            <p>{{ match($logView) { 'audit' => 'Trace management and system actions for accountability.', 'sensor-health' => 'Review second-level node status changes and the evidence recorded before a failure.', default => 'Real-time status of all dispatched alerts via Telegram.' } }}</p>
+            <p>{{ match($logView) { 'audit' => 'Who did what, and when.', 'sensor-health' => 'Review second-level node status changes and the evidence recorded before a failure.', default => 'Real-time status of all dispatched alerts via Telegram.' } }}</p>
         </div>
     </header>
 
@@ -28,15 +28,39 @@
         <section class="apple-data-card"><div class="apple-table-scroll"><table class="apple-data-table"><thead><tr><th>Notification ID</th><th>Alert ID</th><th>Recipient</th><th>Channel</th><th>Status</th><th>Attempts</th><th>Timestamp</th><th>Actions</th></tr></thead><tbody>@forelse($logs as $log)<tr><td data-label="Notification ID">LOG-{{ str_pad((string) $log->id, 4, '0', STR_PAD_LEFT) }}</td><td data-label="Alert ID"><b>ALT-{{ str_pad((string) $log->alert_id, 4, '0', STR_PAD_LEFT) }}</b></td><td data-label="Recipient">{{ $log->user?->full_name ?? 'Unassigned' }}</td><td data-label="Channel"><span class="apple-channel"><i data-lucide="send"></i>Telegram</span></td><td data-label="Status"><span title="{{ $log->last_error }}" class="apple-table-status {{ strtolower($log->message_status) === 'sent' ? 'is-ok' : 'is-risk' }}">{{ ucfirst($log->message_status) }}</span></td><td data-label="Attempts">{{ $log->attempt_count }}</td><td data-label="Timestamp">{{ $log->sent_at?->local()->format('d M Y, H:i:s') ?? '--' }}</td><td data-label="Actions">@if($log->message_status === 'failed')<button class="apple-filter-button" wire:click="retry({{ $log->id }})">Resend</button>@else<span>--</span>@endif</td></tr>@empty<tr><td colspan="8" class="apple-empty-state">No notification logs found.</td></tr>@endforelse</tbody></table></div><footer>Showing {{ $logs->count() }} notification log(s)</footer></section>
     @elseif($logView === 'audit')
         <div class="apple-table-controls apple-log-controls admin-toolbar">
-            <select wire:model.live="auditAction" class="apple-filter-button" aria-label="Audit action"><option value="All">All actions</option>@foreach($auditActions as $action)<option value="{{ $action }}">{{ str_replace('_', ' ', $action) }}</option>@endforeach</select>
-            <select wire:model.live="auditSubject" class="apple-filter-button" aria-label="Audit subject"><option value="All">All records</option>@foreach($auditSubjects as $subject)<option value="{{ $subject }}">{{ class_basename($subject) }}</option>@endforeach</select>
+            <div class="activity-kinds" role="group" aria-label="What to show">
+                <button type="button" wire:click="$set('auditKind', 'All')" aria-pressed="{{ $auditKind === 'All' ? 'true' : 'false' }}">Everything</button>
+                @foreach(\App\Support\ActivityText::KINDS as $key => $group)<button type="button" wire:key="kind-{{ $key }}" wire:click="$set('auditKind', '{{ $key }}')" aria-pressed="{{ $auditKind === $key ? 'true' : 'false' }}">{{ $group['label'] }}</button>@endforeach
+            </div>
             <label class="admin-date-field">Start date<input wire:model="auditStartDate" class="apple-filter-button" type="date" aria-label="Audit start date">@error('auditStartDate')<small>{{ $message }}</small>@enderror</label>
             <label class="admin-date-field">End date<input wire:model="auditEndDate" class="apple-filter-button" type="date" aria-label="Audit end date">@error('auditEndDate')<small>{{ $message }}</small>@enderror</label>
             <button class="apple-filter-button" type="button" wire:click="applyAuditFilters"><i data-lucide="filter"></i>Apply</button>
             <button class="apple-filter-button" type="button" wire:click="resetAuditFilters"><i data-lucide="rotate-ccw"></i>Reset</button>
-            <a class="apple-primary-button" data-help="activity-export" href="{{ route('admin.audit.export.csv', array_filter(['action' => $auditAction !== 'All' ? $auditAction : null, 'subject_type' => $auditSubject !== 'All' ? $auditSubject : null, 'start_date' => $appliedAuditStartDate ?: null, 'end_date' => $appliedAuditEndDate ?: null])) }}"><i data-lucide="download"></i>Export CSV</a>
+            <a class="apple-primary-button" data-help="activity-export" href="{{ route('admin.audit.export.csv', array_filter(['kind' => $auditKind !== 'All' ? $auditKind : null, 'start_date' => $appliedAuditStartDate ?: null, 'end_date' => $appliedAuditEndDate ?: null])) }}"><i data-lucide="download"></i>Export CSV</a>
         </div>
-        <section class="apple-data-card"><div class="apple-table-scroll"><table class="apple-data-table apple-audit-table"><thead><tr><th>Action</th><th>Performed By</th><th>Record</th><th>Details</th><th>IP Address</th><th>Timestamp</th></tr></thead><tbody>@forelse($activityLogs as $activity)<tr><td data-label="Action"><b>{{ str_replace(['.', '_'], [' / ', ' '], $activity->action) }}</b></td><td data-label="Performed By">{{ $activity->user?->full_name ?? ($activity->action === 'auth.login_failed' ? 'Not signed in' : 'System device') }}</td><td data-label="Record">{{ class_basename($activity->subject_type) }} #{{ $activity->subject_id }}</td><td data-label="Details">{{ $activity->metadata ? json_encode($activity->metadata, JSON_UNESCAPED_SLASHES) : '--' }}</td><td data-label="IP Address">{{ $activity->ip_address ?? '--' }}</td><td data-label="Timestamp">{{ $activity->created_at->local()->format('d M Y, H:i:s') }}</td></tr>@empty<tr><td colspan="6" class="apple-empty-state">No audit activity recorded for these filters.</td></tr>@endforelse</tbody></table></div><footer>Showing up to 100 recent audit record(s)</footer></section>
+        <section class="apple-data-card activity-log" x-data="{ technical: false }">
+            @forelse($activityDays as $day => $rows)
+                <h2 wire:key="day-{{ $day }}">{{ $day }}</h2>
+                <ol wire:key="rows-{{ $day }}">
+                    @foreach($rows as $row)
+                        @php($log = $row['log'])
+                        <li wire:key="activity-{{ $log->id }}" class="is-{{ $row['tone'] }}">
+                            <time datetime="{{ $log->created_at?->toIso8601String() }}">{{ $log->created_at?->local()->format('H:i') }}</time>
+                            <span class="activity-log__icon" aria-hidden="true"><i data-lucide="{{ $row['icon'] }}"></i></span>
+                            <div>
+                                <b>{{ $row['title'] }}@if($row['times'] > 1)<em>{{ $row['times'] }} times</em>@endif</b>
+                                @if($row['text'])<p>{{ $row['text'] }}</p>@endif
+                                <div class="activity-log__technical" x-show="technical" x-cloak><small>{{ $log->action }} · {{ class_basename($log->subject_type) }} #{{ $log->subject_id }} · {{ $log->created_at?->local()->format('d M Y, H:i:s') }}@if($log->ip_address) · IP {{ $log->ip_address }}@endif</small>@if($log->metadata)<code>{{ json_encode($log->metadata, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</code>@endif</div>
+                            </div>
+                            <span class="activity-log__who">{{ $row['who'] }}</span>
+                        </li>
+                    @endforeach
+                </ol>
+            @empty
+                <p class="apple-empty-state">Nothing was recorded for this choice.</p>
+            @endforelse
+            <footer><span>The latest 100 records. Export CSV has every record in full.</span><button type="button" x-on:click="technical = ! technical" x-bind:aria-pressed="technical" x-text="technical ? 'Hide technical details' : 'Show technical details'">Show technical details</button></footer>
+        </section>
     @else
         <div class="apple-table-controls apple-log-controls admin-toolbar">
             <select wire:model.live="healthNodeId" class="apple-filter-button" aria-label="Sensor node"><option value="All">All sensor nodes</option>@foreach($healthNodes as $node)<option value="{{ $node->id }}">{{ $node->node_code }}</option>@endforeach</select>
