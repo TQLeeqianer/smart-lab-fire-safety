@@ -13,7 +13,9 @@ use App\Models\Role;
 use App\Models\RoomPresence;
 use App\Models\SensorNode;
 use App\Models\User;
+use App\Support\PublicAddress;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -47,6 +49,19 @@ class DoorCheckInTest extends TestCase
         $page->call('leave')->assertSee('Signed out of Chemistry Lab.');
         $this->assertNotNull($presence->fresh()->signed_out_at);
         $this->assertSame(1, RoomPresence::query()->where('user_id', $student->id)->count());
+    }
+
+    public function test_door_signs_printed_on_the_server_computer_use_its_own_wifi_address_even_when_the_tunnel_answers(): void
+    {
+        [$building] = $this->building();
+        config(['app.url' => 'https://old-address.trycloudflare.com']);
+        Http::fake(['*' => Http::response('ok')]);
+        $this->actingAs($this->person('Lecturer', ['admin.access', 'alert.view'], 'Dr Tan'));
+
+        $page = $this->get('http://localhost/admin/roll-call/'.$building->id.'/door-codes')->assertOk();
+        ($ip = PublicAddress::lanIp())
+            ? $page->assertSee('http://'.$ip.'/door/')->assertDontSee('trycloudflare.com')
+            : $page->assertSee('https://old-address.trycloudflare.com/door/');
     }
 
     public function test_other_codes_and_a_building_on_alarm_are_refused(): void

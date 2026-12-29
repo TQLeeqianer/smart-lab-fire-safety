@@ -3381,3 +3381,24 @@ ol.my-safety__tips li { margin: 6px 0; line-height: 1.4; font-weight: 600; }
 @media (min-width: 1221px) {
     .apple-alert-detail { min-height: 0; max-height: calc(100dvh - 112px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ios-separator) transparent; }
 }
+
+/* A long choice stays inside its dropdown box. The arrow is a background, so the text can never push it out. */
+@supports (appearance: base-select) {
+    .apple-admin-body select:not([multiple], [size]) { display: inline-block; max-width: 100%; align-content: center; padding-right: 34px !important; overflow: clip; overflow-clip-margin: content-box; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 12px center !important; background-size: 14px !important; }
+    .apple-admin-body select:not([multiple], [size])::picker-icon { display: none; }
+    /* In a form there is room for the whole text, on a second line when it needs one. */
+    .apple-admin-body .apple-operations-field select:not([multiple], [size]) { height: auto; min-height: 40px; padding-block: 7px; line-height: 1.35; white-space: normal; }
+}
+
+/* Labels stay inside their boxes in narrow columns and on phones. */
+.apple-admin-content .apple-alert-action-row > button { height: auto; min-height: 40px; padding: 6px 8px; gap: 6px; line-height: 1.2; white-space: normal; }
+@media (min-width: 1221px) and (max-width: 1420px) { .apple-admin-content .apple-alert-action-row > button svg { display: none; } }
+.twin-editor-panel > .twin-zone-row { grid-template-columns: minmax(0, 1fr) 84px 32px 32px; }
+@media (max-width: 768px) { .asset-alert-chip { height: auto; max-width: 100%; white-space: normal; text-align: right; } }
+@supports (appearance: base-select) {
+    .apple-admin-body .apple-admin-content :is(.device-sim, .lab-classes, form) label select:not([multiple], [size]) { height: auto; min-height: 40px; padding-block: 7px; line-height: 1.35; white-space: normal; }
+}
+.apple-admin-content input:placeholder-shown { text-overflow: ellipsis; }
+.apple-admin-content :fullscreen { overflow: auto; }
+:fullscreen .digital-twin-layout { min-height: max-content; }
+@media (max-width: 768px) { .apple-admin-content td > .asset-alert-chip { flex: 0 1 auto; min-width: 0; padding: 4px 8px; white-space: normal; } }
