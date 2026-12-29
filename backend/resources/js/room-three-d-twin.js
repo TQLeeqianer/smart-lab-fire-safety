@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { applyRoomLighting, ASSET_SHAPE_BUILDERS, box as cornerBox, buildCounterRun, buildSensorNode, buildWallDecor, exitSignTexture, floorTileTexture, mat, WALL_DECOR } from './room-three-d-props.js';
 import {
+    fireNotes,
     analyseCoverage,
     DANGER_BANDS,
     FIGHTABLE_SQUARE_METRES,
@@ -1012,9 +1013,10 @@ export const initializeRoomThreeDTwins = (scope = document) => {
         };
         const roomGaps = () => [
             !payload.sensors.length && { text: 'No sensor is placed in this room, so a fire here would not be detected.', tone: 'danger', fix: 'sensor' },
-            !payload.features.some((feature) => feature.type === 'emergency_exit') && { text: 'No emergency exit is marked for this room.', tone: 'warning', fix: 'exit' },
             !payload.assets.some((asset) => resolveAssetAppearance(asset).shape === 'extinguisher') && { text: 'No extinguisher in this room.', tone: 'warning', fix: 'extinguisher' },
         ].filter(Boolean);
+        // What must not be used on a fire here, from what is recorded in the room.
+        const { title: fireTitle, items: fireItems, use: fireUse, short: fireShort } = fireNotes(payload.fireAdvice);
         const fillInspector = ({ title, lines = [], items = [], alert = false }) => {
             if (!inspector) return;
             const heading = document.createElement('strong');
@@ -1142,15 +1144,15 @@ export const initializeRoomThreeDTwins = (scope = document) => {
             if (mode === 'coverage') {
                 showCoverageSummary();
             } else if (mode === 'live' && scenario) {
-                fillInspector({ title: `${payload.activeAlert.type} at ${alertSensor.code}${after}`, items: scenario.items, lines: scenario.notes, alert: true });
+                fillInspector({ title: `${payload.activeAlert.type} at ${alertSensor.code}${after}`, items: [fireShort, ...scenario.items].filter(Boolean), lines: scenario.notes, alert: true });
             } else if (mode === 'risk' && scenario) {
                 fillInspector({ title: `If a fire starts at ${drillSensor.code}${after}`, items: scenario.items, lines: ['Click another sensor to try a fire there.', ...scenario.notes] });
             } else if (mode === 'risk') {
                 fillInspector({ title: 'No sensor to start from', items: roomGaps(), lines: ['A fire preview needs a sensor to start from.'] });
             } else if (payload.activeAlert && mode !== 'assets') {
                 showAlertSummary();
-            } else if (roomGaps().length) {
-                fillInspector({ title: 'This room is missing safety details', items: roomGaps(), lines: [wayOutLine, 'Select an item in the room to inspect its current state.'] });
+            } else if (fireTitle) {
+                fillInspector({ title: fireTitle, items: [...fireItems, ...roomGaps()], lines: [fireUse, wayOutLine] });
             } else if (inspector) {
                 inspector.dataset.alert = 'false';
                 const wayOut = document.createElement('p');

@@ -104,6 +104,7 @@ class RoomThreeDSceneServiceTest extends TestCase
         $scene = app(RoomThreeDSceneService::class)->build($room, $plan);
 
         $this->assertSame($alert->id, $scene['activeAlert']['id']);
+        $this->assertSame(['headline', 'use', 'avoid'], array_keys($scene['fireAdvice']));
         $this->assertSame('Critical', $scene['activeAlert']['severity']);
         $this->assertSame([$asset->id], $scene['affectedAssetIds']);
     }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
     analyseCoverage,
+    fireNotes,
     metresBetween,
     nearestExtinguisher,
     planEvacuation,
@@ -136,4 +137,15 @@ test('as the fire grows the nearer exit is cut off and the way out switches to t
     const later = planEvacuation({ polygon: square, source, exits, fire: spread.burning(cutOff) });
     assert.equal(later.exit.label, 'Far door');
     assert.deepEqual(later.blockedExits.map((exit) => exit.label), ['Near door']);
+});
+
+test('the 3D room says what must not be used on a fire there', () => {
+    const notes = fireNotes({ headline: 'Do not use water', use: 'CO2 or dry powder (ABC)', avoid: [{ what: 'Water', why: 'it spreads burning liquid (Acetone Stock)' }, { what: 'Foam', why: 'it is mostly water' }] });
+    assert.equal(notes.title, 'Do not use water or foam on a fire here');
+    assert.deepEqual(notes.items[0], { text: 'No water: it spreads burning liquid (Acetone Stock).', tone: 'danger' });
+    assert.equal(notes.use, 'Use instead: CO2 or dry powder (ABC).');
+    assert.equal(notes.short.text, 'Do not use water or foam. Use instead: CO2 or dry powder (ABC).');
+    assert.equal(fireNotes({ headline: 'Water is safe for what is here', use: 'Water, foam or dry powder', avoid: [] }).title, 'Water is safe for what is here');
+    assert.equal(fireNotes({ headline: 'x', use: 'Class D powder', avoid: [{ what: 'Water, foam or CO2', why: 'y' }] }).title, 'Do not use water, foam or CO2 on a fire here');
+    assert.equal(fireNotes(undefined).title, null);
 });

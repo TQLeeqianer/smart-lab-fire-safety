@@ -15,6 +15,7 @@ final class RoomThreeDSceneService
     public function __construct(
         private readonly AssetAppearanceService $appearances,
         private readonly SensorPolicyService $policy,
+        private readonly FirefightingAdvice $advice,
     ) {}
 
     /** @return array<string, mixed> */
@@ -44,7 +45,11 @@ final class RoomThreeDSceneService
             $affectedAssetIds = $assets->where('floor_plan_zone_id', $activeAlert->sensorNode?->floor_plan_zone_id)->pluck('id')->values()->all();
         }
 
+        // Every item in the room counts here, also one that is not placed on the plan yet.
+        $fire = $this->advice->for(FirefightingAdvice::itemsFrom($room->assets()->with('assetType')->orderBy('asset_name')->get()));
+
         return [
+            'fireAdvice' => ['headline' => $fire['headline'], 'use' => $fire['extinguisher'], 'avoid' => $fire['avoid']],
             'room' => [
                 'id' => $room->id,
                 'code' => $room->room_code ?: $room->code,
