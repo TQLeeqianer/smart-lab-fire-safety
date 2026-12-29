@@ -186,6 +186,7 @@ return [
         'help_coming' => 'Help is coming',
         'you_are_safe' => 'You are safe',
         'alarm_still_on' => 'The fire alarm is still on. Do not go back in until staff say it is safe.',
+        'open_roll_call' => 'Open Roll call',
         'where' => ':type in :room',
         'go_to' => 'Go to :place.',
         'i_am_safe' => 'I am safe',

@@ -83,6 +83,10 @@
                 </ol>
                 <button type="button" class="my-safety__back" wire:click="cancelHelp" wire:confirm="{{ $t['mistake_confirm'] }}">{{ $t['mistake'] }}</button>
             @endif
+            @if(in_array($alarm['my_status'], ['safe', 'confirmed'], true) && auth()->user()->isResponder())
+                {{-- A lecturer who is out goes on to check the class. --}}
+                <a wire:navigate class="my-safety__next" href="{{ route('admin.roll-call') }}"><i data-lucide="list-checks" aria-hidden="true"></i>{{ $t['open_roll_call'] }}</a>
+            @endif
             @if($alarm['stay_out'])<p class="my-safety__stay">{{ $alarm['stay_out'] }}</p>@endif
             @if($message)<p class="my-safety__note" role="status">{{ $message }}</p>@endif
         </section>
