@@ -3060,6 +3060,7 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .my-safety__buttons button { display: inline-flex; min-height: 76px; align-items: center; justify-content: center; gap: 10px; border: 0; border-radius: 20px; font: inherit; font-size: 22px; font-weight: 800; cursor: pointer; }
 .my-safety__safe { background: #3ddc97; color: #062016; }
 .my-safety__help { background: #fff; color: #b42318; }
+.my-safety__next { display: inline-flex; min-height: 60px; align-items: center; justify-content: center; justify-self: center; gap: 10px; margin-top: 8px; padding: 0 28px; border-radius: 20px; background: #fff; color: #0f5132; font-size: 19px; font-weight: 800; text-decoration: none; }
 .my-safety__back { min-height: 44px; padding: 0 18px; border: 2px solid rgba(255,255,255,.7); border-radius: 999px; background: none; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 .my-safety__confirm { display: grid; gap: 8px; }
 .my-safety__confirm select { min-height: 48px; border-radius: 12px; font: inherit; font-size: 16px; }

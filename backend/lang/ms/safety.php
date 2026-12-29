@@ -186,6 +186,7 @@ return [
         'help_coming' => 'Bantuan sedang datang',
         'you_are_safe' => 'Anda selamat',
         'alarm_still_on' => 'Penggera kebakaran masih aktif. Jangan masuk semula sehingga staf kata selamat.',
+        'open_roll_call' => 'Buka Roll call',
         'where' => ':type di :room',
         'go_to' => 'Pergi ke :place.',
         'i_am_safe' => 'Saya selamat',

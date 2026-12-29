@@ -1,4 +1,4 @@
-<div wire:poll.5s>
+<div wire:poll.5s="check">
     @if($show)
         @php($building = $alarm['situation']['building'] ?? null)
         @php($place = $alarm['situation']['muster_point'] ?? null)

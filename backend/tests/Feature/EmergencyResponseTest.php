@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Admin\BuildingDigitalTwin;
+use App\Livewire\Admin\FireAlarmBar;
 use App\Livewire\Admin\MySafety;
 use App\Livewire\Admin\MySettings;
 use App\Livewire\Admin\RollCallBoard;
@@ -370,6 +371,29 @@ class EmergencyResponseTest extends TestCase
             ->call('tick', $call->id, $students[0]->id)->assertSee('0/2 seen')
             ->call('tickClass', $call->id, $class->id)->assertSee('CHM101 Organic Lab: 2 ticked.')->assertSee('2/2 seen');
         $this->assertSame(2, $call->checkIns()->whereNotNull('confirmed_at')->count());
+    }
+
+    public function test_a_lecturers_page_opens_the_full_alarm_once_and_leads_on_to_the_roll_call(): void
+    {
+        [, , $node] = $this->building();
+        $permissions = ['admin.access', 'dashboard.view', 'alert.view', 'alert.acknowledge', 'safety.respond'];
+        $lecturer = $this->person('Lecturer', $permissions, 'Dr Lim');
+        $manager = $this->person('Lab Manager', $permissions, 'Puan Rosnah');
+        $this->actingAs($lecturer);
+        Livewire::test(FireAlarmBar::class)->call('check')->assertNoRedirect();
+
+        $this->alert($node);
+        Livewire::test(FireAlarmBar::class)->call('check')->assertRedirect(route('admin.my-safety'));
+        // Only once for this alarm: the bar stays on the other pages.
+        Livewire::test(FireAlarmBar::class)->call('check')->assertNoRedirect()->assertSee('fire-alarm-bar');
+        Livewire::test(MySafety::class)->assertSee('Fire alarm. Are you safe?')->assertDontSee(route('admin.roll-call'))
+            ->call('safe', demo: true)->assertRedirect(route('admin.roll-call'));
+        Livewire::test(MySafety::class)->assertSee('You are safe')->assertSee(route('admin.roll-call'));
+
+        // The lab manager keeps Home in front of them.
+        session()->forget('alarm_opened_for');
+        $this->actingAs($manager);
+        Livewire::test(FireAlarmBar::class)->call('check')->assertNoRedirect()->assertSee('fire-alarm-bar');
     }
 
     public function test_a_student_answers_the_alarm_on_the_web_page(): void

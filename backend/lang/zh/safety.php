@@ -186,6 +186,7 @@ return [
         'help_coming' => '救援正在赶来',
         'you_are_safe' => '你已安全',
         'alarm_still_on' => '火警还没结束。职员说安全之前，不要回去。',
+        'open_roll_call' => '打开 Roll call',
         'where' => ':room：:type',
         'go_to' => '前往 :place。',
         'i_am_safe' => '我安全了',
