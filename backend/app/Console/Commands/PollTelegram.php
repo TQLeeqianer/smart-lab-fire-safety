@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Http\Controllers\TelegramWebhookController;
 use App\Models\TelegramBotSetting;
+use App\Services\TelegramShortcuts;
 use Illuminate\Console\Command;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
@@ -43,6 +44,9 @@ class PollTelegram extends Command
             if ($ok !== $working) {
                 $ok ? $this->info(now()->local()->format('H:i:s').' Telegram bot connected to this computer.') : $this->warn(now()->local()->format('H:i:s').' Telegram not reachable, trying again...');
                 $working = $ok;
+                if ($ok) {
+                    $this->callApi($setting, 'setMyCommands', ['commands' => TelegramShortcuts::commands()]);
+                }
             }
             if (! $ok) {
                 if (! $this->option('once')) {

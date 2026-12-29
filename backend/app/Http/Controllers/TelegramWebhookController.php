@@ -12,6 +12,7 @@ use App\Services\Assistant\KeywordAssistant;
 use App\Services\TelegramActionConfirmationService;
 use App\Services\TelegramAlertButtons;
 use App\Services\TelegramBotApi;
+use App\Services\TelegramShortcuts;
 use App\Services\VoiceCall\BrigadeCaller;
 use App\Services\VoiceCall\CallToken;
 use Illuminate\Http\JsonResponse;
@@ -54,6 +55,9 @@ class TelegramWebhookController extends Controller
         if ($chatId === '' || ($text === '' && ! $voice)) {
             return response()->json(['ok' => true]);
         }
+        $shortcut = TelegramShortcuts::match($text);
+        $text = $shortcut['question'] ?? $text;
+        $markup = null;
         $command = strtolower((string) preg_replace('/@\w+$/', '', (string) strtok($text, ' ')));
 
         if (! $this->isKnownChat($setting, $chatId)) {
@@ -61,7 +65,7 @@ class TelegramWebhookController extends Controller
             $reply = "This chat is not registered with SafeLab. Ask an administrator to add this chat ID: {$chatId}";
         } elseif ($text === '' && $buttons->awaitsNote($setting, $chatId, $fromId)) {
             $reply = 'Please type the closing note, so the record is exact. Send /cancel to stop.';
-        } elseif (($note = $buttons->takeNote($setting, $chatId, $fromId, $text)) !== null) {
+        } elseif (! $shortcut && ($note = $buttons->takeNote($setting, $chatId, $fromId, $text)) !== null) {
             $reply = $note;
         } elseif (preg_match('/^CONFIRM\s+([A-Z0-9]{8})$/i', $text, $matches)) {
             $reply = $confirmations->confirm($setting, $chatId, $matches[1]);
@@ -85,8 +89,10 @@ class TelegramWebhookController extends Controller
                 $telegram->send($setting, $chatId, 'Busy? Call SafeLab AI and ask by voice: open alerts, readings, who is inside, who is on duty. The link works for '.CallToken::STAFF_HOURS.' hours.', ['inline_keyboard' => [[$button]]]);
                 $reply = '';
             }
-        } elseif (in_array($command, ['/start', '/help'], true)) {
-            $reply = KeywordAssistant::say(KeywordAssistant::language($text), 'help');
+        } elseif (in_array($command, ['/start', '/help', '/menu'], true)) {
+            $reply = $command === '/menu' ? 'Tap a button below to ask SafeLab.' : KeywordAssistant::say(KeywordAssistant::language($text), 'help');
+            // The buttons stay under the chat from here on. In a group they would cover everybody's keyboard.
+            $markup = (int) $chatId > 0 ? TelegramShortcuts::keyboard() : null;
         } elseif (RateLimiter::tooManyAttempts($this->limitKey($setting, $chatId), self::QUESTIONS_PER_HOUR)) {
             $reply = 'This chat has asked '.self::QUESTIONS_PER_HOUR.' questions in the last hour. Please wait a while, or use /status. Alerts and buttons still work.';
         } else {
@@ -96,11 +102,11 @@ class TelegramWebhookController extends Controller
 
                 return response()->json(['ok' => true]);
             }
-            AnswerTelegramQuestion::dispatch($setting->id, $chatId, $fromId, mb_substr($text, 0, 2000), self::repliedAlert($request));
+            AnswerTelegramQuestion::dispatch($setting->id, $chatId, $fromId, mb_substr($text, 0, 2000), self::repliedAlert($request), $shortcut['direct'] ?? false);
             $reply = '';
         }
         if ($reply !== '') {
-            $telegram->send($setting, $chatId, $reply);
+            $telegram->send($setting, $chatId, $reply, $markup);
         }
 
         return response()->json(['ok' => true]);
