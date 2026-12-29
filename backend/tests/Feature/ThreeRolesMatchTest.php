@@ -139,7 +139,8 @@ class ThreeRolesMatchTest extends TestCase
     public function test_a_lecturers_web_home_is_as_short_as_the_app_and_the_lab_manager_keeps_the_charts(): void
     {
         $this->actingAs($this->lecturer)->get('/admin/dashboard')->assertOk()
-            ->assertSee('My teaching week')->assertSee('Active Alerts')->assertSee('On duty now')->assertSee('Chemistry Lab')
+            ->assertSee('My teaching week')->assertSee('Active Alerts')->assertSee('On duty now')
+            ->assertDontSee('All buildings')->assertDontSee('Hot work permits')->assertDontSee('Shift handover')->assertDontSee('<span>Labs</span>', false)
             ->assertDontSee('Sensor Network Health')->assertDontSee('Sensors in use')->assertDontSee('Early warning this month')
             ->assertDontSee('Room temperatures')->assertDontSee('Recent Activity')->assertDontSee('in 3D');
         $this->actingAs($this->manager)->get('/admin/dashboard')->assertOk()
