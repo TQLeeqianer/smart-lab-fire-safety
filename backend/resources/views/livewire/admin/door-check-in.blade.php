@@ -24,7 +24,7 @@
         <p x-show="camera">{{ $t['point'] }}</p>
         <p x-show="blocked" role="alert">{{ $t['no_camera'] }}</p>
         <p x-show="unreadable" role="alert">{{ $t['unreadable'] }}</p>
-        <label class="apple-secondary-button">{{ $t['photo'] }}<input type="file" accept="image/*" capture="environment" x-on:change="photo($event)"></label>
+        <label class="apple-secondary-button">{{ $t['photo'] }}<input type="file" x-ref="photo" accept="image/*" capture="environment" x-on:change="photo($event)"></label>
         <button type="button" class="apple-secondary-button" x-on:click="stop()">{{ $t['cancel'] }}</button>
     </div>
 
