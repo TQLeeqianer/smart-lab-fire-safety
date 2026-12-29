@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AlertEvent;
+use App\Models\Area;
 use App\Models\Building;
 use App\Models\DutyRoster;
 use App\Models\LabClass;
@@ -12,6 +13,8 @@ use App\Models\RollCallCheckIn;
 use App\Models\RollCallPosition;
 use App\Models\RoomPresence;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -177,7 +180,9 @@ class RollCallService
         $safe = $checkIns->where('needs_help', false)->values();
         // Everyone who scanned in at a lab door in this building and was still in when the alarm went off.
         $atStart = $this->signIns->atStart($call)->unique(fn (RoomPresence $presence) => $presence->user_id ? 'id:'.$presence->user_id : 'device:'.$presence->device)->values();
-        $atStartOut = $atStart->filter(fn (RoomPresence $presence) => ($presence->device && $devices->contains($presence->device))
+        // Asking for help is an answer, not being out.
+        $safeDevices = $safe->pluck('device')->filter();
+        $atStartOut = $atStart->filter(fn (RoomPresence $presence) => ($presence->device && $safeDevices->contains($presence->device))
             || ($presence->user_id && $safe->contains('user_id', $presence->user_id))
             || $safe->contains(fn (RollCallCheckIn $checkIn) => Str::lower(trim($checkIn->name)) === Str::lower(trim($presence->name))))->values();
         $positions = RollCallPosition::query()->with(['user', 'heardArea'])->where('roll_call_id', $call->id)->get()->keyBy('user_id');
@@ -219,6 +224,42 @@ class RollCallService
                 ];
             }),
         ];
+    }
+
+    /**
+     * Every lab in the building, who is in it and since when. While a roll call runs it is everyone who was in when the
+     * alarm went off or came in later, each with what is known about them now: safe, help, inside or left.
+     *
+     * @param  array<string, mixed>|null  $board  This roll call's board()
+     * @return Collection<int, array{room: Area, in: int, people: Collection<int, array{id: int, name: string, since: Carbon, lecturer: bool, class: ?string, state: string}>}>
+     */
+    public function labs(Building $building, ?array $board = null): Collection
+    {
+        $presences = $board ? $board['atStart']->concat($board['inside'])->unique('id') : $this->signIns->insideBuilding($building->id);
+        $presences = Collection::make($presences)->sortBy('signed_in_at')->groupBy('area_id');
+        EloquentCollection::make($presences->flatten(1)->all())->loadMissing(['user.role', 'labClass']);
+        $matches = fn (Collection $checkIns, RoomPresence $presence): bool => $checkIns->contains(fn (RollCallCheckIn $checkIn) => ($checkIn->user_id && $checkIn->user_id === $presence->user_id)
+            || ($checkIn->device && $checkIn->device === $presence->device)
+            || Str::lower(trim($checkIn->name)) === Str::lower(trim($presence->name)));
+
+        return $building->rooms()->orderBy('room_code')->orderBy('name')->get()->map(function (Area $room) use ($presences, $board, $matches): array {
+            $people = $presences->get($room->id, collect())->map(fn (RoomPresence $presence) => [
+                'id' => $presence->id,
+                'name' => $presence->name,
+                'since' => $presence->signed_in_at,
+                'lecturer' => $presence->user?->role?->role_name === 'Lecturer',
+                'class' => $presence->labClass?->name,
+                'state' => match (true) {
+                    $board === null => 'inside',
+                    $matches($board['help'], $presence) => 'help',
+                    $matches($board['safe'], $presence) => 'safe',
+                    $board['inside']->contains('id', $presence->id) => 'inside',
+                    default => 'left',
+                },
+            ])->values();
+
+            return ['room' => $room, 'in' => $people->whereIn('state', ['inside', 'help'])->count(), 'people' => $people];
+        });
     }
 
     /** One person's place on the lecturer's list. */

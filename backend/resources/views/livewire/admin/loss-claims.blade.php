@@ -8,7 +8,7 @@
             <section class="apple-data-card">
                 <header class="apple-inventory-heading"><div><h2>New claim</h2></div></header>
                 <form wire:submit="start" class="claims-form">
-                    <label class="apple-operations-field"><span>Fire</span><select wire:model="alertId"><option value="">Choose a fire</option>@foreach($fires as $fire)<option value="{{ $fire->id }}">{{ $fire->triggered_at?->local()->format('j M Y') }} &middot; {{ $fire->sensorNode?->area?->name ?? 'Unknown room' }}@if($fire->source === 'simulation') (practice)@endif</option>@endforeach</select>@error('alertId')<small>{{ $message }}</small>@enderror</label>
+                    <label class="apple-operations-field"><span>Fire</span><select wire:model="alertId"><option value="">Choose a fire</option>@foreach($fires as $fire)<option value="{{ $fire->id }}">{{ $fire->triggered_at?->local()->format('j M, H:i') }} &middot; {{ $fire->alert_type }} &middot; {{ $fire->sensorNode?->area?->name ?? 'Unknown room' }}@if($fire->source === 'simulation') (practice)@endif</option>@endforeach</select>@error('alertId')<small>{{ $message }}</small>@enderror</label>
                     <label class="apple-operations-field"><span>or a room</span><select wire:model="roomId"><option value="">Choose a room</option>@foreach($rooms as $room)<option value="{{ $room->id }}">{{ $room->name }}@if($room->room_code) ({{ $room->room_code }})@endif</option>@endforeach</select></label>
                     <button type="submit" class="apple-primary-button"><i data-lucide="clipboard-plus"></i>Start claim</button>
                 </form>

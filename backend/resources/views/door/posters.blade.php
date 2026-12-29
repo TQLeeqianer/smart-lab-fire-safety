@@ -22,6 +22,14 @@
     .sign small { display: block; color: #555; font-size: 11px; }
     .sign .url { margin-top: 8px; color: #888; font-size: 9px; word-break: break-all; }
     .sign .print-one { min-height: 44px; margin-top: 14px; padding: 0 18px; border: 0; border-radius: 10px; color: #fff; background: #0a66d6; font: inherit; font-weight: 600; cursor: pointer; }
+    /* On screen a one-line room name takes the same space as a two-line one, so codes and buttons line up across the row. */
+    @media screen {
+        .sign { display: flex; flex-direction: column; align-items: center; }
+        .sign .top { align-self: stretch; }
+        .sign h2 { display: grid; place-items: center; min-height: 2.8em; }
+        .sign .print-one { margin-top: auto; }
+        .sign .url { margin-bottom: 14px; }
+    }
     /* On paper every room gets its own A4 sheet, large enough to read and scan from a step away. */
     @media print {
         body { padding: 0; background: #fff; }

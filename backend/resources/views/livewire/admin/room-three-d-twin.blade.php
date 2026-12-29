@@ -43,7 +43,7 @@
     <section class="room-assistant" aria-label="Room assistant">
         <form class="room-assistant__bar" wire:submit="askAssistant">
             <span class="room-assistant__badge" aria-hidden="true"><i data-lucide="sparkles"></i></span>
-            <input wire:model="command" data-room-assistant-input maxlength="300" autocomplete="off" placeholder="Tell the room what to add, move or find, e.g. add a fire extinguisher next to the main door" aria-label="Tell the room what to add, move or find">
+            <input wire:model="command" data-room-assistant-input maxlength="300" autocomplete="off" placeholder="e.g. Add a fire extinguisher next to the main door" aria-label="Tell the room what to add, move or find">
             <select data-room-assistant-language aria-label="Language you speak in" wire:ignore><option value="zh-CN">中文</option><option value="en-MY">EN</option><option value="ms-MY">BM</option></select>
             <button type="button" class="room-assistant__mic" data-room-assistant-mic aria-pressed="false" title="Speak" wire:ignore><i data-lucide="mic"></i><span>Speak</span></button>
             <button type="submit" class="apple-primary-button" wire:loading.attr="disabled" wire:target="askAssistant"><span wire:loading.remove wire:target="askAssistant">Go</span><span wire:loading wire:target="askAssistant">Reading&hellip;</span></button>

@@ -27,7 +27,7 @@ class RollCallBuilding {
     this.moved = false,
     this.checkInUrl,
     this.running,
-    this.signedIn = const [],
+    this.labs = const [],
     this.recent = const [],
   });
 
@@ -43,8 +43,8 @@ class RollCallBuilding {
   final String? checkInUrl;
   final RunningRollCall? running;
 
-  /// Who scanned in at a lab door, while no roll call runs.
-  final List<RollCallPerson> signedIn;
+  /// Every lab and who is in it, the same cards as the web page.
+  final List<LabHeadcount> labs;
   final List<PastRollCall> recent;
 
   factory RollCallBuilding.fromJson(Map<String, dynamic> json) {
@@ -60,10 +60,71 @@ class RollCallBuilding {
       moved: point?['moved'] as bool? ?? false,
       checkInUrl: point?['check_in_url'] as String?,
       running: running == null ? null : RunningRollCall.fromJson(running),
-      signedIn: _list(json['signed_in']).map(RollCallPerson.fromJson).toList(),
+      labs: _list(json['labs']).map(LabHeadcount.fromJson).toList(),
       recent: _list(json['recent']).map(PastRollCall.fromJson).toList(),
     );
   }
+}
+
+/// One lab and the people who scanned in at its door.
+class LabHeadcount {
+  const LabHeadcount({
+    required this.name,
+    this.code,
+    this.stillIn = 0,
+    this.people = const [],
+  });
+
+  final String name;
+  final String? code;
+
+  /// Not out yet. While no roll call runs that is everyone in the room.
+  final int stillIn;
+  final List<LabPerson> people;
+
+  String get title => [?code, name].join(' ');
+
+  /// Lecturers first, then by name.
+  List<LabPerson> inState(Set<String> states) =>
+      people.where((person) => states.contains(person.state)).toList();
+
+  factory LabHeadcount.fromJson(Map<String, dynamic> json) => LabHeadcount(
+    name: json['name'] as String? ?? 'Lab',
+    code: json['code'] as String?,
+    stillIn: json['in'] as int? ?? 0,
+    people: _list(json['people']).map(LabPerson.fromJson).toList()
+      ..sort(
+        (a, b) => a.lecturer == b.lecturer
+            ? a.name.toLowerCase().compareTo(b.name.toLowerCase())
+            : (a.lecturer ? -1 : 1),
+      ),
+  );
+}
+
+class LabPerson {
+  const LabPerson({
+    required this.name,
+    required this.state,
+    this.since,
+    this.lecturer = false,
+    this.className,
+  });
+
+  final String name;
+  final DateTime? since;
+  final bool lecturer;
+  final String? className;
+
+  /// inside, help, safe or left.
+  final String state;
+
+  factory LabPerson.fromJson(Map<String, dynamic> json) => LabPerson(
+    name: json['name'] as String? ?? 'Someone',
+    since: _time(json['since']),
+    lecturer: json['lecturer'] as bool? ?? false,
+    className: json['class'] as String?,
+    state: json['state'] as String? ?? 'inside',
+  );
 }
 
 class RunningRollCall {

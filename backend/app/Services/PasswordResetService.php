@@ -56,7 +56,7 @@ class PasswordResetService
         $token = $this->broker()->createToken($user);
 
         // Asked for on the server computer, the page is at 127.0.0.1, which no phone can open.
-        return PublicAddress::for(request()).route('password.reset', ['token' => $token, 'email' => $user->email], false);
+        return PublicAddress::for(request(), offSite: true).route('password.reset', ['token' => $token, 'email' => $user->email], false);
     }
 
     public function send(User $user, string $url): string
