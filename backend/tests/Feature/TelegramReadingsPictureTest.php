@@ -33,6 +33,22 @@ class TelegramReadingsPictureTest extends TestCase
         Http::assertSent(fn (Request $r) => $this->isPicture($r));
     }
 
+    public function test_the_buttons_under_the_chat_send_the_picture_without_ai_and_the_status(): void
+    {
+        $this->fake();
+        $this->sensor();
+        $this->ask('/menu')->assertOk();
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/sendMessage') && data_get($r->data(), 'reply_markup.keyboard.0.0.text') === "\u{1F4CA} Readings picture");
+
+        TelegramBotSetting::query()->update(['gemini_api_key' => encrypt('key', false)]);
+        $this->ask("\u{1F4CA} Readings picture")->assertOk();
+        Http::assertSent(fn (Request $r) => $this->isPicture($r));
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'generativelanguage'));
+
+        $this->ask("\u{2705} Status")->assertOk();
+        Http::assertSent(fn (Request $r) => str_contains((string) ($r['text'] ?? ''), 'SafeLab operational status'));
+    }
+
     public function test_other_questions_and_silent_sensors_get_no_picture(): void
     {
         $this->fake();

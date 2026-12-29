@@ -249,7 +249,8 @@ class TelegramAlertButtons
             'chat_hash' => hash('sha256', $chatId),
         ], $user);
         $this->telegram->answerButton($setting, $callbackId, "Alert #{$alert->id} closed.");
-        $this->telegram->send($setting, $chatId, "\u{2705} Alert #{$alert->id} closed as {$type} by {$user->full_name} at ".$alert->resolved_at->local()->format('H:i').".\n".($record ? $remarks : "Note: {$pending['note']}"));
+        $this->telegram->send($setting, $chatId, "\u{2705} Alert #{$alert->id} closed as {$type} by {$user->full_name} at ".$alert->resolved_at->local()->format('H:i').".\n".($record ? $remarks : "Note: {$pending['note']}"),
+            (int) $chatId > 0 ? TelegramShortcuts::keyboard() : null); // writing the note took the buttons away
     }
 
     private function deny(TelegramBotSetting $setting, string $callbackId, ?AlertEvent $alert, User $user, string $action): void
