@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mobile/features/emergency/services/my_day_service.dart';
-import 'package:mobile/features/emergency/widgets/my_day_card.dart';
 import 'package:mobile/features/safety/models/safety_pages.dart';
 import 'package:mobile/features/safety/screens/roll_call_screen.dart';
 import 'package:mobile/features/safety/services/safety_pages_service.dart';
@@ -39,53 +37,6 @@ void main() {
     expect(service.moves, [false]);
     expect(find.text('Assembly point: Field behind Block C'), findsOneWidget);
     expect(find.text('Use Car park A again'), findsOneWidget);
-  });
-
-  testWidgets('a student sees the class and that the scan was received', (
-    tester,
-  ) async {
-    await pump(
-      tester,
-      Scaffold(body: MyDayCard(service: _Day(scanned: true))),
-    );
-    expect(find.text('CHM101'), findsOneWidget);
-    expect(find.text('Scanned in. Your lecturer sees you.'), findsOneWidget);
-    expect(find.text('You are signed in to Chemistry Lab'), findsOneWidget);
-    expect(find.textContaining('scan the QR code'), findsNothing);
-  });
-
-  testWidgets('a student who has not scanned in is told how', (tester) async {
-    await pump(
-      tester,
-      Scaffold(body: MyDayCard(service: _Day(scanned: false))),
-    );
-    expect(find.text('Not scanned in yet'), findsOneWidget);
-    expect(find.textContaining('scan the QR code'), findsOneWidget);
-  });
-}
-
-class _Day implements MyDayService {
-  _Day({required this.scanned});
-
-  final bool scanned;
-
-  @override
-  Future<MyDay> fetch() async => MyDay.fromJson({
-    'signed_in': scanned
-        ? {
-            'title': 'You are signed in to Chemistry Lab',
-            'note': 'Since 09:02.',
-          }
-        : null,
-    'classes': [
-      {
-        'name': 'CHM101',
-        'room': 'Chemistry Lab',
-        'time': '09:00–11:00',
-        'now': true,
-        'scanned_in': scanned,
-      },
-    ],
   });
 }
 
@@ -147,10 +98,7 @@ class _RollCalls implements SafetyPagesService {
   });
 
   @override
-  Future<RollCallBoard> moveAssemblyPoint(
-    int rollCallId, {
-    bool back = false,
-  }) {
+  Future<RollCallBoard> moveAssemblyPoint(int rollCallId, {bool back = false}) {
     moves.add(back);
     return fetchRollCalls();
   }

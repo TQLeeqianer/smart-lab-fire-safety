@@ -215,7 +215,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _changePassword() async {
     final updated = await showDialog<bool>(
       context: context,
-      builder: (_) => _ChangePasswordDialog(profileService: _profileService),
+      builder: (_) => ChangePasswordDialog(profileService: _profileService),
     );
     if (updated == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -245,16 +245,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   );
 }
 
-class _ChangePasswordDialog extends StatefulWidget {
-  const _ChangePasswordDialog({required this.profileService});
+/// Shared with a student's settings, which have no profile page of their own.
+class ChangePasswordDialog extends StatefulWidget {
+  const ChangePasswordDialog({super.key, required this.profileService});
 
   final ProfileService profileService;
 
   @override
-  State<_ChangePasswordDialog> createState() => _ChangePasswordDialogState();
+  State<ChangePasswordDialog> createState() => _ChangePasswordDialogState();
 }
 
-class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
+class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
   final _formKey = GlobalKey<FormState>();
   final _currentPasswordController = TextEditingController();
   final _newPasswordController = TextEditingController();

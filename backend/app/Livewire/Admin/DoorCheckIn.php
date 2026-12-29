@@ -2,10 +2,8 @@
 
 namespace App\Livewire\Admin;
 
-use App\Models\DoorCode;
-use App\Models\MusterPoint;
 use App\Models\RoomPresence;
-use App\Services\ClassCoverService;
+use App\Services\DoorScan;
 use App\Services\RoomSignInService;
 use App\Support\SafetyLanguage;
 use Illuminate\Support\Facades\Cookie;
@@ -32,62 +30,35 @@ class DoorCheckIn extends Component
         abort_unless(auth()->check(), 403);
     }
 
-    public function scan(string $text, RoomSignInService $signIns, ClassCoverService $cover, ?float $latitude = null, ?float $longitude = null, ?int $accuracy = null): void
+    public function scan(string $text, DoorScan $door, ?float $latitude = null, ?float $longitude = null, ?int $accuracy = null): void
     {
         $this->reset('notice', 'problem', 'confirmingLeave');
-        $user = auth()->user();
-        $token = preg_match('~/door/([A-Za-z0-9]{8,64})/?(?:[?#].*)?$~', trim($text), $found) ? $found[1] : null;
-        $code = $token ? DoorCode::query()->with('room')->where('token', $token)->first() : null;
-        if (! $code?->room) {
-            $this->problem = $this->say('not_a_door');
-
-            return;
-        }
-        $room = $code->room;
-        $signIns->endFinishedClasses();
-        if ($signIns->current(null, $user)?->area_id === $room->id) {
-            $this->confirmingLeave = true;
-
-            return;
-        }
-        if (MusterPoint::query()->where('building_id', $room->building_id)->whereHas('activeRollCall')->exists()) {
-            $this->problem = $this->say('alarm_running');
-
-            return;
-        }
-        // Taking over a class nobody is teaching is a choice, so it is made on the door page.
-        if (! $signIns->classFor($room, $user) && $cover->coverableIn($room, $user)) {
-            $this->redirectRoute('door.show', $token);
-
-            return;
-        }
-
         $device = request()->cookie('muster_device') ?: Str::random(40);
-        Cookie::queue(Cookie::forever('muster_device', $device));
         $where = $latitude !== null && $longitude !== null && abs($latitude) <= 90 && abs($longitude) <= 180
             ? ['latitude' => $latitude, 'longitude' => $longitude, 'accuracy_m' => $accuracy !== null ? max(0, min(100000, $accuracy)) : null]
             : [];
-        $presence = $signIns->signIn($room, $device, $user->full_name ?: $user->name, $user, $where);
-        $this->notice = $this->say($presence->lab_class_id ? 'signed_in_class' : 'signed_in', ['room' => $room->name, 'class' => $presence->labClass?->name]);
+        $result = $door->scan(auth()->user(), $text, $device, $this->language(), $where);
+
+        match ($result['outcome']) {
+            DoorScan::LEAVING => $this->confirmingLeave = true,
+            DoorScan::REFUSED => $this->problem = $result['message'],
+            DoorScan::COVER => $this->redirectRoute('door.show', $result['token']),
+            default => $this->notice = $result['message'],
+        };
+        if ($result['outcome'] === DoorScan::SIGNED_IN) {
+            Cookie::queue(Cookie::forever('muster_device', $device));
+        }
     }
 
-    public function leave(RoomSignInService $signIns): void
+    public function leave(DoorScan $door): void
     {
-        $room = $signIns->current(null, auth()->user())?->room;
-        $signIns->signOut(null, auth()->user());
         $this->reset('problem', 'confirmingLeave');
-        $this->notice = $room ? $this->say('signed_out', ['room' => $room->name]) : null;
+        $this->notice = $door->leave(auth()->user(), $this->language());
     }
 
     public function stay(): void
     {
         $this->confirmingLeave = false;
-    }
-
-    /** @param  array<string, ?string>  $replace */
-    private function say(string $key, array $replace = []): string
-    {
-        return SafetyLanguage::line('door.'.$key, $this->language(), array_filter($replace));
     }
 
     private function language(): string

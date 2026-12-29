@@ -67,6 +67,32 @@ class ThreeRolesMatchTest extends TestCase
         }
     }
 
+    public function test_a_student_scans_the_door_inside_the_app_like_on_the_web(): void
+    {
+        $token = app(RoomSignInService::class)->codeFor($this->room)->token;
+        $this->as($this->student)->getJson('/api/my-day')->assertOk()
+            ->assertJsonPath('door.scan', 'Scan door QR code')->assertJsonPath('records', [])
+            ->assertJsonPath('week.next.name', 'CHM101')->assertJsonPath('week.next.now', true)
+            ->assertJsonCount(7, 'week.days')->assertJsonPath('week.classes.0.line', '09:00–11:00 · Chemistry Lab, Science Block')
+            ->assertJsonPath('facts.items.0.value', 'Car park A')->assertJsonStructure(['quiz' => ['title', 'question', 'answers', 'right', 'why'], 'settings' => ['title', 'sign_out'], 'languages' => ['en', 'ms', 'zh']]);
+
+        $this->postJson('/api/my-day/scan', ['text' => 'https://example.com/hello'])->assertOk()
+            ->assertJsonPath('outcome', 'refused')->assertJsonPath('message', 'This is not a SafeLab door QR code.');
+        $this->postJson('/api/my-day/scan', ['text' => 'https://old-address.trycloudflare.com/door/'.$token, 'latitude' => 1.5, 'longitude' => 103.6, 'accuracy_m' => 9])->assertOk()
+            ->assertJsonPath('outcome', 'signed_in')->assertJsonPath('message', 'Signed in to Chemistry Lab. You are marked present for CHM101.');
+        $this->getJson('/api/my-day')->assertJsonPath('classes.0.scanned_in', true)->assertJsonPath('records.0.class', 'CHM101');
+        $this->as($this->lecturer)->getJson('/api/dashboard')->assertJsonPath('classes.0.register.came', 1);
+
+        // The same door again asks first; only Sign out signs out.
+        $this->as($this->student)->postJson('/api/my-day/scan', ['text' => url('/door/'.$token)])->assertJsonPath('outcome', 'leaving');
+        $this->getJson('/api/my-day')->assertJsonPath('signed_in.title', 'You are signed in to Chemistry Lab');
+        $this->postJson('/api/my-day/leave')->assertOk()->assertJsonPath('message', 'Signed out of Chemistry Lab.');
+        $this->getJson('/api/my-day')->assertJsonPath('signed_in', null);
+
+        $this->fire();
+        $this->postJson('/api/my-day/scan', ['text' => url('/door/'.$token)])->assertJsonPath('outcome', 'refused')->assertJsonPath('signed_in', null);
+    }
+
     public function test_safe_help_and_the_assembly_point_read_the_same_for_everyone(): void
     {
         $this->fire();

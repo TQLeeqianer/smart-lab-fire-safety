@@ -44,6 +44,7 @@ return [
         'working' => '正在签到…',
         'point' => '把镜头对准实验室门口的 QR 码。',
         'no_camera' => '这里不能使用相机。请改用拍照。',
+        'no_camera_app' => '请在手机设置里允许 SafeLab 使用相机，或用手机自带的相机扫码。',
         'unreadable' => '照片里找不到 QR 码。请靠近一点再试。',
         'photo' => '改用拍照',
         'cancel' => '取消',

@@ -44,6 +44,7 @@ return [
         'working' => 'Sedang mendaftar…',
         'point' => 'Halakan kamera ke kod QR di pintu makmal.',
         'no_camera' => 'Kamera tidak boleh digunakan di sini. Ambil gambar kod QR.',
+        'no_camera_app' => 'Benarkan kamera untuk SafeLab dalam tetapan telefon, atau imbas kod dengan aplikasi kamera telefon.',
         'unreadable' => 'Tiada kod QR dalam gambar itu. Dekatkan dan cuba lagi.',
         'photo' => 'Ambil gambar',
         'cancel' => 'Batal',
