@@ -3208,7 +3208,7 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 @media (max-width: 640px) { .my-classes__item { grid-template-columns: 1fr; } .my-classes__actions { justify-content: flex-start; } }
 
 /* Classes page: timetable upload and today's status. */
-.classes-import { display: grid; gap: 12px; }
+.classes-import { display: grid; gap: 12px; padding: 18px; }
 .classes-import h2 { margin: 0 0 4px; font-size: 18px; }
 .classes-import p { margin: 0; opacity: .75; }
 .classes-import form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
