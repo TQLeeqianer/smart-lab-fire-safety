@@ -38,8 +38,15 @@ class RollCallService
             $buildingId = $alert->sensorNode()->with('area')->first()?->area?->building_id;
             // A building without an assembly point still gets one, so everyone's "I am safe" has somewhere to go.
             $point = $buildingId ? MusterPoint::query()->firstOrCreate(['building_id' => $buildingId], ['name' => 'Fire assembly point']) : null;
-            if (! $point || $point->activeRollCall()->exists()) {
+            if (! $point) {
                 return null;
+            }
+            // A roll call left running after its own fire was closed must not keep the phones quiet for the next fire.
+            if ($running = $point->activeRollCall()->with('alert')->first()) {
+                if ($running->alert?->alert_status !== 'Resolved') {
+                    return null;
+                }
+                $this->end($running, null);
             }
 
             return $point->rollCalls()->create([
@@ -48,6 +55,32 @@ class RollCallService
                 'started_at' => now(),
             ]);
         }, null);
+    }
+
+    /**
+     * Closing the fire alert ends its roll call too, so nobody has to remember to. It keeps running while another fire
+     * alert in the building is open, or while someone who asked for help has not been found.
+     */
+    public function endForAlert(AlertEvent $alert, ?User $user): void
+    {
+        if (! in_array($alert->alert_type, self::EVACUATION_TYPES, true)) {
+            return;
+        }
+
+        rescue(function () use ($alert, $user): void {
+            $buildingId = $alert->sensorNode()->with('area')->first()?->area?->building_id;
+            $call = $buildingId ? MusterPoint::query()->where('building_id', $buildingId)->first()?->activeRollCall()->first() : null;
+            // One started by hand is ended by hand.
+            if (! $call || $call->alert_event_id === null) {
+                return;
+            }
+            $stillBurning = AlertEvent::query()->whereIn('alert_type', self::EVACUATION_TYPES)->whereIn('alert_status', ['New', 'Acknowledged'])
+                ->whereHas('sensorNode.area', fn ($area) => $area->where('building_id', $buildingId))->exists();
+            $needsHelp = $call->checkIns()->where('needs_help', true)->whereNull('cancelled_at')->whereNull('confirmed_at')->exists();
+            if (! $stillBurning && ! $needsHelp) {
+                $this->end($call, $user);
+            }
+        });
     }
 
     public function start(MusterPoint $point, ?User $user): RollCall
