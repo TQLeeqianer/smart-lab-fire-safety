@@ -17,7 +17,7 @@ class ConnectTelegramTunnel extends Command
 {
     private const TRIES = 24;
 
-    protected $signature = 'telegram:connect-tunnel {--log= : cloudflared log file to read the tunnel address from} {--url= : the tunnel address, instead of --log} {--wait=60 : seconds to wait for the address}';
+    protected $signature = 'telegram:connect-tunnel {--log= : cloudflared log file to read the tunnel address from} {--url= : the tunnel address, instead of --log} {--wait=60 : seconds to wait for the address} {--address-only : save the address and leave Telegram alone, for when telegram:poll runs}';
 
     protected $description = 'Save the Cloudflare tunnel address as APP_URL and register the Telegram webhook on it';
 
@@ -32,6 +32,9 @@ class ConnectTelegramTunnel extends Command
         $this->saveAppUrl($url);
         config(['app.url' => $url]);
         $this->info("APP_URL is now {$url}");
+        if ($this->option('address-only')) {
+            return self::SUCCESS;
+        }
 
         $setting = TelegramBotSetting::query()->active()->latest('id')->first();
         if (! $setting?->bot_token || ! $setting->webhook_secret) {
