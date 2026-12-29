@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/my_day_service.dart';
 import 'door_sign_in_card.dart';
+import 'student_menu.dart';
 import 'student_settings.dart';
 import 'student_style.dart';
 
@@ -40,6 +41,7 @@ class _StudentHomeState extends State<StudentHome> {
   bool _loaded = false;
   bool _failed = false;
   bool _settings = false;
+  bool _menu = false;
   Timer? _timer;
 
   @override
@@ -87,43 +89,82 @@ class _StudentHomeState extends State<StudentHome> {
     child: DefaultTextStyle.merge(
       style: TextStyle(color: studentColors.text, fontSize: 15),
       child: PopScope(
-        canPop: !_settings,
+        canPop: !_settings && !_menu,
         onPopInvokedWithResult: (popped, _) {
-          if (!popped) setState(() => _settings = false);
+          if (popped) return;
+          setState(() => _menu ? _menu = false : _settings = false);
         },
-        child: _settings
-            ? StudentSettings(
+        child: Stack(
+          children: [
+            Column(
+              children: [
+                _bar(),
+                Expanded(
+                  child: _settings
+                      ? StudentSettings(
+                          words: _day.settings,
+                          languages: _day.languages,
+                          language: widget.language,
+                          onLanguage: widget.onLanguage,
+                          onBack: () => setState(() => _settings = false),
+                        )
+                      : RefreshIndicator(onRefresh: _load, child: _home()),
+                ),
+              ],
+            ),
+            Positioned.fill(
+              child: StudentMenu(
+                open: _menu,
+                settings: _settings,
                 words: _day.settings,
-                languages: _day.languages,
-                language: widget.language,
-                onLanguage: widget.onLanguage,
-                onBack: () => setState(() => _settings = false),
-              )
-            : RefreshIndicator(onRefresh: _load, child: _home()),
+                name: _day.name,
+                role: _day.role,
+                onPick: (settings) => setState(() {
+                  _settings = settings;
+                  _menu = false;
+                }),
+                onClose: () => setState(() => _menu = false),
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );
 
-  Widget _home() => ListView(
-    padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-    children: [
-      Align(
-        alignment: Alignment.centerRight,
-        child: OutlinedButton.icon(
-          key: const Key('student-settings'),
-          onPressed: () => setState(() => _settings = true),
-          icon: const Icon(Icons.settings_outlined, size: 20),
-          label: Text(_day.settings['open'] ?? 'Settings'),
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(0, 46),
-            foregroundColor: studentColors.text,
-            backgroundColor: studentColors.surfaceSolid,
-            side: BorderSide(color: studentColors.outlineVariant),
-            shape: const StadiumBorder(),
-          ),
+  Widget _bar() => Padding(
+    padding: const EdgeInsets.fromLTRB(6, 6, 16, 6),
+    child: Row(
+      children: [
+        IconButton(
+          key: const Key('student-menu'),
+          onPressed: () => setState(() => _menu = true),
+          tooltip: 'Open menu',
+          color: studentColors.text,
+          icon: const Icon(Icons.menu_rounded, size: 28),
         ),
-      ),
-      const SizedBox(height: 24),
+        const Spacer(),
+        if (!_settings)
+          OutlinedButton.icon(
+            key: const Key('student-settings'),
+            onPressed: () => setState(() => _settings = true),
+            icon: const Icon(Icons.settings_outlined, size: 20),
+            label: Text(_day.settings['open'] ?? 'Settings'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 46),
+              foregroundColor: studentColors.text,
+              backgroundColor: studentColors.surfaceSolid,
+              side: BorderSide(color: studentColors.outlineVariant),
+              shape: const StadiumBorder(),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  Widget _home() => ListView(
+    padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
+    children: [
       const Icon(Icons.verified_user_outlined, color: studentMint, size: 48),
       const SizedBox(height: 8),
       Text(

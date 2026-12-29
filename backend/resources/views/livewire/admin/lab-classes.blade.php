@@ -4,8 +4,8 @@
     <x-admin.section-tabs label="People sections" :tabs="\App\Support\AdminNavigation::subTabs('People', auth()->user(), request())" />
     @if($successMessage)<div class="apple-action-success" role="status"><i data-lucide="circle-check"></i>{{ $successMessage }}</div>@endif
 
-    <section class="apple-data-card classes-import">
-        <div><h2>Upload the school timetable</h2><p>One row per weekly class: Class, Lab, Day, Start, End, Lecturer (email or staff ID), Students (emails or IDs, separated by ;). Uploading a new version updates the same classes.</p></div>
+    <section id="timetable" class="apple-data-card classes-import">
+        <div><h2>Upload the school timetable</h2><p>One row per weekly class: Class, Lab, Day, Start, End, Lecturer (email or staff ID), Students (emails or IDs, separated by ;). Uploading a new version updates the same classes. Lecturers go on the duty roster for the hours they teach.</p></div>
         <form wire:submit="importTimetable">
             <input type="file" wire:model="timetable" accept=".xlsx,.csv" aria-label="Timetable file">
             <button type="submit" class="apple-primary-button" wire:loading.attr="disabled" wire:target="timetable,importTimetable"><i data-lucide="upload"></i>Upload timetable</button>

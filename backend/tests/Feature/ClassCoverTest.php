@@ -9,6 +9,7 @@ use App\Models\Area;
 use App\Models\Building;
 use App\Models\ClassDay;
 use App\Models\DoorCode;
+use App\Models\DutyRoster;
 use App\Models\LabClass;
 use App\Models\MusterPoint;
 use App\Models\NotificationRecipient;
@@ -95,6 +96,22 @@ class ClassCoverTest extends TestCase
             ->set('timetable', UploadedFile::fake()->create('timetable.pdf', 4))->call('importTimetable')
             ->assertHasErrors('timetable')->assertSee('Upload the timetable as an Excel')
             ->assertSee('As timetabled')->assertSee('Not today');
+    }
+
+    public function test_uploading_the_timetable_fills_the_duty_roster_at_once_and_only_once(): void
+    {
+        $file = fn () => UploadedFile::fake()->createWithContent('timetable.csv', "Class,Lab,Day,Start,End,Lecturer,Students\nCHM101,Chemistry Lab,".now()->local()->addDay()->format('l').",09:30,11:00,{$this->lecturer->email},\n");
+        $page = Livewire::actingAs($this->manager)->test(LabClasses::class)
+            ->set('timetable', $file())->call('importTimetable')->assertHasNoErrors()
+            ->assertSee('1 new class, 0 updated. Duty roster: 1 new shift in the next 7 days.');
+        $shift = DutyRoster::query()->where('user_id', $this->lecturer->id)->sole();
+        $this->assertSame([now()->local()->addDay()->toDateString(), '09:30', '11:00'], [$shift->shift_date->toDateString(), substr((string) $shift->start_time, 0, 5), substr((string) $shift->end_time, 0, 5)]);
+
+        $page->set('timetable', $file())->call('importTimetable')->assertSee('Duty roster: 0 new shifts');
+        $this->assertSame(1, DutyRoster::query()->count());
+
+        // The roster page shows the way to the upload.
+        Livewire::actingAs($this->manager)->test('admin.duty-roster')->assertSee('Upload timetable')->assertSee(route('admin.classes').'#timetable');
     }
 
     public function test_a_lecturer_away_names_who_covers_and_the_class_list_moves_to_them_for_that_day(): void

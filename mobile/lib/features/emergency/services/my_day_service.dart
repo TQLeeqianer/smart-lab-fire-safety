@@ -9,6 +9,8 @@ import 'location_probe.dart';
 /// A student's page: the same parts and words as the web page, in their language.
 class MyDay {
   const MyDay({
+    this.name = '',
+    this.role = '',
     this.door = const {},
     this.settings = const {},
     this.languages = const {},
@@ -19,6 +21,10 @@ class MyDay {
     this.signedInTitle,
     this.signedInNote,
   });
+
+  /// Who is signed in, for the menu.
+  final String name;
+  final String role;
 
   /// Words for the door sign-in card and for the settings.
   final Map<String, String> door;
@@ -35,7 +41,10 @@ class MyDay {
 
   factory MyDay.fromJson(Map<String, dynamic> json) {
     final signedIn = json['signed_in'] as Map<String, dynamic>?;
+    final person = json['person'] as Map<String, dynamic>?;
     return MyDay(
+      name: person?['name'] as String? ?? '',
+      role: person?['role'] as String? ?? '',
       door: _words(json['door']),
       settings: _words(json['settings']),
       languages: _words(json['languages']),
