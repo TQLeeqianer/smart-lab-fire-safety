@@ -3376,3 +3376,8 @@ ol.my-safety__tips li { margin: 6px 0; line-height: 1.4; font-weight: 600; }
 .my-classes__register p { margin: 0; color: var(--ios-label-2); }
 .my-classes__register summary { color: var(--ios-warning-text); font-weight: 600; cursor: pointer; }
 @media (max-width: 700px) { .floor-importer__feature-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Alerts: the open alert scrolls by itself beside the list, so its buttons do not wait for the end of a long list. */
+@media (min-width: 1221px) {
+    .apple-alert-detail { min-height: 0; max-height: calc(100dvh - 112px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ios-separator) transparent; }
+}
