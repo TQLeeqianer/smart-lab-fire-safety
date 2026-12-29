@@ -38,8 +38,15 @@ class RollCallService
             $buildingId = $alert->sensorNode()->with('area')->first()?->area?->building_id;
             // A building without an assembly point still gets one, so everyone's "I am safe" has somewhere to go.
             $point = $buildingId ? MusterPoint::query()->firstOrCreate(['building_id' => $buildingId], ['name' => 'Fire assembly point']) : null;
-            if (! $point || $point->activeRollCall()->exists()) {
+            if (! $point) {
                 return null;
+            }
+            // A roll call left running after its own fire was closed must not keep the phones quiet for the next fire.
+            if ($running = $point->activeRollCall()->with('alert')->first()) {
+                if ($running->alert?->alert_status !== 'Resolved') {
+                    return null;
+                }
+                $this->end($running, null);
             }
 
             return $point->rollCalls()->create([

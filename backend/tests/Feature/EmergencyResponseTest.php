@@ -60,6 +60,29 @@ class EmergencyResponseTest extends TestCase
         $this->assertSame(1.5, $checkIn->latitude);
     }
 
+    public function test_a_roll_call_left_open_after_its_fire_was_closed_does_not_silence_the_next_fire(): void
+    {
+        [, , $node] = $this->building();
+        Sanctum::actingAs($this->person('Student', ['admin.access', 'safety.respond'], 'Siti Aminah'));
+
+        $this->alert($node);
+        $this->postJson('/api/emergency/safe', ['latitude' => 1.5, 'longitude' => 103.6, 'accuracy_m' => 12])->assertOk();
+        // A second alert while the first is still open joins the headcount that is running.
+        $this->alert($node);
+        $first = RollCall::query()->sole();
+        $this->getJson('/api/emergency/alarm')->assertJson(['ringing' => false, 'my_status' => 'safe']);
+
+        // The fire is closed, but nobody pressed End roll call.
+        AlertEvent::query()->update(['alert_status' => 'Resolved', 'resolved_at' => now()]);
+        $this->assertNull($first->fresh()->ended_at);
+        $this->alert($node);
+
+        $this->assertNotNull($first->fresh()->ended_at);
+        $this->assertSame(1, $first->checkIns()->count());
+        $this->assertSame(1, RollCall::query()->whereNull('ended_at')->count());
+        $this->getJson('/api/emergency/alarm')->assertJson(['active' => true, 'ringing' => true, 'my_status' => 'waiting']);
+    }
+
     public function test_a_closed_assembly_point_sends_everyone_to_the_backup_and_back(): void
     {
         [$building, , $node] = $this->building();
