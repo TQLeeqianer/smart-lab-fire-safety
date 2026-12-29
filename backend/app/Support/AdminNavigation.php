@@ -159,6 +159,9 @@ class AdminNavigation
 
     private static function definition(): array
     {
+        // A lecturer's menu follows the phone app: their classes, alerts and roll call. These pages still open from a link.
+        $notLecturer = fn (User $user) => $user->role?->role_name !== 'Lecturer';
+
         return [
             ['label' => 'Overview', 'items' => [
                 ['label' => 'My safety', 'main' => 0, 'icon' => 'shield-alert', 'route' => 'admin.my-safety', 'permission' => 'safety.respond', 'unless' => 'dashboard.view', 'active' => ['admin.my-safety']],
@@ -167,7 +170,7 @@ class AdminNavigation
                 ['label' => 'Demo mode', 'more' => true, 'icon' => 'presentation', 'route' => 'admin.demo', 'permission' => 'sensor.manage', 'active' => ['admin.demo']],
             ]],
             ['label' => 'Places', 'items' => [
-                ['label' => 'Labs', 'main' => 5, 'icon' => 'building-2', 'route' => 'admin.places', 'permission' => ['dashboard.view', 'settings.manage'], 'active' => ['admin.places', 'admin.areas.*', 'admin.buildings.twin', 'admin.buildings.rooms.*', 'admin.buildings.floor-plans.*'], 'activeQuery' => [['admin.operations', 'tab', ['floor-plans', null]]]],
+                ['label' => 'Labs', 'main' => 5, 'when' => $notLecturer, 'icon' => 'building-2', 'route' => 'admin.places', 'permission' => ['dashboard.view', 'settings.manage'], 'active' => ['admin.places', 'admin.areas.*', 'admin.buildings.twin', 'admin.buildings.rooms.*', 'admin.buildings.floor-plans.*'], 'activeQuery' => [['admin.operations', 'tab', ['floor-plans', null]]]],
                 ['label' => 'All equipment', 'icon' => 'package', 'route' => 'admin.assets', 'permission' => 'asset.manage', 'active' => ['admin.assets']],
                 ['label' => 'All sensors', 'main' => 6, 'icon' => 'radio-tower', 'route' => 'admin.sensor-nodes', 'permission' => 'sensor.manage', 'active' => ['admin.sensor-nodes', 'admin.sensor-nodes.history']],
                 ['label' => 'Try thresholds', 'more' => true, 'icon' => 'sliders-horizontal', 'route' => 'admin.threshold-trial', 'permission' => 'sensor.manage', 'active' => ['admin.threshold-trial']],
@@ -184,8 +187,8 @@ class AdminNavigation
                 ['label' => 'My classes', 'main' => 9, 'icon' => 'calendar-days', 'route' => 'admin.my-classes', 'permission' => 'admin.access', 'when' => fn (User $user) => $user->role?->role_name === 'Lecturer', 'active' => ['admin.my-classes']],
                 ['label' => 'Roll call', 'main' => 4, 'icon' => 'user-round-check', 'route' => 'admin.roll-call', 'permission' => 'alert.view', 'active' => ['admin.roll-call']],
                 ['label' => 'Loss & claims', 'main' => 7, 'more' => true, 'icon' => 'receipt', 'route' => 'admin.claims', 'permission' => 'claim.manage', 'active' => ['admin.claims']],
-                ['label' => 'Hot work permits', 'more' => true, 'icon' => 'flame', 'route' => 'admin.hot-work', 'permission' => 'alert.view', 'active' => ['admin.hot-work']],
-                ['label' => 'Shift handover', 'more' => true, 'icon' => 'clipboard-list', 'route' => 'admin.shift-handovers', 'permission' => 'alert.view', 'active' => ['admin.shift-handovers']],
+                ['label' => 'Hot work permits', 'more' => true, 'when' => $notLecturer, 'icon' => 'flame', 'route' => 'admin.hot-work', 'permission' => 'alert.view', 'active' => ['admin.hot-work']],
+                ['label' => 'Shift handover', 'more' => true, 'when' => $notLecturer, 'icon' => 'clipboard-list', 'route' => 'admin.shift-handovers', 'permission' => 'alert.view', 'active' => ['admin.shift-handovers']],
             ]],
             ['label' => 'Admin', 'items' => [
                 ['label' => 'People', 'main' => 8, 'icon' => 'users-round', 'targets' => [['admin.users', 'user.manage'], ['admin.classes', 'class.manage']], 'active' => ['admin.users', 'admin.access-requests', 'admin.classes'], 'badge' => fn () => AccessRequest::query()->where('status', 'Pending')->count()],

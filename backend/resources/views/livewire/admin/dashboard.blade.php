@@ -31,7 +31,7 @@
         </section>
     @endif
 
-    {{-- A lecturer opens the app to their own week first, then open alerts, the rooms and who is on duty. --}}
+    {{-- A lecturer opens the app to their own week first, then open alerts and who is on duty. --}}
     @if($teaches)<livewire:admin.my-week key="my-week" />@endif
 
     @php($week = $activity->slice(-7)->values())
@@ -189,7 +189,7 @@
     </div>
     @endunless
 
-    <div class="mc-row mc-row--work">
+    <div class="mc-row {{ $lecturerHome ? '' : 'mc-row--work' }}">
         <div class="mc-stack">
             <section class="apple-panel apple-alerts-panel mc-card" id="active-alerts">
                 <header><h2>Active Alerts</h2>@if($canViewAlerts)<a wire:navigate href="{{ route('admin.alerts') }}">View All</a>@endif</header>
@@ -224,6 +224,7 @@
             @endunless
         </div>
 
+        @unless($lecturerHome)
         <section class="apple-panel home-rooms mc-card" aria-label="Rooms">
             <header><h2>Rooms</h2>@if(auth()->user()->hasPermission('dashboard.view') || auth()->user()->hasPermission('settings.manage'))<a wire:navigate href="{{ route('admin.places') }}">All buildings</a>@endif</header>
             <div class="home-rooms__grid">
@@ -240,6 +241,7 @@
                 @endforelse
             </div>
         </section>
+        @endunless
 
         <aside class="mc-stack">
             <section class="apple-panel home-duty mc-card">
