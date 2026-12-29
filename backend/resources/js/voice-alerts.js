@@ -63,6 +63,26 @@ const speak = (lines) => {
 
 export const announceAlerts = (alerts = []) => alerts.forEach((alert) => speak(announcementFor(alert)));
 
+/**
+ * iPhones stay silent until something was spoken from a tap on this page, and lock again after the page was in the
+ * background. The first tap anywhere says nothing out loud but lets the next alert be heard.
+ */
+export const unlockSpeechOnTap = () => {
+    let unlocked = false;
+    document.addEventListener('click', () => {
+        const synth = window.speechSynthesis;
+        if (unlocked || !synth || !voicesOn()) return;
+        unlocked = true;
+        // Speech left paused by the background would hold back everything after it.
+        synth.resume();
+        if (synth.speaking) return;
+        const silent = new SpeechSynthesisUtterance(' ');
+        silent.volume = 0;
+        synth.speak(silent);
+    }, { capture: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) unlocked = false; });
+};
+
 export const syncVoiceToggles = () => {
     const on = voicesOn();
     const label = on ? 'Turn off spoken alerts' : 'Turn on spoken alerts';
@@ -75,6 +95,7 @@ export const syncVoiceToggles = () => {
 };
 
 export const initializeVoiceAlerts = () => {
+    unlockSpeechOnTap();
     document.addEventListener('click', (event) => {
         if (!event.target.closest('[data-voice-toggle]')) return;
         const next = voicesOn() ? 'off' : 'on';

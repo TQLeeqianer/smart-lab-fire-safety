@@ -185,6 +185,7 @@ return [
         'fire_alarm' => 'PENGGERA KEBAKARAN',
         'help_coming' => 'Bantuan sedang datang',
         'you_are_safe' => 'Anda selamat',
+        'alarm_still_on' => 'Penggera kebakaran masih aktif. Jangan masuk semula sehingga staf kata selamat.',
         'where' => ':type di :room',
         'go_to' => 'Pergi ke :place.',
         'i_am_safe' => 'Saya selamat',

@@ -49,6 +49,9 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
   int? _undoLeft;
   bool _sending = false;
 
+  /// The roll call a student closed after answering "I am safe". Their page comes back while the alarm is still on.
+  int? _closedCall;
+
   /// Assembly point changes this person has already tapped away.
   final Set<String> _seenNotices = {};
 
@@ -69,6 +72,8 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
 
   void _changed() {
     if (!mounted) return;
+    // Asked again, or marked as needing help: the alarm covers the page again.
+    if (!_answeredSafe(_watcher.alarm)) _closedCall = null;
     final ringing = _watcher.alarm.ringing;
     final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     if (ringing && !still && !_pulse.isAnimating) {
@@ -78,6 +83,16 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
     }
     if (mounted) setState(() {});
   }
+
+  bool _answeredSafe(EmergencyAlarm alarm) =>
+      alarm.active &&
+      !alarm.ringing &&
+      (alarm.myStatus == 'safe' || alarm.myStatus == 'confirmed');
+
+  bool _closed(EmergencyAlarm alarm) =>
+      _closedCall != null &&
+      _closedCall == alarm.rollCallId &&
+      _answeredSafe(alarm);
 
   void _startUndo() {
     HapticFeedback.heavyImpact();
@@ -133,7 +148,7 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
       child: AnimatedBuilder(
         animation: _pulse,
         builder: (context, child) => Scaffold(
-          backgroundColor: !alarm.active
+          backgroundColor: !alarm.active || _closed(alarm)
               ? const Color(0xFF0D1628)
               : status == 'safe' || status == 'confirmed'
               ? _green
@@ -220,15 +235,34 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
           ),
         );
 
-  Widget _body(EmergencyAlarm alarm, String status) => !alarm.active
+  /// What a student still has to know after closing the alarm: it is not over yet.
+  String _stillOn(EmergencyAlarm alarm) => [
+    alarm.t(
+      'alarm_still_on',
+      'The fire alarm is still on. Do not go back in until staff say it is safe.',
+    ),
+    ?alarm.musterChanged,
+    if (alarm.musterChanged == null && alarm.musterPoint != null)
+      alarm
+          .t('go_to', 'Go to :place.')
+          .replaceAll(':place', alarm.musterPoint!),
+    ?alarm.stayOut,
+  ].join('\n');
+
+  Widget _body(EmergencyAlarm alarm, String status) =>
+      !alarm.active || _closed(alarm)
       ? appSession.answersAlarmOnly
             // Drawn inside this screen, scanner and settings included, so a new alarm always covers them.
             ? StudentHome(
-                title: alarm.t('no_alarm', 'No fire alarm now'),
-                hint: alarm.t(
-                  'no_alarm_hint_app',
-                  'If the alarm goes off, this phone rings until you answer.',
-                ),
+                title: alarm.active
+                    ? alarm.t('you_are_safe', 'You are safe')
+                    : alarm.t('no_alarm', 'No fire alarm now'),
+                hint: alarm.active
+                    ? _stillOn(alarm)
+                    : alarm.t(
+                        'no_alarm_hint_app',
+                        'If the alarm goes off, this phone rings until you answer.',
+                      ),
                 language: alarm.language,
                 onLanguage: _watcher.setLanguage,
                 service: widget.myDayService,
@@ -562,10 +596,15 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
   ];
 
   void _close() {
+    if (appSession.answersAlarmOnly) {
+      // A student's app has no other page: their own page is drawn here in place of the alarm.
+      setState(() => _closedCall = _watcher.alarm.rollCallId);
+      return;
+    }
     if (context.canPop()) {
       context.pop();
     } else {
-      context.go(appSession.answersAlarmOnly ? '/alarm' : '/dashboard');
+      context.go('/dashboard');
     }
   }
 }
