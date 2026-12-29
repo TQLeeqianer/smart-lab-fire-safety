@@ -7,6 +7,7 @@ use App\Models\LabClass;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\ClassCoverService;
+use App\Services\RosterFromClasses;
 use App\Services\TimetableImport;
 use App\Support\SpreadsheetRows;
 use Illuminate\Validation\Rule;
@@ -100,7 +101,7 @@ class LabClasses extends Component
         $this->resetForm();
     }
 
-    public function importTimetable(TimetableImport $import): void
+    public function importTimetable(TimetableImport $import, RosterFromClasses $roster): void
     {
         $this->validate(['timetable' => ['required', 'file', 'max:5120', 'extensions:xlsx,csv']], [
             'timetable.extensions' => 'Upload the timetable as an Excel (.xlsx) or CSV file.',
@@ -121,9 +122,12 @@ class LabClasses extends Component
         $result = $import->import($rows, auth()->user());
         $this->importProblems = $result['problems'];
         $this->timetable = null;
-        $this->successMessage = $result['created'] + $result['updated'] === 0
+        $saved = $result['created'] + $result['updated'] > 0;
+        // The same lecturers go on the duty roster now, instead of tomorrow morning.
+        $shifts = $saved ? $roster->fill() : 0;
+        $this->successMessage = ! $saved
             ? null
-            : "Timetable uploaded: {$result['created']} new ".str('class')->plural($result['created']).", {$result['updated']} updated.".($result['problems'] ? ' '.count($result['problems']).' '.str('row')->plural(count($result['problems'])).' need a look below.' : '');
+            : "Timetable uploaded: {$result['created']} new ".str('class')->plural($result['created']).", {$result['updated']} updated. Duty roster: {$shifts} new ".str('shift')->plural($shifts).' in the next '.RosterFromClasses::DAYS.' days.'.($result['problems'] ? ' '.count($result['problems']).' '.str('row')->plural(count($result['problems'])).' need a look below.' : '');
     }
 
     /** An example the lab manager can fill in, in the layout the upload reads. */

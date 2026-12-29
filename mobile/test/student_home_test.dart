@@ -60,7 +60,7 @@ void main() {
       'Do not use water',
       'Fire question of the day',
     ]) {
-      expect(find.text(text), findsOneWidget, reason: text);
+      expect(find.text(text).hitTestable(), findsOneWidget, reason: text);
     }
 
     // One day at a time, then the whole week again.
@@ -76,6 +76,40 @@ void main() {
     await tester.tap(find.text('Water'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Not quite.'), findsOneWidget);
+  });
+
+  testWidgets('the menu opens the settings, and closes from outside', (
+    tester,
+  ) async {
+    await pump(tester, _Day(), size: const Size(360, 780), scale: 1.3);
+    // The settings keep a spinner turning, so wait for the slide only.
+    Future<void> settle() async {
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await tester.tap(find.byKey(const Key('student-menu')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Demo Student').hitTestable(), findsOneWidget);
+    expect(
+      find.byKey(const Key('student-menu-sign-out')).hitTestable(),
+      findsOneWidget,
+    );
+    await tester.tapAt(const Offset(350, 400));
+    await tester.pumpAndSettle();
+    expect(find.text('Demo Student').hitTestable(), findsNothing);
+
+    await tester.tap(find.byKey(const Key('student-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('student-menu-settings')));
+    await settle();
+    expect(find.byKey(const Key('student-settings-page')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('student-menu')));
+    await settle();
+    await tester.tap(find.byKey(const Key('student-menu-home')));
+    await settle();
+    expect(find.text('No fire alarm now'), findsOneWidget);
   });
 
   testWidgets('scans in, asks before leaving, and signs out', (tester) async {
@@ -289,6 +323,7 @@ class _Day implements MyDayService {
 
   @override
   Future<MyDay> fetch() async => MyDay.fromJson({
+    'person': {'name': 'Demo Student', 'role': 'Student'},
     'signed_in': inside
         ? {
             'title': 'You are signed in to Chemistry Lab',

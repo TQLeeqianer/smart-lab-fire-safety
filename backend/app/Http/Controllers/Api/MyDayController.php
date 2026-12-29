@@ -26,6 +26,7 @@ class MyDayController extends Controller
     {
         $user = $request->user();
         $language = $this->language($request);
+        $settings = __('safety.settings', [], $language);
         $signIns->endFinishedClasses();
         $current = $signIns->current(null, $user);
         $week = $schedule->for($user);
@@ -34,6 +35,7 @@ class MyDayController extends Controller
 
         return response()->json([
             'language' => $language,
+            'person' => ['name' => $user->full_name ?: $user->name, 'role' => $settings['role_'.strtolower((string) $user->role?->role_name)] ?? $user->role?->role_name],
             'labels' => [...__('safety.my_day', [], $language), 'free_day' => __('safety.week.free_day', [], $language)],
             'signed_in' => $current ? [
                 'title' => SafetyLanguage::line('door.inside', $language, ['room' => $current->room?->name ?? '']),
@@ -54,7 +56,7 @@ class MyDayController extends Controller
             'week' => $this->week($week, $language),
             'facts' => $this->facts($schedule->roomFacts($week['next']['room'] ?? null), $week['next'], $language),
             'quiz' => $this->quiz($language),
-            'settings' => __('safety.settings', [], $language),
+            'settings' => $settings,
             'languages' => SafetyLanguage::SUPPORTED,
         ]);
     }

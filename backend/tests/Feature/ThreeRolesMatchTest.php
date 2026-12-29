@@ -71,7 +71,7 @@ class ThreeRolesMatchTest extends TestCase
     {
         $token = app(RoomSignInService::class)->codeFor($this->room)->token;
         $this->as($this->student)->getJson('/api/my-day')->assertOk()
-            ->assertJsonPath('door.scan', 'Scan door QR code')->assertJsonPath('records', [])
+            ->assertJsonPath('person', ['name' => 'Siti Aminah', 'role' => 'Student'])->assertJsonPath('door.scan', 'Scan door QR code')->assertJsonPath('records', [])
             ->assertJsonPath('week.next.name', 'CHM101')->assertJsonPath('week.next.now', true)
             ->assertJsonCount(7, 'week.days')->assertJsonPath('week.classes.0.line', '09:00–11:00 · Chemistry Lab, Science Block')
             ->assertJsonPath('facts.items.0.value', 'Car park A')->assertJsonStructure(['quiz' => ['title', 'question', 'answers', 'right', 'why'], 'settings' => ['title', 'sign_out'], 'languages' => ['en', 'ms', 'zh']]);
