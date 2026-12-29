@@ -321,7 +321,7 @@ class HelpGuide
                     ['text' => 'People scan the code, type their name and tap I am safe or I need help. No app or sign-in is needed, and the page is in English, Malay and Chinese.'],
                     ['text' => 'The board updates by itself: who is safe, who needs help and which room they were in, and who is on duty but has not checked in. Call those people first.', 'route' => 'admin.roll-call', 'link' => 'Open Roll call', 'spot' => 'roll-call-building'],
                     ['text' => 'During a roll call, anyone still signed in to a lab who has not reached the assembly point is listed first, with the room they are in. Their door page also tells them to leave.', 'route' => 'admin.roll-call', 'link' => 'Open Roll call', 'spot' => 'roll-call-building'],
-                    ['text' => 'Click End roll call when everyone is accounted for. The result also appears in the alert\'s incident report.'],
+                    ['text' => 'Click End roll call when everyone is accounted for. Resolving the fire alert also ends it, unless someone still needs help. The result also appears in the alert\'s incident report.'],
                 ],
             ],
             [

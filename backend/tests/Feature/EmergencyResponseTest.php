@@ -20,8 +20,10 @@ use App\Models\RoomPresence;
 use App\Models\SensorNode;
 use App\Models\TelegramBotSetting;
 use App\Models\User;
+use App\Services\AlertLifecycleService;
 use App\Services\EmergencyResponseService;
 use App\Services\FirefightingAdvice;
+use App\Services\RollCallService;
 use App\Services\VoiceCall\CallToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -81,6 +83,42 @@ class EmergencyResponseTest extends TestCase
         $this->assertSame(1, $first->checkIns()->count());
         $this->assertSame(1, RollCall::query()->whereNull('ended_at')->count());
         $this->getJson('/api/emergency/alarm')->assertJson(['active' => true, 'ringing' => true, 'my_status' => 'waiting']);
+    }
+
+    public function test_closing_the_last_fire_alert_ends_its_roll_call_unless_someone_still_needs_help(): void
+    {
+        [, , $node] = $this->building();
+        $student = $this->person('Student', ['admin.access', 'safety.respond'], 'Siti Aminah');
+        $manager = $this->person('Lab Manager', ['admin.access', 'alert.acknowledge', 'alert.resolve'], 'Puan Rosnah');
+        $lifecycle = app(AlertLifecycleService::class);
+        $close = function (AlertEvent $alert) use ($lifecycle, $manager): void {
+            $lifecycle->resolve($lifecycle->acknowledge($alert, $manager, null), $manager, 'Resolved', 'Fire is out.');
+        };
+
+        // Two alerts for one fire: the headcount runs until the last one is closed.
+        [$first, $second] = [$this->alert($node), $this->alert($node)];
+        $close($first);
+        $this->assertNull(RollCall::query()->sole()->ended_at);
+        $close($second);
+        $this->assertNotNull(RollCall::query()->sole()->ended_at);
+        $this->assertSame($manager->id, RollCall::query()->sole()->ended_by);
+
+        // Someone asked for help and nobody has found them yet, so the board stays.
+        $third = $this->alert($node);
+        app(EmergencyResponseService::class)->askForHelp($student, null, $node->area_id);
+        $close($third);
+        $this->assertNull(RollCall::query()->latest('id')->first()->ended_at);
+        // The next fire still rings for everyone.
+        $this->alert($node);
+        $this->assertSame(1, RollCall::query()->whereNull('ended_at')->count());
+        Sanctum::actingAs($student);
+        $this->getJson('/api/emergency/alarm')->assertJson(['ringing' => true]);
+
+        // A headcount started by hand is ended by hand.
+        RollCall::query()->update(['ended_at' => now(), 'alert_event_id' => null]);
+        $manual = app(RollCallService::class)->start(MusterPoint::query()->sole(), $manager);
+        $close($this->alert($node));
+        $this->assertNull($manual->fresh()->ended_at);
     }
 
     public function test_a_closed_assembly_point_sends_everyone_to_the_backup_and_back(): void

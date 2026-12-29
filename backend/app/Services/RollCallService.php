@@ -57,6 +57,32 @@ class RollCallService
         }, null);
     }
 
+    /**
+     * Closing the fire alert ends its roll call too, so nobody has to remember to. It keeps running while another fire
+     * alert in the building is open, or while someone who asked for help has not been found.
+     */
+    public function endForAlert(AlertEvent $alert, ?User $user): void
+    {
+        if (! in_array($alert->alert_type, self::EVACUATION_TYPES, true)) {
+            return;
+        }
+
+        rescue(function () use ($alert, $user): void {
+            $buildingId = $alert->sensorNode()->with('area')->first()?->area?->building_id;
+            $call = $buildingId ? MusterPoint::query()->where('building_id', $buildingId)->first()?->activeRollCall()->first() : null;
+            // One started by hand is ended by hand.
+            if (! $call || $call->alert_event_id === null) {
+                return;
+            }
+            $stillBurning = AlertEvent::query()->whereIn('alert_type', self::EVACUATION_TYPES)->whereIn('alert_status', ['New', 'Acknowledged'])
+                ->whereHas('sensorNode.area', fn ($area) => $area->where('building_id', $buildingId))->exists();
+            $needsHelp = $call->checkIns()->where('needs_help', true)->whereNull('cancelled_at')->whereNull('confirmed_at')->exists();
+            if (! $stillBurning && ! $needsHelp) {
+                $this->end($call, $user);
+            }
+        });
+    }
+
     public function start(MusterPoint $point, ?User $user): RollCall
     {
         $call = $point->activeRollCall ?? $point->rollCalls()->create(['started_by' => $user?->id, 'started_at' => now()]);

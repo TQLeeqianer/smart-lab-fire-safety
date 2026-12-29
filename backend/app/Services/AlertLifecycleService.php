@@ -9,7 +9,7 @@ use Illuminate\Validation\ValidationException;
 
 class AlertLifecycleService
 {
-    public function __construct(private readonly ActivityLogger $activityLogger) {}
+    public function __construct(private readonly ActivityLogger $activityLogger, private readonly RollCallService $rollCalls) {}
 
     public function acknowledge(AlertEvent $alert, User $user, ?string $remarks): AlertEvent
     {
@@ -47,6 +47,7 @@ class AlertLifecycleService
                 'resolution_remarks' => $remarks,
             ]);
             $this->activityLogger->record('alert.'.strtolower(str_replace(' ', '_', $resolutionType)), $lockedAlert, ['remarks' => $remarks], $user);
+            $this->rollCalls->endForAlert($lockedAlert, $user);
 
             return $lockedAlert->fresh();
         });
