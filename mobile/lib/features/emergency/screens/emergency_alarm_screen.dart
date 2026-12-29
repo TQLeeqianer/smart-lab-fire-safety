@@ -9,7 +9,7 @@ import '../../../core/auth/session_controller.dart';
 import '../models/emergency_alarm.dart';
 import '../services/alarm_watcher.dart';
 import '../services/my_day_service.dart';
-import '../widgets/my_day_card.dart';
+import '../widgets/student_home.dart';
 
 const _red = Color(0xFFC4000F);
 const _darkRed = Color(0xFF7A1A10);
@@ -221,12 +221,23 @@ class _EmergencyAlarmScreenState extends State<EmergencyAlarmScreen>
         );
 
   Widget _body(EmergencyAlarm alarm, String status) => !alarm.active
-      ? _NoAlarm(
-          onClose: _close,
-          alarm: alarm,
-          languages: _languages(alarm),
-          myDayService: widget.myDayService,
-        )
+      ? appSession.answersAlarmOnly
+            // Drawn inside this screen, scanner and settings included, so a new alarm always covers them.
+            ? StudentHome(
+                title: alarm.t('no_alarm', 'No fire alarm now'),
+                hint: alarm.t(
+                  'no_alarm_hint_app',
+                  'If the alarm goes off, this phone rings until you answer.',
+                ),
+                language: alarm.language,
+                onLanguage: _watcher.setLanguage,
+                service: widget.myDayService,
+              )
+            : _NoAlarm(
+                onClose: _close,
+                alarm: alarm,
+                languages: _languages(alarm),
+              )
       : _undoLeft != null
       ? _UndoCountdown(seconds: _undoLeft!, onUndo: _undo)
       : ListView(
@@ -564,17 +575,14 @@ class _NoAlarm extends StatelessWidget {
     required this.onClose,
     required this.alarm,
     required this.languages,
-    this.myDayService,
   });
 
   final VoidCallback onClose;
   final EmergencyAlarm alarm;
   final Widget languages;
-  final MyDayService? myDayService;
 
   @override
   Widget build(BuildContext context) {
-    final student = appSession.answersAlarmOnly;
     return Center(
       child: ListView(
         shrinkWrap: true,
@@ -602,19 +610,7 @@ class _NoAlarm extends StatelessWidget {
             style: const TextStyle(color: Colors.white70, fontSize: 16),
           ),
           const SizedBox(height: 28),
-          if (student) ...[
-            // A new language is asked for again, so the words follow it.
-            MyDayCard(key: ValueKey(alarm.language), service: myDayService),
-            const SizedBox(height: 12),
-            TextButton(
-              onPressed: () async {
-                await appSession.expire();
-                if (context.mounted) context.go('/login');
-              },
-              child: const Text('Log out'),
-            ),
-          ] else
-            _WhiteButton(label: alarm.t('close', 'Close'), onPressed: onClose),
+          _WhiteButton(label: alarm.t('close', 'Close'), onPressed: onClose),
         ],
       ),
     );

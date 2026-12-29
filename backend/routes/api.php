@@ -123,8 +123,10 @@ Route::middleware(['auth:sanctum', 'active.api'])->group(function (): void {
     // Everyone's own alarm: it rings until they say they are safe or ask for help.
     Route::middleware('permission:safety.respond')->group(function (): void {
         Route::get('/emergency/alarm', [EmergencyController::class, 'alarm']);
-        // What a student's phone shows while there is no fire: today's classes and whether they scanned in.
+        // What a student's phone shows while there is no fire: the same page as on the web, door sign-in included.
         Route::get('/my-day', MyDayController::class);
+        Route::post('/my-day/scan', [MyDayController::class, 'scan'])->middleware('throttle:20,1,door-scan');
+        Route::post('/my-day/leave', [MyDayController::class, 'leave']);
         Route::post('/emergency/safe', [EmergencyController::class, 'safe']);
         Route::post('/emergency/help', [EmergencyController::class, 'help'])->middleware('throttle:10,1,emergency-help');
         Route::post('/emergency/help/cancel', [EmergencyController::class, 'cancelHelp']);

@@ -44,6 +44,7 @@ return [
         'working' => 'Signing in…',
         'point' => 'Point the camera at the QR code on the lab door.',
         'no_camera' => 'The camera cannot be used here. Take a photo of the QR code instead.',
+        'no_camera_app' => 'Allow the camera for SafeLab in this phone\'s settings, or scan the code with the phone\'s own camera app.',
         'unreadable' => 'No QR code found in that photo. Move closer and try again.',
         'photo' => 'Take a photo instead',
         'cancel' => 'Cancel',
