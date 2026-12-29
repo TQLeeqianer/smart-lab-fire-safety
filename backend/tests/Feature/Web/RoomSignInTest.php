@@ -55,7 +55,7 @@ class RoomSignInTest extends TestCase
         $signIns->signIn($physics, 'phone-ravi', 'Ravi Kumar', null);
         $admin = $this->administrator();
 
-        Livewire::actingAs($admin)->test('admin.roll-call-board')->assertSeeInOrder(['Who is in each lab now', '2 people', 'Chemistry Lab', 'Siti Aminah', 'Physics Lab', 'Ravi Kumar'])->assertSee('Door QR codes');
+        Livewire::actingAs($admin)->test('admin.roll-call-board')->assertSeeInOrder(['Who is in each lab now', 'Chemistry Lab', 'person inside', 'Siti Aminah', 'Physics Lab', 'Ravi Kumar'])->assertSee('Door QR codes');
 
         AlertEvent::query()->create(['node_id' => $node->id, 'alert_type' => 'Flame Detected', 'severity_level' => 'Critical', 'alert_status' => 'New', 'triggered_at' => now()]);
         $door = $signIns->codeFor($chemistry);
@@ -64,10 +64,10 @@ class RoomSignInTest extends TestCase
         // The assembly point page already knows which lab she was in.
         $this->withCookie('muster_device', 'phone-siti')->get(route('muster.show', $point->token))->assertSee('<option selected>Chemistry Lab</option>', false);
 
-        $board = Livewire::actingAs($admin)->test('admin.roll-call-board')->assertSeeInOrder(['Who was in each lab', '2 people: 2 not out yet', 'Physics Lab', 'Ravi Kumar', 'Not out yet']);
+        $board = Livewire::actingAs($admin)->test('admin.roll-call-board')->assertSeeInOrder(['Who was in each lab', 'Physics Lab', 'still to find, out of 1', 'Not out yet: 1', 'Ravi Kumar']);
 
         $this->withCookie('muster_device', 'phone-siti')->post(route('muster.store', $point->token), ['name' => 'Siti Aminah', 'room' => 'Chemistry Lab', 'status' => 'safe']);
-        $board->call('refresh')->assertSeeInOrder(['2 people: 1 not out yet, 0 need help, 1 safe', 'Physics Lab', 'Ravi Kumar', 'Not out yet', 'Chemistry Lab', 'Siti Aminah', 'Safe']);
+        $board->call('refresh')->assertSeeInOrder(['Physics Lab', 'Not out yet: 1', 'Ravi Kumar', 'Chemistry Lab', 'Everyone is out (1)', 'Out and safe: 1', 'Siti Aminah']);
         $this->actingAs($admin)->getJson('/api/roll-calls')->assertOk()
             ->assertJsonPath('buildings.0.labs.0.in', 0)->assertJsonPath('buildings.0.labs.0.people.0.state', 'safe')
             ->assertJsonPath('buildings.0.labs.1.in', 1)->assertJsonPath('buildings.0.labs.1.people.0.name', 'Ravi Kumar');

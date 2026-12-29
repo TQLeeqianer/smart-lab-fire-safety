@@ -299,15 +299,15 @@ void main() {
     expect(find.text('Assembly point: Car park A'), findsOneWidget);
     expect(find.textContaining('12 safe'), findsOneWidget);
     expect(find.text('Who is in each lab now'), findsOneWidget);
-    expect(find.text('Nobody has scanned in.'), findsOneWidget);
+    expect(find.text('Empty: Store'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('start-roll-call-1')));
     await tester.pump();
     expect(service.started, [4]);
     expect(find.text('Running'), findsOneWidget);
     expect(find.text('Who was in each lab'), findsOneWidget);
-    expect(find.text('Not out yet'), findsOneWidget);
-    expect(find.text('LAB01 · Physics Lab'), findsOneWidget);
+    expect(find.text('Not out yet: 1'), findsOneWidget);
+    expect(find.text('LAB01 Physics Lab'), findsOneWidget);
     expect(find.textContaining('Ravi', findRichText: true), findsOneWidget);
     expect(find.textContaining('Lim Wei', findRichText: true), findsOneWidget);
     expect(

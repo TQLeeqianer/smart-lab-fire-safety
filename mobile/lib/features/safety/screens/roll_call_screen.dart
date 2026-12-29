@@ -361,7 +361,8 @@ class _BuildingCard extends StatelessWidget {
   }
 }
 
-/// Each lab with how many people are in it and who, above the lecturer's class list.
+/// Each lab with people in it: a big number and their names side by side, so a class of 30 stays short. During a roll
+/// call only the people to look for are listed and the safe ones fold away. Same as the web page.
 class _LabCards extends StatelessWidget {
   const _LabCards({required this.labs, required this.running});
 
@@ -372,118 +373,168 @@ class _LabCards extends StatelessWidget {
   Widget build(BuildContext context) {
     if (labs.isEmpty) return const SizedBox.shrink();
     final text = Theme.of(context).textTheme;
+    final used = labs.where((lab) => lab.people.isNotEmpty).toList()
+      ..sort((a, b) => b.stillIn.compareTo(a.stillIn));
+    final empty = labs.where((lab) => lab.people.isEmpty);
     return Padding(
-      padding: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.only(top: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             running ? 'Who was in each lab' : 'Who is in each lab now',
-            style: text.titleSmall,
+            style: text.titleMedium,
           ),
-          for (final lab in labs)
-            Container(
-              width: double.infinity,
-              margin: const EdgeInsets.only(top: 8),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                border: Border.all(
-                  color: running && lab.stillIn > 0
-                      ? AppColors.danger.withValues(alpha: 0.5)
-                      : AppColors.glassEdge,
+          for (final lab in used) _LabCard(lab: lab, running: running),
+          const SizedBox(height: 8),
+          Text(
+            used.isEmpty
+                ? 'All labs are empty. Names appear here when people scan the QR code at a lab door.'
+                : empty.isEmpty
+                ? ''
+                : 'Empty: ${empty.map((lab) => lab.title).join(', ')}',
+            style: text.bodyMedium?.copyWith(color: AppColors.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LabCard extends StatelessWidget {
+  const _LabCard({required this.lab, required this.running});
+
+  final LabHeadcount lab;
+  final bool running;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final help = lab.inState(const {'help'});
+    final inside = lab.inState(const {'inside'});
+    final out = lab.inState(const {'safe', 'left'});
+    final total = lab.people.length;
+    final color = !running
+        ? null
+        : lab.stillIn > 0
+        ? AppColors.danger
+        : AppColors.success;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        border: Border.all(
+          color: color ?? AppColors.glassEdge,
+          width: color == null ? 1 : 2,
+        ),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                '${running ? lab.stillIn : total}',
+                style: text.displaySmall?.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w800,
                 ),
-                borderRadius: BorderRadius.circular(14),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          [?lab.code, lab.name].join(' · '),
-                          style: text.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        '${lab.stillIn}',
-                        semanticsLabel: '${lab.stillIn} in ${lab.name}',
-                        style: text.headlineSmall?.copyWith(
-                          color: lab.people.isEmpty
-                              ? AppColors.textMuted
-                              : running
-                              ? (lab.stillIn > 0
-                                    ? AppColors.danger
-                                    : AppColors.success)
-                              : null,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (lab.people.isEmpty)
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      'Nobody has scanned in.',
-                      style: text.bodySmall?.copyWith(
+                      lab.title,
+                      style: text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      running
+                          ? (lab.stillIn > 0
+                                ? 'still to find, out of $total'
+                                : 'still to find. Everyone is out ($total)')
+                          : (total == 1 ? 'person inside' : 'people inside'),
+                      style: text.bodyMedium?.copyWith(
                         color: AppColors.textMuted,
                       ),
                     ),
-                  for (final person in lab.people)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  person.name,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                Text(
-                                  [
-                                    if (person.lecturer) 'Lecturer',
-                                    ?person.className,
-                                    if (person.since != null)
-                                      'in since ${DateFormat('HH:mm').format(person.since!)}',
-                                  ].join(' · '),
-                                  style: text.bodySmall?.copyWith(
-                                    color: AppColors.textMuted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (running) ...[
-                            const SizedBox(width: 10),
-                            Text(
-                              person.label,
-                              style: text.bodySmall?.copyWith(
-                                color: switch (person.state) {
-                                  'safe' => AppColors.success,
-                                  'left' => AppColors.textMuted,
-                                  _ => AppColors.danger,
-                                },
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (!running) _Names(lab.people),
+          if (running && help.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Needs help: ${help.length}',
+              style: text.titleSmall?.copyWith(color: AppColors.danger),
+            ),
+            _Names(help),
+          ],
+          if (running && inside.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Not out yet: ${inside.length}',
+              style: text.titleSmall?.copyWith(color: AppColors.warning),
+            ),
+            _Names(inside),
+          ],
+          if (running && out.isNotEmpty)
+            Theme(
+              data: Theme.of(
+                context,
+              ).copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                key: PageStorageKey('lab-out-${lab.title}'),
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: EdgeInsets.zero,
+                title: Text(
+                  'Out and safe: ${out.length}',
+                  style: text.titleSmall?.copyWith(color: AppColors.success),
+                ),
+                children: [_Names(out)],
               ),
             ),
         ],
       ),
     );
   }
+}
+
+/// Two names to a row.
+class _Names extends StatelessWidget {
+  const _Names(this.people);
+
+  final List<LabPerson> people;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => Wrap(
+      spacing: 12,
+      children: [
+        for (final person in people)
+          SizedBox(
+            width: (box.maxWidth - 12) / 2,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Text(
+                person.lecturer ? '${person.name} (lecturer)' : person.name,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 class _Count extends StatelessWidget {

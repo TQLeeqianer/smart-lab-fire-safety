@@ -82,11 +82,22 @@ class LabHeadcount {
   final int stillIn;
   final List<LabPerson> people;
 
+  String get title => [?code, name].join(' ');
+
+  /// Lecturers first, then by name.
+  List<LabPerson> inState(Set<String> states) =>
+      people.where((person) => states.contains(person.state)).toList();
+
   factory LabHeadcount.fromJson(Map<String, dynamic> json) => LabHeadcount(
     name: json['name'] as String? ?? 'Lab',
     code: json['code'] as String?,
     stillIn: json['in'] as int? ?? 0,
-    people: _list(json['people']).map(LabPerson.fromJson).toList(),
+    people: _list(json['people']).map(LabPerson.fromJson).toList()
+      ..sort(
+        (a, b) => a.lecturer == b.lecturer
+            ? a.name.toLowerCase().compareTo(b.name.toLowerCase())
+            : (a.lecturer ? -1 : 1),
+      ),
   );
 }
 
@@ -106,13 +117,6 @@ class LabPerson {
 
   /// inside, help, safe or left.
   final String state;
-
-  String get label => switch (state) {
-    'help' => 'Needs help',
-    'safe' => 'Safe',
-    'left' => 'Signed out',
-    _ => 'Not out yet',
-  };
 
   factory LabPerson.fromJson(Map<String, dynamic> json) => LabPerson(
     name: json['name'] as String? ?? 'Someone',
