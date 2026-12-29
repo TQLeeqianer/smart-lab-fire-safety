@@ -256,11 +256,7 @@ class _BuildingCard extends StatelessWidget {
                 _Count('Safe', call.safe.length, AppColors.success),
                 _Count('Need help', call.help.length, AppColors.danger),
                 _Count('Still in a lab', call.inside.length, AppColors.danger),
-                _Count(
-                  'No answer',
-                  call.missing.length,
-                  AppColors.warning,
-                ),
+                _Count('No answer', call.missing.length, AppColors.warning),
               ],
             ),
             if (call.mismatch.isNotEmpty)
@@ -275,6 +271,7 @@ class _BuildingCard extends StatelessWidget {
                   ),
                 ),
               ),
+            _LabCards(labs: building.labs, running: true),
             for (final group in [
               ...call.classes.where((group) => group.mine),
               ...call.classes.where((group) => !group.mine),
@@ -285,12 +282,6 @@ class _BuildingCard extends StatelessWidget {
                 onTick: (student) => onTick?.call(call, student),
                 onTickClass: () => onTickClass?.call(call, group),
               ),
-            _People(
-              title: 'Still signed in to a lab',
-              color: AppColors.danger,
-              people: call.inside,
-              describe: _inRoom,
-            ),
             _People(
               title: 'Need help',
               color: AppColors.danger,
@@ -316,13 +307,7 @@ class _BuildingCard extends StatelessWidget {
                   '${person.room == null ? '' : 'Was in ${person.room} · '}${person.at == null ? '' : DateFormat('HH:mm').format(person.at!)}',
             ),
           ] else ...[
-            if (building.signedIn.isNotEmpty)
-              _People(
-                title: 'Signed in to a lab now: ${building.signedIn.length}',
-                color: AppColors.text,
-                people: building.signedIn,
-                describe: _inRoom,
-              ),
+            _LabCards(labs: building.labs, running: false),
             if (building.recent.isNotEmpty) ...[
               const SizedBox(height: 10),
               Text('Last roll calls', style: text.titleSmall),
@@ -376,9 +361,130 @@ class _BuildingCard extends StatelessWidget {
   }
 }
 
-String _inRoom(RollCallPerson person) =>
-    '${person.room == null ? '' : 'In ${person.room}'}'
-    '${person.at == null ? '' : ' since ${DateFormat('HH:mm').format(person.at!)}'}';
+/// Each lab with how many people are in it and who, above the lecturer's class list.
+class _LabCards extends StatelessWidget {
+  const _LabCards({required this.labs, required this.running});
+
+  final List<LabHeadcount> labs;
+  final bool running;
+
+  @override
+  Widget build(BuildContext context) {
+    if (labs.isEmpty) return const SizedBox.shrink();
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            running ? 'Who was in each lab' : 'Who is in each lab now',
+            style: text.titleSmall,
+          ),
+          for (final lab in labs)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: running && lab.stillIn > 0
+                      ? AppColors.danger.withValues(alpha: 0.5)
+                      : AppColors.glassEdge,
+                ),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          [?lab.code, lab.name].join(' · '),
+                          style: text.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        '${lab.stillIn}',
+                        semanticsLabel: '${lab.stillIn} in ${lab.name}',
+                        style: text.headlineSmall?.copyWith(
+                          color: lab.people.isEmpty
+                              ? AppColors.textMuted
+                              : running
+                              ? (lab.stillIn > 0
+                                    ? AppColors.danger
+                                    : AppColors.success)
+                              : null,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (lab.people.isEmpty)
+                    Text(
+                      'Nobody has scanned in.',
+                      style: text.bodySmall?.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  for (final person in lab.people)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  person.name,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  [
+                                    if (person.lecturer) 'Lecturer',
+                                    ?person.className,
+                                    if (person.since != null)
+                                      'in since ${DateFormat('HH:mm').format(person.since!)}',
+                                  ].join(' · '),
+                                  style: text.bodySmall?.copyWith(
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (running) ...[
+                            const SizedBox(width: 10),
+                            Text(
+                              person.label,
+                              style: text.bodySmall?.copyWith(
+                                color: switch (person.state) {
+                                  'safe' => AppColors.success,
+                                  'left' => AppColors.textMuted,
+                                  _ => AppColors.danger,
+                                },
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
 class _Count extends StatelessWidget {
   const _Count(this.label, this.value, this.color);

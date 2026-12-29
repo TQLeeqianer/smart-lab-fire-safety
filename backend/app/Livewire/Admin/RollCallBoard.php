@@ -9,7 +9,6 @@ use App\Models\RollCall;
 use App\Models\User;
 use App\Services\EmergencyResponseService;
 use App\Services\RollCallService;
-use App\Services\RoomSignInService;
 use Illuminate\View\View;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -83,7 +82,7 @@ class RollCallBoard extends Component
     #[On('alerts-updated')]
     public function refresh(): void {}
 
-    public function render(RollCallService $rollCalls, RoomSignInService $signIns): View
+    public function render(RollCallService $rollCalls): View
     {
         // A roll call that is running always shows, even in a removed building.
         $buildings = Building::query()->where(fn ($query) => $query->inUse()->orWhereHas('musterPoint.activeRollCall'))->with(['musterPoint.activeRollCall.alert', 'musterPoint.rollCalls' => fn ($query) => $query->whereNotNull('ended_at')->latest('started_at')->limit(3)->withCount([
@@ -91,11 +90,13 @@ class RollCallBoard extends Component
             'checkIns as help_count' => fn ($query) => $query->where('needs_help', true),
         ])])->orderBy('name')->get();
 
+        $boards = $buildings->map(fn (Building $building) => $building->musterPoint?->activeRollCall)->filter()
+            ->mapWithKeys(fn (RollCall $call) => [$call->id => $rollCalls->board($call)]);
+
         return view('livewire.admin.roll-call-board', [
             'buildings' => $buildings,
-            'boards' => $buildings->map(fn (Building $building) => $building->musterPoint?->activeRollCall)->filter()
-                ->mapWithKeys(fn (RollCall $call) => [$call->id => $rollCalls->board($call)]),
-            'inside' => $buildings->mapWithKeys(fn (Building $building) => [$building->id => $signIns->insideBuilding($building->id)]),
+            'boards' => $boards,
+            'labs' => $buildings->mapWithKeys(fn (Building $building) => [$building->id => $rollCalls->labs($building, $boards->get($building->musterPoint?->activeRollCall?->id))]),
             'running' => $buildings->contains(fn (Building $building) => $building->musterPoint?->activeRollCall !== null),
         ]);
     }

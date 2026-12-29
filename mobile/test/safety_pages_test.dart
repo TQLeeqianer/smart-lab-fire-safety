@@ -20,6 +20,25 @@ Map<String, dynamic> _rollCalls({bool running = false}) => {
         'name': 'Car park A',
         'check_in_url': 'http://lab.test/muster/abc',
       },
+      'labs': [
+        {
+          'id': 2,
+          'code': 'LAB01',
+          'name': 'Physics Lab',
+          'in': 1,
+          'people': [
+            {
+              'id': 5,
+              'name': 'Ravi',
+              'since': '2026-10-21T06:00:00Z',
+              'lecturer': false,
+              'class': 'CHM101',
+              'state': 'inside',
+            },
+          ],
+        },
+        {'id': 3, 'code': null, 'name': 'Store', 'in': 0, 'people': []},
+      ],
       'running': running
           ? {
               'id': 9,
@@ -279,12 +298,16 @@ void main() {
     expect(find.text('Science Block'), findsOneWidget);
     expect(find.text('Assembly point: Car park A'), findsOneWidget);
     expect(find.textContaining('12 safe'), findsOneWidget);
+    expect(find.text('Who is in each lab now'), findsOneWidget);
+    expect(find.text('Nobody has scanned in.'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('start-roll-call-1')));
     await tester.pump();
     expect(service.started, [4]);
     expect(find.text('Running'), findsOneWidget);
-    expect(find.text('Still signed in to a lab'), findsOneWidget);
+    expect(find.text('Who was in each lab'), findsOneWidget);
+    expect(find.text('Not out yet'), findsOneWidget);
+    expect(find.text('LAB01 · Physics Lab'), findsOneWidget);
     expect(find.textContaining('Ravi', findRichText: true), findsOneWidget);
     expect(find.textContaining('Lim Wei', findRichText: true), findsOneWidget);
     expect(

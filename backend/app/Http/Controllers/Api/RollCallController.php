@@ -105,6 +105,11 @@ class RollCallController extends Controller
                         'id' => $point->id, 'name' => $call?->assemblyName() ?? $point->name, 'check_in_url' => $point->checkInUrl(),
                         'main_name' => $point->name, 'backup_name' => $point->hasBackup() ? $point->backup_name : null, 'moved' => (bool) $call?->movedToBackup(),
                     ] : null,
+                    // Each lab with who is in it, the same cards as the web page. "in" counts those not out yet.
+                    'labs' => $rollCalls->labs($building, $board)->map(fn (array $lab) => [
+                        'id' => $lab['room']->id, 'code' => $lab['room']->room_code, 'name' => $lab['room']->name, 'in' => $lab['in'],
+                        'people' => $lab['people']->map(fn (array $person) => [...$person, 'since' => $person['since']->toIso8601String()])->all(),
+                    ])->values()->all(),
                     // Who scanned in at a lab door, while no roll call runs.
                     'signed_in' => $call ? [] : $signIns->insideBuilding($building->id)->map(fn (RoomPresence $presence) => ['name' => $presence->name, 'room' => $presence->room?->name, 'at' => $presence->signed_in_at?->toIso8601String()])->values()->all(),
                     'running' => $call ? [

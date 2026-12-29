@@ -1679,7 +1679,6 @@ a.home-room:hover { border-color: var(--ios-accent); transform: translateY(-1px)
 .roll-call__idle h3 { margin: 0 0 10px; font-size: 14px; color: var(--ios-label-2); }
 .roll-call__idle li { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
 .roll-call__idle .apple-empty-state { padding: 6px 0; text-align: left; }
-.roll-call__inside { margin-bottom: 18px !important; }
 .roll-call__hint { margin: 0 0 18px; color: var(--ios-label-3); font-size: 13px; }
 @media (max-width: 768px) {
     .roll-call__setup { grid-template-columns: 1fr; padding: 18px 20px 22px; }
@@ -3128,8 +3127,8 @@ button.room-risk__count.is-selected { box-shadow: 0 0 0 2px var(--ios-accent), 0
 .roll-call__class small { color: var(--muted, #9aa8a3); }
 .roll-call__class ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 12px; margin: 10px 0 0; padding: 0; list-style: none; }
 .roll-call__class li { display: flex; align-items: center; gap: 8px; min-height: 40px; }
-.roll-call__class li span { margin-left: auto; color: var(--muted, #9aa8a3); font-size: 12px; }
-.roll-call__class li button { display: inline-grid; width: 34px; height: 34px; place-items: center; border: 1px solid rgba(255,255,255,.2); border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.roll-call__class li span { margin-left: auto; text-align: right; color: var(--muted, #9aa8a3); font-size: 12px; }
+.roll-call__class li button { display: inline-grid; flex: none; width: 34px; height: 34px; place-items: center; border: 1px solid rgba(255,255,255,.2); border-radius: 50%; background: none; color: inherit; cursor: pointer; }
 .roll-call__class li button[aria-pressed="true"] { border-color: transparent; background: #3ddc97; color: #062016; }
 .roll-call__class li.is-mismatch span, .roll-call__class li.is-help span { color: #ff8a80; font-weight: 700; }
 .roll-call__class li.is-maybe_here span { color: #ffb547; }
@@ -3402,3 +3401,31 @@ ol.my-safety__tips li { margin: 6px 0; line-height: 1.4; font-weight: 600; }
 .apple-admin-content :fullscreen { overflow: auto; }
 :fullscreen .digital-twin-layout { min-height: max-content; }
 @media (max-width: 768px) { .apple-admin-content td > .asset-alert-chip { flex: 0 1 auto; min-width: 0; padding: 4px 8px; white-space: normal; } }
+
+/* Roll call: who is in each lab, one card per room. */
+.lab-heads { display: grid; gap: 12px; }
+.roll-call__idle .lab-heads { margin-bottom: 22px; }
+.lab-heads h3 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 0; color: var(--ios-label); font-size: 17px; }
+.lab-heads h3 span { color: var(--ios-label-2); font-size: 14px; font-weight: 600; }
+.lab-heads__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); align-items: start; gap: 12px; }
+.lab-heads article { padding: 14px 16px; border: 1px solid var(--ios-separator-soft); border-radius: 14px; background: var(--ios-fill); }
+.lab-heads article.is-in { border-color: color-mix(in srgb, var(--ios-accent) 55%, transparent); }
+.lab-heads article.is-risk { border-color: color-mix(in srgb, var(--ios-danger) 55%, transparent); background: var(--ios-danger-soft); }
+.lab-heads article.is-empty { background: none; }
+.lab-heads article header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lab-heads article header div { display: grid; min-width: 0; }
+.lab-heads article header small { color: var(--ios-label-2); font-size: 12px; font-weight: 700; }
+.lab-heads article header b { font-size: 15px; overflow-wrap: anywhere; }
+.lab-heads article header strong { font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; }
+.lab-heads article.is-risk header strong { color: var(--ios-danger-text); }
+.lab-heads article.is-out header strong { color: var(--ios-success-text); }
+.lab-heads article.is-empty header strong { color: var(--ios-label-3); }
+.lab-heads article p { margin: 6px 0 0; color: var(--ios-label-3); font-size: 13px; }
+.lab-heads ul { display: grid; gap: 0; margin: 10px 0 0; padding: 0; list-style: none; }
+.lab-heads li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--ios-separator-soft); }
+.lab-heads li div { display: grid; min-width: 0; font-size: 14px; }
+.lab-heads li b { overflow-wrap: anywhere; }
+.lab-heads li span { color: var(--ios-label-2); font-size: 12px; }
+.lab-heads li em { flex: none; color: var(--ios-label-2); font-size: 12px; font-style: normal; font-weight: 700; }
+.lab-heads li em.is-safe { color: var(--ios-success-text); }
+.lab-heads li em.is-inside, .lab-heads li em.is-help { color: var(--ios-danger-text); }
